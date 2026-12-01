@@ -58,7 +58,9 @@ top-level, bare kebab-case `name:` and the `.yaml` extension. One test walks
 `.github/workflows/` and `templates/repo/` and asserts those three properties; it does not
 assert `name == stem`, because coupling a local filename to a cross-repository interface makes a
 rename change a name. `validate.yml` becomes `validate.yaml` with `name: validate` unchanged, and
-its three live references move; the accepted spec that cites the old filename stays as written.
+its four live references move — the guide's sentence and the three reads in
+`tests/factory-workflow.test.js` (`:785`, `:786`, `:794`); the accepted spec that cites the old
+filename stays as written.
 
 The reference's cost is stated, not hidden. With the default `GITHUB_TOKEN` the release PR
 triggers no CI, so required checks on it are an operator delta and the post-merge `validate` is

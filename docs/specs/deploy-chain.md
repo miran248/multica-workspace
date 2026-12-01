@@ -231,16 +231,21 @@ a pointer at `templates/repo/` as the reference.
 - **No weekly reconcile.** The producer runs on every push and is idempotent. A schedule adds a
   trigger and a run cost with no new fact, and a second source of truth for the manifest.
 
-### D7 — The rename is mechanical and its three live citations move
+### D7 — The rename is mechanical and its four live citations move
 
 `.github/workflows/validate.yml` becomes `.github/workflows/validate.yaml`; its `name: validate`
 does not change. The rename is the naming convention's first application, not a new rule.
 
-Three live references move with it:
+Four live references move with it:
 
 - `docs/apply.md:56` — the reference-implementation sentence;
 - `tests/factory-workflow.test.js:785` — the push-filter read;
+- `tests/factory-workflow.test.js:786` — the pull-request-filter read;
 - `tests/factory-workflow.test.js:794` — the fixture path.
+
+The two filter reads are a pair: both name the workflow inside the failure message they build, so
+a rename that moves only one leaves a live old path that the `validate.yaml` pin cannot see —
+nothing asserts the contents of a message string.
 
 `docs/specs/catalog-rollout.md:59` stays as written. Accepted specs are records, not live
 documentation; its `validate.yml` is the file as it existed when that spec was approved, and
@@ -251,13 +256,17 @@ editing it would falsify the record.
 `GLOSSARY.md` gains one `## Factory` entry:
 
 > **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
-> that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the merge, and
-> `release-deploy` on the producer's completed run when a `v*` tag points at the run's
-> `head_sha`. The producer's name is the edge, the tag is the deployed revision, and a run with no
-> tag exits before the deploy step.
+> that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
+> merge, and `release-deploy` on the producer's completed run when a `v*` tag points at the run's
+> `head_sha`. The producer's name is the edge, the file stem is not; the tag is the deployed
+> revision, not the sha; and a run with no tag writes `no release tag at <sha>; nothing to deploy`
+> and exits 0 before the deploy step. ADR-0032 owns the decision; the guide names the operator's
+> side.
 
-It is defined once, in the sense the code uses it, and read by ADR-0032 and `docs/apply.md`. A
-second definition is the defect ADR-0010 names: one carrier or one reader, never two copies.
+The block above is the shipped entry verbatim, `GLOSSARY.md:171-177`; this decision record states
+the same facts and quotes its carrier rather than paraphrasing it. It is defined once, in the
+sense the code uses it, and read by ADR-0032 and `docs/apply.md`. A second definition is the
+defect ADR-0010 names: one carrier or one reader, never two copies.
 
 ### D9 — ADR-0032 records the decision and supersedes nothing
 
@@ -271,10 +280,13 @@ decision does not change the runtime selector or the freeze.
 
 ### D10 — The expected snapshot is the pins, per file
 
-`tests/github-workflows.test.js` asserts, per file:
+`tests/github-workflows.test.js` asserts, per file. Every path below is the file as this slice
+ships it, under `templates/repo/` — the reference is inert there and an adopting repository copies
+it to its root by hand. The root spellings (`.github/workflows/release-please.yaml`,
+`release-please-config.json` and the rest) are the adopter's layout after the copy, and this
+test does not assert them: planting the reference at the catalog's own root is what D1 forbids.
 
-**Producer** — `.github/workflows/release-please.yaml` and
-`templates/repo/.github/workflows/release-please.yaml`:
+**Producer** — `templates/repo/.github/workflows/release-please.yaml`:
 
 - top-level `name: release-please`;
 - `on: push: branches: [main]` and no other trigger;
@@ -282,8 +294,7 @@ decision does not change the runtime selector or the freeze.
 - one step using `googleapis/release-please-action@v4` (the major is pinned, not a digest);
 - the config and manifest inputs name the two JSON files.
 
-**Consumer** — `.github/workflows/release-deploy.yaml` and
-`templates/repo/.github/workflows/release-deploy.yaml`:
+**Consumer** — `templates/repo/.github/workflows/release-deploy.yaml`:
 
 - top-level `name: release-deploy`;
 - `workflow_run` with `workflows: [release-please]`, `types: [completed]`, `branches: [main]`;
@@ -297,7 +308,8 @@ decision does not change the runtime selector or the freeze.
 - permissions exactly `contents: read`;
 - `concurrency` with `cancel-in-progress: false`.
 
-**Config and manifest** — both under the repository root and under `templates/repo/`:
+**Config and manifest** — both under `templates/repo/`, spelled `templates/repo/release-please-config.json`
+and `templates/repo/.release-please-manifest.json`:
 
 - `release-please-config.json`: `release-type: simple`, `include-component-in-tag: false`, and a
   `packages` object with exactly the key `"."`;
@@ -312,7 +324,8 @@ decision does not change the runtime selector or the freeze.
 **The rename**
 
 - no `.github/workflows/*.yml` remains;
-- the three live references read `validate.yaml`;
+- the four live references read `validate.yaml`, including both filter reads at
+  `tests/factory-workflow.test.js:785` and `:786`;
 - `docs/specs/catalog-rollout.md` still reads `validate.yml`.
 
 ### D11 — The missing live drill is named, not implied
