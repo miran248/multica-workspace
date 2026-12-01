@@ -85,6 +85,7 @@ and ensures exactly one enabled schedule trigger.
 | `templates/default.json` | the only deployable catalog: agents, labels, defaults, skills, autopilots and workflows |
 | `templates/autopilots/` | the `config-sync` control and its prompt |
 | `templates/workflows/` | the `Factory` project workflow |
+| `templates/repo/` | the four-file deploy chain reference: two workflows and two release-please files, copied by hand and inert to the catalog |
 | `schemas/` | JSON Schema contracts for the catalog, binding, skills and ledger |
 | `migrations/` | optional ledger for renames and authorized retirements |
 | `scripts/` | resolver, live binding, plan/apply, lock and journal |

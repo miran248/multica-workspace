@@ -53,9 +53,45 @@ The CI trigger shape is part of the same operator state:
 | `push` | `branches: [main]` | the post-merge run is the only check of the merged tree and the deploy/bookkeeping point |
 | `pull_request` | `branches: [main]` | the release PR is the first automated check of the integrated tree; the spec PR and the ticket PRs into the integration branch cost no run |
 
-`.github/workflows/validate.yml` in this repository is the reference implementation: it runs on
+`.github/workflows/validate.yaml` in this repository is the reference implementation: it runs on
 `push: branches: [main]` and on `pull_request: branches: [main]`. Filtering an N-ticket spec to
 those triggers reduces it from `2N + 2` runs to two — the release PR and the post-merge push.
+
+## The deploy chain
+
+`templates/repo/` is a four-file reference an adopting repository copies by hand into its own
+root: the producer `.github/workflows/release-please.yaml`, the consumer
+`.github/workflows/release-deploy.yaml`, `release-please-config.json` and
+`.release-please-manifest.json`. Nothing in the catalog resolves the directory — `just validate`
+never reads it — and the reference deploys nothing: the consumer's deploy step is a placeholder
+to replace with the adopter's own command.
+
+The producer runs on `push` to `main` and opens or updates the release PR; the consumer runs on
+that producer's completed run and deploys only when a `v*` tag points at the run's `head_sha`.
+An ordinary push exits green with `no release tag at <sha>; nothing to deploy`. The producer's
+`name:` is the interface — `workflow_run.workflows` matches a name, not a path, and not a filename
+stem — so renaming it ends the chain silently. The consumer's own name is not an interface.
+
+The default `GITHUB_TOKEN` costs one thing: a release-please pull request created or updated with
+it triggers no `pull_request` run, so the release PR carries no CI. Required checks on that PR are
+the adopter's delta, and the post-merge `validate` run on `main` is the first check of the
+released tree. Before the first release an operator must:
+
+- enable **"Allow GitHub Actions to create and approve pull requests"**, or the producer cannot
+  open the release PR;
+- give the release PR a bypass, or a GitHub App token, on a protected `main` — the default token
+  cannot push a protected branch.
+
+`repository_dispatch` is the escape hatch when that trigger suppression is unacceptable. The
+guide names it; the reference never ships it, because a second workflow would be a second
+contract. The producer is idempotent on every push and there is no weekly reconcile workflow.
+
+The config uses `release-type: simple`, which reads and writes `version.txt` and `CHANGELOG.md`.
+If the adopter's version lives somewhere else — a `package.json`, a `pyproject.toml`, a
+`Cargo.toml` — change the release type (or its `version-file`) and seed
+`.release-please-manifest.json` with the current version instead of `0.0.0`. Leave
+`include-component-in-tag: false` and the consumer's watch list alone: the `vX.Y.Z` tag shape and
+the `[release-please]` edge are the chain.
 
 ## Operational notes
 

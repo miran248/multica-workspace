@@ -11,6 +11,8 @@ that way — that is what makes the catalog reusable and public.
   [docs/specs/](docs/specs/)
 - Applying it to a workspace: [docs/apply.md](docs/apply.md)
 - Using the Factory workflow: [docs/factory.md](docs/factory.md)
+- The deploy chain reference: [templates/repo/](templates/repo/) — the four files an adopting
+  repository copies by hand; inert to the catalog.
 
 ## Conventions
 
@@ -30,6 +32,10 @@ that way — that is what makes the catalog reusable and public.
   in every workspace and the anonymous catalog cannot name one.
 - Keep the anonymity test green: no live UUIDs, no personal email or user name, no workspace
   slug or consumer repository URL in catalog and documentation files.
+- Every GitHub Actions workflow this catalog ships carries a top-level, bare kebab-case `name:`
+  and the `.yaml` extension; `just test` walks `.github/workflows/` and `templates/repo/` and
+  asserts all three. The producer's name is a cross-repository interface, so the test never
+  asserts `name == stem` (ADR-0032).
 - Run `just validate` and `just test` before delivery.
 
 ## The sync contract

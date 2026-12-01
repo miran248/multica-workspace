@@ -782,8 +782,8 @@ function guideViolations({ guide: text, apply, workflowFile }) {
     ['the push trigger', /push: branches: \[main\]/],
     ['the pull_request trigger', /pull_request: branches: \[main\]/],
   ]) if (!pattern.test(apply)) violations.push(`docs/apply.md: no ${term}`);
-  if (!/push:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yml: no push filter');
-  if (!/pull_request:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yml: no pull_request filter');
+  if (!/push:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yaml: no push filter');
+  if (!/pull_request:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yaml: no pull_request filter');
   return violations;
 }
 
@@ -791,7 +791,7 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   const contract = {
     guide,
     apply: read('docs/apply.md'),
-    workflowFile: read('.github/workflows/validate.yml'),
+    workflowFile: read('.github/workflows/validate.yaml'),
   };
   assert.deepEqual(guideViolations(contract), []);
   // A guide that still describes main-only delivery is the graph the topology replaces.

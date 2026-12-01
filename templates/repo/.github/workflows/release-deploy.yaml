@@ -1,0 +1,45 @@
+name: release-deploy
+
+on:
+  workflow_run:
+    workflows: [release-please]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the producer's head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Find the release tag
+        id: tag
+        shell: bash
+        run: |
+          git fetch --tags
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          TAG="$(git tag --points-at "$SHA" --list 'v*' | sort -V | tail -1)"
+          if [ -z "$TAG" ]; then
+            echo "no release tag at $SHA; nothing to deploy"
+            exit 0
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Check out the release tag
+        if: steps.tag.outputs.tag != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+      - name: Deploy
+        if: steps.tag.outputs.tag != ''
+        run: echo "deploying ${{ steps.tag.outputs.tag }}"
