@@ -168,6 +168,14 @@ applies the exit rule in `code-review`, merging at the reviewed head or landing 
 `awaiting_merge` when the base is `main` and the epic carries `has-human-release`. The procedure
 lives once in `roles/release.md`; the release ticket carries only its instance.
 
+**deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
+that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
+merge, and `release-deploy` on the producer's completed run when a `v*` tag points at the run's
+`head_sha`. The producer's name is the edge, the file stem is not; the tag is the deployed
+revision, not the sha; and a run with no tag writes `no release tag at <sha>; nothing to deploy`
+and exits 0 before the deploy step. ADR-0032 owns the decision; the guide names the operator's
+side.
+
 **drill** — a throwaway project and a disposable repository bound to a copy of a workflow, used
 to prove a graph change on the platform before the catalog reaches a live project. One drill
 epic per mode, one ticket in each lane, both release exits, the epic state and an in-flight move,
