@@ -89,7 +89,7 @@ export function deploy(binding, apply = false, options = {}) {
       throw new Error('Deployment inputs changed; reconcile the checkpoint first');
     if (source === sourceIdentity) assertCleanSource(root);
     if (previous?.status === 'verified') saveManifest(join(directory, `${slug}.${digest(previous)}.json`), previous);
-    const journal = { run_id: runId, source: pinned, plan_hash: plan.plan_hash, status: 'partially-applied' };
+    const journal = { run_id: runId, source: pinned, plan_hash: plan.plan_hash, runtimes: binding.versions.runtimes, status: 'partially-applied' };
     const saveJournal = () => saveManifest(journalPath, journal);
     saveJournal();
     try {

@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { ROOT, ROLES } from '../../scripts/config.js';
+import { ROOT, ROLES, readJSON, roleProviders } from '../../scripts/config.js';
 import { deploy } from '../../scripts/deploy.js';
 import { id, initialState, command } from './platform.js';
 
@@ -29,18 +29,28 @@ export function readSkill(root, name) {
   return { content: readFileSync(join(directory, 'SKILL.md'), 'utf8'), files };
 }
 
+/** The one online runtime per provider family the fixture's double carries. The default catalog
+ *  pins `general` to `dsh` and leaves the rest on `pi`, so the double carries both families. */
+export const PI_RUNTIME = id(2);
+export const DSH_RUNTIME = id(4);
+const RUNTIME_IDS = { pi: PI_RUNTIME, dsh: DSH_RUNTIME };
+
 /** A clean checkout plus a stateful platform double: no credentials, no network. */
 export function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'multica-workspace-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const dir of ['schemas', 'templates', 'roles', 'shared', 'skills']) cpSync(join(ROOT, dir), join(root, dir), { recursive: true });
   mkdirSync(join(root, 'migrations'));
+  // The binding mirrors the catalog's declared pins, so a changed pin fails loudly here.
+  const providers = roleProviders(readJSON(join(root, 'templates/default.json')));
+  const runtimeOf = role => RUNTIME_IDS[providers[role]];
   const binding = { workspace_id: id(1), human_user_id: id(3), owner_ids: [id(3)],
-    versions: { cli: '0.13.0', runtime: '0.13.0' },
+    versions: { cli: '0.13.0', runtimes: Object.fromEntries(ROLES.map(role => [role, { id: runtimeOf(role), cli_version: '0.13.0' }])) },
     identity: { workspace_name: 'Fixture', workspace_slug: 'fixture', human_name: 'miran' },
-    agent_runtimes: Object.fromEntries(ROLES.map(role => [role, id(2)])),
+    agent_runtimes: Object.fromEntries(ROLES.map(role => [role, runtimeOf(role)])),
     repository: 'https://github.com/example/multica-workspace' };
   const state = initialState();
+  state.runtimes = [state.runtime, { id: DSH_RUNTIME, workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: '0.13.0' } }];
   for (const [index, name] of catalogSkills(root).entries()) {
     const { content, files } = readSkill(root, name);
     state.skills.push({ id: id(1000 + index), name, content, files: files.map((file, position) => ({ id: id(2000 + index * 10 + position), ...file })) });

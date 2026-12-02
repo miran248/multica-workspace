@@ -1,6 +1,29 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "$defs": {
+    "boundRuntime": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cli_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "cli_version"
+      ],
+      "additionalProperties": false
+    }
+  },
   "properties": {
     "workspace_id": {
       "type": "string",
@@ -93,17 +116,38 @@
           ],
           "minLength": 1
         },
-        "runtime": {
-          "type": [
-            "string",
-            "null"
+        "runtimes": {
+          "type": "object",
+          "properties": {
+            "general": {
+              "$ref": "#/$defs/boundRuntime"
+            },
+            "planner": {
+              "$ref": "#/$defs/boundRuntime"
+            },
+            "implementer": {
+              "$ref": "#/$defs/boundRuntime"
+            },
+            "reviewer": {
+              "$ref": "#/$defs/boundRuntime"
+            },
+            "release": {
+              "$ref": "#/$defs/boundRuntime"
+            }
+          },
+          "required": [
+            "general",
+            "planner",
+            "implementer",
+            "reviewer",
+            "release"
           ],
-          "minLength": 1
+          "additionalProperties": false
         }
       },
       "required": [
         "cli",
-        "runtime"
+        "runtimes"
       ],
       "additionalProperties": false
     }

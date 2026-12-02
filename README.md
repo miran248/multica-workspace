@@ -6,9 +6,10 @@ email or consumer repository URL: every run resolves those from the live platfor
 
 The same catalog applies to any number of workspaces, on any Multica account that runs its
 platform floor: Multica 0.13.0 or newer. The floor is declared once in the catalog and refused at
-the resolver before any plan or write — `--dry-run` included — against both the syncing CLI and
-the bound runtime's `metadata.cli_version`, naming both versions. A workspace never writes back
-to Git, so the catalog stays a delivery input rather than a workspace record.
+the resolver before any plan or write — `--dry-run` included — against the syncing CLI and
+every bound runtime's `metadata.cli_version`, naming the failing side, its role and its version.
+A workspace never writes back to Git, so the catalog stays a delivery input rather than a
+workspace record.
 
 Documentation: [docs/README.md](docs/README.md) is the index; [GLOSSARY.md](GLOSSARY.md) holds
 the vocabulary, [docs/adr/](docs/adr/) the decisions, [docs/specs/](docs/specs/) the accepted
@@ -44,13 +45,15 @@ the next run to check out. Everything else is resolved live:
 | --- | --- |
 | workspace id, name, slug | `multica workspace get` |
 | approval owner, report recipient | `multica workspace member list` (role `owner`, `user_id`) |
-| agent runtime | `multica runtime list` (exactly one online runtime of the catalog's `defaults.required_provider`) |
+| agent runtimes | `multica runtime list` (exactly one online runtime of each role's provider: `agents.<role>.provider`, else `defaults.required_provider`) |
 | timezone | the catalog (`UTC`); `just schedule` passes it to the trigger |
 
-The runtime selector names no provider: `defaults.required_provider` accepts `pi`, `dsh` and
-`codex`, and every role binds to the single online runtime of that provider. Zero online
-runtimes, or two, refuses the run before any write — a second online runtime is a
-misconfiguration to stop, not a choice to make.
+The runtime selector names no provider: `agents.<role>.provider` and `defaults.required_provider`
+accept `pi`, `dsh` and `codex` from one schema enum. A role without a pin binds the single online
+runtime of the default provider; a role that pins one binds the single online runtime of its own
+family, so the workspace needs one online runtime per provider the catalog binds. Zero online
+runtimes for a bound provider, or two, refuses the run before any write — a second online runtime
+is a misconfiguration to stop, not a choice to make.
 
 `just sync --dry-run` prints the plan and writes nothing. `--keep-unmanaged` skips retirement
 for one run. `--app-url URL` (or `MULTICA_APP_URL`) points the rendered issue-link base at a
@@ -59,7 +62,7 @@ self-hosted app; it defaults to `https://multica.ai` and must be an https origin
 ## What a sync does
 
 1. Resolves the live binding and refuses on any ambiguity: no owner, not exactly one online
-   runtime of the catalog's required provider, no `origin`, uncommitted source.
+   runtime of each bound provider, no `origin`, uncommitted source.
 2. Plans by name against live state. A matching name is updated in place, an archived agent
    with a declared name is restored, an absent object is created.
 3. Retires what the catalog no longer declares, unless a guard blocks it: an agent that owns

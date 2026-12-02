@@ -6,25 +6,61 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { resolveWorkspace, normalizeRepository, selectRuntime, resolveOwners } from '../scripts/workspace.js';
 import { deploy, stateDirectory, withWorkspaceLock, sourceIdentity } from '../scripts/deploy.js';
-import { ROLES, readJSON } from '../scripts/config.js';
-import { fixture, apply, writes } from './support/helpers.js';
+import { ROLES, readJSON, resolve } from '../scripts/config.js';
+import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
 import { id } from './support/platform.js';
 
 const runner = f => (...args) => f.runner(...args);
 
-test('the live binding uses the member user_id, the single online catalog-provider runtime for every role and the origin URL', t => {
+/** The role that pins a provider in the default catalog, and the one that inherits the default. */
+const PINNED = 'general', INHERITED = 'planner';
+
+test('the live binding gives each role the single online runtime of its own provider', t => {
   const f = fixture(t);
-  const { binding, runtime, owners } = resolveWorkspace({ root: f.root, runner: runner(f), repository: 'https://github.com/acme/catalog' });
+  const { binding, runtimes, owners } = resolveWorkspace({ root: f.root, runner: runner(f), repository: 'https://github.com/acme/catalog' });
   assert.equal(binding.workspace_id, id(1));
   assert.equal(binding.human_user_id, id(3));
   assert.deepEqual(binding.owner_ids, [id(3)]);
   assert.equal(binding.identity.workspace_slug, 'fixture');
   assert.equal(binding.repository, 'https://github.com/acme/catalog');
-  assert.equal(runtime.id, id(2));
-  assert.equal(runtime.provider, 'pi');
   assert.deepEqual(Object.keys(binding.agent_runtimes).sort(), [...ROLES].sort());
-  for (const role of ROLES) assert.equal(binding.agent_runtimes[role], id(2));
+  // A role without `provider` binds `defaults.required_provider`; `general` pins `dsh`.
+  assert.equal(binding.agent_runtimes[PINNED], DSH_RUNTIME);
+  assert.match(runtimes[PINNED].provider, /dsh/);
+  for (const role of ROLES.filter(role => role !== PINNED)) {
+    assert.equal(binding.agent_runtimes[role], PI_RUNTIME);
+    assert.equal(runtimes[role].provider, 'pi');
+  }
+  assert.deepEqual(binding.versions.runtimes[PINNED], { id: DSH_RUNTIME, cli_version: '0.13.0' });
+  assert.deepEqual(binding.versions.runtimes[INHERITED], { id: PI_RUNTIME, cli_version: '0.13.0' });
   assert.equal(owners[0].name, 'miran');
+});
+
+test('a role that pins no provider binds the catalog default, not a live family', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/default.json'), catalog = readJSON(path);
+  delete catalog.agents[PINNED].provider;
+  writeFileSync(path, JSON.stringify(catalog));
+  const { binding } = resolveWorkspace({ root: f.root, runner: runner(f) });
+  for (const role of ROLES) assert.equal(binding.agent_runtimes[role], PI_RUNTIME);
+});
+
+test('a missing or duplicated online runtime of a pinned provider refuses by that provider', t => {
+  const missing = fixture(t);
+  missing.state.runtimes = missing.state.runtimes.filter(runtime => runtime.provider !== 'dsh');
+  assert.throws(() => resolveWorkspace({ root: missing.root, runner: runner(missing) }), /No online dsh runtime/);
+  const duplicate = fixture(t);
+  duplicate.state.runtimes.push({ ...duplicate.state.runtimes.find(runtime => runtime.provider === 'dsh'), id: id(8) });
+  assert.throws(() => resolveWorkspace({ root: duplicate.root, runner: runner(duplicate) }), /Multiple online dsh runtimes/);
+});
+
+test('the floor covers every bound runtime and names the role, the runtime and its version', t => {
+  const f = fixture(t);
+  f.state.runtimes.find(runtime => runtime.provider === 'dsh').metadata.cli_version = '0.12.1';
+  const { binding } = resolveWorkspace({ root: f.root, runner: runner(f), repository: 'https://github.com/acme/catalog' });
+  // A matching CLI could otherwise dispatch to the lower runtime and pass.
+  assert.equal(binding.versions.cli, '0.13.0');
+  assert.throws(() => resolve(binding, f.root), new RegExp(`Platform floor 0\\.13\\.0 or newer required.*${PINNED} \\(bound runtime ${DSH_RUNTIME}\\) at 0\\.12\\.1`));
 });
 
 test('the runtime selector requires exactly one online runtime of the configured provider', () => {
@@ -45,9 +81,10 @@ test('the selector takes the provider from the catalog, so a pre-cutover dsh wor
   const path = join(f.root, 'templates/default.json'), catalog = readJSON(path);
   catalog.defaults.required_provider = 'dsh';
   catalog.defaults.model = 'deepseek-official/deepseek-flash';
+  delete catalog.agents[PINNED].provider;
   writeFileSync(path, JSON.stringify(catalog));
-  f.state.runtime.provider = 'dsh';
-  assert.equal(resolveWorkspace({ root: f.root, runner: runner(f) }).runtime.provider, 'dsh');
+  const { binding } = resolveWorkspace({ root: f.root, runner: runner(f) });
+  for (const role of ROLES) assert.equal(binding.agent_runtimes[role], DSH_RUNTIME);
 });
 
 test('owners come from role=owner and user_id, sorted for determinism', () => {

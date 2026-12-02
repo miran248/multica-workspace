@@ -28,7 +28,7 @@ export function command(state, workspace, ...args) {
   if (workspace !== state.workspace.id) throw new Error('Fake received wrong workspace');
   if (entity === 'workspace' && action === 'get') return state.workspace;
   if (entity === 'workspace' && action === 'member') return { members: [{ user_id: state.human, role: 'owner', name: state.humanName }] };
-  if (entity === 'runtime' && action === 'list') return [state.runtime];
+  if (entity === 'runtime' && action === 'list') return state.runtimes ?? [state.runtime];
   if (entity === 'autopilot' && action === 'runs') return state.runs ?? [];
   if (entity === 'project' && action === 'list') return state.projects;
   if (entity === 'issue' && action === 'list') {

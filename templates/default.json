@@ -3,6 +3,7 @@
     "general": {
       "description": "Workspace assistant, intake and the improvement loop.",
       "max_concurrent_tasks": 1,
+      "provider": "dsh",
       "skills": [
         "retro",
         "setup-multica-project"

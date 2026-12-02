@@ -154,7 +154,8 @@ test('the catalog declares one platform floor and the resolver refuses below it'
   const declarations = catalogFiles().filter(path => /\.json$/.test(path)).filter(path => /"floor"/.test(read(path)));
   assert.deepEqual(declarations, ['templates/default.json']);
   const binding = syntheticBinding();
-  assert.deepEqual(binding.versions, { cli: floor, runtime: floor });
+  const runtimes = version => Object.fromEntries(ROLES.map(name => [name, { id: binding.agent_runtimes[name], cli_version: version }]));
+  assert.deepEqual(binding.versions, { cli: floor, runtimes: runtimes(floor) });
   assert.equal(resolve(binding).platform_floor, floor);
   assert.equal(compareVersions('0.13.0', floor), 0);
   assert.equal(compareVersions('0.12.9', floor), -1);
@@ -162,7 +163,8 @@ test('the catalog declares one platform floor and the resolver refuses below it'
   assert.equal(compareVersions('bad', floor), null);
   assert.equal(compareVersions(null, floor), null);
   // A lower CLI, a lower runtime, both and an unreadable version each refuse and name both.
-  for (const versions of [{ cli: '0.12.0', runtime: floor }, { cli: floor, runtime: '0.12.0' }, { cli: '0.12.0', runtime: '0.12.0' }, { cli: null, runtime: floor }]) {
+  for (const versions of [{ cli: '0.12.0', runtimes: runtimes(floor) }, { cli: floor, runtimes: runtimes('0.12.0') },
+    { cli: '0.12.0', runtimes: runtimes('0.12.0') }, { cli: null, runtimes: runtimes(floor) }]) {
     assert.throws(() => resolve({ ...binding, versions }), /Platform floor 0\.13\.0 or newer required.*syncing CLI.*bound runtime metadata\.cli_version/);
   }
 });
@@ -170,15 +172,15 @@ test('the catalog declares one platform floor and the resolver refuses below it'
 test('the live binding reads both versions and a dry run refuses before any write', t => {
   const f = fixture(t);
   const options = { root: f.root, runner: f.runner, repository: f.binding.repository };
-  assert.deepEqual(resolveWorkspace(options).binding.versions, { cli: '0.13.0', runtime: '0.13.0' });
+  assert.deepEqual(resolveWorkspace(options).binding.versions, f.binding.versions);
   f.state.cliVersion = '0.12.0';
   assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), /Platform floor 0\.13\.0.*syncing CLI 0\.12\.0/);
   f.state.cliVersion = '0.13.0';
   f.state.runtime.metadata.cli_version = '0.12.1';
-  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), /bound runtime metadata\.cli_version 0\.12\.1/);
+  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), /bound runtime metadata\.cli_version.*planner .*0\.12\.1/);
   f.state.runtime.metadata.cli_version = '0.13.0';
   // The plan and the apply both refuse before a write when the bound versions are below it.
-  const below = { ...f.binding, versions: { cli: '0.12.0', runtime: '0.12.1' } };
+  const below = { ...f.binding, versions: { cli: '0.12.0', runtimes: Object.fromEntries(ROLES.map(role => [role, { id: f.binding.agent_runtimes[role], cli_version: '0.12.1' }])) } };
   f.state.calls = [];
   assert.throws(() => deploy(below, false, f), /Platform floor 0\.13\.0/);
   assert.throws(() => deploy(below, true, f), /Platform floor 0\.13\.0/);
