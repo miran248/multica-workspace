@@ -30,3 +30,12 @@ several runtimes without a choice, a missing `origin`, or uncommitted source.
   declarable in Git; `just schedule` and the refusal table in [apply](../apply.md) carry it.
 - The anonymity test enforces the boundary over every catalog and documentation file: no live
   UUID, no personal email, no workspace slug, no consumer project name, no home path.
+
+## Note, 2026-12-02
+
+The live workspace's delivery roles cut over from the Dsh harness to the Pi harness (image
+`sbx-pi:1.6.0-13`), so the runtime those runs bind is `pi`; the host seat stays on `dsh` under a
+per-role pin ([ADR-0033](0033-a-role-may-pin-its-provider.md)). The accepted text above and
+[ADR-0019](0019-the-runtime-selector-is-provider-agnostic.md)'s in-part supersession stand as
+history: a role binds the single online runtime of the provider it declares, and
+`defaults.required_provider` when it declares none.

@@ -95,6 +95,17 @@ the `[release-please]` edge are the chain.
 
 ## Operational notes
 
+The live runtime binding is operator state: the catalog declares the provider family each role
+binds (`agents.<role>.provider`, else `defaults.required_provider`) and a sync resolves the
+runtime from `runtime list`. A cutover is recorded here as history, never as a declared value.
+
+| Cutover | From | To | Date |
+| --- | --- | --- | --- |
+| the live workspace's delivery roles (`implementer`, `planner`, `release`, `reviewer`) | `dsh` | `pi`, image `sbx-pi:1.6.0-13` | 2026-12-02 |
+
+The host seat (`general`) stays on `dsh` under its per-role pin; the refusal table above covers
+every family the schema accepts, so the cutover changes neither the table nor the fix.
+
 - The journal and lock live under `.local/config-sync/`; `CONFIG_SYNC_STATE` moves them. A
   second concurrent run of the same workspace reports the lock holder.
 - An interrupted run re-plans from live state. It refuses only if the source moved between
