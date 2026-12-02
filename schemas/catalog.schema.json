@@ -1,5 +1,14 @@
 {
   "type": "object",
+  "$defs": {
+    "provider": {
+      "enum": [
+        "pi",
+        "dsh",
+        "codex"
+      ]
+    }
+  },
   "properties": {
     "schema_version": {
       "const": 2
@@ -26,11 +35,7 @@
           "minLength": 1
         },
         "required_provider": {
-          "enum": [
-            "pi",
-            "dsh",
-            "codex"
-          ]
+          "$ref": "#/$defs/provider"
         }
       },
       "required": [
@@ -114,6 +119,9 @@
               "low",
               "high"
             ]
+          },
+          "provider": {
+            "$ref": "#/$defs/provider"
           }
         },
         "required": [

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, ROLES, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
 import { render } from '../scripts/deploy.js';
 import { resolveWorkspace } from '../scripts/workspace.js';
-import { fixture } from './support/helpers.js';
+import { fixture, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
 import { id } from './support/platform.js';
 
 test('the shared contract reaches every role and the linked PR owns the handoff', t => {
@@ -124,6 +124,8 @@ for (const [name, mutate] of Object.entries({
   'null runtime': binding => { binding.agent_runtimes.general = null; },
   'missing repository': binding => { binding.repository = null; },
   'missing role': binding => { delete binding.agent_runtimes.release; },
+  'missing bound runtime version': binding => { delete binding.versions.runtimes.release; },
+  'unreadable bound runtime': binding => { binding.versions.runtimes.general = null; },
   'non-https app url': binding => { binding.app_url = 'http://multica.ai'; },
   'path-bearing app url': binding => { binding.app_url = 'https://multica.ai/validation'; },
   'whitespace-bearing app url': binding => { binding.app_url = 'https://multica.ai /x'; },
@@ -170,6 +172,29 @@ test('the catalog defaults name the Pi provider and the model id the pinned imag
   assert.equal(defaults.model, 'deepseek/deepseek-flash');
   assert.equal(defaults.thinking_level, 'high');
   assert.doesNotMatch(readFileSync(join(ROOT, 'templates/default.json'), 'utf8'), /deepseek-official/);
+});
+
+test('the catalog schema carries one provider enum that both the default and a role reference', () => {
+  const schema = readJSON(join(ROOT, 'schemas/catalog.schema.json'));
+  assert.deepEqual(schema.$defs.provider.enum, ['pi', 'dsh', 'codex']);
+  // One carrier: neither the default nor the role repeats the list, and no script does.
+  assert.deepEqual(schema.properties.defaults.properties.required_provider, { $ref: '#/$defs/provider' });
+  assert.deepEqual(schema.properties.agents.additionalProperties.properties.provider, { $ref: '#/$defs/provider' });
+  assert.equal(schema.properties.agents.additionalProperties.required.includes('provider'), false);
+  const scripts = readdirSync(join(ROOT, 'scripts')).map(name => readFileSync(join(ROOT, 'scripts', name), 'utf8'));
+  for (const text of scripts) assert.doesNotMatch(text, /['"]codex['"]/, 'a script repeats the provider enum');
+});
+
+test('a role may pin its own provider from the catalog enum only', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/default.json');
+  const edit = mutate => { const catalog = readJSON(path); mutate(catalog); writeFileSync(path, JSON.stringify(catalog)); };
+  const bound = () => resolveWorkspace({ root: f.root, runner: (...args) => f.runner(...args), repository: 'https://github.com/acme/catalog' }).binding.agent_runtimes;
+  assert.equal(bound().general, DSH_RUNTIME);
+  edit(catalog => { catalog.agents.general.provider = 'pi'; });
+  assert.equal(bound().general, PI_RUNTIME);
+  edit(catalog => { catalog.agents.implementer.provider = 'ollama'; });
+  assert.throws(bound, /Invalid catalog/);
 });
 
 test('the flash-first guard asserts the configured provider and the model family, not a literal', t => {

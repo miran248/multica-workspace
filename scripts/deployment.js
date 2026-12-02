@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { resolve, ROOT, canonical, sha256, skillAsset } from './config.js';
+import { resolve, ROOT, canonical, sha256, skillAsset, roleProviders } from './config.js';
 
 import { unpack } from './platform.js';
 export { unpack };
@@ -91,8 +91,10 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
   if (current.id !== binding.workspace_id) throw new Error('Workspace changed during the run; start again from the target runtime');
   const call = (...args) => runner(binding.workspace_id, ...args);
   const runtimes = unpack(call('runtime', 'list'), 'runtimes');
-  const provider = resolved.shared.catalog.defaults.required_provider;
-  for (const [role, id] of Object.entries(binding.agent_runtimes)) if (!runtimes.some(r => r.id === id && r.workspace_id === binding.workspace_id && (r.provider ?? 'dsh') === provider)) throw new Error(`Runtime outside target workspace: ${role}`);
+  // A role's binding is guarded against that role's provider: a pinned role is not a runtime
+  // outside the target once the catalog demands a different family from the default.
+  const providers = roleProviders(resolved.shared.catalog);
+  for (const [role, id] of Object.entries(binding.agent_runtimes)) if (!runtimes.some(r => r.id === id && r.workspace_id === binding.workspace_id && (r.provider ?? 'dsh') === providers[role])) throw new Error(`Runtime outside target workspace: ${role}; expected an online ${providers[role]} runtime`);
   const members = unpack(call('workspace', 'member', 'list'), 'members');
   if (!members.some(m => (m.user_id ?? m.id) === binding.human_user_id)) throw new Error('Approval owner is not a member of the target workspace');
   const live = discover(call);

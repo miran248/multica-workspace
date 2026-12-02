@@ -23,10 +23,11 @@ export function loadTemplate(name = 'default', root = ROOT) {
   return catalog;
 }
 
-/** The runtime provider family the catalog requires. The selector reads it here; no script
- *  names a provider, and the default catalog never names a workspace. */
-export function requiredProvider(root = ROOT) {
-  return loadTemplate('default', root).defaults.required_provider;
+/** The provider each role binds: a role may pin its own provider family in the catalog, and an
+ *  absent pin means `defaults.required_provider`. The selector reads this map; no script
+ *  repeats the enum — the schema is its only carrier. */
+export function roleProviders(catalog) {
+  return Object.fromEntries(ROLES.map(role => [role, catalog.agents[role]?.provider ?? catalog.defaults.required_provider]));
 }
 
 export const ROLES = ['general', 'planner', 'implementer', 'reviewer', 'release'];
@@ -53,8 +54,9 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 /** The catalog's one platform fact: the floor every sync is refused below. A version that
  *  cannot be read refuses too — a sync that skipped the check would write a contract the
- *  platform cannot run. Both facts are named on refusal: the CLI applies the catalog and the
- *  bound runtime executes the runs it dispatches, and a new CLI can dispatch to an old runtime. */
+ *  platform cannot run. Every bound runtime is checked: the CLI applies the catalog, and each
+ *  role's runtime executes the runs it dispatches, so a matching CLI can still dispatch to the
+ *  lower runtime. A refusal names the role, the runtime and its version. */
 export function parseVersion(value) {
   const match = typeof value === 'string' ? /^(\d+)\.(\d+)\.(\d+)$/.exec(value) : null;
   return match ? match.slice(1).map(Number) : null;
@@ -66,14 +68,19 @@ export function compareVersions(left, right) {
   return 0;
 }
 export function assertPlatformFloor(floor, versions = {}) {
-  const cli = versions?.cli ?? null, runtime = versions?.runtime ?? null;
-  const failing = [['syncing CLI', cli], ['bound runtime metadata.cli_version', runtime]]
-    .filter(([, version]) => { const order = compareVersions(version, floor); return order === null || order < 0; })
-    .map(([name]) => name);
+  const cli = versions?.cli ?? null;
+  const bound = Object.entries(versions?.runtimes ?? {})
+    .map(([role, runtime]) => ({ role, id: runtime?.id ?? null, version: runtime?.cli_version ?? null }));
+  const below = version => { const order = compareVersions(version, floor); return order === null || order < 0; };
+  const failing = [
+    ...(below(cli) ? [`the syncing CLI at ${cli ?? 'unreadable'}`] : []),
+    ...bound.filter(runtime => below(runtime.version)).map(({ role, id, version }) => `${role} (bound runtime ${id ?? 'unreadable'}) at ${version ?? 'unreadable'}`),
+  ];
   if (!failing.length) return;
-  throw new Error(`Platform floor ${floor} or newer required (catalog platform.floor): `
-    + `syncing CLI ${cli ?? 'unreadable'}, bound runtime metadata.cli_version ${runtime ?? 'unreadable'}; `
-    + `${failing.join(' and ')} ${failing.length > 1 ? 'fail' : 'fails'} the floor; upgrade both`);
+  const facts = [`syncing CLI ${cli ?? 'unreadable'}`];
+  if (bound.length) facts.push(`bound runtime metadata.cli_version ${bound.map(({ role, id, version }) => `${role} ${id ?? 'unreadable'} ${version ?? 'unreadable'}`).join(', ')}`);
+  throw new Error(`Platform floor ${floor} or newer required (catalog platform.floor): ${facts.join('; ')}; `
+    + `${failing.join(' and ')} ${failing.length > 1 ? 'are' : 'is'} below it; upgrade the CLI and every bound runtime`);
 }
 /** JSON.parse validates grammar; a token walk additionally rejects duplicate object keys. */
 export function parseJSON(text) {
@@ -397,7 +404,7 @@ export function syntheticBinding() {
   // The placeholder binding runs at the declared floor, so offline validation resolves the
   // catalog exactly as a supported workspace would.
   const floor = loadTemplate('default').platform.floor;
-  const versions = { cli: floor, runtime: floor };
+  const versions = { cli: floor, runtimes: Object.fromEntries(ROLES.map(role => [role, { id: id(3), cli_version: floor }])) };
   return { workspace_id: id(1), human_user_id: id(2), owner_ids: [id(2)], app_url: DEFAULT_APP_URL,
     versions,
     identity: { workspace_name: 'Validation', workspace_slug: 'validation', human_name: 'Owner' },

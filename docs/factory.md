@@ -464,11 +464,12 @@ project.
 ## The platform floor
 
 The catalog declares one platform floor, Multica 0.13.0 or newer, in `templates/default.json`. The
-resolver refuses a lower version before any plan or write — `--dry-run` included — against both
-the syncing CLI and the bound runtime's `metadata.cli_version`, naming both versions; a version
-it cannot read refuses too. The native blocker model, the stage wait and the retired stale sweep
-are 0.13.0 behaviour, so an older platform would sync a contract it cannot run. Upgrade the CLI
-and the runtime together; `docs/apply.md` carries the operator's refusal row.
+resolver refuses a lower version before any plan or write — `--dry-run` included — against the
+syncing CLI and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its
+version; a version it cannot read refuses too. The native blocker model, the stage wait and the
+retired stale sweep are 0.13.0 behaviour, so an older platform would sync a contract it cannot
+run. Upgrade the CLI and every bound runtime together; `docs/apply.md` carries the operator's
+refusal row.
 
 ## Verification
 

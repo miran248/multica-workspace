@@ -17,9 +17,9 @@ just schedule           # optional: install the daily sync
 
 The catalog's platform floor is Multica 0.13.0 or newer, declared once in
 `templates/default.json`. The resolver refuses a lower version before any plan or write —
-`--dry-run` included — against both the CLI that runs the sync and the bound runtime's
+`--dry-run` included — against the CLI that runs the sync and each bound runtime's
 `metadata.cli_version`, and a version it cannot read refuses rather than passing. Upgrade the CLI
-and the runtime together: a matching CLI can still dispatch to an older runtime.
+and every bound runtime together: a matching CLI can still dispatch to an older runtime.
 
 `just sync` refuses before any write when it cannot resolve an unambiguous binding or the
 platform floor:
@@ -27,11 +27,11 @@ platform floor:
 | Refusal | Fix |
 | --- | --- |
 | no owner | add an owner to the workspace |
-| no online runtime of the catalog's provider | start the runtime for `defaults.required_provider` (`pi`, `dsh` or `codex`) |
-| more than one online runtime of that provider | stop all but one; the selector requires exactly one and offers no `--runtime-id` override |
+| no online runtime of a bound provider | start the runtime for that role's `provider`, or for `defaults.required_provider` when the role pins none (`pi`, `dsh` or `codex`) |
+| more than one online runtime of a bound provider | stop all but one; the selector requires exactly one per provider and offers no `--runtime-id` override |
 | no `origin` | `git remote add origin <url>`; the rendered prompt uses it |
 | app not on `https://multica.ai` | `just sync --app-url <origin>` or `MULTICA_APP_URL=<origin>`; an https origin, no path, query, fragment or credentials |
-| CLI or runtime below the floor | upgrade both to Multica 0.13.0 or newer; the refusal names the syncing CLI version and the bound runtime's `metadata.cli_version` |
+| CLI or runtime below the floor | upgrade the CLI and every bound runtime to Multica 0.13.0 or newer; the refusal names the syncing CLI version, and each failing role with its runtime id and `metadata.cli_version` |
 | uncommitted source | commit or stash the checkout |
 
 ## Repository prerequisites

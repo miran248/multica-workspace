@@ -39,15 +39,16 @@ skill. It is not a dependency: nothing fetches it, and a skill is a local file s
 applies unchanged to any number of them, each at or above the version floor.
 
 **version floor** — the minimum platform the catalog runs on: Multica 0.13.0, declared once and
-refused at the resolver before any plan or write, `--dry-run` included, against both the syncing
-CLI and the bound runtime's `metadata.cli_version`, naming both versions. A version that cannot
-be read refuses too. ADR-0030 owns the decision; the refusal table in `docs/apply.md` is the
-operator's side.
+refused at the resolver before any plan or write, `--dry-run` included, against the syncing CLI
+and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its version. A
+version that cannot be read refuses too. ADR-0030 owns the decision; the refusal table in
+`docs/apply.md` is the operator's side.
 
 **live binding** — what a run resolves at start and never stores: the workspace id, name,
-slug and owners (`multica workspace get`, `member list`), the single online Dsh runtime
-(`runtime list`), the checkout's `origin` and the app origin. An ambiguous binding refuses the
-run.
+slug and owners (`multica workspace get`, `member list`), the bound runtime of each role
+(`runtime list`: the single online runtime of that role's provider — `agents.<role>.provider`,
+else `defaults.required_provider` — so a role may run on a different harness family), the
+checkout's `origin` and the app origin. An ambiguous binding refuses the run.
 
 **workspace url** — `app_url` + `identity.workspace_slug`, rendered once at sync as
 `{{workspace_url}}` and the base of every issue reference an agent writes. `app_url` is

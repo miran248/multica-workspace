@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deploy, buildPlan } from '../scripts/deploy.js';
 import { readJSON } from '../scripts/config.js';
-import { fixture, apply, writes } from './support/helpers.js';
+import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
 import { id } from './support/platform.js';
 
 const project = id(700);
@@ -29,7 +29,8 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
   assert.equal(f.state.autopilots.length, 0);
   assert.equal(f.state.projectWorkflows[project], f.state.workflows[0].id);
   for (const agent of f.state.agents) {
-    assert.equal(agent.runtime_id, id(2));
+    assert.equal(agent.runtime_id, agent.name === 'general' ? DSH_RUNTIME : PI_RUNTIME);
+    assert.equal('provider' in agent, false, `${agent.name}: provider reached the platform payload`);
     assert.equal(agent.model, 'deepseek/deepseek-flash');
     assert.equal(agent.thinking_level, agent.name === 'release' ? 'low' : 'high');
     assert.match(agent.instructions, /Conventional Commits `type\(scope\): summary, TICKET`/);
@@ -65,6 +66,29 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
   apply(f);
   assert.equal(writes(f.state).length, 0);
   assert.equal(buildPlan(f.binding, f).operations.length, 0);
+});
+
+test("a role's bound runtime is guarded against that role's provider, not the catalog default", t => {
+  const f = fixture(t);
+  // `general` pins `dsh`, so the pi runtime is the wrong family even though the catalog's
+  // default provider is pi. The first sync after the pin lands must not refuse on it.
+  f.binding.agent_runtimes.general = PI_RUNTIME;
+  f.state.calls = [];
+  assert.throws(() => buildPlan(f.binding, f), /Runtime outside target workspace: general; expected an online dsh runtime/);
+  assert.equal(writes(f.state).length, 0);
+});
+
+test('the catalog provider never reaches a platform agent payload', t => {
+  const f = fixture(t);
+  const general = buildPlan(f.binding, f).operations.find(op => op.entity === 'agent' && op.key === 'general');
+  assert.equal('provider' in general.after, false);
+  assert.equal(general.after.runtime_id, DSH_RUNTIME);
+});
+
+test('the journal records every role with its runtime id and cli_version', t => {
+  const f = fixture(t); apply(f);
+  assert.deepEqual(journal(f).runtimes.general, { id: DSH_RUNTIME, cli_version: '0.13.0' });
+  assert.deepEqual(journal(f).runtimes.planner, { id: PI_RUNTIME, cli_version: '0.13.0' });
 });
 
 test('a declared status icon or colour that drifts is repaired and read back', t => {

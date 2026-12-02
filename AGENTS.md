@@ -40,7 +40,8 @@ that way — that is what makes the catalog reusable and public.
 
 ## The sync contract
 
-`just sync` resolves workspace identity, owners, the online Dsh runtime and the `origin` URL
+`just sync` resolves workspace identity, owners, the one online runtime of each provider the
+catalog binds (`agents.<role>.provider`, else `defaults.required_provider`) and the `origin` URL
 live, then reconciles the catalog by name: match → update, archived agent → restore, absent →
 create. Absence is retirement, guarded by open issues, label usage, project-bound workflows
 and explicit autopilot events. Every write is read back; the journal lives under `.local/`.
