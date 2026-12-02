@@ -45,3 +45,13 @@ stays anonymous and stateless, and the floor is the one platform requirement it 
   not an edit to the number.
 - The offline suite can assert the declaration and the refusal; the live versions are read at
   sync time and reported with the plan, so acceptance reads back what the run actually found.
+
+## Note, 2026-12-02
+
+The live workspace's four delivery seats cut over from the Dsh harness to the Pi harness (image
+`sbx-pi:1.6.0-13`), and its host seat stays on `dsh` under a per-role pin
+([ADR-0033](0033-a-role-may-pin-its-provider.md)). Runs execute on the single online runtime of
+whichever provider each role binds — `defaults.required_provider` when it pins none — and the
+floor reads one `metadata.cli_version` per bound runtime. The accepted text above stands as
+history: "the online Dsh runtime" is the state at the decision date, not a declaration of the
+harness ([ADR-0019](0019-the-runtime-selector-is-provider-agnostic.md)).
