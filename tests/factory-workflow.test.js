@@ -826,12 +826,15 @@ function repositoryViolations({ guide: text, step, tickets }) {
   const publish = /^## The spec is a stage-1 child\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
   const promotion = /^## Promotion and the exit rule\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
   const human = /^- \*\*Human\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
+  const planner = /^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   const implementer = /^- \*\*Implementer\.\*\*[\s\S]*?(?=\n- \*\*|\n\n## )/m.exec(text)?.[0] ?? '';
   const release = /^### The release child\n\n([\s\S]*?)\n\n### /m.exec(text)?.[1] ?? '';
   if (!/`Repo: <owner\/name>`[^.]*`Branch:/.test(publish))
     violations.push('docs/factory.md: the publish does not name the repository beside the base');
   if (!/`Repo:`/.test(promotion)) violations.push('docs/factory.md: the promotion does not hand over the repository');
   if (!/`Repo:`/.test(human)) violations.push('docs/factory.md: the human PR is not opened in the ticket repository');
+  if (!/`Repo: <owner\/name>`[^.]*`Branch:/.test(planner))
+    violations.push('docs/factory.md: the Planner publish does not name the repository beside the base');
   if (!/`Repo:`/.test(implementer)) violations.push('docs/factory.md: the Implementer read does not name the repository');
   if (!/same `Repo:`/.test(release)) violations.push('docs/factory.md: the release child does not carry the same repository');
   if (!/`Repo: <owner\/name>`/.test(step)) violations.push('spec_progress: no repository');
@@ -848,6 +851,11 @@ test('the repository is published beside the base and read beside it', () => {
   assert.notDeepEqual(repositoryViolations({
     ...contract,
     guide: contract.guide.replace(/^## Promotion and the exit rule\n\n([\s\S]*?)\n\n## /m, (_, body) => `## Promotion and the exit rule\n\n${body.replace(/Promotion hands the handler[\s\S]*?never by a relation\.\n\n/, '')}\n\n## `),
+  }), []);
+  // A Planner publish that names the branch alone contradicts the publish section.
+  assert.notDeepEqual(repositoryViolations({
+    ...contract,
+    guide: contract.guide.replace(/^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m, (body) => body.replace('its `Repo: <owner/name>` and ', '')),
   }), []);
   // A release child without the repository leaves its pull request unanchored.
   assert.notDeepEqual(repositoryViolations({

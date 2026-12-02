@@ -320,7 +320,8 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
   In that child's run, fork the integration branch — the epic's key — from `main` at the spec sha,
   write the spec recording `integration:`, and publish every delivery child in `backlog` with its
-  planned owner, its stage and its `Branch:` base, the final-stage release child last. Then link
+  planned owner, its stage, its `Repo: <owner/name>` and its `Branch:` base, the final-stage release
+  child last. Then link
   the spec PR, targeted at the integration branch, to the child only. The merge approves the set
   and wakes you to promote, not to slice: create no child after the merge that approves its set,
   and make a change inside the reslice window a revision, after the freeze a new epic. Promote
