@@ -9,8 +9,11 @@ import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 // contract. Everything else either names the shape or carries its own rule.
 const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/to-tickets/SKILL.md'))[1];
 
-test('a ticket body is Branch: plus What, Acceptance and Touch', () => {
+test('a ticket body is Repo: over Branch: plus What, Acceptance and Touch', () => {
+  assert.match(ticket, /^Repo: <owner\/name>/m);
   assert.match(ticket, /^Branch: <epic-key>/m);
+  // The repository sits above the base: the pair is read as one selector, the repo first.
+  assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Branch: '), 'the repository is not above the base');
   assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['What', 'Acceptance', 'Touch']);
   assert.doesNotMatch(ticket, /^## Parent$/m);
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
@@ -24,12 +27,27 @@ test('a comment is the three headings, authored once in the shared contract', ()
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
 });
 
+// The repository and the base are per-ticket data: the ticket body carries both, and no role
+// repeats the rule. `Repo:` joins the list so a role naming the repository is a second copy
+// exactly as a role naming the branch is.
+const DELIVERY_PHRASES = ['Branch:', 'Touch:', 'Repo:', 'Conventional Commits', 'squash', 'auto-merge', 'one PR', 'delivering ticket', 'head branch'];
+
+function deliveryPhraseViolations(roles) {
+  const violations = [];
+  for (const [path, text] of Object.entries(roles))
+    for (const phrase of DELIVERY_PHRASES)
+      if (text.includes(phrase)) violations.push(`${path} repeats ${phrase}`);
+  return violations;
+}
+
+const roles = () => Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md')).map(name => [`roles/${name}`, read(`roles/${name}`)]));
+
 test('no role repeats a delivery rule', () => {
-  for (const name of readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md'))) {
-    const text = read(`roles/${name}`);
-    for (const phrase of ['Branch:', 'Touch:', 'Conventional Commits', 'squash', 'auto-merge', 'one PR', 'delivering ticket', 'head branch'])
-      assert.ok(!text.includes(phrase), `roles/${name} repeats ${phrase}`);
-  }
+  const files = roles();
+  assert.deepEqual(deliveryPhraseViolations(files), []);
+  // A role that names the repository is the second copy the ticket body already carries.
+  assert.notDeepEqual(deliveryPhraseViolations({ ...files, 'roles/implementer.md': `${files['roles/implementer.md']} Open it in the ticket's \`Repo:\`.` }), []);
+  assert.notDeepEqual(deliveryPhraseViolations({ ...files, 'roles/release.md': `${files['roles/release.md']} Branch: main` }), []);
 });
 
 // A create names the project and the role promotion will pick, once, in shared `## Ownership`.

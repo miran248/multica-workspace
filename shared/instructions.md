@@ -5,19 +5,19 @@
 
 ## Delivery
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
-- The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link; spec child's title omits it.
-- Base: the ticket's `Branch:`, absent means `main`; merge the base in before review.
+- The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
+- Repo: the ticket's `Repo:`, else the project's only repository; Base: the ticket's `Branch:`, absent means `main`; merge the base in before review.
 - Diff in `## Touch`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
-- A wait: `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
+- `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.
 - Conflict: merge the base, resolve inside `## Touch`, rerun the check. Lockfile/disjoint hunks: Implementer; changed meaning: stop for the human lane. Behind-but-clean never fires.
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
-- Verdict, finding: one comment: `## What`, `## Evidence`, `## Next`; one-line findings `P2 — file:line: trigger; consequence; fix`; finding 1 KB, packet 800 bytes; over-cap blocks.
+- Verdict, finding: one comment, `## What`/`## Evidence`/`## Next`; one-line findings `P2 — file:line: trigger; consequence; fix`; finding 1 KB, packet 800 bytes; over-cap blocks.
 
 ## Scope and evidence
-- Act in scope; `approve`/`proceed` clears its gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
+- Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
 
 ## Launching
 - Run GUIs, long-lived processes detached, logged PID, stop command, never foreground; windows non-activating and unfocused.

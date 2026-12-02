@@ -348,6 +348,7 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   if (!/shared `## Delivery`/.test(step)) violations.push('spec_progress: does not defer the rewrite rule to shared Delivery');
   if (!/planned owner/.test(step)) violations.push('spec_progress: the set has no planned owner');
   if (!/`Branch: <epic>`/.test(step)) violations.push('spec_progress: no ticket-id Branch line');
+  if (!/`Repo: <owner\/name>`/.test(step)) violations.push('spec_progress: no repository beside the base');
   if (!/final-stage release child/.test(step)) violations.push('spec_progress: no final-stage release child');
   if (!/release readback/.test(step)) violations.push('spec_progress: no release readback');
   if (!/cancelled sweep/.test(step)) violations.push('spec_progress: no cancelled sweep');
@@ -368,8 +369,12 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   // The publisher writes the integration branch and every planned owner; the release writes main.
   const body = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(tickets)?.[1] ?? '';
   if (!/^Branch: <epic-key>/m.test(body)) violations.push('to-tickets: no ticket-id Branch line in the template');
+  if (!/^Repo: <owner\/name>/m.test(body)) violations.push('to-tickets: no repository line in the template');
+  if (!/above `Branch:`/.test(body)) violations.push('to-tickets: the repository is not above the base');
   if (!/always present/.test(body)) violations.push('to-tickets: the Branch line is conditional');
   if (!/release child writes `Branch: main`/.test(body)) violations.push('to-tickets: the release child base is not main');
+  if (!/same `Repo:`/.test(body)) violations.push('to-tickets: the release child repository is not the epic\'s');
+  if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: the publish step does not write the repository');
   if (!/its body writes `Branch: main`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
   if (!/release child's line is `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
@@ -406,6 +411,12 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(mainOnly), []);
   const noBase = { ...contract, tickets: contract.tickets.replace(/^Branch: <epic-key>.*$/m, '') };
   assert.notDeepEqual(specRunViolations(noBase), []);
+  // A ticket body with no repository leaves a two-repository project to a guess.
+  const noRepo = { ...contract, tickets: contract.tickets.replace(/^Repo: <owner\/name>.*$/m, '') };
+  assert.notDeepEqual(specRunViolations(noRepo), []);
+  // A publish step without the repository never writes the line the body must carry.
+  const silentStep = { ...contract, step: contract.step.replace(/`Repo: <owner\/name>`/g, 'its repository') };
+  assert.notDeepEqual(specRunViolations(silentStep), []);
   const noFork = { ...contract, step: contract.step.replace('forked from `main` at the spec sha', 'created later') };
   assert.notDeepEqual(specRunViolations(noFork), []);
   const barrier = { ...contract, step: `${contract.step} ${BARRIER}` };
@@ -806,4 +817,41 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   // The reference trigger is the recipe a new repository copies.
   const unfiltered = { ...contract, workflowFile: contract.workflowFile.replace(/\n\s*branches: \[main\]/g, '') };
   assert.notDeepEqual(guideViolations(unfiltered), []);
+});
+
+// A project may bind more than one repository, so the guide names the repository beside the base
+// wherever the pair is read: the publish, the promotion, the human's PR and the Implementer's.
+function repositoryViolations({ guide: text, step, tickets }) {
+  const violations = [];
+  const publish = /^## The spec is a stage-1 child\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
+  const promotion = /^## Promotion and the exit rule\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
+  const human = /^- \*\*Human\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
+  const implementer = /^- \*\*Implementer\.\*\*[\s\S]*?(?=\n- \*\*|\n\n## )/m.exec(text)?.[0] ?? '';
+  const release = /^### The release child\n\n([\s\S]*?)\n\n### /m.exec(text)?.[1] ?? '';
+  if (!/`Repo: <owner\/name>`[^.]*`Branch:/.test(publish))
+    violations.push('docs/factory.md: the publish does not name the repository beside the base');
+  if (!/`Repo:`/.test(promotion)) violations.push('docs/factory.md: the promotion does not hand over the repository');
+  if (!/`Repo:`/.test(human)) violations.push('docs/factory.md: the human PR is not opened in the ticket repository');
+  if (!/`Repo:`/.test(implementer)) violations.push('docs/factory.md: the Implementer read does not name the repository');
+  if (!/same `Repo:`/.test(release)) violations.push('docs/factory.md: the release child does not carry the same repository');
+  if (!/`Repo: <owner\/name>`/.test(step)) violations.push('spec_progress: no repository');
+  if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: no repository in the publish step');
+  return violations;
+}
+
+test('the repository is published beside the base and read beside it', () => {
+  const contract = { guide, step: steps.get('spec_progress').instructions, tickets: read('skills/to-tickets/SKILL.md') };
+  assert.deepEqual(repositoryViolations(contract), []);
+  // A guide that names the branch alone leaves a two-repository project to a guess.
+  assert.notDeepEqual(repositoryViolations({ ...contract, guide: contract.guide.replace(/`Repo:/g, '') }), []);
+  // A promotion that hands over the branch alone loses the repository.
+  assert.notDeepEqual(repositoryViolations({
+    ...contract,
+    guide: contract.guide.replace(/^## Promotion and the exit rule\n\n([\s\S]*?)\n\n## /m, (_, body) => `## Promotion and the exit rule\n\n${body.replace(/Promotion hands the handler[\s\S]*?never by a relation\.\n\n/, '')}\n\n## `),
+  }), []);
+  // A release child without the repository leaves its pull request unanchored.
+  assert.notDeepEqual(repositoryViolations({
+    ...contract,
+    guide: contract.guide.replace(/^### The release child\n\n([\s\S]*?)\n\n### /m, (_, body) => `### The release child\n\n${body.replace('the same `Repo:` and the base/source branch', 'the base/source branch')}\n\n### `),
+  }), []);
 });

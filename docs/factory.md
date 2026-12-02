@@ -103,10 +103,10 @@ The Planner creates the spec as the epic's stage-1 child in `backlog`, moves the
 `epic_progress` at the kickoff, and starts the child. In that child's run the Planner writes the
 spec, forks the integration branch — the epic's key — from `main` at the spec sha before the spec
 PR exists, publishes the whole slice with `to-tickets` — every delivery child under the epic, in
-`backlog`, in stage order, each with its planned owner, the final-stage release child last — then
-opens the spec PR, headed by the spec child's key and carrying the proposed breakdown, against
-the integration branch, and links it only to the child, never the epic, and never after
-`Closes`, `Fixes` or `Resolves`.
+`backlog`, in stage order, each with its planned owner, its `Repo: <owner/name>` and its
+`Branch: <epic-key>` base, the final-stage release child last — then opens the spec PR, headed by
+the spec child's key and carrying the proposed breakdown, against the integration branch, and
+links it only to the child, never the epic, and never after `Closes`, `Fixes` or `Resolves`.
 The Reviewer leaves the PR open on PASS and moves the child to `awaiting_merge`; the human
 merges it, the workspace PR rule completes the child to `done`, and that completion wakes the
 Planner to promote the frontier — not to slice. The merge still approves the spec and the set:
@@ -121,8 +121,11 @@ re-evaluates the stage condition whenever the child set changes.
 Each spec forks its integration branch — the epic's key — from `main` at the spec sha, before the
 spec PR exists: a branch needs a commit. The spec PR heads the spec child's key and targets that
 branch, and its merge approves the spec, its proposed breakdown and the published children
-exactly as before. Every delivery child opens its body with `Branch: <epic-key>`; that line, not
-a promotion comment, is the base the Implementer reads.
+exactly as before. Every published child opens its body with `Repo: <owner/name>` above its
+`Branch:` line — the epic's key for a delivery child, `main` for the release child; those lines,
+not a promotion comment, are the repository and the base a fresh Implementer run reads. The
+repository is the epic's, written at publish, because an epic is single-repo by construction:
+one integration branch forked from one `main` and one release child landing on one `main`.
 
 Inside an epic the stage is the wait: the platform materialises the stage barrier as a blocker
 with `via: stage` on every later-stage child, and the catalog adds no manual intra-epic edge — a
@@ -157,10 +160,11 @@ spec until it is complete and to keep half-finished work off `main`.
 ### The release child
 
 The release child is published in the spec run, last, in `backlog`, in the final stage. Its
-body carries its instance — base/source branch, included children and `Touch:` union; the
-procedure itself lives in `roles/release.md`. It runs in `release_progress` and is reviewed at
-`release_review`. Its PR heads the release child's key — the release branch — and targets
-`main`: merge the current `main` in, resolve, run the full suite and open at that head. That
+body carries its instance — the same `Repo:` and the base/source branch, included children and
+`Touch:` union; the procedure itself lives in `roles/release.md`. It runs in `release_progress`
+and is reviewed at `release_review`. Its PR heads the release child's key — the release branch —
+and targets `main`: merge the current `main` in, resolve, run the full suite and open at that
+head. That
 merge is one squash commit on `main` whose subject carries the release ticket's key — no merge
 commit, no direct push — and it deletes the release branch because **Automatically delete head
 branches** is on.
@@ -266,6 +270,12 @@ The two labels compose into four modes — autonomous, `has-human-release`,
 | `has-human-implementer` | delivery | `human_progress` |
 | any | release | `release_progress` |
 
+Promotion hands the handler the ticket's `Repo:` and `Branch:` lines: the repository where the
+pull request opens and the branch it targets, so a project that binds more than one repository
+needs no inference. An absent `Repo:` means the project's only resource repository; a child
+without the line in a project that binds more than one is a finding, fixed by a new epic that
+names the other repository, never by a relation.
+
 The Planner reads the ticket's kind from its stage, not from a body marker; the same four-row
 table is the one in `roles/planner.md`. `has-human-release` is not a promotion input. Who merges
 is the exit rule in `skills/code-review/`, read at each PASS from the PR's base and the epic's
@@ -299,8 +309,9 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
 
 - **Human.** The spec PR is the approval: it carries the proposed breakdown and the published
   children, so merging it approves the spec and the set. Implement a
-  `has-human-implementer` ticket at `human_progress`, open its PR against the ticket's
-  `Branch:` base, and move it to `human_review`. At `awaiting_merge`, merge the reviewed PR:
+  `has-human-implementer` ticket at `human_progress`, open its PR in the ticket's `Repo:`
+  against its `Branch:` base, and move it to `human_review`. At `awaiting_merge`, merge the
+  reviewed PR:
   the merge completes the ticket, so do not move it to `done` yourself. Only a spec approval or
   a review the exit rule sent there reaches you; a ticket PR into the integration branch is
   Reviewer-merged. Never move human work into `in_progress`.
@@ -331,9 +342,9 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   column's back status. A review starts from an open pull request: with no open link, comment the
   state and send the ticket back rather than judging or completing it. The Reviewer never
   reviews its own work.
-- **Implementer.** Owns `in_progress`: read the ticket's `Branch:` line at the top of its
-  body, branch from that base (`main` when absent), open the PR against it, merge the base in
-  before `in_review`, then implement, validate and link the PR.
+- **Implementer.** Owns `in_progress`: read the ticket's `Repo:` and `Branch:` lines at the top
+  of its body, open the PR in that repository, branch from that base (`main` when absent), merge
+  the base in before `in_review`, then implement, validate and link the PR.
 - **Release.** Owns `release_progress` into `release_review`; the procedure and the deploy-time
   `production:` approval live in `roles/release.md`.
 
