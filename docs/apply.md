@@ -110,10 +110,15 @@ A model id is the runtime's spelling of a model, not the model's own name: the s
 model is `deepseek/deepseek-flash` on Pi and `deepseek-official/deepseek-flash` on Dsh. So the
 catalog declares the id per role (`agents.<role>.model`, else `defaults.model`), and each literal
 is the one that runtime lists — read it from the runtime itself (`<runtime> --list-models`), never
-from its sibling. The shipped literals are the Pi ids for the four delivery seats and Dsh's flash
-id for the host seat; the current default is `deepseek/deepseek-v4-pro`, because Pi's
-`deepseek-flash` entry advertises no thinking-level control on the live runtime and the account was
-being served V4-Pro anyway. Changing a model is a catalog edit, not a dispatch workaround.
+from its sibling. The shipped literals are each harness's spelling of the same flash model: Pi's
+`deepseek/deepseek-flash` as the default, Dsh's `deepseek-official/deepseek-flash` on the host
+seat. Both are flash, because `flash-first-v1` is a policy, not a default: a sibling id such as
+`deepseek-v4-pro` passes the family guard, so nothing but the literals keeps the roster cheap.
+An id a runtime does not list is not a cosmetic mismatch — that runtime drops the pinned
+thinking level and dispatches the request unconfigured, which reads downstream as the wrong model
+being consumed. Repair it by naming the right spelling from that runtime's own listing, never by
+moving the catalog to the model the malformed request happened to reach. Changing a model is a
+catalog edit, not a dispatch workaround.
 
 - The journal and lock live under `.local/config-sync/`; `CONFIG_SYNC_STATE` moves them. A
   second concurrent run of the same workspace reports the lock holder.

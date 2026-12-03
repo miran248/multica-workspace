@@ -37,13 +37,16 @@ A role may pin its own model id in the catalog:
   because four of five roles run Pi; the host seat pins the Dsh spelling beside its provider pin.
   Which literal each runtime carries is operator-verified from its own model listing
   (`<runtime> --list-models`, or the model picker), never asserted from the other runtime's.
-- **The pinned id and the pinned thinking level travel together.** A model that does not
-  advertise thinking-level control silently drops the level the catalog pins, so the id is
-  chosen for the level as well as the model: Pi's `deepseek/deepseek-flash` entry advertises no
-  thinking control on the live runtime and the account was served V4-Pro regardless, so the
-  default names `deepseek/deepseek-v4-pro`, the id that both advertises `high` and matches what
-  was actually consumed. The host seat keeps Dsh's `deepseek-official/deepseek-flash`, which that
-  runtime lists as its default with the same thinking levels.
+- **The pinned id and the pinned thinking level travel together.** A model that a runtime does
+  not list — or lists without thinking-level control — silently drops the level the catalog
+  pins, so the id is chosen for the level as well as the model. Both shipped ids do carry it:
+  Pi's `deepseek/deepseek-flash` and Dsh's `deepseek-official/deepseek-flash` are the flash model
+  each harness keys, with the same levels, and Pi's is what the workspace has always run.
+- **The policy is flash everywhere.** `defaults.model` and the host seat's pin are both flash;
+  `deepseek-v4-pro` is a sibling the family guard accepts, never a shipped value. The host seat
+  once read as pro-consuming because its id was the sibling harness's spelling: the level was
+  dropped and the request went out unconfigured. A wrong id is repaired by naming the right
+  spelling, not by adopting the model that the fallback happened to serve.
 
 ## Consequences
 

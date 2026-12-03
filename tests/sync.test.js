@@ -31,7 +31,7 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
   for (const agent of f.state.agents) {
     assert.equal(agent.runtime_id, agent.name === 'general' ? DSH_RUNTIME : PI_RUNTIME);
     assert.equal('provider' in agent, false, `${agent.name}: provider reached the platform payload`);
-    assert.equal(agent.model, agent.name === 'general' ? 'deepseek-official/deepseek-flash' : 'deepseek/deepseek-v4-pro');
+    assert.equal(agent.model, agent.name === 'general' ? 'deepseek-official/deepseek-flash' : 'deepseek/deepseek-flash');
     assert.equal(agent.thinking_level, agent.name === 'release' ? 'low' : 'high');
     assert.match(agent.instructions, /Conventional Commits `type\(scope\): summary, TICKET`/);
     assert.match(agent.instructions, /github\.com\/example\/multica-workspace/);
