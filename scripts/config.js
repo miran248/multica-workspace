@@ -119,7 +119,7 @@ export function canonical(value) {
   return JSON.stringify(value);
 }
 
-/** Family and effort cap only: the exact model id is catalog state (the id the pinned image
+/** Family and effort cap only: the exact model id is catalog state (the id the pinned runtime
  *  lists), so a model change is a catalog edit, not an image rebuild. */
 export function validateModelFamily({ model, thinking_level: effort }) {
   const efforts = ['', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
@@ -128,12 +128,16 @@ export function validateModelFamily({ model, thinking_level: effort }) {
   if ((deepseek || astra) && !['off', 'minimal', 'low', 'medium', 'high'].includes(effort)) throw new Error('Model family effort cap requires explicit effort at most high');
 }
 
-/** The `flash-first-v1` guard: high thinking and a DeepSeek-family model. The schema carries
- *  the provider enum; the selector reads the configured value. */
+/** The `flash-first-v1` guard: high thinking on the defaults and a DeepSeek-family model
+ *  everywhere. The schema carries the provider enum; the selector reads the configured value. */
+function validateFamily(model) {
+  if (!/deepseek/i.test(model)) throw new Error('flash-first-v1 requires a DeepSeek-family model; no fallback');
+}
+
 function validateDefaults(defaults) {
   validateModelFamily(defaults);
   if (defaults.thinking_level !== 'high') throw new Error('flash-first-v1 requires high thinking; no fallback');
-  if (!/deepseek/i.test(defaults.model)) throw new Error('flash-first-v1 requires a DeepSeek-family model; no fallback');
+  validateFamily(defaults.model);
 }
 
 function sameKeys(actual, expected, label) {
@@ -365,8 +369,10 @@ function resolveChecked(catalog, binding, root) {
         'Use the assigned project for repository selection.', ...sourceLine,
       ].join('\n\n') + '\n',
     };
-    // The role entry overrides the defaults; the family cap applies to the merged pair.
+    // The role entry overrides the defaults; the family cap applies to the merged pair, and a
+    // role's own model id is a spelling of the runtime's, never an exit from the family policy.
     validateModelFamily(agent);
+    validateFamily(agent.model);
     return [role, agent];
   }));
   const blocked = [];
