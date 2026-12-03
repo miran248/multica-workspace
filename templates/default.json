@@ -3,6 +3,7 @@
     "general": {
       "description": "Workspace assistant, intake and the improvement loop.",
       "max_concurrent_tasks": 1,
+      "model": "deepseek-official/deepseek-flash",
       "provider": "dsh",
       "skills": [
         "retro",
@@ -51,7 +52,7 @@
     "config-sync": "templates/autopilots/config-sync.json"
   },
   "defaults": {
-    "model": "deepseek/deepseek-flash",
+    "model": "deepseek/deepseek-v4-pro",
     "required_provider": "pi",
     "thinking_level": "high"
   },

@@ -7,6 +7,10 @@
         "dsh",
         "codex"
       ]
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "properties": {
@@ -27,8 +31,7 @@
       "type": "object",
       "properties": {
         "model": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/model_id"
         },
         "thinking_level": {
           "type": "string",
@@ -119,6 +122,9 @@
               "low",
               "high"
             ]
+          },
+          "model": {
+            "$ref": "#/$defs/model_id"
           },
           "provider": {
             "$ref": "#/$defs/provider"

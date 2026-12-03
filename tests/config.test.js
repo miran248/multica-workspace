@@ -166,12 +166,31 @@ test('duplicate label names and duplicate workflow names refuse offline', t => {
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
 
-test('the catalog defaults name the Pi provider and the model id the pinned image lists', () => {
-  const defaults = readJSON(join(ROOT, 'templates/default.json')).defaults;
-  assert.equal(defaults.required_provider, 'pi');
-  assert.equal(defaults.model, 'deepseek/deepseek-flash');
-  assert.equal(defaults.thinking_level, 'high');
-  assert.doesNotMatch(readFileSync(join(ROOT, 'templates/default.json'), 'utf8'), /deepseek-official/);
+test('the catalog defaults name the Pi model id and the second family pins its own spelling', () => {
+  const catalog = readJSON(join(ROOT, 'templates/default.json'));
+  assert.equal(catalog.defaults.required_provider, 'pi');
+  assert.equal(catalog.defaults.model, 'deepseek/deepseek-v4-pro');
+  assert.equal(catalog.defaults.thinking_level, 'high');
+  // A model id is the runtime's own spelling: the host seat on the second family names the id
+  // its runtime lists, and every role inheriting the default carries none.
+  assert.equal(catalog.agents.general.model, 'deepseek-official/deepseek-flash');
+  for (const [role, agent] of Object.entries(catalog.agents)) if (role !== 'general') assert.equal(agent.model, undefined, `${role} pins a model id`);
+});
+
+test('a role may pin its own model id, and the family guard covers every role', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/default.json');
+  const edit = mutate => { const catalog = readJSON(path); mutate(catalog); writeFileSync(path, JSON.stringify(catalog)); };
+  // Shipped: the host seat names the id its own runtime lists, the rest inherit the default.
+  assert.equal(resolve(f.binding, f.root).agents.general.model, 'deepseek-official/deepseek-flash');
+  assert.equal(resolve(f.binding, f.root).agents.planner.model, 'deepseek/deepseek-v4-pro');
+  edit(catalog => { delete catalog.agents.general.model; });
+  assert.equal(resolve(f.binding, f.root).agents.general.model, 'deepseek/deepseek-v4-pro');
+  // A pin is another spelling of the family, never an exit from it.
+  edit(catalog => { catalog.agents.general.model = 'openai/gpt-5'; });
+  assert.throws(() => resolve(f.binding, f.root), /DeepSeek-family/);
+  edit(catalog => { catalog.agents.general.model = ''; });
+  assert.throws(() => resolve(f.binding, f.root), /Invalid catalog/);
 });
 
 test('the catalog schema carries one provider enum that both the default and a role reference', () => {

@@ -106,6 +106,15 @@ runtime from `runtime list`. A cutover is recorded here as history, never as a d
 The host seat (`general`) stays on `dsh` under its per-role pin; the refusal table above covers
 every family the schema accepts, so the cutover changes neither the table nor the fix.
 
+A model id is the runtime's spelling of a model, not the model's own name: the same DeepSeek
+model is `deepseek/deepseek-flash` on Pi and `deepseek-official/deepseek-flash` on Dsh. So the
+catalog declares the id per role (`agents.<role>.model`, else `defaults.model`), and each literal
+is the one that runtime lists — read it from the runtime itself (`<runtime> --list-models`), never
+from its sibling. The shipped literals are the Pi ids for the four delivery seats and Dsh's flash
+id for the host seat; the current default is `deepseek/deepseek-v4-pro`, because Pi's
+`deepseek-flash` entry advertises no thinking-level control on the live runtime and the account was
+being served V4-Pro anyway. Changing a model is a catalog edit, not a dispatch workaround.
+
 - The journal and lock live under `.local/config-sync/`; `CONFIG_SYNC_STATE` moves them. A
   second concurrent run of the same workspace reports the lock holder.
 - An interrupted run re-plans from live state. It refuses only if the source moved between
@@ -137,4 +146,6 @@ every family the schema accepts, so the cutover changes neither the table nor th
   and positions are not managed.
 - The runtime is verified only by provider and online status. `runtime list` exposes no model
   or thinking-level inventory, so an unsupported model/effort pair surfaces at agent create
-  time, not before the write.
+  time, not before the write. That is why the model id is chosen from each runtime's own listing
+  and pinned per role: a model that advertises no thinking control drops the pinned level
+  silently, and a provider segment the runtime does not register refuses the dispatch itself.
