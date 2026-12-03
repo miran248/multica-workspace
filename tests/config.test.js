@@ -166,15 +166,24 @@ test('duplicate label names and duplicate workflow names refuse offline', t => {
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
 
-test('the catalog defaults name the Pi model id and the second family pins its own spelling', () => {
+test('the catalog defaults name the Pi flash id and the second family pins its own spelling', () => {
   const catalog = readJSON(join(ROOT, 'templates/default.json'));
   assert.equal(catalog.defaults.required_provider, 'pi');
-  assert.equal(catalog.defaults.model, 'deepseek/deepseek-v4-pro');
+  assert.equal(catalog.defaults.model, 'deepseek/deepseek-flash');
   assert.equal(catalog.defaults.thinking_level, 'high');
   // A model id is the runtime's own spelling: the host seat on the second family names the id
   // its runtime lists, and every role inheriting the default carries none.
   assert.equal(catalog.agents.general.model, 'deepseek-official/deepseek-flash');
   for (const [role, agent] of Object.entries(catalog.agents)) if (role !== 'general') assert.equal(agent.model, undefined, `${role} pins a model id`);
+});
+
+test('every shipped role resolves to a flash id, on either harness', t => {
+  const f = fixture(t);
+  // `flash-first-v1` is a policy, not a default: a sibling id passes the family guard, so the
+  // literals are the only thing keeping the roster on flash. This test is that guard.
+  for (const [role, agent] of Object.entries(resolve(f.binding, f.root).agents)) {
+    assert.match(agent.model, /^deepseek(-official)?\/deepseek-flash$/, `${role} is not on flash: ${agent.model}`);
+  }
 });
 
 test('a role may pin its own model id, and the family guard covers every role', t => {
@@ -183,9 +192,9 @@ test('a role may pin its own model id, and the family guard covers every role', 
   const edit = mutate => { const catalog = readJSON(path); mutate(catalog); writeFileSync(path, JSON.stringify(catalog)); };
   // Shipped: the host seat names the id its own runtime lists, the rest inherit the default.
   assert.equal(resolve(f.binding, f.root).agents.general.model, 'deepseek-official/deepseek-flash');
-  assert.equal(resolve(f.binding, f.root).agents.planner.model, 'deepseek/deepseek-v4-pro');
+  assert.equal(resolve(f.binding, f.root).agents.planner.model, 'deepseek/deepseek-flash');
   edit(catalog => { delete catalog.agents.general.model; });
-  assert.equal(resolve(f.binding, f.root).agents.general.model, 'deepseek/deepseek-v4-pro');
+  assert.equal(resolve(f.binding, f.root).agents.general.model, 'deepseek/deepseek-flash');
   // A pin is another spelling of the family, never an exit from it.
   edit(catalog => { catalog.agents.general.model = 'openai/gpt-5'; });
   assert.throws(() => resolve(f.binding, f.root), /DeepSeek-family/);
@@ -222,6 +231,7 @@ test('the flash-first guard asserts the configured provider and the model family
   const edit = mutate => { const catalog = readJSON(path); mutate(catalog.defaults); writeFileSync(path, JSON.stringify(catalog)); };
   edit(defaults => { defaults.required_provider = 'dsh'; defaults.model = 'deepseek-official/deepseek-flash'; });
   assert.doesNotThrow(() => resolve(f.binding, f.root));
+  // A sibling spelling of the family passes; the literal is not what the guard checks.
   edit(defaults => { defaults.model = 'deepseek/deepseek-v4-pro'; });
   assert.doesNotThrow(() => resolve(f.binding, f.root));
   edit(defaults => { defaults.model = 'openai/gpt-5'; });
