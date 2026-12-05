@@ -99,7 +99,7 @@ test('the two epic-label renames keep the live identity and their issues', t => 
   assert.equal(releases.name, 'has-human-release');
   assert.equal(releases.usage_count, 2);
   assert.ok(!f.state.labels.some(label => ['human-assigned', 'manual-merge'].includes(label.name)));
-  assert.equal(f.state.labels.length, 14);
+  assert.equal(f.state.labels.length, 15);
   assert.deepEqual(result.result.migrations, ['human-assigned→has-human-implementer', 'manual-merge→has-human-release']);
 });
 
