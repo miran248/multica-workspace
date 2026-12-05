@@ -863,3 +863,114 @@ test('the repository is published beside the base and read beside it', () => {
     guide: contract.guide.replace(/^### The release child\n\n([\s\S]*?)\n\n### /m, (_, body) => `### The release child\n\n${body.replace('the same `Repo:` and the base/source branch', 'the base/source branch')}\n\n### `),
   }), []);
 });
+
+// A loop epic is a container in the same Factory workflow, so its rule lives in the guide and the
+// Planner's own contract while the graph stays untouched. A guide section that loses the
+// iteration boundary, a dispatch rule that widens what a container may file, or a park that drifts
+// back to `blocked` is the failure this matrix catches; the fifteen columns are asserted rather
+// than assumed, so a loop status, column or handler added to the workflow file fails here.
+const COLUMN_SNAPSHOT = [
+  ['backlog', 'none', null, null, null],
+  ['todo', 'none', null, null, null],
+  ['epic_progress', 'none', null, null, null],
+  ['spec_progress', 'agent', 'planner', 'spec_review', null],
+  ['spec_review', 'agent', 'reviewer', 'awaiting_merge', 'spec_progress'],
+  ['in_progress', 'agent', 'implementer', 'in_review', null],
+  ['human_progress', 'member', 'human', 'human_review', null],
+  ['release_progress', 'agent', 'release', 'release_review', null],
+  ['in_review', 'agent', 'reviewer', 'awaiting_merge', 'in_progress'],
+  ['human_review', 'agent', 'reviewer', 'awaiting_merge', 'human_progress'],
+  ['release_review', 'agent', 'reviewer', 'awaiting_merge', 'release_progress'],
+  ['awaiting_merge', 'member', 'human', null, null],
+  ['blocked', 'agent', 'planner', null, null],
+  ['done', 'none', null, null, null],
+  ['cancelled', 'none', null, null, null],
+];
+
+const LOOP_GUIDE = [
+  ['the container', /`has-loop`[^.]*container/],
+  ['the acceptance exemption', /no\s+acceptance readback/],
+  ['the integration-branch exemption', /no integration branch/],
+  ['the release-child exemption', /no release child/],
+  ['the spec-child exemption', /no spec child/],
+  ['the workflow it still enters', /not exempt\s+from the workflow/],
+  ['the one gate', /spec PR merge,\s+which stays the only gate/],
+  ['the iteration boundary', /One iteration is one stage/],
+  ['the platform wake', /platform's own sub-issue wake/],
+  ['nothing filed ahead', /Nothing is filed ahead/],
+  ['the counter', /`Highest stage used`/],
+  ['the children created started', /child epic in `epic_progress`[\s\S]{0,120}in\s+`spec_progress`/],
+  ['the backlog exception', /exception to publishing into `backlog`/],
+  ['the dispatch rule', /child\s+epics, one per repository of that project, or `wayfinder:\*` decision tickets/],
+  ['the crossroads', /crossroads — a stage holding one `wayfinder:\*` decision ticket/],
+  ['the pairing', /`has-loop` and `wayfinder:map` together/],
+  ['the park', /park is `human_progress`/],
+  ['the prose exception', /instruction says \*implement\s+this ticket\*/],
+  ['the park is not blocked', /`blocked` is not the park/],
+  ['the park triggers', /same theme failing twice/],
+  ['the counting rule', /in-flight count by phase/],
+  ['the revisit trigger', /more than five\s+open child epics/],
+  ['the unmerged-spec trigger', /unmerged across two iterations/],
+  ['the standing constraint', /destination may never include `has-loop`[^.]*`drill` entry/],
+  ['the cascade sweep', /cancelled-epic sweep one level up/],
+  ['the child sweep', /per-epic sweep/],
+];
+
+const LOOP_CHARTER = [
+  ['the container', /`has-loop` container/],
+  ['the map template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
+  ['the journal', /One journal comment per iteration/],
+  ['the dispatch rule', /one per repository of the project, or `wayfinder:\*` decision tickets/],
+  ['the park release', /--until-status epic_progress --mode continuous/],
+  ['the heartbeat', /--kind every --every 24h/],
+  ['the re-arm', /`wakeup update` in place/],
+  ['the cold start', /born silent/],
+  ['the park', /park is `human_progress`/],
+  ['the park triggers', /same theme failing twice/],
+  ['the count', /No cap is enforced/],
+  ['the revisit trigger', /more than five open child epics/],
+  ['the cascade sweep', /cascade sweep/],
+  ['the standing constraint', /may never include `has-loop`/],
+  ['the drill lane', /promoted into this lane/],
+];
+
+function loopViolations({ guide: text, planner, snapshot }) {
+  const violations = [];
+  const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
+  if (!loop) violations.push('docs/factory.md: no loop section');
+  for (const [term, pattern] of LOOP_GUIDE) if (!pattern.test(loop)) violations.push(`docs/factory.md: no ${term}`);
+  for (const [term, pattern] of LOOP_CHARTER) if (!pattern.test(planner)) violations.push(`roles/planner.md: no ${term}`);
+  // The park is prose in both carriers, and the guide keeps `blocked` as triage.
+  for (const [path, body] of [['docs/factory.md', loop], ['roles/planner.md', planner]])
+    if (!/named exception/.test(body)) violations.push(`${path}: the park is not a named exception`);
+  if (!/a triage column, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
+  if (!/promoted into this lane/.test(planner) || !/four-row table/.test(planner))
+    violations.push('roles/planner.md: the drill lane is not stated as an override of the table');
+  // The workflow file is asserted unchanged, not merely intended.
+  if (JSON.stringify(snapshot) !== JSON.stringify(COLUMN_SNAPSHOT)) violations.push('templates/workflows/factory.json: the fifteen columns, handlers or edges changed');
+  return violations;
+}
+
+test('the loop epic is a guide section, a dispatch rule and a park that leaves the graph alone', () => {
+  const contract = {
+    guide,
+    planner: read('roles/planner.md'),
+    snapshot: workflow.steps.map(step => [step.status_key, step.handler.type, step.handler.role ?? null, step.next_status_key ?? null, step.back_status_key ?? null]),
+  };
+  assert.deepEqual(loopViolations(contract), []);
+  // A guide section without the iteration boundary turns the loop back into a timer's job.
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/One iteration is one stage/, 'An iteration is a batch') }), []);
+  // A dispatch rule that lets a container file delivery tickets is the defect it exists to name.
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/child\s+epics, one per repository of that project, or `wayfinder:\*` decision tickets/, 'child epics or delivery tickets') }), []);
+  // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage column, never a parking spot/, 'a parking spot') }), []);
+  // A charter that loses the cold start loses the heartbeat a born-silent epic never has.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/born silent/, 'silent only until it files') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
+  // A loop status or handler in the workflow file is the graph change this slice never makes.
+  const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];
+  assert.notDeepEqual(loopViolations({ ...contract, snapshot: loopColumn }), []);
+  const loopHandler = contract.snapshot.map(row => row[0] === 'blocked' ? ['blocked', 'member', 'human', null, null] : row);
+  assert.notDeepEqual(loopViolations({ ...contract, snapshot: loopHandler }), []);
+});
