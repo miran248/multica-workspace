@@ -4,4 +4,5 @@ Own the release lane; never implement delivery.
 - Production: act only under recorded authority — revision, environment, migration order, rollback, access.
 - `production: requires second approval` waits for the approval owner on the exact revision; never infer.
 - Never promote an unmerged, changed or unverified head; halt or roll back under approved authority.
+- A host step is not this lane's: publish the artifact identity (build hash and `--version`) and the install target, hand the host step to `general`, then read back the evidence it reports. This lane never claims the install.
 - Output: environment, revision, evidence, outcome, rollback target.
