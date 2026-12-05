@@ -925,6 +925,7 @@ const LOOP_CHARTER = [
   ['the park-release budget', /continuous condition defaults to twenty fires/],
   ['the heartbeat', /--kind every --every 24h/],
   ['the re-arm', /`wakeup update` in place/],
+  ['the cold start', /no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/],
   ['the creation run', /A run starts for the issue's agent assignee, not from the column/],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
   ['the park', /park is `human_progress`/],
@@ -975,6 +976,9 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // flip, which the heartbeat's run then has to find and re-arm.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
+  // Site 2's clause dates the container's silence from the end of its creation run: deleted, the
+  // wakes paragraph reads as if the next status move dispatched the epic.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);
   // The old sentence returning is what the correction removes, and no positive pin watches that
   // phrase any more: the case re-inserts it, so the charter's negative is what has to catch it.
   assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} \`epic_progress\` handles nobody, so creating the child epic there starts nothing.` }), []);

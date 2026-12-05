@@ -559,6 +559,8 @@ function loopContractViolations({ glossary, planner, guide }) {
     violations.push("roles/planner.md: a run's start is not credited to the assignee");
   if (!/reassigns the epic to the Planner before it ends/.test(planner))
     violations.push("roles/planner.md: the park's release omits the reassignment");
+  if (!/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/.test(planner))
+    violations.push("roles/planner.md: the cold start is not dated from the creation run's end");
   if (!/shared `## Handoffs`/.test(planner)) violations.push('roles/planner.md: the journal does not route to shared Handoffs');
   if (!/shared `## Delivery`/.test(planner)) violations.push('roles/planner.md: the charter does not route to shared Delivery');
   // The guide states the readable rule once and reads the charter rather than copying its table.
@@ -593,6 +595,9 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   // A park whose release is the flip alone leaves the epic on the member seat, and the next
   // stage close notifies the member instead of waking the loop.
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/that run reassigns the epic to the Planner before it ends/, 'that run ends') }), []);
+  // A cold start measured from creation rather than from the end of the creation run is the
+  // sentence site 2 replaced; deleting the clause must lose that assertion and no other.
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);
 });
 
 // Only `general` runs on the host, so a step that needs one is planned to that seat and never to
