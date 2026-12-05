@@ -925,7 +925,8 @@ const LOOP_CHARTER = [
   ['the park-release budget', /continuous condition defaults to twenty fires/],
   ['the heartbeat', /--kind every --every 24h/],
   ['the re-arm', /`wakeup update` in place/],
-  ['the cold start', /born silent/],
+  ['the creation run', /A run starts for the issue's agent assignee, not from the column/],
+  ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
   ['the park', /park is `human_progress`/],
   ['the park triggers', /same theme failing twice/],
   ['the count', /No cap is enforced/],
@@ -947,6 +948,10 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!/a triage column, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
   if (!/promoted into this lane/.test(planner) || !/four-row table/.test(planner))
     violations.push('roles/planner.md: the drill lane is not stated as an override of the table');
+  // The old premise must not return. The column does not decide a run, and the container is not
+  // born silent: either sentence coming back is the error the correction removes.
+  if (/creating the child epic there starts nothing|born silent/.test(planner))
+    violations.push('roles/planner.md: the old premise returns');
   // The workflow file is asserted unchanged, not merely intended.
   if (JSON.stringify(snapshot) !== JSON.stringify(COLUMN_SNAPSHOT)) violations.push('templates/workflows/factory.json: the fifteen columns, handlers or edges changed');
   return violations;
@@ -970,8 +975,11 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // flip, which the heartbeat's run then has to find and re-arm.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
-  // A charter that loses the cold start loses the heartbeat a born-silent epic never has.
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/born silent/, 'silent only until it files') }), []);
+  // The old sentence returning is what the correction removes, and no positive pin watches that
+  // phrase any more: the case re-inserts it, so the charter's negative is what has to catch it.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} \`epic_progress\` handles nobody, so creating the child epic there starts nothing.` }), []);
+  // A park whose release is the flip alone stops the programme at the next stage close.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/that run reassigns the epic to the Planner before it ends/, 'that run ends') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
   // A loop status or handler in the workflow file is the graph change this slice never makes.
   const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];

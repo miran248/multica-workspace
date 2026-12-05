@@ -553,6 +553,12 @@ function loopContractViolations({ glossary, planner, guide }) {
   if (!/issue timeline/.test(drill)) violations.push('GLOSSARY.md: the drill carries no evidence line');
   for (const phrase of LOOP_VOCABULARY) if (!planner.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of SHARED_LOOP_PHRASES) if (planner.includes(phrase)) violations.push(`roles/planner.md: repeats shared ${phrase}`);
+  // The corrected premise is stated once, in the charter: the assignee dispatches, the column
+  // does not, and the park's release is a reassignment rather than the flip alone.
+  if (!/A run starts for the issue's agent assignee, not from the column/.test(planner))
+    violations.push("roles/planner.md: a run's start is not credited to the assignee");
+  if (!/reassigns the epic to the Planner before it ends/.test(planner))
+    violations.push("roles/planner.md: the park's release omits the reassignment");
   if (!/shared `## Handoffs`/.test(planner)) violations.push('roles/planner.md: the journal does not route to shared Handoffs');
   if (!/shared `## Delivery`/.test(planner)) violations.push('roles/planner.md: the charter does not route to shared Delivery');
   // The guide states the readable rule once and reads the charter rather than copying its table.
@@ -582,6 +588,11 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace('follow shared `## Delivery`', 'name their own base and head') }), []);
   // A guide that copies the charter's journal or loses the container's name.
   assert.notDeepEqual(loopContractViolations({ ...contract, guide: `${contract.guide}\n\n## The loop epic\n\nA second copy of the container.` }), []);
+  // A charter that credits the column again loses the premise the correction restores.
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace("A run starts for the issue's agent assignee, not from the column", 'A column dispatches the run its handler names') }), []);
+  // A park whose release is the flip alone leaves the epic on the member seat, and the next
+  // stage close notifies the member instead of waking the loop.
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/that run reassigns the epic to the Planner before it ends/, 'that run ends') }), []);
 });
 
 // Only `general` runs on the host, so a step that needs one is planned to that seat and never to
