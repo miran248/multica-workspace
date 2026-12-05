@@ -921,7 +921,8 @@ const LOOP_CHARTER = [
   ['the map template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
   ['the journal', /One journal comment per iteration/],
   ['the dispatch rule', /one per repository of the project, or `wayfinder:\*` decision tickets/],
-  ['the park release', /--until-status epic_progress --mode continuous/],
+  ['the park release', /--until-status epic_progress --mode continuous --max-fires 1000/],
+  ['the park-release budget', /continuous condition defaults to twenty fires/],
   ['the heartbeat', /--kind every --every 24h/],
   ['the re-arm', /`wakeup update` in place/],
   ['the cold start', /born silent/],
@@ -965,6 +966,10 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage column, never a parking spot/, 'a parking spot') }), []);
+  // A park release without the raised budget is the rule that pauses itself at the twentieth
+  // flip, which the heartbeat's run then has to find and re-arm.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
   // A charter that loses the cold start loses the heartbeat a born-silent epic never has.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/born silent/, 'silent only until it files') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);

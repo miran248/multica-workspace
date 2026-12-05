@@ -50,10 +50,10 @@ An iteration files child epics, one per repository of the project, or `wayfinder
 
 Exactly two rules, armed by the run that creates the epic, one purpose each, and never a second rule for the same purpose:
 
-- `--until-status epic_progress --mode continuous` — the park release: the human's flip starts a run at the platform's check interval instead of at the heartbeat.
+- `--until-status epic_progress --mode continuous --max-fires 1000` — the park release: the human's flip starts a run at the platform's check interval instead of at the heartbeat, and the raised budget keeps a long programme from pausing itself.
 - `--kind every --every 24h` — the heartbeat floor: a stall, a paused rule, an iteration that filed nothing.
 
-`wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it inside `epic_progress` would queue a run the moment the current one ends. `epic_progress` handles nobody, so an epic created there without its heartbeat is born silent: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
+`wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it inside `epic_progress` would queue a run the moment the current one ends. A continuous condition defaults to twenty fires, so the budget is raised to the maximum the platform accepts; a rule that ran out would pause with `max_fires` and the flip after that would start nothing. `epic_progress` handles nobody, so an epic created there without its heartbeat is born silent: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
 
 The heartbeat may refill an iteration that filed nothing, park with the stall comment, re-arm a paused rule and correct `Highest stage used` against `issue children`. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
 
