@@ -5,24 +5,27 @@ topology, so the record is what a rework and a later reader check against.
 
 Accepted 2026-12-05. Approval is the merge of this spec's pull request into `MIR-447`, which
 completes MIR-448 and approves the published set — MIR-450 in stage 2 and the final-stage release
-child MIR-451. MIR-447 is the epic. The slice corrects one premise restated at four sites,
-supersedes ADR-0035's cold-start sentence through a new ADR because an accepted ADR is never
-edited, and changes no graph.
+child MIR-451. MIR-447 is the epic. The slice corrects one premise restated at four live sites,
+names the two frozen restatements of it in the accepted spec it corrects, supersedes ADR-0035's
+cold-start sentence through a new ADR because an accepted ADR is never edited, and changes no
+graph.
 
 ## Problem Statement
 
 The charter that merged at `a7c882c` misdescribes the platform it runs on, at four sites and in
-one premise. It credits a column's missing handler with deciding whether a run starts, and it
-credits the human's flip out of the park with restarting the loop. Both are wrong in the same
-way: the **assignee** is what starts a run, and a column with no handler only means the column
-adds no dispatch of its own.
+one premise — and the accepted spec the charter was written from restates the same premise twice
+more, frozen in its record. It credits a column's missing handler with deciding whether a run
+starts, and it credits the human's flip out of the park with restarting the loop. Both are wrong
+in the same way: the **assignee** is what starts a run, and a column with no handler only means
+the column adds no dispatch of its own.
 
-This is one error repeated rather than four. A reader who takes the first sentence seriously
-concludes that an iteration's filing is silent, that an epic born in `epic_progress` is woken by
-nothing, and that a park's release is complete when the status flips. The drill (MIR-429) took
-each conclusion to the platform: the filing was not silent (MIR-437 and MIR-438 each ran at
-creation), the park's release ran but left the epic on the member seat, and the next stage close
-notified the member instead of waking the loop (`15:22:13Z`).
+This is one error repeated rather than four — the catalog's four live sites and the two frozen
+copies in the accepted spec's record are the same premise each time. A reader who takes the first
+sentence seriously concludes that an iteration's filing is silent, that an epic born in
+`epic_progress` is woken by nothing, and that a park's release is complete when the status flips.
+The drill (MIR-429) took each conclusion to the platform: the filing was not silent (MIR-437 and
+MIR-438 each ran at creation), the park's release ran but left the epic on the member seat, and
+the next stage close notified the member instead of waking the loop (`15:22:13Z`).
 
 **What the wrong sentence costs, in the order a run meets it.**
 
@@ -164,9 +167,10 @@ that ends without it has absorbed the human's approval and stopped the programme
 
 ### D4 — The four sites and their replacement sentences
 
-The sites are the three sentences in the Planner's contract and the one in ADR-0035's wakes
-bullet. The charter's dispatch bullet carries the premise; the other three carry only their own
-consequence.
+The four live sites are the three sentences in the Planner's contract and the one in ADR-0035's
+wakes bullet. The charter's dispatch bullet carries the premise; the other three carry only their
+own consequence. Two further copies of the same premise sit frozen in the accepted `loop-epic`
+spec's record; D5 names them as superseded, and neither is edited.
 
 **Site 1 — `roles/planner.md:45`, the dispatch bullet.** Replaces
 
@@ -190,18 +194,18 @@ with
 
 with
 
-> `epic_progress` handles nobody, so a move into it dispatches nothing; an epic created there gets
-> the creation run and nothing else until its own children close a stage, so without its heartbeat
-> it is silent from the moment that run ends: arm both rules, and park last.
+> `epic_progress` handles nobody, so no status move and no sub-issue wake dispatches an epic
+> created there until its own children close a stage; without its heartbeat it is silent from the
+> moment its creation run ends: arm both rules, and park last.
 
 **Site 3 — `roles/planner.md:62`, the park.** Keeps the sentence it has and appends, so the park's
 exception and its release read as one paragraph:
 
-> The flip's rule wakes the run that reads it — the member seat holds the assignment, so the column
-> dispatches nothing — and that run reassigns the epic to the Planner before it ends, because the
-> park left the assignee on the member seat and the next stage close is delivered to the assignee:
-> left there it notifies the member and starts nothing, and with the Planner back on it wakes the
-> run that files the next iteration.
+> The flip's rule wakes the run that reads it — the member seat holds the assignment, so the
+> column dispatches nothing — and that run reassigns the epic to the Planner before it ends,
+> because the park left the assignee on the member seat and the next stage close is delivered to
+> the assignee: left there it notifies the member and starts nothing, and with the Planner back on
+> it wakes the run that files the next iteration.
 
 **Site 4 — ADR-0035's wakes bullet**, whose cold-start sentence reads
 
@@ -230,6 +234,18 @@ observations, its `## Decision` states the container's consequence and the park'
 and it routes the premise to the charter rather than restating it. 0035 is the last number in the
 directory, so 0036 is the next one.
 
+**The same reasoning, applied to the accepted spec the charter came from.** The premise is
+restated twice in `docs/specs/loop-epic.md`: at `:204-206`, where "a non-`backlog` status on
+an agent-assigned issue enqueues the assignee" — the true half — is followed by "`epic_progress`
+has no handler, so creating the child epic there starts nothing", and at `:236-238`, "a loop epic
+created there without its heartbeat is born silent … no status move can start a run". They are the
+fifth and sixth copies of the premise, and they are frozen: `docs/specs/README.md` holds a spec's
+body as the decision record, "not edited after acceptance — a changed decision is a new spec".
+This spec names both as superseded by it and by ADR-0036, and edits neither: the accepted file
+stays the record of what was approved, which is the same argument that leaves ADR-0035 untouched.
+ADR-0036's `## Context` cites them by line and points at this spec, so a reader who lands on the
+old record is routed forward instead of left with the error.
+
 ### D6 — The boundary
 
 - `templates/workflows/factory.json` is byte-identical: no status, column, handler, route or flag
@@ -256,8 +272,14 @@ silent/]` is the pin that today asserts the false sentence; it is replaced by a 
 the premise and a park pin on the reassignment, and `loopViolations` gains a negative assertion
 over `roles/planner.md`: a charter that contains the old sentence — `creating the child epic there
 starts nothing`, or `born silent` — is a violation. That negative is the assertion that fails if
-the old sentence returns. The existing mutation block gains the two cases that prove it: restoring
-the old sentence is a violation, and replacing the reassignment clause is a violation.
+the old sentence returns.
+
+The mutation block's existing cold-start case at `:973-974` — `planner.replace(/born silent/,
+'silent only until it files')` — is **retargeted, not merely joined by two new cases**. Once the
+pin and the sentence are gone that `replace` is a no-op, so the mutated charter equals the real
+one and its `assert.notDeepEqual(…, [])` would fail on a correct charter: the case becomes a
+re-insertion of the old sentence, which the new negative must catch. A second case removes the
+reassignment clause.
 
 **`tests/contracts.test.js`** — `loopContractViolations`. It gains the contract-level pair: the
 charter must state that a run starts for the issue's agent assignee, and must name the park's
@@ -295,6 +317,8 @@ the suite adds is that the corrected sentences cannot be lost again.
   each either stays true or would be a fifth copy of the premise.
 - Re-opening the drill or the frozen slice: MIR-429's behaviour-3 acceptance is recorded as
   superseded and cited, not relitigated.
+- Editing the accepted `loop-epic` spec, whose two restatements of the premise D5 names as
+  superseded. The record stays as approved; no delivery ticket changes that file.
 - Any platform change, any new wake, and any second park-release rule.
 
 ## Proposed breakdown
