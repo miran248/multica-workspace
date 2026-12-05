@@ -48,6 +48,65 @@ test('the review keeps its three headings and one-line findings, and no cap retu
   assert.doesNotMatch(readme, /findings list|evidence table/i);
 });
 
+test('the guide states the up-to-date step, both carriers and the confirming read', () => {
+  // The step is a person's, so it is written to be performed: account-level, its own lane,
+  // and never a write a run attempts.
+  const prose = read('docs/apply.md').replace(/\s+/g, ' ');
+  const violations = [];
+  for (const [term, pattern] of [
+    ['the switch', /Require branches to be up to date before merging/],
+    ['the protection carrier', /branch protection rule on `main`/],
+    ['the ruleset carrier', /branch ruleset targeting `main`/],
+    ['the carrier\'s active enforcement', /enforcement active/],
+    ['the required check as the repository\'s own', /`name:` of the workflow or of its job/],
+    ['the required check named', /which is `validate` here/],
+    ['the strict switch inside the check section', /inside \*Require status checks to pass\*/],
+    ['the main-only scope', /`main` alone/],
+    ['the integration branch left ungated', /Never the integration branch/],
+    ['the account-level lane', /account-level operator state: a person applies it, the lane is `host: human`/],
+    ['the no-run-writes rule', /no run writes it/],
+    ['the protection endpoint', /repos\/\{owner\}\/\{repo\}\/branches\/main\/protection/],
+    ['the rules endpoint', /repos\/\{owner\}\/\{repo\}\/rules\/branches\/main/],
+    ['the ruleset 404', /404 Branch not protected/],
+    ['the false-absence rule', /a protection 404 alone is not absence/],
+    ['the carrier that answered', /which carrier answered/],
+  ]) if (!pattern.test(prose)) violations.push(`docs/apply.md: no ${term}`);
+  assert.deepEqual(violations, []);
+});
+
+test('the guide states the operator read record, its rules and its delta', () => {
+  const prose = read('docs/apply.md').replace(/\s+/g, ' ');
+  const violations = [];
+  for (const [term, pattern] of [
+    ['the record\'s shape', /\| Read at \(UTC\) \| Repository \| Allow auto-merge \| Delete head branches \| Up-to-date on `main` \| Applied by \| Project binding \| Read by \|/],
+    ['the append-only rule', /appended and never edited/],
+    ['the newest-record baseline', /newest record is the baseline/],
+    ['the one-repository home', /recorded on that repository's epic/],
+    ['the applier field', /`Applied by` names who set the carrier and the read that confirmed it/],
+    ['the applier only when present', /filled only when the requirement is present/],
+    ['the delta\'s lane', /operator delta\*\*: the setting is named, the lane is `host: human`/],
+    ['the delta is never a park', /never a park/],
+    ['the delta is no run\'s write', /never a write a run attempts/],
+    ['the anonymity of the shape', /no repository, id or date/],
+  ]) if (!pattern.test(prose)) violations.push(`docs/apply.md: no ${term}`);
+  assert.deepEqual(violations, []);
+  // A record with a live value in the guide breaks the anonymity contract; the shape is the
+  // rule and the record itself stays on the epic.
+  const body = read('docs/apply.md');
+  assert.doesNotMatch(body, /repos\/[^\s{]+\/[^\s{]+\/(?:branches|rules)/, 'docs/apply.md pins a live repository path');
+});
+
+test('the catalog still asserts repository state and reads none of it', () => {
+  const prose = read('docs/apply.md').replace(/\s+/g, ' ');
+  assert.match(prose, /cannot set repository settings/);
+  assert.match(prose, /operator delta to report, not a gap to fill/);
+  assert.match(prose, /`just validate` stays offline/);
+  // No script reads a repository setting, and no test double simulates branch protection.
+  const reads = [...readdirSync(join(ROOT, 'scripts')).map(name => `scripts/${name}`), 'tests/support/platform.js']
+    .filter(path => /branches\/main\/protection|rules\/branches\/main|required_status_checks|strict_required_status_checks_policy/.test(read(path)));
+  assert.deepEqual(reads, []);
+});
+
 test('every ADR is numbered and one decision long', () => {
   const files = readdirSync(join(ROOT, 'docs/adr')).filter(name => name.endsWith('.md') && name !== 'README.md');
   assert.ok(files.length > 0);
