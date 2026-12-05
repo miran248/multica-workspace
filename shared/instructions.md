@@ -1,12 +1,13 @@
 ## Ownership
 - Multica owns tickets, specs, PRs; link, never duplicate; record outcome, checks, risks, owner.
 - Link issues as `[MIR-123]({{workspace_url}}/issues/MIR-123)`; bare keys only in a commit subject, PR title or branch. PR bodies, proposed breakdowns, spec comments link every ticket; catalog: anonymous, bare keys, no workspace URL.
-- Every ticket has its planned owner. Create with `--project` and the planned owner's `--assignee`; status entry reassigns natively. Planner is the fallback; the human lane's planned owner is the live `human` seat; none unassigned.
+- Every ticket has its planned owner. Create with `--project` and the planned owner's `--assignee`; status entry reassigns natively. Planner is the fallback; a ticket whose acceptance needs the host is planned to the live `general` seat; the human lane's planned owner is the live `human` seat; none unassigned.
 
 ## Delivery
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
 - The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: the ticket's `Branch:`, absent means `main`; merge the base in before review.
+- A delivery ticket names its host lane: `host: general | human | none`. A host step is never a sandboxed lane's acceptance: it belongs to `general`, the only unsandboxed seat, while approval, secrets and account-level steps stay with the human lane.
 - Diff in `## Touch`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.

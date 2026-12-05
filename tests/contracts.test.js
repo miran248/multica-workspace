@@ -583,3 +583,44 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   // A guide that copies the charter's journal or loses the container's name.
   assert.notDeepEqual(loopContractViolations({ ...contract, guide: `${contract.guide}\n\n## The loop epic\n\nA second copy of the container.` }), []);
 });
+
+// Only `general` runs on the host, so a step that needs one is planned to that seat and never to
+// a sandboxed lane. Shared `## Delivery` carries the lane line and the seat; the release lane
+// publishes the artifact and hands the install over, `general` reports the evidence it finds,
+// and neither claims the other's delivery.
+const HOST_RULE = ['host: general | human | none', 'only unsandboxed seat', "never a sandboxed lane's"];
+const RELEASE_HOST = ['build hash', '`--version`', 'install target', 'never claims the install'];
+const GENERAL_HOST = ['take the host action', 'report the evidence', 'never claim its delivery'];
+
+function hostViolations({ shared, release, general, catalog }) {
+  const violations = [];
+  const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
+  for (const phrase of HOST_RULE) if (!delivery.includes(phrase)) violations.push(`shared Delivery: no ${phrase}`);
+  if (!/approval, secrets and account-level steps/.test(delivery)) violations.push('shared Delivery: no human-lane boundary');
+  const flat = text => text.replace(/\s+/g, ' ');
+  for (const phrase of RELEASE_HOST) if (!flat(release).includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
+  for (const phrase of GENERAL_HOST) if (!flat(general).includes(phrase)) violations.push(`roles/general.md: no ${phrase}`);
+  for (const [path, text] of Object.entries(catalog))
+    if (path !== 'shared/instructions.md' && text.includes(HOST_RULE[0])) violations.push(`${path}: second copy of the host lane line`);
+  return violations;
+}
+
+test('the host rule names the one unsandboxed seat and the release lane hands the install over', () => {
+  const contract = { shared: read('shared/instructions.md'), release: read('roles/release.md'), general: read('roles/general.md'), catalog: catalogText() };
+  assert.deepEqual(hostViolations(contract), []);
+  // The rule names the seat, never its id: an agent id in the lane line is the non-portable form.
+  const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(contract.shared)?.[1] ?? '';
+  assert.match(delivery, /`general`/);
+  assert.doesNotMatch(delivery, /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i);
+  // A contract without the lane line sends a host step to whichever lane reads the ticket.
+  assert.notDeepEqual(hostViolations({ ...contract, shared: contract.shared.replace(/^- A delivery ticket names its host lane:.*$/m, '') }), []);
+  // A release lane that claims the install is the acceptance the host seat cannot delegate.
+  assert.notDeepEqual(hostViolations({ ...contract, release: contract.release.replace('never claims the install', 'completes the install') }), []);
+  // A general contract that never reports the evidence leaves the ticket's acceptance unproven.
+  assert.notDeepEqual(hostViolations({ ...contract, general: contract.general.replace('report the evidence', 'note the action') }), []);
+  // A role that repeats the lane line is the second copy the contract removes.
+  assert.notDeepEqual(hostViolations({
+    ...contract,
+    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} host: general | human | none` },
+  }), []);
+});
