@@ -46,6 +46,67 @@ repository adopts the integration branch:
 | **Allow auto-merge** | off | an armed pull request merges on its checks and completes the linked ticket, bypassing the human gates |
 | **Require branches to be up to date** on `main` | on | release order is this requirement plus the Reviewer's `mergeStateStatus`; behind or dirty must fail |
 
+### Requiring an up-to-date head on `main`
+
+**Require branches to be up to date** is the one prerequisite with a procedure, because GitHub
+carries it inside *Require status checks to pass* and offers it in two carriers. It is account-level
+operator state: a person applies it, the lane is `host: human`, and no run writes it.
+
+- **Carrier.** A branch protection rule on `main`, or a branch ruleset targeting `main` with its
+  enforcement active. Either satisfies the requirement, and a repository may already use either.
+- **Required check.** The repository's own check, selected: the `name:` of the workflow or of its
+  job, in the workflow filtered to `main` — which is `validate` here. The strict switch lives
+  inside *Require status checks to pass*, so a carrier with no check selected enforces nothing, and
+  GitHub offers a check only after it has run against `main` once.
+- **Switch.** *Require branches to be up to date before merging*, on. It is the strict mode of the
+  required checks: a carrier that requires the check without it leaves a behind branch mergeable.
+- **Scope.** `main` alone. Never the integration branch: the spec PR and every ticket PR target it
+  and run no check, so a carrier that matched it would gate them and cost the run the filter saves.
+
+An adopting repository substitutes its own check's `name:`; the guide enumerates none.
+
+### The operator read and its record
+
+A read confirms the carrier took and gives the next reader something to compare against. Read both
+endpoints, because the requirement has two carriers and either answers for it:
+
+| Carrier | Read |
+| --- | --- |
+| branch protection rule | `repos/{owner}/{repo}/branches/main/protection` |
+| branch ruleset | `repos/{owner}/{repo}/rules/branches/main` |
+
+A ruleset-governed branch answers `404 Branch not protected` on the protection endpoint while the
+requirement is fully in force, so **a protection 404 alone is not absence**. The record says which
+carrier answered.
+
+A read is recorded as a dated comment on the epic that owns the repository — one record per read, in
+this shape:
+
+| Read at (UTC) | Repository | Allow auto-merge | Delete head branches | Up-to-date on `main` | Applied by | Project binding | Read by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+`Applied by` names who set the carrier and the read that confirmed it, with that read's date, and is
+filled only when the requirement is present; absent, the field reads `—` and the read is the
+operator delta below. Three rules go with the shape:
+
+- Records are **appended and never edited**: a later read is a new record, so the earlier one stays
+  as evidence of what was true on its date and a delta an acceptance cites is never erased.
+- The **newest record is the baseline**: the expected state comes from this guide's tables and the
+  last observed state from the newest record, and nothing is re-derived from a live query before the
+  comparison.
+- A read of **one repository** is recorded on that repository's epic, so two slices about two
+  repositories never edit one register.
+
+The guide states the shape and carries no value of its own — no repository, id or date — because the
+catalog is anonymous and no approved document holds live state. The record lives on the ticket,
+where the read, its delta and the acceptance already are.
+
+A read that still finds the requirement absent is an **operator delta**: the setting is named, the
+lane is `host: human`, and it is reported with the record. It is never a park, never a hold on a
+green merge and never a write a run attempts, and a later applied read is a new record, not a
+correction of the old one. None of this changes what the catalog does: it asserts the expected state
+and verifies nothing, no script reads a repository setting, and `just validate` stays offline.
+
 The CI trigger shape is part of the same operator state:
 
 | Trigger | Shape | Why |
