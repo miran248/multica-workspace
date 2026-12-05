@@ -24,7 +24,8 @@ live state of the most perishable kind, so it can live in neither the guide nor 
 
 A read of a repository's operator state is recorded as a **dated record on the epic that owns that
 repository** — one record per read, in one shape: when, which repository, the four facts with the
-values found, the project binding, and who read it.
+values found, who applied the requirement and with which confirming read when it is present, the
+project binding, and who read it.
 
 - Records are **appended and never edited**. A later read is a new record, so the earlier one stays
   as evidence of what was true on its date, and the delta an acceptance cites is never erased.
@@ -41,7 +42,10 @@ values found, the project binding, and who read it.
   merge, and never a write from a run. A later applied read is a new record, not a correction.
 - The epic's **close-time readback** is a record in the same shape, so the next comparison has a
   baseline; whether the requirement was applied or reported as a delta, the epic is accepted on
-  that record.
+  that record, and an applied one names who set it with the read that confirmed it.
+- The record's **applier field is not decoration**: the acceptance requires the step recorded with
+  the setting named, its lane and who applied it with the confirming read, and a shape that carried
+  only *absent* or *present* would leave that clause without a carrier once the slice freezes.
 - The catalog still **asserts and verifies nothing**: no script reads a repository setting, no
   sync step checks one, and no test double simulates branch protection.
 

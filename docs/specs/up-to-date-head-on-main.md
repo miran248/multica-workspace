@@ -59,8 +59,9 @@ no-verification claim where they are.
   reports which carrier answered.
 - **A read is recorded on the epic that owns the repository, in one shape.** One dated record per
   read — when, which repository, the four facts with their values, the project binding, who read
-  it — appended as a comment and never edited. The newest record is the baseline the next read
-  compares against; the guide states the shape and the rules and carries no value.
+  it, and, when the requirement is present, who applied it with the read that confirmed it —
+  appended as a comment and never edited. The newest record is the baseline the next read compares
+  against; the guide states the shape and the rules and carries no value.
 - **An absent requirement is an operator delta.** Named setting, lane `host: human`, recorded with
   the read: never a park, never a fix a run attempts, never a reason to hold a green merge. A later
   applied read is a new record, not a correction of the old one.
@@ -108,8 +109,15 @@ endpoint, and a guide that named only that endpoint would teach every reader a f
 **D3 — The record lives on the epic that owns the repository, in one shape.** A read is recorded as
 a dated comment on that epic, in this shape:
 
-| Read at (UTC) | Repository | Allow auto-merge | Delete head branches | Up-to-date on `main` | Project binding | Read by |
-| --- | --- | --- | --- | --- | --- | --- |
+| Read at (UTC) | Repository | Allow auto-merge | Delete head branches | Up-to-date on `main` | Applied by | Project binding | Read by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+`Applied by` is filled only when the requirement is present: it names who set the carrier and the
+read that confirmed it, with the date of that read. It is the field the epic's acceptance reads —
+the step is recorded "with the setting named, `host: human` as its lane, and who applied it with
+the read that confirmed it" — and a shape that carried only *absent* or *present* would have no
+carrier for the clause once the slice freezes. When the requirement is absent the field reads
+`—`, and the read is the operator delta rather than an application.
 
 Three rules go with it. Records are **appended and never edited** — a later read is a new record,
 so the earlier one stays as evidence of what was true on its date and a delta an acceptance cites
@@ -138,11 +146,13 @@ acceptance names the delta and cites the read that found it.
 
 **D5 — The close-time readback accepts either outcome.** At acceptance the Planner reads the
 repository once more, after the release merge. Requirement on through either carrier, required
-check present, the other three facts unchanged: the epic is accepted on the read. Requirement still
-absent: the epic records the operator delta — the setting, the carriers read, `host: human` — and
-is accepted with it. Either read is recorded in the shape from D3, so the next comparison has a
-baseline. Neither outcome is a park, a new epic or a cancelled ticket, and neither needs a post-
-release commit: the record is a comment, so the freeze (ADR-0019) leaves it untouched.
+check present, the other three facts unchanged: the epic is accepted on the read, and the record's
+`Applied by` names who set the carrier with the read that confirmed it, so the acceptance's "who
+applied it" clause has a carrier. Requirement still absent: the epic records the operator delta —
+the setting, the carriers read, `host: human` — and is accepted with it. Either read is recorded
+in the shape from D3, so the next comparison has a baseline. Neither outcome is a park, a new epic
+or a cancelled ticket, and neither needs a post-release commit: the record is a comment, so the
+freeze (ADR-0019) leaves it untouched.
 
 **D6 — What must not change, and the pins that hold it.** The four prerequisite rows including
 "Require branches to be up to date on `main` | on", the two CI trigger rows, *Edge cases* "Auto-
@@ -152,9 +162,10 @@ expectation. `tests/factory-workflow.test.js` already pins the prerequisite row 
 shapes against `docs/apply.md`; that pin is the assertion, and the delivery keeps it green
 unchanged. The anonymity test keeps standing: the guide gains no consumer name, no live id and no
 dated value. `tests/docs.test.js` gains the new pins: the step names both carriers and the required
-check and scopes the carrier to `main`; the record's shape and its three rules are stated; and the
-delta rule carries `host: human`. Nothing else is added — no settings check in `scripts/`, no
-sync-time read, no protection route in `tests/support/platform.js`, no new schema field.
+check and scopes the carrier to `main`; the record's shape, its applier field and its three rules
+are stated; and the delta rule carries `host: human`. Nothing else is added — no settings check in
+`scripts/`, no sync-time read, no protection route in `tests/support/platform.js`, no new schema
+field.
 
 **D7 — The human's step is not a ticket.** A ticket for it would need `has-human-implementer` to
 route to `human_progress`, and that label is not on the epic; its column's delivery is a reviewable
@@ -163,8 +174,8 @@ inventing one is a graph change this slice must not make. The guide's own rule i
 step is recorded with its lane and reported, never filed as work no run can start or verify.
 
 **Not built.** No settings write, no catalog read of repository settings, no sync-time check, no
-simulated branch protection in the test double, no new document, no new label, no graph or status
-change, and no live value anywhere in the catalog.
+simulated branch protection in the test double, no new document beyond this spec and its ADR, no
+new label, no graph or status change, and no live value anywhere in the catalog.
 
 ## Testing Decisions
 
@@ -194,7 +205,7 @@ Run after the release merge, by the Planner, as the epic's acceptance readback.
 
 | Scenario | Shape | Expected evidence |
 | --- | --- | --- |
-| applied | the operator sets a protection rule or a ruleset on `main` requiring the repository's own check, strict | the close-time record shows `strict_required_status_checks_policy` or `required_status_checks.strict` true with the check required, the other three facts unchanged; the epic is accepted on that record |
+| applied | the operator sets a protection rule or a ruleset on `main` requiring the repository's own check, strict | the close-time record shows `strict_required_status_checks_policy` or `required_status_checks.strict` true with the check required, the other three facts unchanged, and `Applied by` naming who set it with the confirming read and its date; the epic is accepted on that record |
 | not applied | the operator has not set it by the close | the close-time record shows the requirement absent on both endpoints; the epic is accepted with an operator delta naming the setting, both endpoints read, and `host: human`; no park, no new epic, no ticket |
 | the register answers | a second read after the first | the first record is unchanged, the second is dated later, and the newest is the baseline the next read compares against |
 | asserts, verifies nothing | the release head | `just validate && just test` green, anonymity included; no script reads a repository setting; the guide's expected tables and the *Live acceptance* row "no serialization" unchanged |
