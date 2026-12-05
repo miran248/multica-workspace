@@ -17,13 +17,14 @@ const editCatalog = (f, mutate) => {
 const writeLedger = (f, events) => writeFileSync(join(f.root, 'migrations/changelog.jsonl'),
   events.map(event => JSON.stringify(event)).join('\n') + '\n');
 
-test('the shared catalog declares seven triage labels and seven flags as workspace issue labels', () => {
+test('the shared catalog declares seven triage labels and eight flags as workspace issue labels', () => {
   const labels = catalog();
   const names = {
     bug: 'bug',
     enhancement: 'enhancement',
     'has-human-implementer': 'has-human-implementer',
     'has-human-release': 'has-human-release',
+    'has-loop': 'has-loop',
     'needs-info': 'needs-info',
     'needs-triage': 'needs-triage',
     'ready-for-agent': 'ready-for-agent',
@@ -38,6 +39,10 @@ test('the shared catalog declares seven triage labels and seven flags as workspa
   assert.deepEqual(Object.keys(labels).sort(), Object.keys(names).sort());
   assert.deepEqual(Object.entries(labels).filter(([, label]) => label.triage !== false).map(([key]) => key).sort(),
     ['bug', 'enhancement', 'needs-info', 'needs-triage', 'ready-for-agent', 'ready-for-human', 'wontfix']);
+  assert.deepEqual(Object.entries(labels).filter(([, label]) => label.triage === false).map(([key, label]) => [key, label.triage]).sort(),
+    [['has-human-implementer', false], ['has-human-release', false], ['has-loop', false],
+      ['wayfinder-grilling', false], ['wayfinder-map', false], ['wayfinder-prototype', false],
+      ['wayfinder-research', false], ['wayfinder-task', false]]);
   for (const [key, label] of Object.entries(labels)) {
     assert.equal(label.name, names[key], key);
     assert.equal(label.resource_type, 'issue', key);
@@ -64,7 +69,7 @@ test('duplicate catalog label names are refused before any write', t => {
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
 
-test('sync creates the fourteen labels by name and then converges', t => {
+test('sync creates the fifteen labels by name and then converges', t => {
   const f = fixture(t);
   const result = sync({ ...options(f), repository: f.binding.repository });
   assert.equal(result.result.status, 'verified');
@@ -87,7 +92,7 @@ test('a same-name live label is updated in place, never duplicated', t => {
   assert.equal(f.state.labels.filter(label => label.name === 'wontfix').length, 1);
   const live = f.state.labels.find(label => label.id === id(810));
   assert.equal(live.color, catalog().wontfix.color);
-  assert.equal(f.state.labels.length, 14);
+  assert.equal(f.state.labels.length, 15);
 });
 
 test('a drifted live label is updated in place and keeps its identity', t => {
@@ -101,7 +106,7 @@ test('a drifted live label is updated in place and keeps its identity', t => {
   const after = f.state.labels.find(label => label.id === live.id);
   assert.equal(after.color, catalog()['ready-for-agent'].color);
   assert.equal(after.description, catalog()['ready-for-agent'].description);
-  assert.equal(f.state.labels.length, 14);
+  assert.equal(f.state.labels.length, 15);
 });
 
 test('a catalog label rename declared in the ledger keeps the live label identity', t => {
@@ -114,7 +119,7 @@ test('a catalog label rename declared in the ledger keeps the live label identit
   const after = f.state.labels.find(label => label.id === before.id);
   assert.equal(after.name, 'agent-ready');
   assert.ok(!f.state.labels.some(label => label.name === 'ready-for-agent'));
-  assert.equal(f.state.labels.length, 14);
+  assert.equal(f.state.labels.length, 15);
   assert.match(resolve(f.binding, f.root).agents.general.instructions, /ready-for-agent→agent-ready/);
 });
 
@@ -163,7 +168,7 @@ test('a declared label missing from the workspace is recreated by name', t => {
   f.state.calls = [];
   sync({ ...options(f), repository: f.binding.repository });
   assert.ok(f.state.labels.some(label => label.name === 'bug'));
-  assert.equal(f.state.labels.length, 14);
+  assert.equal(f.state.labels.length, 15);
 });
 
 test('the shared instructions file stays the generic capped contract', () => {

@@ -87,6 +87,13 @@
       "resource_type": "issue",
       "triage": false
     },
+    "has-loop": {
+      "color": "#0f766e",
+      "description": "Epic flag: a loop epic that files its own child epics one iteration at a time.",
+      "name": "has-loop",
+      "resource_type": "issue",
+      "triage": false
+    },
     "needs-info": {
       "color": "#3b82f6",
       "description": "Waiting on the reporter for more information",
