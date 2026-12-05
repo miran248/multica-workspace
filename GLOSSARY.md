@@ -12,8 +12,7 @@ labels, skill bindings, the `config-sync` autopilot). It is the only deployable 
 **role** — one of the five seats: `general`, `planner`, `implementer`, `reviewer`, `release`.
 A role's behavior is `roles/<role>.md`; the shared rules are `shared/instructions.md`.
 
-**shared instructions** — `shared/instructions.md`, the contract every role renders. Capped
-by the suite; the caps table in `README.md` is the one home.
+**shared instructions** — `shared/instructions.md`, the contract every role renders.
 
 **skill binding** — the single role a skill attaches to, declared only in
 `templates/default.json`. There is no second role field to drift.
