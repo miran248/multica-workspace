@@ -202,6 +202,71 @@ branch, cancel the children that are still open, and record what merged and what
 If the release already merged, do not cancel it: accept the epic, or open a follow-up spec — a
 revert is a new epic.
 
+## The loop epic
+
+A loop epic is the one container in this workflow that files its own child epics. It carries the
+`has-loop` epic flag and lives in the project whose programme it runs; its children are child
+epics, one per repository of that project, or `wayfinder:*` decision tickets, and a delivery
+ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
+acceptance readback, no integration branch, no release child, no spec child, no repository or
+base line in any body it files, because it opens no pull request of its own. It is not exempt
+from the workflow — it enters these columns in a project, moves through them, reaches `done` or
+`cancelled`, and every child epic it files still lands on `main` through its own spec PR merge,
+which stays the only gate on code. `done` retires the programme; `cancelled` runs the cascade
+sweep below. Its child epics are ordinary epics in every other respect: their stages, their
+promotion and their exit rule are the ones this guide already states.
+
+**The iteration is a stage.** One iteration is one stage on the loop epic, and its boundary is
+the platform's own sub-issue wake: the parent's assignee is woken when every sub-issue is closed.
+Nothing is filed ahead — no child of the next stage exists while this one is open — so the wake
+fires once, and the next iteration is what the woken run files. Stage numbers are per epic and
+never reused; `Highest stage used` in the body is the counter a run reads before it files. A
+stage that never closes never wakes, which is why the loop epic also carries a daily heartbeat:
+the heartbeat may look, refill an iteration that filed nothing and notice a stall, and it may
+never re-decide a live batch.
+
+**The children are created started.** An iteration creates its child epic in `epic_progress` and
+that epic's stage-1 spec child in `spec_progress`, in the same run; a decision ticket is created
+in `todo` with the Planner as its planned owner and opens no pull request. This is the deliberate
+exception to publishing into `backlog`: the loop has no per-iteration gate, and the gate is each
+child epic's own spec PR merge. Each child's later stages are its own spec run's business. A
+crossroads — a stage holding one `wayfinder:*` decision ticket — is how a genuinely undecided
+next step is taken, and a loop epic may carry `has-loop` and `wayfinder:map` together: one
+container with two vocabularies, `has-loop` saying what it may file and the map saying a decision
+comes before a batch. A stage that mixes a child epic with a decision ticket is the defect, not a
+second container.
+
+**The park is `human_progress`, as a named exception.** That column's instruction says *implement
+this ticket*, and a loop epic's use of it is to be read and flipped: a member handler starts no
+agent run, so the epic stops until the human reads the map and moves it to `epic_progress`, and
+that flip is the programme's approval. `blocked` is not the park — its handler triages the ticket
+straight back out — so the rule that any ticket may enter it as a triage column, never a parking
+spot, keeps holding. Parking is triggered, never scheduled: a decision the loop may not take, the
+same theme failing twice, a stage open across two heartbeats with no child movement, and
+creation, where the first park is the human's read of the body. There is no per-iteration human
+checkpoint.
+
+**The count, not a cap.** Every journal states the in-flight count by phase — spec, delivery,
+release and merge queue — and no cap is enforced. The written revisit trigger is more than five
+open child epics, or a spec PR unmerged across two iterations: the loop parks with the count and
+the reason instead of filing again. The human merge queue is the de facto cap, since nothing past
+a spec merge can land.
+
+**The standing constraint.** A loop epic's destination may never include `has-loop`, the
+charter's loop section, its wakes or the `drill` entry. Those arrive as an ordinary epic with a
+human spec merge — exactly as this slice arrived — because with no cap and no per-iteration gate
+that is what stops a loop from rewriting the rules it runs under. The Reviewer sends back a spec
+PR under a loop epic whose `## Touch` reaches them; the same change is ordinary work everywhere
+else.
+
+**The cascade sweep.** Cancelling a loop epic runs the cancelled-epic sweep one level up, once
+and in order, in the run that cancels: the per-epic sweep for each open child epic — close its
+open PRs, delete its integration branch, cancel its open children, record what merged — then
+cancel the child epic carrying that record, then post the container's own record naming every
+child epic, what merged, what is abandoned and why the programme stopped, and move to `cancelled`.
+Nothing under `main` is touched: a child whose release merged stays `done` and is cited as
+delivered.
+
 ## The reslice window and the freeze
 
 A change is made in place only inside the reslice window: while the spec PR is unmerged, or after

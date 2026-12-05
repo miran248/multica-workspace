@@ -530,3 +530,56 @@ test('the release contract names the release branch, the up-to-date order gate a
     catalog: { ...contract.catalog, 'roles/planner.md': `${contract.catalog['roles/planner.md']} The release branch is the release child's key.` },
   }), []);
 });
+
+// The loop's vocabulary is defined once in the glossary and the charter carries the rule without
+// becoming a second copy of shared `## Delivery` or `## Handoffs`. A second definition, a drill
+// that still means only a graph change, or a charter that restates a shared rule is the failure.
+const LOOP_TERMS = ['loop epic', 'iteration', 'park', 'crossroads', "count, don't cap"];
+const LOOP_VOCABULARY = ['map', 'journal', 'iteration', 'park', 'count', 'dispatch', 'cascade sweep', 'standing constraint'];
+const SHARED_LOOP_PHRASES = ['One open PR per delivering ticket', 'A rework commits to the same head', 'Linked PR is the handoff', 'multica issue pull-requests', 'Every ticket has its planned owner'];
+
+function loopContractViolations({ glossary, planner, guide }) {
+  const violations = [];
+  const count = (text, needle) => text.split(needle).length - 1;
+  for (const term of LOOP_TERMS)
+    if (count(glossary, `**${term}**`) !== 1) violations.push(`GLOSSARY.md: ${term} is not defined exactly once`);
+  // The drill keeps one entry, widened in place: a graph change, or a change to a wake, a park or
+  // an iteration, on the live workflow for the second case.
+  if (count(glossary, '**drill**') !== 1) violations.push('GLOSSARY.md: drill is not one entry');
+  const drill = /\*\*drill\*\*([\s\S]*?)(?=\n\n\*\*)/.exec(glossary)?.[1] ?? '';
+  if (!/a graph change, or a change to\s+how a wake, a park or an iteration behaves/.test(drill))
+    violations.push('GLOSSARY.md: drill is not widened to a wake, a park or an iteration');
+  if (!/live Factory workflow/.test(drill)) violations.push('GLOSSARY.md: the drill does not name the live workflow');
+  if (!/issue timeline/.test(drill)) violations.push('GLOSSARY.md: the drill carries no evidence line');
+  for (const phrase of LOOP_VOCABULARY) if (!planner.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
+  for (const phrase of SHARED_LOOP_PHRASES) if (planner.includes(phrase)) violations.push(`roles/planner.md: repeats shared ${phrase}`);
+  if (!/shared `## Handoffs`/.test(planner)) violations.push('roles/planner.md: the journal does not route to shared Handoffs');
+  if (!/shared `## Delivery`/.test(planner)) violations.push('roles/planner.md: the charter does not route to shared Delivery');
+  // The guide states the readable rule once and reads the charter rather than copying its table.
+  if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
+  const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
+  for (const term of ['`has-loop`', '`human_progress`', '`wayfinder:map`'])
+    if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
+  return violations;
+}
+
+test('the loop terms are defined once, the drill is widened in place and the charter routes', () => {
+  const contract = { glossary: read('GLOSSARY.md'), planner: read('roles/planner.md'), guide: read('docs/factory.md') };
+  assert.deepEqual(loopContractViolations(contract), []);
+  // A second definition of a loop term is the duplicate the glossary's one-entry rule forbids.
+  assert.notDeepEqual(loopContractViolations({ ...contract, glossary: `${contract.glossary}\n\n**park** — a second definition.` }), []);
+  // A drill that keeps its old single sense leaves a wake, a park and an iteration unproved.
+  assert.notDeepEqual(loopContractViolations({
+    ...contract,
+    glossary: contract.glossary.replace(/used to prove a graph change, or a change to\s+how a wake, a park or an iteration behaves/, 'used to prove a graph change'),
+  }), []);
+  // A second drill entry is the copy the widening exists to avoid.
+  assert.notDeepEqual(loopContractViolations({ ...contract, glossary: `${contract.glossary}\n\n**drill** — the copy.` }), []);
+  // A charter that restates a shared rule is the second copy the contract removes.
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: `${contract.planner} Linked PR is the handoff.` }), []);
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: `${contract.planner} A rework commits to the same head.` }), []);
+  // A charter that repeats the ticket-body rule instead of routing to shared Delivery.
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace('follow shared `## Delivery`', 'name their own base and head') }), []);
+  // A guide that copies the charter's journal or loses the container's name.
+  assert.notDeepEqual(loopContractViolations({ ...contract, guide: `${contract.guide}\n\n## The loop epic\n\nA second copy of the container.` }), []);
+});
