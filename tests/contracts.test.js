@@ -27,6 +27,16 @@ test('a comment is the three headings, authored once in the shared contract', ()
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
 });
 
+test('shared instructions keep only generic rules; operational gates live in roles', () => {
+  const shared = readFileSync(join(ROOT, 'shared/instructions.md'), 'utf8');
+  for (const heading of ['One gate', 'Production authority', 'Stage advance']) assert.ok(!shared.includes(heading), heading);
+  assert.doesNotMatch(readFileSync(join(ROOT, 'roles/planner.md'), 'utf8'), /production:/);
+  assert.match(readFileSync(join(ROOT, 'roles/release.md'), 'utf8'), /production:/);
+  assert.match(readFileSync(join(ROOT, 'roles/release.md'), 'utf8'), /requires second approval/);
+  assert.match(readFileSync(join(ROOT, 'roles/implementer.md'), 'utf8'), /reviewable PR/);
+  assert.match(readFileSync(join(ROOT, 'roles/reviewer.md'), 'utf8'), /exit rule/);
+});
+
 // The repository and the base are per-ticket data: the ticket body carries both, and no role
 // repeats the rule. `Repo:` joins the list so a role naming the repository is a second copy
 // exactly as a role naming the branch is.

@@ -14,7 +14,7 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
-- Verdict, finding: one comment, `## What`/`## Evidence`/`## Next`; one-line findings `P2 — file:line: trigger; consequence; fix`; finding 1 KB, packet 800 bytes; over-cap blocks.
+- Verdict, finding: one comment, `## What`/`## Evidence`/`## Next`; one-line findings `P2 — file:line: trigger; consequence; fix`.
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.

@@ -30,22 +30,22 @@ test('every relative link in the catalog documentation resolves', () => {
   assert.deepEqual(dangling, []);
 });
 
-test('the caps table keeps the binding caps and drops the review-comment caps', () => {
-  const caps = read('README.md');
-  assert.match(caps, /^## Brevity caps$/m);
-  for (const cap of ['340 words', '130 words', '100 characters', '1 KB', '800 bytes'])
-    assert.ok(caps.includes(cap), `README.md omits the ${cap} cap`);
-  assert.doesNotMatch(caps, /10 rendered lines/);
-  assert.doesNotMatch(caps, /findings list|evidence table/i);
-  // The shared contract carries the same two caps and no comment cap.
+test('the review keeps its three headings and one-line findings, and no cap returns', () => {
+  const readme = read('README.md');
   const shared = read('shared/instructions.md');
-  assert.match(shared, /finding 1 KB/);
-  assert.match(shared, /packet 800 bytes/);
-  assert.doesNotMatch(shared, /10 rendered lines/);
-  assert.doesNotMatch(shared, /findings list|evidence table/i);
-  // The review keeps its three headings and one-line findings.
+  // Length is the author's judgement, not a gate: no byte or word cap survives in the README
+  // or the shared contract, and nothing measures a contract's length.
+  assert.doesNotMatch(readme, /^## Brevity caps$/m);
+  for (const cap of ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'])
+    for (const [path, text] of [['README.md', readme], ['shared/instructions.md', shared]])
+      assert.ok(!text.includes(cap), `${path} restates the ${cap} cap`);
+  // The review keeps its three headings and one-line findings, with no line or byte cap.
   for (const heading of ['## What', '## Evidence', '## Next']) assert.ok(shared.includes(heading), `shared omits ${heading}`);
   assert.match(shared, /one-line findings/);
+  assert.doesNotMatch(shared, /10 rendered lines/);
+  assert.doesNotMatch(shared, /findings list|evidence table/i);
+  assert.doesNotMatch(readme, /10 rendered lines/);
+  assert.doesNotMatch(readme, /findings list|evidence table/i);
 });
 
 test('every ADR is numbered and one decision long', () => {
