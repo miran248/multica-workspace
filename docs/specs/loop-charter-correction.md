@@ -18,10 +18,11 @@ way: the **assignee** is what starts a run, and a column with no handler only me
 adds no dispatch of its own.
 
 This is one error repeated rather than four. A reader who takes the first sentence seriously
-concludes that an iteration's filing is silent, that an epic born in `epic_progress` cannot be
-woken, and that a park's release is complete when the status flips. The drill (MIR-429) took each
-conclusion to the platform and each was falsified — one at creation, one at a cold start, one at
-the first stage close after a park.
+concludes that an iteration's filing is silent, that an epic born in `epic_progress` is woken by
+nothing, and that a park's release is complete when the status flips. The drill (MIR-429) took
+each conclusion to the platform: the filing was not silent (MIR-437 and MIR-438 each ran at
+creation), the park's release ran but left the epic on the member seat, and the next stage close
+notified the member instead of waking the loop (`15:22:13Z`).
 
 **What the wrong sentence costs, in the order a run meets it.**
 
@@ -178,8 +179,9 @@ with
 > `backlog` dispatches the assignee, a status entered later dispatches through its handler, and
 > `epic_progress` has none — so creating the child epic there is a Planner run of its own beside
 > the spec child's, and that run reads the live batch and ends, filing and deciding nothing.
-> Creation is silent only for an unassigned ticket, which shared `## Ownership` forbids, so the
-> loop pays the run rather than give up the planned owner.
+> The only silent creations are `backlog`, which the loop files past by design, and an unassigned
+> ticket, which shared `## Ownership` forbids; so the loop pays the run rather than give up the
+> planned owner.
 
 **Site 2 — `roles/planner.md:56`, the cold start.** Replaces
 
