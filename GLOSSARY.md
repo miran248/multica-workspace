@@ -176,11 +176,14 @@ revision, not the sha; and a run with no tag writes `no release tag at <sha>; no
 and exits 0 before the deploy step. ADR-0032 owns the decision; the guide names the operator's
 side.
 
-**drill** — a throwaway project and a disposable repository bound to a copy of a workflow, used
-to prove a graph change on the platform before the catalog reaches a live project. One drill
-epic per mode, one ticket in each lane, both release exits, the epic state and an in-flight move,
-each with its `issue timeline` evidence; the copy, the epics and the project are archived when it
-is green.
+**drill** — a throwaway project and disposable repositories bound to the live Factory workflow, or
+to a copy of the workflow a graph change would alter, used to prove a graph change, or a change to
+how a wake, a park or an iteration behaves, on the platform before the catalog reaches a live
+project. A graph-change drill runs one epic per mode, one ticket in each lane, both release exits,
+the epic state and an in-flight move; a loop drill runs one iteration filing one child epic per
+repository and proves the park release, the heartbeat's silence, the stage close, the crossroads,
+the park and the cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
+project are archived when it is green.
 
 **spec child** — the epic's stage-1 child that carries the spec pull request, including the
 proposed breakdown and the published slice. The PR is headed by the spec child's key and targets
@@ -276,3 +279,45 @@ and `awaiting_merge` are member-handled, so entering them assigns the human and 
 **declared status** — a custom status a workflow step creates through `new_status`, including
 its name, category, icon and colour. Sync creates a missing one with the workflow write,
 repairs a present one through `multica issue-status`, and reads every declared field back.
+
+## The loop
+
+**loop epic** — the `has-loop` container in the Factory workflow: one epic that files its own child
+epics, one iteration at a time, from the map it keeps in its own body. It is a container, so it is
+exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
+spec child, no `Branch:` line — and from nothing else: it enters the workflow, reaches `done` or
+`cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
+Its children are child epics, one per repository of the project, or `wayfinder:*` decision
+tickets; a delivery ticket child is a finding. `done` retires the programme; `cancelled` runs the
+cascade sweep. The flag is the eighth epic flag, declared with `triage: false`.
+
+**iteration** — one stage on a loop epic, and its boundary is the platform's own sub-issue wake:
+the parent is woken when every sub-issue is closed, or when a stage closes while the next stage
+has `backlog` work to promote. The iteration's children are created started — `epic_progress` for
+a child epic, `spec_progress` for its stage-1 spec child — because the loop has no per-iteration
+gate and the gate is each child's own spec merge. Nothing is filed ahead: no child of the next
+stage exists while this one is open, so the wake fires once. Stage numbers are per parent and
+never reused; `Highest stage used` in the body is the counter. The catalog arms no condition, no
+timer and no self-armed wake for the boundary.
+
+**park** — a loop epic's stop in `human_progress`: a member handler, so entering it assigns the
+human and starts no agent run, and the human's flip to `epic_progress` starts the next run through
+the `--until-status epic_progress` rule instead of at the heartbeat. `blocked` is not the park —
+its handler triages immediately — so the exception is prose in the Planner's contract and the
+guide, because that column's instruction says *implement this ticket*. Parking is triggered, never
+scheduled: a decision the loop may not take, the same theme failing twice, or a stage open across
+two heartbeats with no child movement.
+
+**crossroads** — a stage on a loop epic that holds one `wayfinder:*` decision ticket instead of a
+child epic, because the next step is a decision rather than a batch. The epic then carries
+`has-loop` and `wayfinder:map` together: one container with two vocabularies, `has-loop` saying
+what it may file and the map saying a decision comes first. One decision per stage is wayfinder's
+one-at-a-time discipline delivered by the stage barrier itself, and no stage holds a child epic
+beside a decision ticket.
+
+**count, don't cap** — the loop's answer to in-flight limits: every journal states the count of
+open work by phase — spec, delivery, release and merge queue — and no cap is enforced. The written
+revisit trigger is more than five open child epics, or a spec PR unmerged across two iterations,
+which parks the container with the count and the reason instead of filing again. The human merge
+queue is the de facto cap and the Planner's single concurrency slot serializes filing, so a run
+reads the journal first and never assumes it is the only Planner context.
