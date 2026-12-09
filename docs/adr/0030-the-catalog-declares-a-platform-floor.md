@@ -54,4 +54,4 @@ The live workspace's four delivery seats cut over from the Dsh harness to the Pi
 whichever provider each role binds — `defaults.required_provider` when it pins none — and the
 floor reads one `metadata.cli_version` per bound runtime. The accepted text above stands as
 history: "the online Dsh runtime" is the state at the decision date, not a declaration of the
-harness ([ADR-0019](0019-the-runtime-selector-is-provider-agnostic.md)).
+harness ([ADR-0042](0042-the-runtime-selector-is-provider-agnostic.md)).

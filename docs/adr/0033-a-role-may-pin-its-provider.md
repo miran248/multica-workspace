@@ -1,12 +1,12 @@
 # 0033 — A role may pin its provider
 
 - Status: Accepted, 2026-12-02 (decided in chat; delivered in MIR-366)
-- Supersedes: 0019, in part (the one provider family that bound every role); 0030, in part (the
+- Supersedes: 0042, in part (the one provider family that bound every role); 0030, in part (the
   one bound runtime whose `metadata.cli_version` the floor checked)
 
 ## Context
 
-ADR-0019 made the selector provider-agnostic: `defaults.required_provider` names one family, and
+ADR-0042 made the selector provider-agnostic: `defaults.required_provider` names one family, and
 every role binds the single online runtime of it. That holds while every seat runs the same
 harness. The live workspace now needs one seat on a second harness family — the host seat
 (`general`) on Dsh, the four delivery seats on Pi — and the catalog had no way to say so: the
@@ -46,7 +46,7 @@ several refuses — now per bound provider rather than once for the whole roster
 
 - The catalog declares the binding instead of the live workspace remembering it: a role's harness
   survives the next sync, and reverting is deleting one catalog line.
-- A workspace with one family is unchanged: a catalog that pins nothing binds exactly as ADR-0019
+- A workspace with one family is unchanged: a catalog that pins nothing binds exactly as ADR-0042
   describes, and the same code and prose serve both.
 - The workspace keeps the pinned family installed for as long as a role pins it. That is the
   accepted cost — one seat is a different harness family by design, and retiring that family
@@ -54,6 +54,6 @@ several refuses — now per bound provider rather than once for the whole roster
 - The offline suite pins the per-role binding, the missing and duplicated runtime refusals by
   provider, the wrong-provider guard and the floor naming; the live binding is read back from the
   platform.
-- ADR-0019 remains the decision for the selector's provider-agnosticism and its refusal of a
+- ADR-0042 remains the decision for the selector's provider-agnosticism and its refusal of a
   `--runtime-id` choice; ADR-0030 remains the decision for the floor itself. Only their
   one-runtime rules are superseded here: one family for every role, one runtime checked.

@@ -87,3 +87,23 @@ as the escape hatch the reference never ships. There is no weekly reconcile.
   it, and `just test` walks it only as text.
 - The decision is reversible with files; a later change to the release type, the tag shape or the
   convention is a new ADR and a new spec, not an edit to this one.
+
+## Amendment, 2026-12-09
+
+This repository now has a version to track and Conventional Commits to derive it from, so the
+reason the reference was parked under `templates/repo/` and nowhere else no longer holds. The
+producer (`.github/workflows/release-please.yaml`), `release-please-config.json` and
+`.release-please-manifest.json` are therefore allowed at this repository's root, beside a
+`version.txt` seeded `0.0.0` that the `simple` release type reads and writes. The root copies are
+the reference instantiated for a repository that releases itself, not a second carrier of the
+reference's rules: an adopting repository still copies all four files by hand.
+
+The consumer stays forbidden at the root. `release-deploy.yaml` fires on a release and runs a
+deploy step whose only honest output here is that it did nothing; a deploy for this repository is
+a new decision with a real target, not a copy step.
+
+What does not change: `templates/repo/` stays inert with all four files, nothing in
+`templates/default.json` names it, no adopter's file changes meaning, and the producer's
+`name: release-please` — the chain's one interface — is frozen exactly as the accepted text above
+states. The text above stands as the history of what was forbidden and why; this section narrows
+one prohibition of it and nothing else.
