@@ -358,7 +358,9 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   if (!/planned owner/.test(step)) violations.push('spec_progress: the set has no planned owner');
   if (!/`Branch: <epic>`/.test(step)) violations.push('spec_progress: no ticket-id Branch line');
   if (!/`Repo: <owner\/name>`/.test(step)) violations.push('spec_progress: no repository beside the base');
-  if (!/final-stage release child/.test(step)) violations.push('spec_progress: no final-stage release child');
+  if (!/release child/.test(step)) violations.push('spec_progress: no release child');
+  if (!/verification child that follows it last, in the final stage/.test(step))
+    violations.push('spec_progress: the verification child is not the final publication');
   if (!/release readback/.test(step)) violations.push('spec_progress: no release readback');
   if (!/cancelled sweep/.test(step)) violations.push('spec_progress: no cancelled sweep');
   if (step.includes(BARRIER)) violations.push('spec_progress: arms a children-done barrier');
@@ -388,8 +390,10 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   if (!/release child's line is `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
-  if (!/release child is the final publication: created last, in `backlog`, in the final stage/.test(tickets))
-    violations.push('to-tickets: release child is not last, backlog and final stage');
+  if (!/verification child that follows it is the final publication/.test(tickets))
+    violations.push('to-tickets: the verification child is not the final publication');
+  if (!/created last, in `backlog`, in the final stage, with an empty budget and `Branch: main`/.test(tickets))
+    violations.push('to-tickets: the verification child is not last, backlog, final stage, empty and main');
   for (const clause of ['release procedure', 'release branch', 'included children', '`Touch:` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
@@ -1069,7 +1073,7 @@ test('a verification completes on its verdict and the class decides the route', 
 // The guide states the lane once and it is not a second rule: the section carries the pairs, the
 // classes and the no-PR exception, the promotion paragraph states the one kind no label selects,
 // and the promotion table stays four rows.
-function verificationGuideViolations({ guide: text, progress, merge }) {
+function verificationGuideViolations({ guide: text, merge }) {
   const violations = [];
   const flat = text.replace(/\s+/g, ' ');
   const section = /^## The verification lane\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
@@ -1079,6 +1083,12 @@ function verificationGuideViolations({ guide: text, progress, merge }) {
     ['the review seat', /`verify_review` is handled by the Reviewer/],
     ['the pair rule', /A release is always followed by a verification/],
     ['the pair repetition', /the pair repeats/],
+    ['the published pair', /verification child is published in the spec run like every other child/],
+    ['the final-stage publication', /last, in `backlog`, in\s+the final stage, after the release it verifies/],
+    ['ADR-0041', /ADR-0041/],
+    ['the ADR-0019 reading', /ADR-0040's amendment to ADR-0019's freeze/],
+    ['the approved-slice reading', /the freeze\s+latches the \*approved slice\*/],
+    ['the non-reslice', /not a reslice and needs no revision PR/],
     ['the deployed-surface line', /`deployed-surface: <url \| package \| none>`/],
     ['none as a checked surface', /`none` is a valid and checked surface/],
     ['the defect class', /`defect`/],
@@ -1103,22 +1113,33 @@ function verificationGuideViolations({ guide: text, progress, merge }) {
   if (!/no label selects a verification/.test(promotion)) violations.push('docs/factory.md: the promotion paragraph does not say why it is prose');
   const rows = promotion.split('\n').filter(line => /^\|/.test(line) && !/^\| ---/.test(line)).slice(1);
   if (rows.length !== 4) violations.push(`docs/factory.md: the promotion table has ${rows.length} rows, not four`);
-  if (!/Promote the smallest thing that lands the epic|general/.test(text)) violations.push('docs/factory.md: no verification seat');
-  if (!/^- \*\*General\.\*\* Owning|^- \*\*General\.\*\* Owns `verify_progress`/m.test(text))
+  // The seat that acts and the seat that judges are named in Who moves what, each with its own
+  // duty: a bullet that loses either sentence leaves a column with no reader's instruction.
+  const mover = /^- \*\*General\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
+  if (!/Owns `verify_progress`/.test(mover))
     violations.push('docs/factory.md: Who moves what has no General bullet owning verify_progress');
-  if (!/owns no pull request|opens no pull request/.test(text)) violations.push('docs/factory.md: the general seat\'s no-PR duty is unstated');
-  if (!/it judges the evidence comment where it was\s+recorded/.test(text)) violations.push('docs/factory.md: the Reviewer\'s evidence read is unstated');
+  if (!/execute each acceptance check against the surface the spec\s+declares/.test(mover))
+    violations.push('docs/factory.md: the General bullet does not name the check it runs');
+  if (!/it opens no pull request/.test(mover)) violations.push('docs/factory.md: the General bullet does not state the no-PR duty');
+  const reviewer = /^- \*\*Reviewer\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
+  if (!/`verify_review`/.test(reviewer)) violations.push('docs/factory.md: the Reviewer bullet does not own verify_review');
+  if (!/it judges the evidence comment where it was\s+recorded/.test(reviewer))
+    violations.push('docs/factory.md: the Reviewer evidence read is unstated');
   if (!/the verification's verdict is the epic's acceptance/.test(text)) violations.push('docs/factory.md: Live acceptance does not read the verdict');
+  // The freeze keeps its meaning only if the fix cycle is carved out of it where the freeze is
+  // stated: a reader of that paragraph alone would file a new epic for a one-line defect.
+  if (!/A fix cycle inside a released epic\s+is not that change/.test(flat))
+    violations.push('docs/factory.md: the freeze section does not reconcile the fix cycle');
   // The human lane's sentence is stated where the merge is described and in the column.
   if (!flat.includes('Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.'))
     violations.push('docs/factory.md: the human lane sentence is missing');
-  if (merge !== progress && !/Merge what improves the codebase/.test(merge ?? ''))
+  if (!/Merge what improves the codebase/.test(merge ?? ''))
     violations.push('awaiting_merge: the human lane sentence is missing');
   return violations;
 }
 
 test('the guide carries the verification lane, its classes and the promotion prose', () => {
-  const contract = { guide, progress: steps.get('verify_progress').instructions, merge: steps.get('awaiting_merge').instructions };
+  const contract = { guide, merge: steps.get('awaiting_merge').instructions };
   assert.deepEqual(verificationGuideViolations(contract), []);
   // A guide without the no-PR exception leaves shared Handoffs contradicting the column.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A verification opens no pull request/g, 'A verification opens a pull request') }), []);
@@ -1132,6 +1153,14 @@ test('the guide carries the verification lane, its classes and the promotion pro
   // A promotion paragraph that drops the verification kind leaves it with no lane.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A verification child is promoted to `verify_progress`[^\n]*\n/, '') }), []);
   assert.notDeepEqual(verificationGuideViolations({ ...contract, merge: contract.merge.replace('Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.', '') }), []);
+  // The published set ends on the release again if the verification stops being the last child.
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/verification child is published in the spec run like every other child/, 'release child is published in the spec run last') }), []);
+  // A fix cycle with no ADR-0019 reading leaves the freeze's new-epic rule contradicting it.
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/This is ADR-0040's amendment to ADR-0019's freeze[:\s\S]{0,400}?no revision PR\./, 'The fix cycle is additive.') }), []);
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A fix cycle inside a released epic\s+is not that change[^.]*\./, '') }), []);
+  // A General bullet that loses its duty is the column with no reader's instruction.
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/execute each acceptance check against the surface the spec\s+declares/, 'run the checks') }), []);
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/it opens no pull request\./, 'it opens a pull request.') }), []);
 });
 
 // The slicing skills carry the two declarations that make the goal a budget: the spec template

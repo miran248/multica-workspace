@@ -90,10 +90,10 @@ on acceptance.
 ## The kickoff labels step
 
 Every grilling produces an epic, so every published slice takes this one topology: a stage-1
-spec child, the epic's key as the integration branch, the staged delivery children and a
-final-stage release child. A single-ticket breakdown is the smallest epic — one delivery child
-and the release — and a small task that never grills stays a regular ticket, the only PR into
-`main` with no slice behind it.
+spec child, the epic's key as the integration branch, the staged delivery children, a release
+child and the verification child that follows it in the final stage. A single-ticket breakdown is
+the smallest epic — one delivery child, the release and its verification — and a small task that
+never grills stays a regular ticket, the only PR into `main` with no slice behind it.
 
 The grilling packet ends on one close-and-start question: apply the chosen mode labels and start
 stage 1. The labels are `has-human-implementer`, `has-human-release`, or neither, and they stay
@@ -111,7 +111,8 @@ The Planner creates the spec as the epic's stage-1 child in `backlog`, moves the
 spec, forks the integration branch — the epic's key — from `main` at the spec sha before the spec
 PR exists, publishes the whole slice with `to-tickets` — every delivery child under the epic, in
 `backlog`, in stage order, each with its planned owner, its `Repo: <owner/name>` and its
-`Branch: <epic-key>` base, the final-stage release child last — then opens the spec PR, headed by
+`Branch: <epic-key>` base, then the release child and the verification child last in the final
+stage — then opens the spec PR, headed by
 the spec child's key and carrying the proposed breakdown, against the integration branch, and
 links it only to the child, never the epic, and never after `Closes`, `Fixes` or `Resolves`.
 The Reviewer leaves the PR open on PASS and moves the child to `awaiting_merge`; the human
@@ -150,7 +151,8 @@ integration branch and resolves inside `## Touch`, with one retry on a rejected 
 ticket in `blocked` for the Planner. A promoted ticket with an open blocker starts nothing and
 stays in its lane, or in `backlog` until promoted.
 
-A final-stage release child owns the only path from the branch to `main`.
+A release child owns the only path from the branch to `main`, and the verification child that
+follows it reads that merge rather than re-running it.
 
 ```text
 main ──fork at the spec sha──> <epic-key>
@@ -166,9 +168,9 @@ spec until it is complete and to keep half-finished work off `main`.
 
 ### The release child
 
-The release child is published in the spec run, last, in `backlog`, in the final stage. Its
-body carries its instance — the same `Repo:` and the base/source branch, included children and
-`Touch:` union; the procedure itself lives in `roles/release.md`. It runs in `release_progress`
+The release child is published in the spec run, in `backlog`, in the stage before the verification
+child. Its body carries its instance — the same `Repo:` and the base/source branch, included
+children and `Touch:` union; the procedure itself lives in `roles/release.md`. It runs in `release_progress`
 and is reviewed at `release_review`. Its PR heads the release child's key — the release branch —
 and targets `main`: merge the current `main` in, resolve, run the full suite and open at that
 head. That
@@ -217,6 +219,11 @@ surface, and `verify_review` judges the evidence. Neither column opens a pull re
 verification writes no diff — so the evidence comment is the deliverable and the verdict is the
 completion.
 
+The verification child is published in the spec run like every other child — last, in `backlog`, in
+the final stage, after the release it verifies — so the published set ends on the check that closes
+the epic and never on the release. ADR-0041 records the pair; the release child keeps its contract
+and stops being the final publication.
+
 `verify_progress` is handled by `general`, the only unsandboxed seat and so the only one that can
 read a deployed surface or run a host step; `verify_review` is handled by the Reviewer, whose job
 is the independent verdict and never a re-run of the deployment. The spec declares
@@ -237,8 +244,11 @@ The verdict names one of three classes, and the class decides the route:
 
 A `defect` opens a fix cycle inside the same epic — fix, release, verify — with no spec child: the
 approved slice is unchanged, so there is nothing to re-approve, and the fix's acceptance is the
-failing verification's evidence. The fix is released because the integration branch is not the
-verified surface, and a fix merged there is unverified. Cycles are uncapped; the same class on
+failing verification's evidence. This is ADR-0040's amendment to ADR-0019's freeze: the freeze
+latches the *approved slice*, and a fix cycle reuses it — it adds no acceptance criterion, it makes
+an approved one true — so it is not a reslice and needs no revision PR. A change to what the slice
+promises is still the new-epic route the freeze states. The fix is released because the integration
+branch is not the verified surface, and a fix merged there is unverified. Cycles are uncapped; the same class on
 two consecutive cycles parks the epic in `human_progress` with both verdicts side by side,
 because a class that repeats is a decision about the remedy and no seat may take it.
 
@@ -336,7 +346,9 @@ The window closes when the spec has merged and any child is in a started status:
 frozen for its life, so `done` never reopens it and a child parked in `blocked` counts as
 started. A real change after the freeze is a new epic: the old epic runs to its release and is
 not cancelled or amended, the new epic owns the change, and the affected acceptance criterion is
-recorded as superseded and cited in the old epic's acceptance.
+recorded as superseded and cited in the old epic's acceptance. A fix cycle inside a released epic
+is not that change — it adds no acceptance criterion, so the freeze does not reach it; the
+verification lane states the cycle and ADR-0040 records why.
 
 The spec records the rule, the named exceptions and the expected snapshot; acceptance is the
 executed set. The reslice window is the named exception to the freeze, and a live-data delta that
@@ -443,8 +455,8 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
   In that child's run, fork the integration branch — the epic's key — from `main` at the spec sha,
   write the spec recording `integration:`, and publish every delivery child in `backlog` with its
-  planned owner, its stage, its `Repo: <owner/name>` and its `Branch:` base, the final-stage release
-  child last. Then link
+  planned owner, its stage, its `Repo: <owner/name>` and its `Branch:` base, then the release child
+  and its verification last, in the final stage. Then link
   the spec PR, targeted at the integration branch, to the child only. The merge approves the set
   and wakes you to promote, not to slice: create no child after the merge that approves its set,
   and make a change inside the reslice window a revision, after the freeze a new epic. Promote
