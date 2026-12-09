@@ -508,7 +508,7 @@ const RELEASE_LANE = ["release branch is the release child's key", 'up-to-date r
 
 function releaseLaneViolations({ release, catalog }) {
   const violations = [];
-  const text = release.replace(/\s+/g, ' ');
+  const text = flat(release);
   for (const phrase of RELEASE_LANE) if (!text.includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
   if (/--until-issue|`ended`/.test(text)) violations.push('roles/release.md: keeps the retired condition');
   if (/spec\/\*|gh pr list --base main/.test(text)) violations.push('roles/release.md: keeps the serialization query');
@@ -783,6 +783,9 @@ function goalQuestionViolations(review) {
   const text = flat(section);
   for (const phrase of REVIEW_QUESTIONS) if (!text.includes(phrase)) violations.push(`code-review: no ${phrase}`);
   if (!/on the Standards axis and before the verdict is written/.test(text)) violations.push('code-review: the questions are not asked before the verdict');
+  // Three questions, whatever their emphasis: the count and the order are two different rules, and
+  // a fourth question is a fourth question whether or not its heading is bolded.
+  if ([...section.matchAll(/^\d+\. /gm)].length !== 3) violations.push('code-review: the goal questions are not three');
   // Read the questions in the order they are asked, not only that they are all there.
   const asked = [...section.matchAll(/^\d+\. \*\*(.+?)\.\*\*/gm)].map(([, question]) => question);
   if (asked.join() !== REVIEW_ORDER.join())
@@ -808,8 +811,10 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.notDeepEqual(goalQuestionViolations(review
     .replace('1. **The smallest change.**', '1. **The declared scope.**')
     .replace('2. **The declared scope.**', '2. **The smallest change.**')), []);
-  // A fourth question is the gate the goal forbids.
+  // A fourth question is the gate the goal forbids, bolded or not.
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
+  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
+  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
   // A fifth exit bullet is the verification's absent merge asked of every PR.
   assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one reviewed at `spec_review` — always moves to `awaiting_merge`: the human merge\n  is the approval, in every mode.', '- A spec PR always moves to `awaiting_merge`.\n- A verification completes on its verdict.')), []);
   // A review that asks the questions after the verdict has already written it.
