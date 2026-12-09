@@ -24,6 +24,20 @@ Every review also enforces the shared delivery contract, as five checks:
 
 A breach is a blocking finding on the Standards axis.
 
+## The goal questions
+
+Answer all three in the verdict, on the Standards axis and before the verdict is written:
+
+1. **The smallest change.** What is the smallest change that meets the done line, and is this diff
+   nearer to it than that? A diff larger than that names what it adds beyond the done line, and an
+   addition with no reason is a finding.
+2. **The declared scope.** Does every changed path sit inside the scope the ticket declares, and
+   does every new branch or validation name the input that breaks without it? A file outside the
+   scope, or a branch no input breaks, is a finding.
+3. **The receipts.** What did you run? The verdict carries each command and what it returned. A
+   check you did not run is written as not run, never as passing; a run reported as passing that
+   did not run is a blocking finding.
+
 ## The spec PASS set read
 
 A spec PASS begins by reading the epic's children at the exact head against shared
