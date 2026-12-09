@@ -30,7 +30,8 @@ This product includes skill text derived from mattpocock/skills
 Derived skills, by status (see skills/manifest.json for the exact record):
 
   identical  codebase-design, prototype
-  fork       research, code-review, grilling, improve-codebase-architecture,
-             to-spec, to-tickets, wayfinder, retro, pr
-  rewrite    domain-modeling, diagnosing-bugs, tdd, setup-multica-project
+  fork       research, code-review, improve-codebase-architecture,
+             wayfinder, retro, pr
+  rewrite    domain-modeling, diagnosing-bugs, tdd, grilling, to-spec,
+             to-tickets, setup-multica-project
              (upstream: setup-matt-pocock-skills)

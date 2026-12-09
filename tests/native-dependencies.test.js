@@ -11,9 +11,9 @@ import { catalogFiles, catalogText, fixture, read, writes } from './support/help
 import { aboveFloor, belowFloor, declaredFloor, floorSentence } from './support/platform.js';
 
 // The dependency contract has one home per rule: shared `## Delivery` carries the wait as a
-// blocker, the Implementer carries the build-ready woken run, the Planner and to-tickets carry
-// the edge's place, and the guide states the model once. The retired carriers are pinned by
-// absence: `--until-issue`, the stale sweep, and a dependency parked in `blocked`.
+// blocker, the Implementer carries the build-ready woken run, `to-tickets` carries the edge's
+// place, and the guide states the model once. The retired carriers are pinned by absence:
+// `--until-issue`, the stale sweep, and a dependency parked in `blocked`.
 
 const deliveryOf = shared => /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
 
@@ -35,10 +35,9 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
   if (!/`cancelled` or deleted blocker/.test(implementer)) violations.push('roles/implementer.md: a cancelled or deleted blocker is not parked');
   if (!/`blocked`/.test(implementer)) violations.push('roles/implementer.md: the cancelled blocker has no parking move');
 
-  if (!/--blocked-by <dependency-epic>/.test(planner)) violations.push('roles/planner.md: no epic-named edge');
-  if (!/at publish/.test(planner)) violations.push('roles/planner.md: the edge is not set at publish');
-  if (!/never spec, release, epic/.test(planner)) violations.push('roles/planner.md: the edge may sit off the delivery children');
-  if (!/`via: stage`/.test(planner)) violations.push('roles/planner.md: the stage wait is not the platform blocker');
+  // The edge's place is the publisher's, so the charter is pinned against a second copy of it
+  // rather than for it; `to-tickets` carries the form and the three forbidden carriers below.
+  if (/--blocked-by/.test(planner)) violations.push('roles/planner.md: second copy of the edge');
 
   if (!/up-to-date requirement/.test(release)) violations.push('roles/release.md: no up-to-date order gate');
   if (!/mergeStateStatus/.test(release)) violations.push('roles/release.md: no mergeStateStatus read');
@@ -220,7 +219,8 @@ test('the native-dependency carriers resolve from the catalog for every role', (
     assert.match(text, /blocker, not a status/, role);
     assert.match(text, /`blocked` is triage only/, role);
   }
-  assert.match(resolved.agents.planner.instructions, /--blocked-by <dependency-epic>/);
+  // The injected contract states the wait's rule generically; the edge's form is the publisher's.
+  assert.match(resolved.agents.planner.instructions, /`--blocked-by` blocker, not a status/);
   assert.match(resolved.agents.implementer.instructions, /ancestor-check/);
   assert.match(resolved.agents.release.instructions, /mergeStateStatus/);
 });

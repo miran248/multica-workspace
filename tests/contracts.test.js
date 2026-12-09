@@ -597,7 +597,7 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace("A run starts for the issue's agent assignee, not from the column", 'A column dispatches the run its handler names') }), []);
   // A park whose release is the flip alone leaves the epic on the member seat, and the next
   // stage close notifies the member instead of waking the loop.
-  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/that run reassigns the epic to the Planner before it ends/, 'that run ends') }), []);
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
   // A cold start measured from creation rather than from the end of the creation run is the
   // sentence site 2 replaced; deleting the clause must lose that assertion and no other.
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);

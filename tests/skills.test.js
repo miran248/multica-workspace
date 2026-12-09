@@ -28,18 +28,18 @@ test('every catalog skill is declared once and bound to exactly one role', () =>
 
 test('provenance is a record, not a pin: no bytes or hashes in the manifest', () => {
   const manifest = readJSON(join(ROOT, 'skills/manifest.json'));
+  assert.deepEqual(Object.keys(manifest.provenance).sort(), ['commit', 'license', 'notice', 'repo']);
   assert.equal(manifest.provenance.repo, 'mattpocock/skills');
   assert.equal(manifest.provenance.license, 'MIT');
   assert.match(manifest.provenance.commit, /^[a-f0-9]{40}$/);
-  const counts = Object.fromEntries(['identical', 'fork', 'rewrite', 'own'].map(status =>
-    [status, manifest.skills.filter(entry => entry.provenance.status === status).length]));
-  assert.deepEqual(counts, { identical: 2, fork: 9, rewrite: 4, own: 0 });
-  assert.deepEqual(manifest.skills.filter(entry => entry.provenance.status === 'own'), []);
-  assert.deepEqual(manifest.skills.filter(entry => entry.provenance.status === 'rewrite').map(entry => entry.logical_id).sort(),
-    ['diagnosing-bugs', 'domain-modeling', 'setup-multica-project', 'tdd']);
+  // The record's shape, not its distribution: how far each file diverged is the manifest's to
+  // hold, so moving one file's status is one file's edit and never a test's.
+  const statuses = new Set(['identical', 'fork', 'rewrite', 'own']);
   for (const entry of manifest.skills) {
     assert.equal('sha256' in entry, false, entry.logical_id);
     assert.equal('bytes' in entry, false, entry.logical_id);
+    assert.ok(statuses.has(entry.provenance.status), `${entry.logical_id}: ${entry.provenance.status}`);
+    for (const field of Object.keys(entry.provenance)) assert.ok(['status', 'upstream'].includes(field), `${entry.logical_id}: ${field}`);
     if (entry.provenance.status === 'own') assert.equal('upstream' in entry.provenance, false, entry.logical_id);
     else assert.equal(typeof entry.provenance.upstream, 'string', entry.logical_id);
   }
