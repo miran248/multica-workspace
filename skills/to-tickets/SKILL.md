@@ -38,6 +38,14 @@ Give each ticket its **stage**: the platform edge that orders it. A ticket that 
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket in a later stage than the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket staged after every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all precede a final integrate-and-verify ticket; green is promised only there.
 
+Read the spec's `## Design` and `## Non-goals` before slicing. The children's scopes partition the
+spec's declared budget — no child inherits the whole slice — and a child whose scope crosses a
+non-goal, or whose stage order contradicts the design's seam, is a slicing defect fixed in the
+breakdown, never a reason to widen one ticket. The ticket body keeps its three sections: the scope
+lives in `## Touch`, and a non-goal a child must respect is read from the spec the ticket names. A
+verification child is published like any other and promoted to `verify_progress`; its budget is
+empty, and its `Branch:` line is `main`, the surface it verifies.
+
 ### 4. Read the breakdown to publish
 
 The spec you are writing carries the proposed breakdown, and its PR merge will approve it. Use that list as written: for each ticket, the title, its stage and the behaviour it delivers. For a Factory spec child, publish the set now, in this run and before the spec PR leaves `spec_progress`; otherwise publish once the plan is agreed. A change to the published set is a spec revision, not a promotion decision.

@@ -50,6 +50,8 @@ flowchart TD
   human_review
   release_review
   awaiting_merge
+  verify_progress
+  verify_review
   blocked
   done
   cancelled
@@ -66,6 +68,9 @@ flowchart TD
   human_review -.-> human_progress
   release_review --> awaiting_merge
   release_review -.-> release_progress
+  verify_progress --> verify_review
+  verify_review --> done
+  verify_review -.-> verify_progress
 ```
 <!-- factory:graph:end -->
 
@@ -74,8 +79,10 @@ dotted arrow its declared `back`. Routes the instructions take beyond those edge
 promotion into a work lane, the triage out of `blocked` — are rules in the prose, not a second
 drawing. Any ticket can enter `blocked`; it is a triage column, never a parking spot. `done` and
 `cancelled` are terminal and hand off to nobody. A merge completes the linked ticket: that is
-the platform's PR rule, not a status edge. The four review columns all declare `awaiting_merge`
-as their `next`, so the unattended advance is the human and the merge is the handled exception.
+the platform's PR rule, not a status edge. The four pull-request review columns all declare
+`awaiting_merge` as their `next`, so the unattended advance is the human and the merge is the
+handled exception; `verify_review` is the fifth review column, and the one whose `next` is `done`,
+because a verification has nothing to merge.
 `epic_progress` is the epic's state and handles nobody: the Planner creates the epic in
 `backlog`, moves it there at the kickoff when it starts the spec child, and moves it to `done`
 on acceptance.
@@ -202,6 +209,50 @@ branch, cancel the children that are still open, and record what merged and what
 If the release already merged, do not cancel it: accept the epic, or open a follow-up spec — a
 revert is a new epic.
 
+## The verification lane
+
+A release is always followed by a verification, so an epic's last child is always a verification
+child and the pair repeats: `verify_progress` runs the check on the seat that can reach the
+surface, and `verify_review` judges the evidence. Neither column opens a pull request — a
+verification writes no diff — so the evidence comment is the deliverable and the verdict is the
+completion.
+
+`verify_progress` is handled by `general`, the only unsandboxed seat and so the only one that can
+read a deployed surface or run a host step; `verify_review` is handled by the Reviewer, whose job
+is the independent verdict and never a re-run of the deployment. The spec declares
+`deployed-surface: <url | package | none>`, and `none` is a valid and checked surface rather than
+an exemption: the artefact is consumable on `main` at the release merge sha, so a slice that
+deploys nothing still has its last check.
+
+The verdict names one of three classes, and the class decides the route:
+
+- `defect` — the code does not do what the spec promises. The verification completes as `done`
+  and opens the fix cycle.
+- `deployment` — the release, the host step or the artefact did not land the surface the spec
+  declares. No code cycle: the verification ticket moves to `blocked` for triage, and `general` or
+  the human lane redoes the deploy.
+- `unverifiable` — the surface or the evidence could not be reached. The ticket completes as `done`
+  with an `inconclusive` verdict, and the epic's acceptance records the gap rather than claiming a
+  PASS.
+
+A `defect` opens a fix cycle inside the same epic — fix, release, verify — with no spec child: the
+approved slice is unchanged, so there is nothing to re-approve, and the fix's acceptance is the
+failing verification's evidence. The fix is released because the integration branch is not the
+verified surface, and a fix merged there is unverified. Cycles are uncapped; the same class on
+two consecutive cycles parks the epic in `human_progress` with both verdicts side by side,
+because a class that repeats is a decision about the remedy and no seat may take it.
+
+The completion is a verdict, not a merge. `verify_review` declares `done` as its `next` and
+`verify_progress` as its `back`: the Reviewer posts the verdict with its class and the evidence
+per criterion, then moves the ticket. The **epic's** acceptance reads that verdict — a PASS closes
+the epic, a FAIL files the cycle — so no epic is accepted on its release merge alone.
+
+**The no-pull-request exception.** A verification opens no pull request, so the empty-link read in
+shared `## Handoffs` — the operator's fix, and a `blocked` move rather than a started lane — is not
+applied to it: there is no link to read back, and the column's own text says the evidence comment
+is the deliverable. That rule stays as it is and is not edited for this lane; a run that finds the
+two texts side by side cites this column rather than "fixing" shared.
+
 ## The loop epic
 
 A loop epic is the one container in this workflow that files its own child epics. It carries the
@@ -313,6 +364,8 @@ The column table and the presentation it carries are generated from the workflow
 | `human_review` | Reviewer | `three_quarters` | #8b5cf6 | `awaiting_merge` | `human_progress` |
 | `release_review` | Reviewer | `three_quarters` | #f97316 | `awaiting_merge` | `release_progress` |
 | `awaiting_merge` | human | `three_quarters` | #8b5cf6 | — | — |
+| `verify_progress` | General | `half` | #14b8a6 | `verify_review` | — |
+| `verify_review` | Reviewer | `three_quarters` | #14b8a6 | `done` | `verify_progress` |
 | `blocked` | Planner | — | — | — | — |
 | `done` | none | — | — | — | — |
 | `cancelled` | none | — | — | — | — |
@@ -334,6 +387,10 @@ The two labels compose into four modes — autonomous, `has-human-release`,
 | neither or `has-human-release` | delivery | `in_progress` |
 | `has-human-implementer` | delivery | `human_progress` |
 | any | release | `release_progress` |
+
+A verification child is promoted to `verify_progress` beside those four rows, whatever the epic's
+labels: no label selects a verification, so it is a sentence here rather than a fifth row, and it
+follows the release it verifies.
 
 Promotion hands the handler the ticket's `Repo:` and `Branch:` lines: the repository where the
 pull request opens and the branch it targets, so a project that binds more than one repository
@@ -379,7 +436,8 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   reviewed PR:
   the merge completes the ticket, so do not move it to `done` yourself. Only a spec approval or
   a review the exit rule sent there reaches you; a ticket PR into the integration branch is
-  Reviewer-merged. Never move human work into `in_progress`.
+  Reviewer-merged. Merge what improves the codebase; a breach of the goal is a question to answer,
+  not a veto. Never move human work into `in_progress`.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child; at the kickoff apply the
   chosen labels to the epic, record the one `human` seat from the live handler on the epic as a
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
@@ -395,24 +453,30 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked`, accept the epic
   on evidence after the release merge with the release readback, delete the integration branch,
   and run the cancelled sweep in the run that cancels the epic.
-- **Reviewer.** Owns `spec_review`, `in_review`, `human_review` and `release_review`: one
-  verdict at the exact head, evidence per criterion, then the move or the merge. Post the
-  verdict first, at the reviewed head, before the status move or the merge: the move starts the
-  next handler and the merge completes the ticket, so anything written afterwards arrives too
-  late for both. A spec PASS reviews the spec and its proposed breakdown, leaves the PR open and
-  then moves to `awaiting_merge`; never merge or enable auto-merge on a spec PR. A delivery or
-  release PASS posts the verdict at the exact head and then applies the exit rule in
+- **Reviewer.** Owns `spec_review`, `in_review`, `human_review`, `release_review` and
+  `verify_review`: one verdict at the exact head, evidence per criterion, then the move or the
+  merge. Post the verdict first, at the reviewed head, before the status move or the merge: the
+  move starts the next handler and the merge completes the ticket, so anything written afterwards
+  arrives too late for both. A spec PASS reviews the spec and its proposed breakdown, leaves the
+  PR open and then moves to `awaiting_merge`; never merge or enable auto-merge on a spec PR. A
+  delivery or release PASS posts the verdict at the exact head and then applies the exit rule in
   `skills/code-review/`: merge at the reviewed head, or move to `awaiting_merge` when the base is
   `main` and the epic carries `has-human-release`. A release PASS checks `mergeStateStatus`
   against the current `main` first. FAIL comments the evidence and moves the ticket to the review
-  column's back status. A review starts from an open pull request: with no open link, comment the
-  state and send the ticket back rather than judging or completing it. The Reviewer never
+  column's back status. A pull-request review starts from an open pull request: with no open link,
+  comment the state and send the ticket back rather than judging or completing it. `verify_review`
+  is the one review with nothing to read back — it judges the evidence comment where it was
+  recorded, and the ticket's completion is its verdict rather than a merge. The Reviewer never
   reviews its own work.
 - **Implementer.** Owns `in_progress`: read the ticket's `Repo:` and `Branch:` lines at the top
   of its body, open the PR in that repository, branch from that base (`main` when absent), merge
   the base in before `in_review`, then implement, validate and link the PR.
 - **Release.** Owns `release_progress` into `release_review`; the procedure and the deploy-time
   `production:` approval live in `roles/release.md`.
+- **General.** Owns `verify_progress`: execute each acceptance check against the surface the spec
+  declares, record the command, what it returned and the sha it ran against — or that it could not
+  be reached — and hand the evidence to `verify_review`. It is the only seat on the host, so a
+  verification that needs a host step is its work; it opens no pull request.
 
 ## The handoff is proved
 
@@ -441,11 +505,14 @@ detail; the subject carries the two identifiers and nothing else.
 
 - **Review send-back.** Each review column declares its own back status: `spec_review` to
   `spec_progress`, `in_review` to `in_progress`, `human_review` to `human_progress`,
-  `release_review` to `release_progress`. The platform's needs-changes control uses that
-  declared status, so a send-back cannot hand a ticket to the wrong seat.
-- **Merge is the transition.** No review column declares `done`: every review column declares
-  `awaiting_merge` as its `next`, and a PASS either merges at the reviewed head or moves the
-  ticket there. A merge completes the ticket; moving it to `done` by hand would close it without
+  `release_review` to `release_progress`, `verify_review` to `verify_progress`. The platform's
+  needs-changes control uses that declared status, so a send-back cannot hand a ticket to the
+  wrong seat.
+- **Merge is the transition.** No pull-request review column declares `done`: those four declare
+  `awaiting_merge` as their `next`, and a PASS either merges at the reviewed head or moves the
+  ticket there. A verification is the one exception — it has no pull request and no merge, so
+  `verify_review` declares `done` as its `next` and completes the ticket on its verdict. A merge
+  completes the ticket; moving it to `done` by hand would close it without
   a merge, so don't. A change request moves it to the lane that owns the work.
 - **The release is a delivery PR with a `main` base.** The release child is reviewed at
   `release_review`: a PASS applies the exit rule, merging in autonomous mode and landing at
@@ -469,10 +536,11 @@ detail; the subject carries the two identifiers and nothing else.
   move — `cancelled` for abandoned work, or the lane that owns the rework, with the reason on
   the ticket — and the actor who closes the PR owns the unlink: `multica issue pull-requests
   unlink` removes the closed link before a replacement is linked.
-- **A review needs an open PR.** Each review column checks the link before judging: with no
-  open pull request there is nothing to review, so the Reviewer comments the state and moves
-  the ticket to that column's back status. This is a precondition on entry, not a reaction to
-  a close — nothing in the graph fires on one.
+- **A review needs an open PR.** Each pull-request review column checks the link before judging:
+  with no open pull request there is nothing to review, so the Reviewer comments the state and
+  moves the ticket to that column's back status. This is a precondition on entry, not a reaction to
+  a close — nothing in the graph fires on one. `verify_review` is the one review with no link to
+  read: a verification opens no pull request, so its evidence comment is what it judges.
 - **Spec approval.** The spec child is approved by merging its PR, which completes the child
   and wakes the Planner. The PR heads the spec child's key and targets the integration branch,
   and carries the proposed breakdown and the published children, so the merge approves both;
@@ -506,7 +574,9 @@ detail; the subject carries the two identifiers and nothing else.
 
 The offline matrix pins the graph and the promotion routes; it cannot prove the platform's
 handoff. Run this once after a catalog change reaches a workspace, in a throwaway project
-with a repository resource and the Factory workflow bound.
+with a repository resource and the Factory workflow bound. A released epic reads one more kind of
+evidence: the verification's verdict is the epic's acceptance, and a PASS on `verify_review` is
+what closes it.
 
 | Scenario | Shape | Expected evidence |
 | --- | --- | --- |
@@ -530,6 +600,7 @@ with a repository resource and the Factory workflow bound.
 | dependency wait | a delivery child waiting on another slice's epic | it starts nothing while the blocker is open and stays in its lane, or in `backlog` until promoted; the platform starts its run when the blocker ends |
 | stage wait | a later-stage child beside an earlier-stage sibling | it lists every earlier-stage sibling as the platform's stage blocker; no manual edge duplicates it, and a `--remove-blocked-by` returns success while the relation persists |
 | cancelled blocker | a dependency epic cancelled while a child waits | the wait releases; the woken run records the finding as the build-ready rule states |
+| verification | a released epic whose spec declares `deployed-surface: none` | `general` runs the checks at the release merge sha on `verify_progress` and posts the evidence, and the verdict on `verify_review` names its class and completes the ticket to `done` with no pull request; the epic's acceptance cites that verdict |
 
 
 Record `multica issue timeline <id>` before closing each item: it carries the status and
