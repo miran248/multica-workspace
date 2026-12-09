@@ -424,10 +424,11 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   if (!/records `integration: <epic-key>`/.test(specSkill)) violations.push('to-spec: no integration record');
   if (!/forks that integration branch from `main` at the spec sha/.test(specSkill)) violations.push('to-spec: no fork from main');
   if (!/targets its approval PR at `<epic-key>`, never `main`/.test(specSkill)) violations.push('to-spec: the approval PR may target main');
-  if (!/single-ticket breakdown is the smallest epic/.test(specSkill)) violations.push('to-spec: no single-ticket epic');
-  // The smallest epic ends on the verification, not on the release (ADR-0041).
-  if (!/single-ticket breakdown is the smallest epic: one delivery child, the release and its verification child/.test(specSkill))
-    violations.push('to-spec: the smallest epic does not end on the verification');
+  // The smallest epic is the publisher's rule; the spec skill routes to it instead of keeping a
+  // third copy of the child set beside `to-tickets` and the guide.
+  if (!/smallest epic `to-tickets` defines/.test(specSkill)) violations.push('to-spec: the smallest epic is not routed to the publisher');
+  if (/one delivery child, the release and its verification child, published by `to-tickets`/.test(specSkill))
+    violations.push('to-spec: a second copy of the smallest-epic child set');
   if (/one delivery child and the final-stage release child/.test(specSkill))
     violations.push('to-spec: the release is still the final child');
   for (const term of DELETED_TOPOLOGY) if (specSkill.includes(term)) violations.push('to-spec: reintroduces the deleted topology');
@@ -466,11 +467,13 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(prefixed), []);
   const lease = { ...contract, step: `${contract.step} git push --force-with-lease=<remote-ref>:<expected-sha>` };
   assert.notDeepEqual(specRunViolations(lease), []);
-  // A smallest epic that still ends on the release is the regression ADR-0041 rules out.
-  assert.notDeepEqual(specRunViolations({
+  // A spec skill that restates the smallest epic's child set is the third copy the trim removes;
+  // the two-child regression itself stays pinned where the set is published and verified.
+  const restated = {
     ...contract,
-    specSkill: contract.specSkill.replace(/one delivery child, the release and its verification child/, 'one delivery child and the final-stage release child'),
-  }), []);
+    specSkill: `${contract.specSkill} A single-ticket breakdown is the smallest epic: one delivery child, the release and its verification child, published by \`to-tickets\`.`,
+  };
+  assert.notDeepEqual(specRunViolations(restated), []);
   const unassigned = { ...contract, tickets: contract.tickets.replace(/no child is unassigned/g, 'the human lane may be unassigned') };
   assert.notDeepEqual(specRunViolations(unassigned), []);
   const wrongBase = { ...contract, codeReview: contract.codeReview.replace("release child's line is `main`", "release child's line is the integration branch") };
@@ -568,7 +571,10 @@ test('the grilling packet ends on one question and the kickoff creates, labels a
   };
   assert.deepEqual(kickoffViolations(contract), []);
   assert.match(contract.grilling, /Every grilling produces an epic with its stage-1 spec child/);
-  assert.match(contract.grilling, /a single ticket is the smallest epic/);
+  // The smallest epic's child set is the publisher's, so grilling routes to it; the stale
+  // two-child variant it used to carry is the copy this slice removes.
+  assert.match(contract.grilling, /the smallest epic is the one `to-tickets` publishes/);
+  assert.doesNotMatch(contract.grilling, /one delivery child and the release\b/);
   assert.match(contract.grilling, /opens in `backlog`/);
   assert.doesNotMatch(contract.grilling, /opens in `todo`/);
   assert.doesNotMatch(contract.grilling, /\*\*Shape\*\*/);
@@ -975,11 +981,6 @@ const LOOP_CHARTER = [
   ['the creation run', /A run starts for the issue's agent assignee, not from the column/],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
   ['the park', /park is `human_progress`/],
-  ['the park triggers', /same theme failing twice/],
-  ['the count', /No cap is enforced/],
-  ['the revisit trigger', /more than five open child epics/],
-  ['the cascade sweep', /cascade sweep/],
-  ['the standing constraint', /may never include `has-loop`/],
   ['the drill lane', /promoted into this lane/],
 ];
 
@@ -989,9 +990,14 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!loop) violations.push('docs/factory.md: no loop section');
   for (const [term, pattern] of LOOP_GUIDE) if (!pattern.test(loop)) violations.push(`docs/factory.md: no ${term}`);
   for (const [term, pattern] of LOOP_CHARTER) if (!pattern.test(planner)) violations.push(`roles/planner.md: no ${term}`);
-  // The park is prose in both carriers, and the guide keeps `blocked` as triage.
+  // The park is prose in both carriers by ADR-0035's decision — the Planner's contract and the
+  // guide — so the exception clause is not a duplicate to remove; the triggers and the counter
+  // are the guide's alone, and the charter names the route out.
   for (const [path, body] of [['docs/factory.md', loop], ['roles/planner.md', planner]])
     if (!/named exception/.test(body)) violations.push(`${path}: the park is not a named exception`);
+  if (!/`blocked` is not the park/.test(planner)) violations.push('roles/planner.md: the route out of a park is not named');
+  if (!/means to abandon the programme says so at the park/.test(planner))
+    violations.push('roles/planner.md: abandonment is declared nowhere');
   if (!/a triage column, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
   if (!/promoted into this lane/.test(planner) || !/four-row table/.test(planner))
     violations.push('roles/planner.md: the drill lane is not stated as an override of the table');
@@ -1029,7 +1035,12 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // phrase any more: the case re-inserts it, so the charter's negative is what has to catch it.
   assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} \`epic_progress\` handles nobody, so creating the child epic there starts nothing.` }), []);
   // A park whose release is the flip alone stops the programme at the next stage close.
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/that run reassigns the epic to the Planner before it ends/, 'that run ends') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
+  // The park's exception clause is ADR-0035's, in both carriers: deleted from the charter, the
+  // glossary and the ADR would point at a copy that is not there.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/it is a named exception: that column's instruction/, 'its column instructs') }), []);
+  // Abandonment is declared at the park and nowhere else: the sweep runs once the human has said so.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/means to abandon the programme says so at the park/, 'is cancelled by the sweep') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
   // A loop status or handler in the workflow file is the graph change this slice never makes.
   const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];
@@ -1234,7 +1245,8 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/`## Design: none — single ticket, <n> files`/.test(template)) violations.push('to-spec: no one-line design escape');
   if (!/deliberately does not do/.test(template)) violations.push('to-spec: the non-goal section restates nothing');
   if (!/deletion test/.test(template)) violations.push('to-spec: the design section names no seam test');
-  if (!/declares what the slice deliberately does not do/.test(spec)) violations.push('to-spec: the process does not name the two sections');
+  // The two sections' content is the template's; the process names them instead of restating it.
+  if (!/`## Non-goals` and `## Design` sections filled/.test(spec)) violations.push('to-spec: the process does not name the two sections');
   if (!/Read the spec's `## Design` and `## Non-goals` before slicing/.test(tickets)) violations.push('to-tickets: the design and non-goals are not read');
   if (!/partition the\nspec's declared budget/.test(tickets)) violations.push('to-tickets: the children do not partition the budget');
   if (!/never a reason to widen one ticket/.test(tickets)) violations.push('to-tickets: a non-goal does not stop a widening');
