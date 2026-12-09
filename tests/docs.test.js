@@ -118,6 +118,21 @@ test('every ADR is numbered and one decision long', () => {
   }
 });
 
+test('no two ADRs share a number', () => {
+  // The number is a directory fact (docs/adr/README.md): a duplicate is a defect fixed by
+  // renumbering the later file, and this assertion is what makes one visible at review instead
+  // of at the next slice's archaeology.
+  const numbers = new Map();
+  for (const name of readdirSync(join(ROOT, 'docs/adr'))) {
+    const match = name.match(/^(\d{4})-[a-z0-9-]+\.md$/);
+    if (!match) continue;
+    numbers.set(match[1], [...(numbers.get(match[1]) ?? []), name]);
+  }
+  const duplicates = [...numbers].filter(([, names]) => names.length > 1)
+    .map(([number, names]) => `${number}: ${names.sort().join(', ')}`);
+  assert.deepEqual(duplicates, []);
+});
+
 test('every spec records its acceptance instead of a pending proposal', () => {
   const files = readdirSync(join(ROOT, 'docs/specs')).filter(name => name.endsWith('.md') && name !== 'README.md');
   assert.ok(files.length > 0);

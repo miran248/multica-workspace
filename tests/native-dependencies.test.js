@@ -8,11 +8,12 @@ import {
 import { deploy } from '../scripts/deploy.js';
 import { resolveWorkspace } from '../scripts/workspace.js';
 import { catalogFiles, catalogText, fixture, read, writes } from './support/helpers.js';
+import { aboveFloor, belowFloor, declaredFloor, floorSentence } from './support/platform.js';
 
 // The dependency contract has one home per rule: shared `## Delivery` carries the wait as a
-// blocker, the Implementer carries the build-ready woken run, the Planner and to-tickets carry
-// the edge's place, and the guide states the model once. The retired carriers are pinned by
-// absence: `--until-issue`, the stale sweep, and a dependency parked in `blocked`.
+// blocker, the Implementer carries the build-ready woken run, `to-tickets` carries the edge's
+// place, and the guide states the model once. The retired carriers are pinned by absence:
+// `--until-issue`, the stale sweep, and a dependency parked in `blocked`.
 
 const deliveryOf = shared => /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
 
@@ -34,10 +35,9 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
   if (!/`cancelled` or deleted blocker/.test(implementer)) violations.push('roles/implementer.md: a cancelled or deleted blocker is not parked');
   if (!/`blocked`/.test(implementer)) violations.push('roles/implementer.md: the cancelled blocker has no parking move');
 
-  if (!/--blocked-by <dependency-epic>/.test(planner)) violations.push('roles/planner.md: no epic-named edge');
-  if (!/at publish/.test(planner)) violations.push('roles/planner.md: the edge is not set at publish');
-  if (!/never spec, release, epic/.test(planner)) violations.push('roles/planner.md: the edge may sit off the delivery children');
-  if (!/`via: stage`/.test(planner)) violations.push('roles/planner.md: the stage wait is not the platform blocker');
+  // The edge's place is the publisher's, so the charter is pinned against a second copy of it
+  // rather than for it; `to-tickets` carries the form and the three forbidden carriers below.
+  if (/--blocked-by/.test(planner)) violations.push('roles/planner.md: second copy of the edge');
 
   if (!/up-to-date requirement/.test(release)) violations.push('roles/release.md: no up-to-date order gate');
   if (!/mergeStateStatus/.test(release)) violations.push('roles/release.md: no mergeStateStatus read');
@@ -60,7 +60,7 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
 
   for (const phrase of ['`--blocked-by <dependency-epic>`', '`via: stage`', 'no manual intra-epic edge', 'release squash is on `main`'])
     if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
-  if (!/Multica 0\.13\.0 or newer/.test(guide)) violations.push('docs/factory.md: no platform floor');
+  if (!floorSentence().test(guide)) violations.push('docs/factory.md: no platform floor');
   if (!/refuses a lower version before any plan or write/.test(guide)) violations.push('docs/factory.md: no floor refusal');
   if (/--until-issue/.test(guide)) violations.push('docs/factory.md: keeps the retired condition');
   // The guide describes the model once: no second copy of the rule inside it.
@@ -149,7 +149,10 @@ test('the ledger wildcard is a stated exception, never a slug-only rule', () => 
 
 test('the catalog declares one platform floor and the resolver refuses below it', () => {
   const floor = readJSON(join(ROOT, 'templates/default.json')).platform.floor;
-  assert.equal(floor, '0.13.0');
+  // The declaration is checked for shape, not for digits: a literal here would be the second
+  // place a bump pays for, and the carrier sweep below is what proves the value is consistent.
+  assert.match(floor, /^\d+\.\d+\.\d+$/, `platform.floor is not a dotted numeric version: ${floor}`);
+  assert.equal(floor, declaredFloor());
   // One declaration: the catalog JSON is the only place the version is declared, not documented.
   const declarations = catalogFiles().filter(path => /\.json$/.test(path)).filter(path => /"floor"/.test(read(path)));
   assert.deepEqual(declarations, ['templates/default.json']);
@@ -157,46 +160,67 @@ test('the catalog declares one platform floor and the resolver refuses below it'
   const runtimes = version => Object.fromEntries(ROLES.map(name => [name, { id: binding.agent_runtimes[name], cli_version: version }]));
   assert.deepEqual(binding.versions, { cli: floor, runtimes: runtimes(floor) });
   assert.equal(resolve(binding).platform_floor, floor);
-  assert.equal(compareVersions('0.13.0', floor), 0);
-  assert.equal(compareVersions('0.12.9', floor), -1);
-  assert.equal(compareVersions('0.14.0', floor), 1);
+  assert.equal(compareVersions(floor, floor), 0);
+  assert.equal(compareVersions(belowFloor(), floor), -1);
+  assert.equal(compareVersions(aboveFloor(), floor), 1);
   assert.equal(compareVersions('bad', floor), null);
   assert.equal(compareVersions(null, floor), null);
   // A lower CLI, a lower runtime, both and an unreadable version each refuse and name both.
-  for (const versions of [{ cli: '0.12.0', runtimes: runtimes(floor) }, { cli: floor, runtimes: runtimes('0.12.0') },
-    { cli: '0.12.0', runtimes: runtimes('0.12.0') }, { cli: null, runtimes: runtimes(floor) }]) {
-    assert.throws(() => resolve({ ...binding, versions }), /Platform floor 0\.13\.0 or newer required.*syncing CLI.*bound runtime metadata\.cli_version/);
+  for (const versions of [{ cli: belowFloor(), runtimes: runtimes(floor) }, { cli: floor, runtimes: runtimes(belowFloor()) },
+    { cli: belowFloor(), runtimes: runtimes(belowFloor()) }, { cli: null, runtimes: runtimes(floor) }]) {
+    assert.throws(() => resolve({ ...binding, versions }), new RegExp(`Platform floor ${floor} or newer required.*syncing CLI.*bound runtime metadata\\.cli_version`));
   }
+});
+
+test('every prose carrier states the declared floor and no other one', () => {
+  const floor = declaredFloor();
+  // The carriers are the repository's, not memory's: the README's sentence, the apply guide's
+  // paragraph and its refusal row, the glossary entry and the guide's floor section.
+  const carriers = {
+    'README.md': [`Multica ${floor} or newer`],
+    'docs/apply.md': [`Multica ${floor} or newer, declared once`, `Multica ${floor} or newer; the refusal names`],
+    'GLOSSARY.md': [`Multica ${floor}, declared once`],
+    'docs/factory.md': [`Multica ${floor} or newer`],
+  };
+  for (const [path, sentences] of Object.entries(carriers))
+    for (const sentence of sentences) assert.ok(read(path).includes(sentence), `${path} does not state "${sentence}"`);
+  // A carrier left at another number is the half-applied contract the floor exists to prevent:
+  // every version a carrier states must be the declared one, so a missed carrier fails here.
+  for (const path of Object.keys(carriers))
+    for (const [, stated] of read(path).matchAll(/Multica (\d+\.\d+\.\d+)/g))
+      assert.equal(stated, floor, `${path} states ${stated}, not the declared floor ${floor}`);
 });
 
 test('the live binding reads both versions and a dry run refuses before any write', t => {
   const f = fixture(t);
+  const floor = declaredFloor(), below = belowFloor();
   const options = { root: f.root, runner: f.runner, repository: f.binding.repository };
   assert.deepEqual(resolveWorkspace(options).binding.versions, f.binding.versions);
-  f.state.cliVersion = '0.12.0';
-  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), /Platform floor 0\.13\.0.*syncing CLI 0\.12\.0/);
-  f.state.cliVersion = '0.13.0';
-  f.state.runtime.metadata.cli_version = '0.12.1';
-  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), /bound runtime metadata\.cli_version.*planner .*0\.12\.1/);
-  f.state.runtime.metadata.cli_version = '0.13.0';
+  f.state.cliVersion = below;
+  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), new RegExp(`Platform floor ${floor}.*syncing CLI ${below.replaceAll('.', '\\.')}`));
+  f.state.cliVersion = floor;
+  f.state.runtime.metadata.cli_version = below;
+  assert.throws(() => resolve(resolveWorkspace(options).binding, f.root), new RegExp(`bound runtime metadata\\.cli_version.*planner .*${below.replaceAll('.', '\\.')}`));
+  f.state.runtime.metadata.cli_version = floor;
   // The plan and the apply both refuse before a write when the bound versions are below it.
-  const below = { ...f.binding, versions: { cli: '0.12.0', runtimes: Object.fromEntries(ROLES.map(role => [role, { id: f.binding.agent_runtimes[role], cli_version: '0.12.1' }])) } };
+  const low = { ...f.binding, versions: { cli: below, runtimes: Object.fromEntries(ROLES.map(role => [role, { id: f.binding.agent_runtimes[role], cli_version: below }])) } };
   f.state.calls = [];
-  assert.throws(() => deploy(below, false, f), /Platform floor 0\.13\.0/);
-  assert.throws(() => deploy(below, true, f), /Platform floor 0\.13\.0/);
+  assert.throws(() => deploy(low, false, f), new RegExp(`Platform floor ${floor}`));
+  assert.throws(() => deploy(low, true, f), new RegExp(`Platform floor ${floor}`));
   assert.equal(writes(f.state).length, 0);
   assert.equal(f.state.agents.length, 0);
 });
 
 test('the native-dependency carriers resolve from the catalog for every role', () => {
   const resolved = resolve(syntheticBinding());
-  assert.equal(resolved.platform_floor, '0.13.0');
+  assert.equal(resolved.platform_floor, declaredFloor());
   for (const role of ROLES) {
     const text = resolved.agents[role].instructions;
     assert.match(text, /blocker, not a status/, role);
     assert.match(text, /`blocked` is triage only/, role);
   }
-  assert.match(resolved.agents.planner.instructions, /--blocked-by <dependency-epic>/);
+  // The injected contract states the wait's rule generically; the edge's form is the publisher's.
+  assert.match(resolved.agents.planner.instructions, /`--blocked-by` blocker, not a status/);
   assert.match(resolved.agents.implementer.instructions, /ancestor-check/);
   assert.match(resolved.agents.release.instructions, /mergeStateStatus/);
 });

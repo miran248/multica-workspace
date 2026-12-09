@@ -52,7 +52,7 @@
     {
       "logical_id": "grilling",
       "provenance": {
-        "status": "fork",
+        "status": "rewrite",
         "upstream": "grilling"
       }
     },
@@ -80,14 +80,14 @@
     {
       "logical_id": "to-spec",
       "provenance": {
-        "status": "fork",
+        "status": "rewrite",
         "upstream": "to-spec"
       }
     },
     {
       "logical_id": "to-tickets",
       "provenance": {
-        "status": "fork",
+        "status": "rewrite",
         "upstream": "to-tickets"
       }
     },

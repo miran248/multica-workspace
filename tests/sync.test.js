@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { deploy, buildPlan } from '../scripts/deploy.js';
 import { readJSON } from '../scripts/config.js';
 import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
-import { id } from './support/platform.js';
+import { declaredFloor, id } from './support/platform.js';
 
 const project = id(700);
 const withProject = f => { f.state.projects = [{ id: project, title: 'demo' }]; };
@@ -15,7 +15,7 @@ test('read-only plan enumerates the operation set without platform writes or a c
   const f = fixture(t);
   const plan = deploy(f.binding, false, f);
   assert.equal(plan.workspace_id, id(1));
-  assert.equal(plan.platform_floor, '0.13.0');
+  assert.equal(plan.platform_floor, declaredFloor());
   assert.equal(plan.operations.filter(op => op.entity === 'agent').length, 5);
   assert.equal(plan.operations.filter(op => op.entity === 'workflow').length, 1);
   assert.equal(writes(f.state).length, 0);
@@ -88,8 +88,9 @@ test('the catalog provider never reaches a platform agent payload', t => {
 
 test('the journal records every role with its runtime id and cli_version', t => {
   const f = fixture(t); apply(f);
-  assert.deepEqual(journal(f).runtimes.general, { id: DSH_RUNTIME, cli_version: '0.13.0' });
-  assert.deepEqual(journal(f).runtimes.planner, { id: PI_RUNTIME, cli_version: '0.13.0' });
+  const floor = declaredFloor();
+  assert.deepEqual(journal(f).runtimes.general, { id: DSH_RUNTIME, cli_version: floor });
+  assert.deepEqual(journal(f).runtimes.planner, { id: PI_RUNTIME, cli_version: floor });
 });
 
 test('a declared status icon or colour that drifts is repaired and read back', t => {
