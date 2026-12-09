@@ -173,8 +173,10 @@ already carries a dated note that says in those words that the accepted text sta
 record that is corrected after the fact stops being a record
 ([ADR-0021](../adr/0021-the-spec-records-the-rule-not-the-live-state.md)).
 
-The `docs/apply.md` refusal row gains the version it names rather than "the floor": the operator
-reads the number, and the row is the operator's side of the refusal.
+The `docs/apply.md` refusal row already names the floor in its fix cell — `Multica 0.13.0 or newer` —
+so the row's version moves with the declaration and nothing else in the row changes. The number
+stays stated once inside the row: the operator reads it there, and the row is the operator's side
+of the refusal.
 
 *Rejected:* moving the declaration now and letting the prose follow on its next edit. That is how
 the number ends up stated twice with two values, and the refusal's own message becomes the place
@@ -343,9 +345,11 @@ against what was approved.
 ### D8 — The duplicate `0019` is corrected by renumbering the later file
 
 The runtime-selector decision landed second, on 2026-12-01, and takes the next free number,
-`0042`. The freeze decision keeps `0019`: ADR-0040's amendment, the guide's link, the glossary and
+`0042`. The freeze decision keeps `0019`: ADR-0040's amendment, the guide's link and
 `tests/contracts.test.js`'s `adr/0019-` pin all cite it by that number, and renumbering the file
-three live carriers already point at would move more than the correction is worth.
+those three live carriers point at would move more than the correction is worth. The glossary is
+not among them — its `version floor` entry cites ADR-0030 alone, and the freeze, not the floor, is
+what `0019` holds — so nothing in `GLOSSARY.md` moves with the renumber.
 
 The renumber is a file move plus the number inside the file: the title's number and the status
 line's number move with it, so the file does not lie about itself. Every **live citation of that
@@ -444,13 +448,18 @@ proves it (D9).
 
 ## Testing Decisions
 
-The seam is the existing offline matrix, not a new module. Five existing files carry the work and
-two assertions are added:
+The seam is the existing offline matrix, not a new module. Eleven existing files carry the work —
+the nine below and the two `tests/support` fixtures — and two assertions are added, each an
+addition to a file that already reads what it checks:
 
 - `tests/native-dependencies.test.js` — the floor's declaration and the refusal, rewired to derive
   the version (D3), and the guide's floor sentence, matched from the declared value.
 - `tests/sync.test.js`, `tests/workspace.test.js`, `tests/cli.test.js` — the plan, the binding and
   the dry-run refusal, with the fixtures supplying the floor instead of a literal.
+- `tests/support/helpers.js` and `tests/support/platform.js` — the fake binding and the fake
+  runtimes default to the declared floor instead of a literal (D3). They are two of the seven
+  floor pins and they carry no rule of their own, which is why D3 fixes them in the fixtures
+  rather than in the assertions that read them.
 - `tests/contracts.test.js` — the inventory's executable form: each rule is pinned to the carrier
   that states it, a phrase that moves takes its pin with it, and a rule that ends up with two
   prose copies fails. This file is what makes D4 checkable.
