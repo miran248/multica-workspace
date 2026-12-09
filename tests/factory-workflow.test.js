@@ -248,8 +248,19 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
   assert.doesNotMatch(glossary, /seven reviewer-handled|column count/);
   for (const term of ['release_progress', 'release_review', 'awaiting_merge', 'exit rule'])
     assert.ok(glossary.includes(term), `GLOSSARY.md does not describe ${term}`);
-  assert.match(glossary, /final-stage child is the\s+release ticket/);
   assert.match(glossary, /has-human-release/);
+});
+
+test('the glossary reads the verification as the final-stage child', () => {
+  const glossary = read('GLOSSARY.md');
+  assert.match(glossary, /\*\*ticket kind\*\* — delivery, release or verification,/);
+  assert.match(glossary, /the release ticket is the child of the\s+stage before the final one/);
+  assert.match(glossary, /the verification ticket is the final-stage child/);
+  assert.match(glossary, /\*\*release child\*\* — the child of a published slice's release stage/);
+  assert.match(glossary, /\*\*slice release\*\* — the release child and the one squash/);
+  assert.doesNotMatch(glossary, /final-stage child is the\s+release ticket/);
+  assert.doesNotMatch(glossary, /the final-stage child of a published slice/);
+  assert.doesNotMatch(glossary, /\*\*slice release\*\* — the final-stage child/);
 });
 
 test('the glossary reads a verification verdict as its completion', () => {
