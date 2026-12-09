@@ -9,6 +9,9 @@ import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 // contract. Everything else either names the shape or carries its own rule.
 const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/to-tickets/SKILL.md'))[1];
 
+// One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
+const flat = text => text.replace(/\s+/g, ' ');
+
 test('a ticket body is Repo: over Branch: plus What, Acceptance and Touch', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
   assert.match(ticket, /^Branch: <epic-key>/m);
@@ -606,14 +609,13 @@ test('the loop terms are defined once, the drill is widened in place and the cha
 // and neither claims the other's delivery.
 const HOST_RULE = ['host: general | human | none', 'only unsandboxed seat', "never a sandboxed lane's"];
 const RELEASE_HOST = ['build hash', '`--version`', 'install target', 'never claims the install'];
-const GENERAL_HOST = ['take the host action', 'report the evidence', 'never claim its delivery'];
+const GENERAL_HOST = ['take the host action', 'report the evidence on that ticket', 'never claim its delivery'];
 
 function hostViolations({ shared, release, general, catalog }) {
   const violations = [];
   const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
   for (const phrase of HOST_RULE) if (!delivery.includes(phrase)) violations.push(`shared Delivery: no ${phrase}`);
   if (!/approval, secrets and account-level steps/.test(delivery)) violations.push('shared Delivery: no human-lane boundary');
-  const flat = text => text.replace(/\s+/g, ' ');
   for (const phrase of RELEASE_HOST) if (!flat(release).includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
   for (const phrase of GENERAL_HOST) if (!flat(general).includes(phrase)) violations.push(`roles/general.md: no ${phrase}`);
   for (const [path, text] of Object.entries(catalog))
@@ -633,8 +635,8 @@ test('the host rule names the one unsandboxed seat and the release lane hands th
   // A release lane that claims the install is the acceptance the host seat cannot delegate.
   assert.notDeepEqual(hostViolations({ ...contract, release: contract.release.replace('never claims the install', 'completes the install') }), []);
   // A general contract that never reports the evidence leaves the ticket's acceptance unproven.
-  // The goal clause carries the same sentence in its own words, so both carriers lose it here.
-  assert.notDeepEqual(hostViolations({ ...contract, general: contract.general.replaceAll('report the evidence', 'note the action') }), []);
+  // The phrase names the host bullet, so the goal clause's own sentence cannot stand in for it.
+  assert.notDeepEqual(hostViolations({ ...contract, general: contract.general.replace('report the evidence on that ticket', 'note the action') }), []);
   // A role that repeats the lane line is the second copy the contract removes.
   assert.notDeepEqual(hostViolations({
     ...contract,
@@ -651,6 +653,9 @@ const GOAL_CLAUSE = [
   'no seat saves a step by skipping a gate, a check or a required section',
   '`## Touch` on the ticket',
   '`## Non-goals` in its spec',
+  // The budget is declared before the diff: the timing is what makes it a declaration
+  // rather than an account of what the diff turned out to touch.
+  'Scope is declared before the diff',
   'a breach is a finding rather than a block',
   'a re-forecast before the diff is always allowed',
 ];
@@ -661,7 +666,7 @@ const SEAT_CLAUSES = {
     '`## Non-goals` before the slice',
     'the fewest children that reach the done line',
     "every ticket's scope filled from the slice and never guessed",
-    'accepted in one review pass',
+    'each ticket small enough to be accepted in one review pass',
     'several same-stage children preferred over one large one',
   ],
   implementer: [
@@ -685,8 +690,6 @@ const SEAT_CLAUSES = {
     'never let a claim stand in for a check',
   ],
 };
-
-const flat = text => text.replace(/\s+/g, ' ');
 
 function goalViolations({ shared, roles: roleText }) {
   const violations = [];
@@ -719,6 +722,11 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: contract.roles.implementer.replace('or it is removed', '') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, release: contract.roles.release.replace('no opportunistic fix', 'fix what you find') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, general: contract.roles.general.replace('report the evidence you found', 'note the action') } }), []);
+  // The Planner's own qualifier: a ticket that fits one pass by being cut is not a ticket that
+  // fits because it was sliced small.
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, planner: contract.roles.planner.replace(/each ticket small enough to be\s+accepted in one review pass/, 'each ticket accepted in one review pass') } }), []);
+  // A budget declared around the diff is an account of the diff, not a budget.
+  assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace('Scope is declared before the', 'Scope is declared around the') }), []);
   // One sentence copied into every seat is the shape the six clauses exist to replace.
   const copied = { ...contract, roles: Object.fromEntries(Object.keys(SEAT_CLAUSES).map(role => [role, contract.roles.implementer])) };
   assert.notDeepEqual(goalViolations(copied), []);
@@ -764,6 +772,9 @@ const REVIEW_QUESTIONS = [
   'A file outside the scope, or a branch no input breaks, is a finding.',
   'A check you did not run is written as not run, never as passing; a run reported as passing that did not run is a blocking finding.',
 ];
+// The order is the rule: the smallest change is asked before correctness is defended, so a swap is
+// a different review even though the same three questions are present.
+const REVIEW_ORDER = ['The smallest change', 'The declared scope', 'The receipts'];
 
 function goalQuestionViolations(review) {
   const violations = [];
@@ -772,7 +783,10 @@ function goalQuestionViolations(review) {
   const text = flat(section);
   for (const phrase of REVIEW_QUESTIONS) if (!text.includes(phrase)) violations.push(`code-review: no ${phrase}`);
   if (!/on the Standards axis and before the verdict is written/.test(text)) violations.push('code-review: the questions are not asked before the verdict');
-  if ([...section.matchAll(/^\d+\. /gm)].length !== 3) violations.push('code-review: the goal questions are not three');
+  // Read the questions in the order they are asked, not only that they are all there.
+  const asked = [...section.matchAll(/^\d+\. \*\*(.+?)\.\*\*/gm)].map(([, question]) => question);
+  if (asked.join() !== REVIEW_ORDER.join())
+    violations.push(`code-review: the goal questions are ${asked.join(', ')}, not the smallest change first`);
   // The section sits after the delivery checks and before the spec set read.
   const order = ['## Delivery checks', '## The goal questions', '## The spec PASS set read'].map(heading => review.indexOf(heading));
   if (order.some(index => index < 0) || order.join() !== [...order].sort((a, b) => a - b).join())
@@ -790,6 +804,10 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.deepEqual(goalQuestionViolations(review), []);
   // A review that drops the receipts lets "passing" be a claim rather than a run.
   assert.notDeepEqual(goalQuestionViolations(review.replace(/a run reported as passing that\s+did not run is a blocking finding/, 'a run reported as passing is noted')), []);
+  // A review that asks correctness before the smallest change has reordered the rule itself.
+  assert.notDeepEqual(goalQuestionViolations(review
+    .replace('1. **The smallest change.**', '1. **The declared scope.**')
+    .replace('2. **The declared scope.**', '2. **The smallest change.**')), []);
   // A fourth question is the gate the goal forbids.
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
   // A fifth exit bullet is the verification's absent merge asked of every PR.
