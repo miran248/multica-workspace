@@ -199,7 +199,7 @@ and the Planner deletes it when it accepts the epic. It is never a pull request'
 head and the head of the release PR into `main`. The release PR is the only path from the slice's
 integration branch to `main`, and the epic's key never heads it.
 
-**slice release** — the final-stage child and the one squash that carries the whole slice onto
+**slice release** — the release child and the one squash that carries the whole slice onto
 `main`. The release PR is its pre-merge gate; release order is the Reviewer's `mergeStateStatus`
 read, with the repository's up-to-date requirement as the expected operator state, never an
 open-head query or a park. A package release such as release-please is outside the factory and is
@@ -211,12 +211,13 @@ the commits themselves must not remain, on your own PR head, after a fetch, with
 `--mirror`, a `+` refspec, `main` or the integration branch. The lease, not a review, is what
 stops a rewrite from replacing a head another run pushed in between.
 
-**ticket kind** — delivery or release, the Planner's second promotion input beside the epic's
-labels. It is a stage read, not a body marker: the final-stage child is the release ticket and
-every other child is delivery; a drill epic's kinds are its own table's, since its diagnostic
-stage sits above the release.
+**ticket kind** — delivery, release or verification, the Planner's second promotion input beside
+the epic's labels. It is a stage read, not a body marker: the release ticket is the child of the
+stage before the final one, the verification ticket is the final-stage child, and every other
+child is delivery; a drill epic's kinds are its own table's, since its diagnostic stage sits above
+the release. ADR-0039, ADR-0041.
 
-**release child** — the final-stage child of a published slice, handled by the release seat in
+**release child** — the child of a published slice's release stage, handled by the release seat in
 `release_progress` and reviewed at `release_review`. Its pull request is the release branch →
 `main` and merges as one squash commit on `main`; its `done` is the only proof the spec is
 released. It is linked to itself only, never to the epic.
@@ -272,8 +273,8 @@ expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
 **human lane** — the human's columns: `human_progress` for implementation, `human_review` for
 the Reviewer's verdict, and `awaiting_merge` for the human merge that approves a spec or
-completes a `has-human-release` delivery. Every review declares `awaiting_merge` as its next, so
-the unattended advance is the human; the PASS applies the exit rule. Violet; `human_progress`
+completes a `has-human-release` delivery. Every pull-request review declares `awaiting_merge` as
+its next, and a verification's verdict is its completion. Violet; `human_progress`
 and `awaiting_merge` are member-handled, so entering them assigns the human and starts no run.
 
 **declared status** — a custom status a workflow step creates through `new_status`, including
