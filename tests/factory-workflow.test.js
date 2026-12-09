@@ -1122,6 +1122,11 @@ function verificationGuideViolations({ guide: text, merge }) {
   if (!/no label selects a verification/.test(promotion)) violations.push('docs/factory.md: the promotion paragraph does not say why it is prose');
   const rows = promotion.split('\n').filter(line => /^\|/.test(line) && !/^\| ---/.test(line)).slice(1);
   if (rows.length !== 4) violations.push(`docs/factory.md: the promotion table has ${rows.length} rows, not four`);
+  // `stage` is the platform's parallel barrier, so the release and its verification cannot share
+  // the final stage: publishing them together promotes both at once and verifies the integration
+  // branch instead of `main`.
+  if ((flat.match(/then the release child, and the verification child last, in the final stage/g) ?? []).length !== 2)
+    violations.push('docs/factory.md: the release and its verification are not staged apart');
   // The seat that acts and the seat that judges are named in Who moves what, each with its own
   // duty: a bullet that loses either sentence leaves a column with no reader's instruction.
   const mover = /^- \*\*General\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
@@ -1166,6 +1171,8 @@ test('the guide carries the verification lane, its classes and the promotion pro
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/verification child is published in the spec run like every other child/, 'release child is published in the spec run last') }), []);
   // A fix cycle with no ADR-0019 reading leaves the freeze's new-epic rule contradicting it.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/This is ADR-0040's amendment to ADR-0019's freeze[:\s\S]{0,400}?no revision PR\./, 'The fix cycle is additive.') }), []);
+  // A release published beside its verification in the final stage verifies the wrong branch.
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/then the release child, and the verification child last, in the final\s+stage/, 'then the release child and the verification child last in the final stage') }), []);
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A fix cycle inside a released epic\s+is not that change[^.]*\./, '') }), []);
   // A General bullet that loses its duty is the column with no reader's instruction.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/execute each acceptance check against the surface the spec\s+declares/, 'run the checks') }), []);

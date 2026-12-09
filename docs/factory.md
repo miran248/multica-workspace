@@ -111,7 +111,7 @@ The Planner creates the spec as the epic's stage-1 child in `backlog`, moves the
 spec, forks the integration branch — the epic's key — from `main` at the spec sha before the spec
 PR exists, publishes the whole slice with `to-tickets` — every delivery child under the epic, in
 `backlog`, in stage order, each with its planned owner, its `Repo: <owner/name>` and its
-`Branch: <epic-key>` base, then the release child and the verification child last in the final
+`Branch: <epic-key>` base, then the release child, and the verification child last, in the final
 stage — then opens the spec PR, headed by
 the spec child's key and carrying the proposed breakdown, against the integration branch, and
 links it only to the child, never the epic, and never after `Closes`, `Fixes` or `Resolves`.
@@ -455,8 +455,8 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
   In that child's run, fork the integration branch — the epic's key — from `main` at the spec sha,
   write the spec recording `integration:`, and publish every delivery child in `backlog` with its
-  planned owner, its stage, its `Repo: <owner/name>` and its `Branch:` base, then the release child
-  and its verification last, in the final stage. Then link
+  planned owner, its stage, its `Repo: <owner/name>` and its `Branch:` base, then the release child,
+  and the verification child last, in the final stage. Then link
   the spec PR, targeted at the integration branch, to the child only. The merge approves the set
   and wakes you to promote, not to slice: create no child after the merge that approves its set,
   and make a change inside the reslice window a revision, after the freeze a new epic. Promote
