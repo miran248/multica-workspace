@@ -1,6 +1,20 @@
 // Stateful CLI double: no credentials or platform access.
 import { readFileSync } from 'node:fs';
 
+/** The catalog's one platform fact, read from the declaration: the double never carries the
+ *  digits, so a bump is the JSON and its prose, never a test edit. */
+export const declaredFloor = () => JSON.parse(readFileSync(new URL('../../templates/default.json', import.meta.url), 'utf8')).platform.floor;
+/** The versions the refusal is proved with are derived from the declaration — one patch below the
+ *  floor, the next minor above it — so the rule holds at every number instead of at the one the
+ *  assertion was written for. */
+export function belowFloor() {
+  const [major, minor, patch] = declaredFloor().split('.').map(Number);
+  return patch > 0 ? `${major}.${minor}.${patch - 1}` : minor > 0 ? `${major}.${minor - 1}.9` : `${major - 1}.9.9`;
+}
+export const aboveFloor = () => { const [major, minor] = declaredFloor().split('.').map(Number); return `${major}.${minor + 1}.0`; };
+/** `Multica <declared floor>`, matched literally: a carrier that states another version fails. */
+export const floorSentence = () => new RegExp(`Multica ${declaredFloor().replaceAll('.', '\\.')}`);
+
 export const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const statusKey = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 // Workflow create/update declares a status by `new_status`; the server reuses an existing
@@ -15,14 +29,14 @@ const ensureStatuses = (state, parsed) => {
   }
 };
 export function initialState() {
-  return { workspace: { id: id(1), slug: 'fixture', name: 'Fixture' }, runtime: { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: '0.13.0' } }, human: id(3), humanName: 'miran', agents: [], skills: [], squads: [], labels: [], autopilots: [], workflows: [], statuses: [], projectWorkflows: {}, projects: [], issues: [], calls: [], next: 10 };
+  return { workspace: { id: id(1), slug: 'fixture', name: 'Fixture' }, runtime: { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: declaredFloor() } }, human: id(3), humanName: 'miran', agents: [], skills: [], squads: [], labels: [], autopilots: [], workflows: [], statuses: [], projectWorkflows: {}, projects: [], issues: [], calls: [], next: 10 };
 }
 export function command(state, workspace, ...args) {
   state.calls.push([workspace, ...args]);
   const [entity, action, third] = args;
   const flags = {};
   for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) flags[args[i].slice(2).replaceAll('-', '_')] = args[++i];
-  if (entity === 'version') return { version: state.cliVersion ?? '0.13.0' };
+  if (entity === 'version') return { version: state.cliVersion ?? declaredFloor() };
   if (entity === 'workspace' && action === 'list') return { workspaces: [state.workspace] };
   if (!workspace && entity === 'workspace' && action === 'get') return state.workspace;
   if (workspace !== state.workspace.id) throw new Error('Fake received wrong workspace');

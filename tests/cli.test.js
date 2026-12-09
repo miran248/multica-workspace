@@ -5,9 +5,11 @@ import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
+import { declaredFloor } from './support/platform.js';
 
 test('sync applies in a clean checkout and converges; failures propagate', t => {
   const f = fixture(t);
+  const floor = declaredFloor();
   // A live skill the catalog no longer declares exercises the delete path.
   f.state.skills.push({ id: '00000000-0000-4000-8000-000000009999', name: 'retired-method', content: 'old', files: [] });
   for (const name of ['scripts', 'package.json']) cpSync(join(ROOT, name), join(f.root, name), { recursive: true });
@@ -32,14 +34,14 @@ test('sync applies in a clean checkout and converges; failures propagate', t => 
   assert.match(first.stdout, /"operations": [1-9]/);
   assert.match(first.stdout, /just schedule/);
   // The plan reports the floor, the CLI version and every bound runtime's version.
-  assert.match(first.stdout, /"floor": "0\.13\.0"/);
-  assert.match(first.stdout, /"cli": "0\.13\.0"/);
-  assert.match(first.stdout, /"cli_version": "0\.13\.0"/);
+  assert.ok(first.stdout.includes(`"floor": "${floor}"`), 'the plan does not report the declared floor');
+  assert.ok(first.stdout.includes(`"cli": "${floor}"`), 'the plan does not report the CLI version');
+  assert.ok(first.stdout.includes(`"cli_version": "${floor}"`), 'the plan does not report a bound runtime version');
   assert.ok(!JSON.parse(readFileSync(statePath, 'utf8')).skills.some(skill => skill.name === 'retired-method'));
   const dryRun = invoke('node', ['scripts/sync.js', '--dry-run']);
   assert.equal(dryRun.status, 0, dryRun.stderr + dryRun.stdout);
-  assert.match(dryRun.stdout, /"platform_floor": "0\.13\.0"/);
-  assert.match(dryRun.stdout, /"versions": \{\s*"cli": "0\.13\.0",\s*"runtimes": \{\s*"general": \{\s*"id": "[0-9a-f-]+",\s*"cli_version": "0\.13\.0"/s);
+  assert.ok(dryRun.stdout.includes(`"platform_floor": "${floor}"`), 'the dry run does not report the declared floor');
+  assert.match(dryRun.stdout, new RegExp(`"versions": \\{\\s*"cli": "${floor.replaceAll('.', '\\.')}",\\s*"runtimes": \\{\\s*"general": \\{\\s*"id": "[0-9a-f-]+",\\s*"cli_version": "${floor.replaceAll('.', '\\.')}"`, 's'));
   const second = invoke('node', ['scripts/sync.js']);
   assert.equal(second.status, 0, second.stderr + second.stdout);
   assert.match(second.stdout, /"operations": 0/);

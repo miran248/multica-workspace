@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { ROOT, ROLES, readJSON, roleProviders } from '../../scripts/config.js';
 import { deploy } from '../../scripts/deploy.js';
-import { id, initialState, command } from './platform.js';
+import { id, initialState, command, declaredFloor } from './platform.js';
 
 // The catalog's text, one reader for every test: a repository path, its Markdown/JSON file set,
 // and those files keyed by path.
@@ -44,13 +44,16 @@ export function fixture(t) {
   // The binding mirrors the catalog's declared pins, so a changed pin fails loudly here.
   const providers = roleProviders(readJSON(join(root, 'templates/default.json')));
   const runtimeOf = role => RUNTIME_IDS[providers[role]];
+  // The fixture runs at the declared floor unless a test says otherwise, so the suite carries no
+  // second copy of the number.
+  const floor = declaredFloor();
   const binding = { workspace_id: id(1), human_user_id: id(3), owner_ids: [id(3)],
-    versions: { cli: '0.13.0', runtimes: Object.fromEntries(ROLES.map(role => [role, { id: runtimeOf(role), cli_version: '0.13.0' }])) },
+    versions: { cli: floor, runtimes: Object.fromEntries(ROLES.map(role => [role, { id: runtimeOf(role), cli_version: floor }])) },
     identity: { workspace_name: 'Fixture', workspace_slug: 'fixture', human_name: 'miran' },
     agent_runtimes: Object.fromEntries(ROLES.map(role => [role, runtimeOf(role)])),
     repository: 'https://github.com/example/multica-workspace' };
   const state = initialState();
-  state.runtimes = [state.runtime, { id: DSH_RUNTIME, workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: '0.13.0' } }];
+  state.runtimes = [state.runtime, { id: DSH_RUNTIME, workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: floor } }];
   for (const [index, name] of catalogSkills(root).entries()) {
     const { content, files } = readSkill(root, name);
     state.skills.push({ id: id(1000 + index), name, content, files: files.map((file, position) => ({ id: id(2000 + index * 10 + position), ...file })) });

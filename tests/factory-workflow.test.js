@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, ROLES, resolve, syntheticBinding } from '../scripts/config.js';
+import { floorSentence } from './support/platform.js';
 
 // The workflow is the contract; the usage guide is what a human and an agent read. These
 // tests pin the graph, the promotion table and the exit rule together, so a column that
@@ -807,7 +808,7 @@ function guideViolations({ guide: text, apply, workflowFile }) {
     ['the blocker carrier', /`--blocked-by <dependency-epic>`/],
     ['the stage wait', /`via: stage`/],
     ['no manual intra-epic edge', /no manual intra-epic edge/],
-    ['the platform floor', /Multica 0\.13\.0 or newer/],
+    ['the platform floor', floorSentence()],
     ['the floor refusal', /refuses a lower version before any plan or write/],
     ['the one topology', /Every grilling produces an epic/],
     ['the one closing question', /one close-and-start question: apply the chosen mode labels and start\s+stage 1/],

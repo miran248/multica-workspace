@@ -5,7 +5,7 @@ workflows and one scheduled sync. The repository holds no workspace ID, owner ID
 email or consumer repository URL: every run resolves those from the live platform.
 
 The same catalog applies to any number of workspaces, on any Multica account that runs its
-platform floor: Multica 0.13.0 or newer. The floor is declared once in the catalog and refused at
+platform floor: Multica 0.14.3 or newer. The floor is declared once in the catalog and refused at
 the resolver before any plan or write — `--dry-run` included — against the syncing CLI and
 every bound runtime's `metadata.cli_version`, naming the failing side, its role and its version.
 A workspace never writes back to Git, so the catalog stays a delivery input rather than a
