@@ -8,7 +8,7 @@ import { resolveWorkspace, normalizeRepository, selectRuntime, resolveOwners } f
 import { deploy, stateDirectory, withWorkspaceLock, sourceIdentity } from '../scripts/deploy.js';
 import { ROLES, readJSON, resolve } from '../scripts/config.js';
 import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
-import { id } from './support/platform.js';
+import { belowFloor, declaredFloor, id } from './support/platform.js';
 
 const runner = f => (...args) => f.runner(...args);
 
@@ -31,8 +31,9 @@ test('the live binding gives each role the single online runtime of its own prov
     assert.equal(binding.agent_runtimes[role], PI_RUNTIME);
     assert.equal(runtimes[role].provider, 'pi');
   }
-  assert.deepEqual(binding.versions.runtimes[PINNED], { id: DSH_RUNTIME, cli_version: '0.13.0' });
-  assert.deepEqual(binding.versions.runtimes[INHERITED], { id: PI_RUNTIME, cli_version: '0.13.0' });
+  const floor = declaredFloor();
+  assert.deepEqual(binding.versions.runtimes[PINNED], { id: DSH_RUNTIME, cli_version: floor });
+  assert.deepEqual(binding.versions.runtimes[INHERITED], { id: PI_RUNTIME, cli_version: floor });
   assert.equal(owners[0].name, 'miran');
 });
 
@@ -56,11 +57,12 @@ test('a missing or duplicated online runtime of a pinned provider refuses by tha
 
 test('the floor covers every bound runtime and names the role, the runtime and its version', t => {
   const f = fixture(t);
-  f.state.runtimes.find(runtime => runtime.provider === 'dsh').metadata.cli_version = '0.12.1';
+  const floor = declaredFloor(), below = belowFloor();
+  f.state.runtimes.find(runtime => runtime.provider === 'dsh').metadata.cli_version = below;
   const { binding } = resolveWorkspace({ root: f.root, runner: runner(f), repository: 'https://github.com/acme/catalog' });
   // A matching CLI could otherwise dispatch to the lower runtime and pass.
-  assert.equal(binding.versions.cli, '0.13.0');
-  assert.throws(() => resolve(binding, f.root), new RegExp(`Platform floor 0\\.13\\.0 or newer required.*${PINNED} \\(bound runtime ${DSH_RUNTIME}\\) at 0\\.12\\.1`));
+  assert.equal(binding.versions.cli, floor);
+  assert.throws(() => resolve(binding, f.root), new RegExp(`Platform floor ${floor} or newer required.*${PINNED} \\(bound runtime ${DSH_RUNTIME}\\) at ${below.replaceAll('.', '\\.')}`));
 });
 
 test('the runtime selector requires exactly one online runtime of the configured provider', () => {

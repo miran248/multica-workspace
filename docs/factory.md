@@ -623,13 +623,14 @@ project.
 
 ## The platform floor
 
-The catalog declares one platform floor, Multica 0.13.0 or newer, in `templates/default.json`. The
+The catalog declares one platform floor, Multica 0.14.3 or newer, in `templates/default.json`. The
 resolver refuses a lower version before any plan or write — `--dry-run` included — against the
 syncing CLI and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its
 version; a version it cannot read refuses too. The native blocker model, the stage wait and the
-retired stale sweep are 0.13.0 behaviour, so an older platform would sync a contract it cannot
-run. Upgrade the CLI and every bound runtime together; `docs/apply.md` carries the operator's
-refusal row.
+retired stale sweep are what the floor protects, so an older platform would sync a contract it
+cannot run. Upgrade the CLI and every bound runtime together; `docs/apply.md` carries the
+operator's refusal row. [ADR-0043](adr/0043-the-platform-floor-is-a-configuration-constant.md)
+keeps the number a configuration constant: a bump moves every carrier in one pull request.
 
 ## Verification
 
