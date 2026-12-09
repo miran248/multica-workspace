@@ -321,3 +321,49 @@ revisit trigger is more than five open child epics, or a spec PR unmerged across
 which parks the container with the count and the reason instead of filing again. The human merge
 queue is the de facto cap and the Planner's single concurrency slot serializes filing, so a run
 reads the journal first and never assumes it is the only Planner context.
+
+## The goal and the verification lane
+
+**goal** — *the fewest steps that still meet the done line*, stated once in shared `## Goal` and
+carried as one clause by the five seats and as the `awaiting_merge` column text for the human lane.
+It binds the work, never the workflow: no seat saves a step by skipping a gate, a check or a
+required section. It is structural, so it is checked by a reader against a diff, never by a count.
+ADR-0038.
+
+**non-goals** — the spec's `## Non-goals` section: what the slice deliberately does not do, each
+with the reason. Together with the tickets' `## Touch` it is the scope a diff may not cross, and a
+non-goal that turns out to be wrong is changed before the diff rather than explained after it.
+
+**declared budget** — the scope a ticket or a slice carries before any work: the ticket's
+`## Touch` list of paths and the spec's `## Non-goals`. A diff outside its own budget, or into a
+path a same-stage sibling claims, is a reviewer FAIL, and so is a diff the reviewer cannot cover in
+one pass, citing the files it could not reach. Size is judged in files cited, never in a number; a
+breach is a finding, and a re-forecast before the diff is always allowed.
+
+**design section** — the spec's `## Design`: required when the slice has more than one delivery
+child or its declared budget spans a module, otherwise the one line
+`## Design: none — single ticket, <n> files`. It states the seam, the deletion test, the existing
+pattern the change follows and what is deliberately not built, and `spec_review` reviews it against
+those four rather than for its presence.
+
+**verification** — the lane that closes an epic: `verify_progress` on the `general` seat executes
+the acceptance checks against the surface the spec declares and records the command, its output and
+the sha; `verify_review` on the Reviewer judges that evidence without re-running the deployment. A
+verification opens no pull request, so its verdict is its deliverable and its completion. ADR-0039.
+
+**verdict class** — the class every verification verdict names, which decides the route: `defect`
+opens the fix cycle; `deployment` — the release, the host step or the artefact did not land the
+surface — opens no code cycle, and the verification ticket moves to `blocked` for triage while the
+deploy is redone; `unverifiable` completes the ticket with an `inconclusive` verdict and the epic's
+acceptance records the gap.
+
+**deployed surface** — what the spec declares with `deployed-surface: <url | package | none>`: what
+the verification reads. `none` is a valid and checked surface — the artefact is consumable on
+`main` at the release merge sha — so a catalogue with no deployment still has a last gate, and
+`none` never means "no check".
+
+**fix cycle** — fix → release → verify inside a released epic, with no spec child and uncapped:
+the approved slice is unchanged, so nothing is re-approved, and the fix's acceptance is the failing
+verification's evidence. The fix is released because the integration branch is not the verified
+surface. The same class on two consecutive cycles parks the epic in `human_progress` with both
+verdicts side by side. ADR-0040.
