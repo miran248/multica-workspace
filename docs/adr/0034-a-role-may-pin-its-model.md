@@ -1,11 +1,11 @@
 # 0034 — A role may pin its model
 
 - Status: Accepted, 2026-12-03 (decided in chat)
-- Supersedes: 0019, in part (the one model id that bound every role)
+- Supersedes: 0042, in part (the one model id that bound every role)
 
 ## Context
 
-ADR-0019 made the model id catalog data and named one literal for the whole roster:
+ADR-0042 made the model id catalog data and named one literal for the whole roster:
 `defaults.model` carries the id the pinned image lists, and every role inherits it. ADR-0033 then
 gave a role its own provider family, so the roster can span two harnesses. The model id did not
 follow: it stayed one string, and a model id is the *runtime's* spelling of a model, not the

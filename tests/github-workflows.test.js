@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
 
@@ -9,6 +9,13 @@ import { ROOT } from '../scripts/config.js';
 // copies still carries the edge, the guard, the lookup, the tag and the green no-tag exit.
 const PRODUCER = 'templates/repo/.github/workflows/release-please.yaml';
 const CONSUMER = 'templates/repo/.github/workflows/release-deploy.yaml';
+// This repository releases itself from the reference instantiated at its root (ADR-0032's
+// 2026-12-09 amendment): the producer, the config and the manifest, plus the version file the
+// `simple` type reads and writes. The consumer is the adopter's alone.
+const ROOT_PRODUCER = '.github/workflows/release-please.yaml';
+const ROOT_CONSUMER = '.github/workflows/release-deploy.yaml';
+const ROOT_CONFIG = 'release-please-config.json';
+const ROOT_MANIFEST = '.release-please-manifest.json';
 const NAME = /^name: ([a-z0-9]+(?:-[a-z0-9]+)*)$/m;
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
@@ -98,6 +105,24 @@ test('the config picks simple with one root package and the manifest seeds 0.0.0
     packages: { '.': {} },
   });
   assert.deepEqual(JSON.parse(read('templates/repo/.release-please-manifest.json')), { '.': '0.0.0' });
+});
+
+test('the root producer is the reference copy and no consumer lands beside it', () => {
+  // The naming walk covers the root producer, and the reference's pins above prove its name,
+  // its single `push` trigger and its three writes — so what is left to assert here is that the
+  // copy is the reference's and that the consumer stays out of the root.
+  assert.ok(workflows.includes(ROOT_PRODUCER), 'the naming walk does not cover the root producer');
+  assert.equal(read(ROOT_PRODUCER), read(PRODUCER), 'the root producer diverged from the reference');
+  assert.equal(read(ROOT_CONFIG), read('templates/repo/release-please-config.json'),
+    'the root config diverged from the reference');
+  assert.equal(existsSync(join(ROOT, ROOT_CONSUMER)), false, 'a consumer landed at the root');
+  // `version.txt` and the manifest are release state: release-please writes both together, so a
+  // test does not pin either to the reference's seed, but the two must agree or the next release
+  // computes from the wrong version.
+  const manifest = JSON.parse(read(ROOT_MANIFEST));
+  assert.deepEqual(Object.keys(manifest), ['.']);
+  assert.match(manifest['.'], /^\d+\.\d+\.\d+$/);
+  assert.equal(read('version.txt').trim(), manifest['.'], 'version.txt and the manifest disagree');
 });
 
 test('validate.yaml replaces validate.yml and its live references move', () => {

@@ -1,6 +1,7 @@
-# 0019 — The runtime selector is provider-agnostic
+# 0042 — The runtime selector is provider-agnostic
 
-- Status: Accepted, 2026-11-21 (the MIR-270 container-harness spec, D12; delivered in MIR-275)
+- Status: Accepted, 2026-11-21 (the MIR-270 container-harness spec, D12; delivered in MIR-275);
+  renumbered `0042` on 2026-12-09, from the `0019` a second decision also carried
 - Supersedes: 0001, in part (the single online Dsh runtime and the several-runtime choice)
 
 ## Context
