@@ -64,12 +64,14 @@ The heartbeat may refill an iteration that filed nothing, park with the stall co
 
 ### The park
 
-The park is `human_progress`, and the guide states the exception, the column's instruction and its
-triggers; `blocked` is not the park. The flip's rule wakes the run that reads it — the member seat
-holds the assignment, so the column dispatches nothing. That run reassigns the epic to the Planner before it ends: the park left the assignee on the
+The park is `human_progress`, and it is a named exception: that column's instruction says to
+implement the ticket as one reviewable pull request, and this container's use of it is to be read
+and flipped. The guide states the park's triggers; `blocked` is not the park. The flip's rule wakes
+the run that reads it — the member seat holds the assignment, so the column dispatches nothing.
+That run reassigns the epic to the Planner before it ends: the park left the assignee on the
 member seat, and the next stage close is delivered to the assignee, so left there it notifies the
 member and starts nothing; with the Planner back on, it wakes the run that files the next
-iteration. A first park is creation's.
+iteration. A first park is creation's, and a human who means to abandon the programme says so at the park.
 
 ### The journal
 

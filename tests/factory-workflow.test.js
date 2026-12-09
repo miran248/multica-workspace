@@ -990,10 +990,14 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!loop) violations.push('docs/factory.md: no loop section');
   for (const [term, pattern] of LOOP_GUIDE) if (!pattern.test(loop)) violations.push(`docs/factory.md: no ${term}`);
   for (const [term, pattern] of LOOP_CHARTER) if (!pattern.test(planner)) violations.push(`roles/planner.md: no ${term}`);
-  // The park is prose in the guide's loop section, which is now its one home; the charter routes
-  // there rather than keeping a second copy of the exception, the triggers or the budget.
-  if (!/named exception/.test(loop)) violations.push('docs/factory.md: the park is not a named exception');
+  // The park is prose in both carriers by ADR-0035's decision — the Planner's contract and the
+  // guide — so the exception clause is not a duplicate to remove; the triggers and the counter
+  // are the guide's alone, and the charter names the route out.
+  for (const [path, body] of [['docs/factory.md', loop], ['roles/planner.md', planner]])
+    if (!/named exception/.test(body)) violations.push(`${path}: the park is not a named exception`);
   if (!/`blocked` is not the park/.test(planner)) violations.push('roles/planner.md: the route out of a park is not named');
+  if (!/means to abandon the programme says so at the park/.test(planner))
+    violations.push('roles/planner.md: abandonment is declared nowhere');
   if (!/a triage column, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
   if (!/promoted into this lane/.test(planner) || !/four-row table/.test(planner))
     violations.push('roles/planner.md: the drill lane is not stated as an override of the table');
@@ -1032,6 +1036,11 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} \`epic_progress\` handles nobody, so creating the child epic there starts nothing.` }), []);
   // A park whose release is the flip alone stops the programme at the next stage close.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
+  // The park's exception clause is ADR-0035's, in both carriers: deleted from the charter, the
+  // glossary and the ADR would point at a copy that is not there.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/it is a named exception: that column's instruction/, 'its column instructs') }), []);
+  // Abandonment is declared at the park and nowhere else: the sweep runs once the human has said so.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/means to abandon the programme says so at the park/, 'is cancelled by the sweep') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
   // A loop status or handler in the workflow file is the graph change this slice never makes.
   const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];
