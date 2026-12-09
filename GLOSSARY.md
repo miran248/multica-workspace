@@ -272,8 +272,8 @@ expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
 **human lane** — the human's columns: `human_progress` for implementation, `human_review` for
 the Reviewer's verdict, and `awaiting_merge` for the human merge that approves a spec or
-completes a `has-human-release` delivery. Every review declares `awaiting_merge` as its next, so
-the unattended advance is the human; the PASS applies the exit rule. Violet; `human_progress`
+completes a `has-human-release` delivery. Every pull-request review declares `awaiting_merge` as
+its next, and a verification's verdict is its completion. Violet; `human_progress`
 and `awaiting_merge` are member-handled, so entering them assigns the human and starts no run.
 
 **declared status** — a custom status a workflow step creates through `new_status`, including

@@ -252,6 +252,15 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
   assert.match(glossary, /has-human-release/);
 });
 
+test('the glossary reads a verification verdict as its completion', () => {
+  const glossary = read('GLOSSARY.md');
+  assert.match(
+    glossary,
+    /Every pull-request review declares `awaiting_merge` as\s+its next, and a verification's verdict is its completion\./,
+  );
+  assert.doesNotMatch(glossary, /Every review declares `awaiting_merge`/);
+});
+
 test('the linked PR is the handoff and the move or merge comes last', () => {
   for (const key of WORK) {
     assert.match(steps.get(key).instructions, /linked (spec )?PR is the handoff/, `${key} does not hand off the PR`);
