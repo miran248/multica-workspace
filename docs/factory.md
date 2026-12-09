@@ -429,7 +429,7 @@ every mode. A ticket PR into the integration branch is Reviewer-merged in every 
 the branch is scratch and the human already approved the set that produces it. Under
 `has-human-release`, one topology costs two human merges — the spec approval and the release.
 
-The smallest epic is the same topology: one delivery child and the release child.
+The smallest epic is the same topology: one delivery child, the release and its verification.
 
 The spec lane runs in every mode: the Planner writes the spec at `spec_progress`, publishes the
 slice, the Reviewer verdicts it at `spec_review`, and a PASS always lands at `awaiting_merge`.
@@ -603,7 +603,7 @@ what closes it.
 | cancelled sweep | an epic cancelled before its release merges | the run that cancels the epic closes its open PRs, deletes the integration branch, cancels the remaining children and records what merged and what is abandoned |
 | autonomous | epic, spec child + three parallel children + one serial child | the whole slice already exists in `backlog` when the spec PR is reviewed; the human merge completes the child and a **single** Planner wake promotes the parallel stage (no child is created after the merge); each PASS is posted before its delivery PR merges and closes the ticket |
 | integration topology | the same slice with the fork, the release child and filtered triggers | the spec PR and every delivery PR target the integration branch; a child's PASS merges into the branch and completes the child, with no CI run started for the branch; the release child runs in `release_progress`, is reviewed at `release_review`, runs the repository's checks and lands as one squash on `main`, deleting the release branch; the Planner then deletes the integration branch on acceptance |
-| smallest epic | a single-ticket breakdown | the slice publishes one delivery child and the release, all `backlog`; the spec PR and the delivery PR target the integration branch, and the release is the only path to `main` |
+| smallest epic | a single-ticket breakdown | the slice publishes one delivery child, the release and its verification, all `backlog`; the spec PR and the delivery PR target the integration branch, and the release is the only path to `main` |
 | spec rework | a spec FAIL after the slice is published | the children stay `backlog`; the spec run reconciles them to the revised breakdown; no run starts |
 | human merge | `has-human-release` epic | PASS lands at `awaiting_merge`; the human merges and the merge completes the ticket |
 | human implements | `has-human-implementer` epic | the ticket sits in `human_progress` assigned to the human; its PR is reviewed at `human_review`, the PASS is posted, then merged |

@@ -1,7 +1,12 @@
 # 0041 — Every release is followed by a verification
 
 - Status: Accepted, 2026-12-09 (approved in this epic's spec merge)
-- Supersedes: the "the epic's final child is release" reading in `roles/planner.md`.
+- Supersedes: the "the epic's final child is release" reading in `roles/planner.md`, and the
+  final-stage release topology in
+  [0009-release-the-spec-as-one-squash.md](0009-release-the-spec-as-one-squash.md) and
+  [0016-every-grilled-slice-takes-the-integration-topology.md](0016-every-grilled-slice-takes-the-integration-topology.md)
+  — the release is the child of the stage before the verification, never the final publication.
+  Both ADRs keep their text; this decision supersedes their topology reading by number.
 - Related: [0039-verification-is-a-lane-on-the-general-seat.md](0039-verification-is-a-lane-on-the-general-seat.md),
   [0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md](0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md)
 

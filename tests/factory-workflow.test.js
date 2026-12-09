@@ -424,6 +424,11 @@ function specRunViolations({ planner, step, tickets, specSkill, codeReview }) {
   if (!/forks that integration branch from `main` at the spec sha/.test(specSkill)) violations.push('to-spec: no fork from main');
   if (!/targets its approval PR at `<epic-key>`, never `main`/.test(specSkill)) violations.push('to-spec: the approval PR may target main');
   if (!/single-ticket breakdown is the smallest epic/.test(specSkill)) violations.push('to-spec: no single-ticket epic');
+  // The smallest epic ends on the verification, not on the release (ADR-0041).
+  if (!/single-ticket breakdown is the smallest epic: one delivery child, the release and its verification child/.test(specSkill))
+    violations.push('to-spec: the smallest epic does not end on the verification');
+  if (/one delivery child and the final-stage release child/.test(specSkill))
+    violations.push('to-spec: the release is still the final child');
   for (const term of DELETED_TOPOLOGY) if (specSkill.includes(term)) violations.push('to-spec: reintroduces the deleted topology');
   if (specSkill.includes(PREFIXED_HEAD)) violations.push('to-spec: a prefixed head remains');
   return violations;
@@ -460,6 +465,11 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(prefixed), []);
   const lease = { ...contract, step: `${contract.step} git push --force-with-lease=<remote-ref>:<expected-sha>` };
   assert.notDeepEqual(specRunViolations(lease), []);
+  // A smallest epic that still ends on the release is the regression ADR-0041 rules out.
+  assert.notDeepEqual(specRunViolations({
+    ...contract,
+    specSkill: contract.specSkill.replace(/one delivery child, the release and its verification child/, 'one delivery child and the final-stage release child'),
+  }), []);
   const unassigned = { ...contract, tickets: contract.tickets.replace(/no child is unassigned/g, 'the human lane may be unassigned') };
   assert.notDeepEqual(specRunViolations(unassigned), []);
   const wrongBase = { ...contract, codeReview: contract.codeReview.replace("release child's line is `main`", "release child's line is the integration branch") };
@@ -1160,6 +1170,14 @@ function verificationGuideViolations({ guide: text, merge }) {
     violations.push('docs/factory.md: the human lane sentence is missing');
   if (!/Merge what improves the codebase/.test(merge ?? ''))
     violations.push('awaiting_merge: the human lane sentence is missing');
+  // Both statements of the smallest epic carry the verification: the topology sentence and the
+  // Live acceptance row, which a verification run reads as its expected snapshot.
+  if (!/The smallest epic is the same topology: one delivery child, the release and its verification/.test(flat))
+    violations.push('docs/factory.md: the smallest epic ends on the release');
+  if (!/\| smallest epic \| a single-ticket breakdown \| the slice publishes one delivery child, the release and its verification, all `backlog`/.test(text))
+    violations.push('docs/factory.md: the Live acceptance row publishes no verification');
+  if (/one delivery child and the release child|one delivery child and the release, all/.test(flat))
+    violations.push('docs/factory.md: the release is still the final publication');
   return violations;
 }
 
@@ -1188,6 +1206,19 @@ test('the guide carries the verification lane, its classes and the promotion pro
   // A General bullet that loses its duty is the column with no reader's instruction.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/execute each acceptance check against the surface the spec\s+declares/, 'run the checks') }), []);
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/it opens no pull request\./, 'it opens a pull request.') }), []);
+  // A smallest epic published without its verification is the two-child set ADR-0041 retires.
+  assert.notDeepEqual(verificationGuideViolations({
+    ...contract,
+    guide: contract.guide.replace('The smallest epic is the same topology: one delivery child, the release and its verification.', 'The smallest epic is the same topology: one delivery child and the release child.'),
+  }), []);
+  assert.notDeepEqual(verificationGuideViolations({
+    ...contract,
+    guide: contract.guide.replace('the slice publishes one delivery child, the release and its verification, all `backlog`', 'the slice publishes one delivery child and the release, all `backlog`'),
+  }), []);
+  // A supersession that names only the Planner's reading leaves the earlier topology ADRs live.
+  const adr = read('docs/adr/0041-every-release-is-followed-by-a-verification.md');
+  assert.match(adr, /Supersedes:[\s\S]*0009-release-the-spec-as-one-squash\.md/);
+  assert.match(adr, /Supersedes:[\s\S]*0016-every-grilled-slice-takes-the-integration-topology\.md/);
 });
 
 // The slicing skills carry the two declarations that make the goal a budget: the spec template
