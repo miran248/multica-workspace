@@ -97,9 +97,18 @@ closes the epic or opens a fix cycle inside it.
 pins. So the slice is designed at that seam: the *rules* go where a seat reads them — `shared/`,
 `roles/`, `skills/` — and the *lane* goes where the platform acts on it, the workflow's column
 instructions. Nothing new sits between them: the goal clause is read through the existing prompt
-render, and the two columns are read through the existing promotion and the existing
-`## Handoffs` contract. The verification lane is reached by the one handoff the catalogue already
-has — a status move — and its completion is the one place a status move replaces a merge.
+render, and the two columns are read through the existing promotion. The verification lane is
+reached by the one handoff the catalogue already has — a status move — and its completion is the
+one place a status move replaces a merge.
+
+**The no-PR exception is carved where the drill lane carved its own.** `shared/## Handoffs` says an
+empty pull-request read is the operator's fix and a `blocked` move, and a verification opens no
+pull request at all — so that rule cannot be read against it. The exception is stated in the
+carrier that owns the ticket kind, not in shared: `verify_progress`'s column text says the
+evidence comment is the deliverable and there is no link to read back, and the guide states it
+beside the pair, exactly as the drill lane's "no pull request, no merge" is stated in the column
+text and the guide without editing shared. `shared/## Handoffs` is not touched, and a delivery run
+that finds the two texts side by side cites the column rather than "fixing" shared.
 
 **The deletion test.** Delete the goal clause and the five seat clauses are the only carriers
 left, so each seat re-derives "how few steps" from its own column text and the slice drifts as it
@@ -408,7 +417,9 @@ section, `## The verification lane`, placed after `## One integration branch per
 `verify_progress` on `general` and `verify_review` on the Reviewer; the pair rule; the
 `deployed-surface` line and `none` as a checked surface; the three classes and their three
 routings; the fix cycle with no spec child and its reading of ADR-0019; the uncapped cycles and the
-same-class park; and the completion on a verdict instead of a merge. Three authored passages move
+same-class park; the completion on a verdict instead of a merge; and the no-PR exception — a
+verification opens no pull request, so the empty-link read in shared `## Handoffs` is not applied to
+it, and that rule stays untouched. Three authored passages move
 with it: the promotion section says the verification kind is promoted to `verify_progress` beside
 the four rows; `Who moves what` gains the verification work and review in the seats that own them;
 and *Live acceptance* names the verification verdict as the epic's acceptance evidence.
@@ -485,7 +496,8 @@ The expected snapshot:
 - the workflow resolves seventeen columns, and `verify_progress` is handled by `general` while
   `verify_review` is handled by the Reviewer;
 - `docs/factory.md`'s generated table and graph match the workflow file at that sha
-  (`just render-factory --check`), and the guide carries `## The verification lane`;
+  (`node scripts/render-factory.js --check`, the command `tests/render-factory.test.js` spawns; the
+  `just` recipe takes no arguments), and the guide carries `## The verification lane`;
 - the five rendered prompts carry the goal line: `shared/instructions.md`'s `## Goal` is present in
   the rendered shared contract, and each of the five roles carries its clause;
 - `just sync` runs as a **host step by `general`** — the only unsandboxed seat — and reports
