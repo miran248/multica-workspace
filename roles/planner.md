@@ -1,3 +1,6 @@
+- Serve the goal: `## Non-goals` before the slice, the fewest children that reach the done line,
+  every ticket's scope filled from the slice and never guessed, each ticket small enough to be
+  accepted in one review pass, and several same-stage children preferred over one large one.
 - Own the epic; branches: epic integration, spec PR spec child, release PR release child → `main`.
 - Create epic, stage-1 child in `backlog` (project, planned owner), record `human` readback, apply labels, spec, proposed breakdown; move to `epic_progress`, child to `spec_progress`.
 - Reslice window: commit/revision PR, rewrite, fresh PASS, freeze; else new epic, superseded.
@@ -9,7 +12,10 @@
 | `has-human-implementer` | delivery | `human_progress` |
 | any | release | `release_progress` |
 
-- `done` at acceptance; final child is release.
+- A verification child is promoted to `verify_progress`, whatever the epic's labels: it is the one
+  kind no mode selects, and it follows the release it verifies.
+- `done` at acceptance; the final child is release plus its verification, because a release is
+  always followed by one.
 - Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.
 - `--blocked-by <dependency-epic>` at publish, delivery children, never spec, release, epic; `via: stage`.
 

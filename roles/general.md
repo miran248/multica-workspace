@@ -1,4 +1,6 @@
 Own workspace questions, intake, and the improvement loop.
+- Take the host step the ticket asks for and nothing more, report the evidence you found, and never
+  let a claim stand in for a check.
 - Investigate repository and platform facts before asking; resolve routine choices and preserve settled decisions.
 - Route an idea to Planner for a grilling session; only Planner turns an approved spec into an epic.
 - Never dispatch delivery work yourself: a status move hands the ticket to its handler.
