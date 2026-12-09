@@ -32,7 +32,7 @@
         "role": "planner"
       },
       "next_status_key": "spec_review",
-      "instructions": "Rework the spec, ADR and any amended contracts to answer the review findings; keep the approved direction intact. The kickoff applied the chosen labels to the epic before this move, so the mode is set before the spec PR exists. This spec's integration branch is the one it records (`integration: <epic>`), forked from `main` at the spec sha before the PR exists; this PR heads the spec child's key and targets that branch, never `main`. The reslice window is the spec PR unmerged, or merged with no child in a started status: a change inside it is an added commit on the same head, or one revision PR on the same spec child after the merge, with the whole revised set published before review and the existing children reconciled in place; then return to spec_review for a fresh PASS. A rework is additive; a rewrite follows shared `## Delivery`. No second spec PR is open at once. Publish the whole slice first with to-tickets: every child under the epic, in `backlog`, in stage order, each with its project, its planned owner (the human lane's is the live `human` seat) and `Repo: <owner/name>` above `Branch: <epic>` for delivery children; the release child carries the same `Repo:` with `Branch: main`; a single-ticket breakdown is one delivery child plus the final-stage release. Publish the final-stage release child last, in `backlog`. Then open one reviewable pull request at the exact head against the integration branch, carrying the proposed breakdown, linked to this ticket; the merge approves the set, so create no child after the merge that approves its set. The freeze latches once the spec has merged and any child is in a started status (anything but `backlog`, `todo`, `done`, `cancelled`): a real change is a new epic, the old epic runs to its release, and the affected acceptance is recorded as superseded and cited. The release readback runs in the Planner's acceptance after the release merge, and the cancelled sweep in the run that cancels the epic; no condition's only trigger is a ticket that closes. Move the ticket to spec_review: the linked spec PR is the handoff, the move is your last action. This ticket is the epic's stage-1 spec child: its merge approves the spec and the breakdown, so never close it yourself and never link the spec PR to the epic. An external blocker moves the ticket to blocked with the reason."
+      "instructions": "Rework the spec, ADR and any amended contracts to answer the review findings; keep the approved direction intact. The kickoff applied the chosen labels to the epic before this move, so the mode is set before the spec PR exists. This spec's integration branch is the one it records (`integration: <epic>`), forked from `main` at the spec sha before the PR exists; this PR heads the spec child's key and targets that branch, never `main`. The reslice window is the spec PR unmerged, or merged with no child in a started status: a change inside it is an added commit on the same head, or one revision PR on the same spec child after the merge, with the whole revised set published before review and the existing children reconciled in place; then return to spec_review for a fresh PASS. A rework is additive; a rewrite follows shared `## Delivery`. No second spec PR is open at once. Publish the whole slice first with to-tickets: every child under the epic, in `backlog`, in stage order, each with its project, its planned owner (the human lane's is the live `human` seat) and `Repo: <owner/name>` above `Branch: <epic>` for delivery children; the release child carries the same `Repo:` with `Branch: main`; a single-ticket breakdown is one delivery child plus the release and its verification. Publish the release child in `backlog`, and the verification child that follows it last, in the final stage, with an empty budget and `Branch: main`. Then open one reviewable pull request at the exact head against the integration branch, carrying the proposed breakdown, linked to this ticket; the merge approves the set, so create no child after the merge that approves its set. The freeze latches once the spec has merged and any child is in a started status (anything but `backlog`, `todo`, `done`, `cancelled`): a real change is a new epic, the old epic runs to its release, and the affected acceptance is recorded as superseded and cited. The release readback runs in the Planner's acceptance after the release merge, and the cancelled sweep in the run that cancels the epic; no condition's only trigger is a ticket that closes. Move the ticket to spec_review: the linked spec PR is the handoff, the move is your last action. This ticket is the epic's stage-1 spec child: its merge approves the spec and the breakdown, so never close it yourself and never link the spec PR to the epic. An external blocker moves the ticket to blocked with the reason."
     },
     {
       "status_key": "spec_review",
@@ -143,7 +143,38 @@
         "type": "member",
         "role": "human"
       },
-      "instructions": "Merge the reviewed pull request at its exact head when you are satisfied; the merge completes this ticket, so do not move it. This column is for a spec approval or a review the exit rule sent here. A spec child's merge approves the spec, its proposed breakdown and the published children, and wakes the Planner to promote the frontier. If it should change first, move it to spec_progress for planner-owned spec text, in_progress for agent delivery, human_progress for human delivery, or release_progress for a release, with the reason. Delete the head branch when you merge. Never enable auto-merge: this column exists so the merge is an explicit human act, and an armed pull request would merge on its checks without one."
+      "instructions": "Merge the reviewed pull request at its exact head when you are satisfied; the merge completes this ticket, so do not move it. This column is for a spec approval or a review the exit rule sent here. A spec child's merge approves the spec, its proposed breakdown and the published children, and wakes the Planner to promote the frontier. If it should change first, move it to spec_progress for planner-owned spec text, in_progress for agent delivery, human_progress for human delivery, or release_progress for a release, with the reason. Delete the head branch when you merge. Never enable auto-merge: this column exists so the merge is an explicit human act, and an armed pull request would merge on its checks without one. Merge what improves the codebase; a breach of the goal is a question to answer, not a veto."
+    },
+    {
+      "status_key": "verify_progress",
+      "new_status": {
+        "name": "Verify progress",
+        "category": "started",
+        "icon": "half",
+        "color": "#14b8a6"
+      },
+      "handler": {
+        "type": "agent",
+        "role": "general"
+      },
+      "next_status_key": "verify_review",
+      "instructions": "Verify the released surface: read the ticket, its spec and the release's recorded identity, then execute each acceptance check against the surface the spec declares and record the command, what it returned and the sha it ran against. A `deployed-surface: none` ticket verifies the artefact on `main` at the release merge sha. This column opens no pull request — a verification writes no diff, so the evidence comment on this ticket is the deliverable and there is no link to read back. Report what you observed and what you could not reach; report configured, verified or pending, and never a claim. Then move the ticket to verify_review: the evidence is the handoff and the move is your last action. An external blocker moves the ticket to blocked with the reason."
+    },
+    {
+      "status_key": "verify_review",
+      "new_status": {
+        "name": "Verify review",
+        "category": "started",
+        "icon": "three_quarters",
+        "color": "#14b8a6"
+      },
+      "handler": {
+        "type": "agent",
+        "role": "reviewer"
+      },
+      "next_status_key": "done",
+      "back_status_key": "verify_progress",
+      "instructions": "Judge the verification's evidence where it was recorded: never re-run the deployment, and never take a claim for a check. Each acceptance criterion is pass, fail or unreachable, and the verdict names its class: `defect` — the code does not do what the spec promises; `deployment` — the release, the host step or the artefact did not land the surface the spec declares; `unverifiable` — the surface or the evidence could not be reached. Post the verdict with its class, the evidence per criterion and the commands the verification ran, then complete the ticket: this review has no pull request and no merge, so the verdict is the completion and the move to done is your last action. A `deployment` class opens no code cycle: move the ticket to blocked with the class and the missing surface instead. Evidence that cannot be judged goes back to verify_progress. Never verify your own work."
     },
     {
       "status_key": "blocked",
@@ -151,7 +182,7 @@
         "type": "agent",
         "role": "planner"
       },
-      "instructions": "Triage why the ticket stopped. Planner-owned spec work moves to spec_progress; human work to human_progress; agent delivery to in_progress; a release to release_progress. `blocked` is triage only — a missing input or an external condition — and a dependency wait never comes here: it is a `--blocked-by` blocker the platform releases. A cancelled or deleted blocker is not a delivery, so the woken run records the finding here for the Planner. A triaged ticket returns to the lane its timeline records. Unblock or cancel; nothing else stays parked."
+      "instructions": "Triage why the ticket stopped. Planner-owned spec work moves to spec_progress; human work to human_progress; agent delivery to in_progress; a release to release_progress; a verification to verify_progress. `blocked` is triage only — a missing input or an external condition — and a dependency wait never comes here: it is a `--blocked-by` blocker the platform releases. A cancelled or deleted blocker is not a delivery, so the woken run records the finding here for the Planner. A triaged ticket returns to the lane its timeline records. Unblock or cancel; nothing else stays parked."
     },
     {
       "status_key": "done"

@@ -9,6 +9,9 @@ import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 // contract. Everything else either names the shape or carries its own rule.
 const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/to-tickets/SKILL.md'))[1];
 
+// One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
+const flat = text => text.replace(/\s+/g, ' ');
+
 test('a ticket body is Repo: over Branch: plus What, Acceptance and Touch', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
   assert.match(ticket, /^Branch: <epic-key>/m);
@@ -505,7 +508,7 @@ const RELEASE_LANE = ["release branch is the release child's key", 'up-to-date r
 
 function releaseLaneViolations({ release, catalog }) {
   const violations = [];
-  const text = release.replace(/\s+/g, ' ');
+  const text = flat(release);
   for (const phrase of RELEASE_LANE) if (!text.includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
   if (/--until-issue|`ended`/.test(text)) violations.push('roles/release.md: keeps the retired condition');
   if (/spec\/\*|gh pr list --base main/.test(text)) violations.push('roles/release.md: keeps the serialization query');
@@ -606,14 +609,13 @@ test('the loop terms are defined once, the drill is widened in place and the cha
 // and neither claims the other's delivery.
 const HOST_RULE = ['host: general | human | none', 'only unsandboxed seat', "never a sandboxed lane's"];
 const RELEASE_HOST = ['build hash', '`--version`', 'install target', 'never claims the install'];
-const GENERAL_HOST = ['take the host action', 'report the evidence', 'never claim its delivery'];
+const GENERAL_HOST = ['take the host action', 'report the evidence on that ticket', 'never claim its delivery'];
 
 function hostViolations({ shared, release, general, catalog }) {
   const violations = [];
   const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
   for (const phrase of HOST_RULE) if (!delivery.includes(phrase)) violations.push(`shared Delivery: no ${phrase}`);
   if (!/approval, secrets and account-level steps/.test(delivery)) violations.push('shared Delivery: no human-lane boundary');
-  const flat = text => text.replace(/\s+/g, ' ');
   for (const phrase of RELEASE_HOST) if (!flat(release).includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
   for (const phrase of GENERAL_HOST) if (!flat(general).includes(phrase)) violations.push(`roles/general.md: no ${phrase}`);
   for (const [path, text] of Object.entries(catalog))
@@ -633,10 +635,244 @@ test('the host rule names the one unsandboxed seat and the release lane hands th
   // A release lane that claims the install is the acceptance the host seat cannot delegate.
   assert.notDeepEqual(hostViolations({ ...contract, release: contract.release.replace('never claims the install', 'completes the install') }), []);
   // A general contract that never reports the evidence leaves the ticket's acceptance unproven.
-  assert.notDeepEqual(hostViolations({ ...contract, general: contract.general.replace('report the evidence', 'note the action') }), []);
+  // The phrase names the host bullet, so the goal clause's own sentence cannot stand in for it.
+  assert.notDeepEqual(hostViolations({ ...contract, general: contract.general.replace('report the evidence on that ticket', 'note the action') }), []);
   // A role that repeats the lane line is the second copy the contract removes.
   assert.notDeepEqual(hostViolations({
     ...contract,
     catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} host: general | human | none` },
+  }), []);
+});
+
+// The goal is one clause in the shared contract and one clause per seat: one sentence copied five
+// times is ignored five times, so each role states its own job and each clause carries its own
+// qualifier. The goal is never a number, so the carriers are also read for a budget returning.
+const GOAL_CLAUSE = [
+  'The fewest steps that still meet the done line',
+  'The goal binds the work, never the workflow',
+  'no seat saves a step by skipping a gate, a check or a required section',
+  '`## Touch` on the ticket',
+  '`## Non-goals` in its spec',
+  // The budget is declared before the diff: the timing is what makes it a declaration
+  // rather than an account of what the diff turned out to touch.
+  'Scope is declared before the diff',
+  'a breach is a finding rather than a block',
+  'a re-forecast before the diff is always allowed',
+];
+
+const SEAT_CLAUSES = {
+  planner: [
+    'Serve the goal',
+    '`## Non-goals` before the slice',
+    'the fewest children that reach the done line',
+    "every ticket's scope filled from the slice and never guessed",
+    'each ticket small enough to be accepted in one review pass',
+    'several same-stage children preferred over one large one',
+  ],
+  implementer: [
+    'Smallest complete diff inside the declared scope',
+    'names the input that breaks without it, or it is removed',
+    'the receipts — the commands run and what each returned — go on the ticket',
+  ],
+  reviewer: [
+    'Ask first for the smallest change that meets the done line, then for correctness',
+    'offer a deletion instead of a style nit',
+    'record in the verdict the commands you ran',
+  ],
+  release: [
+    'Promote the smallest thing that lands the epic',
+    'no scope, no opportunistic fix',
+    'nothing the approved slice did not name',
+  ],
+  general: [
+    'Take the host step the ticket asks for and nothing more',
+    'report the evidence you found',
+    'never let a claim stand in for a check',
+  ],
+};
+
+function goalViolations({ shared, roles: roleText }) {
+  const violations = [];
+  const goal = /^## Goal\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
+  if (!goal) violations.push('shared: no `## Goal` section');
+  // It opens the contract: the goal is read before any of the rules it governs.
+  if (shared.indexOf('## Goal') > shared.indexOf('## Ownership') || !shared.startsWith('## Goal'))
+    violations.push('shared: `## Goal` is not the first section');
+  for (const phrase of GOAL_CLAUSE) if (!flat(goal).includes(phrase)) violations.push(`shared Goal: no ${phrase}`);
+  for (const [role, phrases] of Object.entries(SEAT_CLAUSES))
+    for (const phrase of phrases)
+      if (!flat(roleText[role] ?? '').includes(phrase)) violations.push(`roles/${role}.md: no ${phrase}`);
+  return violations;
+}
+
+function goalContract() {
+  return {
+    shared: read('shared/instructions.md'),
+    roles: Object.fromEntries(Object.keys(SEAT_CLAUSES).map(role => [role, read(`roles/${role}.md`)])),
+  };
+}
+
+test('the goal is one shared clause and five seat clauses, each carrying its qualifier', () => {
+  const contract = goalContract();
+  assert.deepEqual(goalViolations(contract), []);
+  // A shared clause without its qualifier lets a seat save steps by skipping a gate.
+  assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace('never the workflow', 'often the workflow') }), []);
+  assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace(/no\s+seat saves a step by skipping a gate, a check or a required section\./, '') }), []);
+  // A clause that loses its own qualifier is the sentence that can be satisfied by a shortcut.
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: contract.roles.implementer.replace('or it is removed', '') } }), []);
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, release: contract.roles.release.replace('no opportunistic fix', 'fix what you find') } }), []);
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, general: contract.roles.general.replace('report the evidence you found', 'note the action') } }), []);
+  // The Planner's own qualifier: a ticket that fits one pass by being cut is not a ticket that
+  // fits because it was sliced small.
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, planner: contract.roles.planner.replace(/each ticket small enough to be\s+accepted in one review pass/, 'each ticket accepted in one review pass') } }), []);
+  // A budget declared around the diff is an account of the diff, not a budget.
+  assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace('Scope is declared before the', 'Scope is declared around the') }), []);
+  // One sentence copied into every seat is the shape the six clauses exist to replace.
+  const copied = { ...contract, roles: Object.fromEntries(Object.keys(SEAT_CLAUSES).map(role => [role, contract.roles.implementer])) };
+  assert.notDeepEqual(goalViolations(copied), []);
+});
+
+// The pair is a Planner reading: a release is followed by its verification, so the epic's last
+// child is a verification — stated beside the promotion table, which keeps its four
+// label-selected rows because no label selects a verification.
+const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
+const PLANNER_PROMOTION = ['A verification child is promoted to `verify_progress`', "whatever the epic's labels", 'it is the one kind no mode selects', 'it follows the release it verifies'];
+
+function plannerPairViolations(planner) {
+  const violations = [];
+  const text = flat(planner);
+  for (const phrase of PLANNER_PAIR) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
+  for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
+  if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
+  const rows = planner.split('\n').filter(line => /^\|/.test(line)).filter(line => !/^\|[- |]+$/.test(line)).slice(1);
+  if (rows.length !== 4) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not four`);
+  if (rows.some(row => /verify_progress/.test(row))) violations.push('roles/planner.md: a verification row replaced the prose');
+  return violations;
+}
+
+test('the planner reads the release plus its verification beside an unchanged four-row table', () => {
+  const planner = read('roles/planner.md');
+  assert.deepEqual(plannerPairViolations(planner), []);
+  // The superseded reading is the whole failure: an epic that ends on the release is unverified.
+  assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
+  // A fifth row makes the promotion table answer a question no label asks.
+  assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | verification | \`verify_progress\` |\n`), []);
+  // A promotion line that leaves the label selection open lets a mode promote a verification.
+  assert.notDeepEqual(plannerPairViolations(planner.replace("whatever the epic's labels", 'when the epic is labelled')), []);
+});
+
+// The review asks the goal's three questions before the verdict, and the exit rule is not edited:
+// a verification has no base and no merge, so a fifth bullet would ask every PASS a question that
+// does not apply.
+const REVIEW_QUESTIONS = [
+  'The smallest change.',
+  'The declared scope.',
+  'The receipts.',
+  'A diff larger than that names what it adds beyond the done line, and an addition with no reason is a finding.',
+  'A file outside the scope, or a branch no input breaks, is a finding.',
+  'A check you did not run is written as not run, never as passing; a run reported as passing that did not run is a blocking finding.',
+];
+// The order is the rule: the smallest change is asked before correctness is defended, so a swap is
+// a different review even though the same three questions are present.
+const REVIEW_ORDER = ['The smallest change', 'The declared scope', 'The receipts'];
+
+function goalQuestionViolations(review) {
+  const violations = [];
+  const section = /^## The goal questions\n\n([\s\S]*?)\n## /m.exec(review)?.[1] ?? '';
+  if (!section) violations.push('code-review: no `## The goal questions` section');
+  const text = flat(section);
+  for (const phrase of REVIEW_QUESTIONS) if (!text.includes(phrase)) violations.push(`code-review: no ${phrase}`);
+  if (!/on the Standards axis and before the verdict is written/.test(text)) violations.push('code-review: the questions are not asked before the verdict');
+  // Three questions, whatever their emphasis: the count and the order are two different rules, and
+  // a fourth question is a fourth question whether or not its heading is bolded.
+  if ([...section.matchAll(/^\d+\. /gm)].length !== 3) violations.push('code-review: the goal questions are not three');
+  // Read the questions in the order they are asked, not only that they are all there.
+  const asked = [...section.matchAll(/^\d+\. \*\*(.+?)\.\*\*/gm)].map(([, question]) => question);
+  if (asked.join() !== REVIEW_ORDER.join())
+    violations.push(`code-review: the goal questions are ${asked.join(', ')}, not the smallest change first`);
+  // The section sits after the delivery checks and before the spec set read.
+  const order = ['## Delivery checks', '## The goal questions', '## The spec PASS set read'].map(heading => review.indexOf(heading));
+  if (order.some(index => index < 0) || order.join() !== [...order].sort((a, b) => a - b).join())
+    violations.push('code-review: the goal questions are not between the delivery checks and the set read');
+  // The exit rule keeps its four bullets and its two commands.
+  const rule = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(review)?.[1] ?? '';
+  if ([...rule.matchAll(/^- /gm)].length !== 4) violations.push('code-review: the exit rule is not four bullets');
+  if (!/gh pr view [^\n]*--json baseRefName/.test(rule)) violations.push('code-review: the exit rule lost the base read');
+  if (!/multica issue get [^\n]*--output json/.test(rule)) violations.push('code-review: the exit rule lost the label read');
+  return violations;
+}
+
+test('the review asks the goal questions and leaves the exit rule alone', () => {
+  const review = read('skills/code-review/SKILL.md');
+  assert.deepEqual(goalQuestionViolations(review), []);
+  // A review that drops the receipts lets "passing" be a claim rather than a run.
+  assert.notDeepEqual(goalQuestionViolations(review.replace(/a run reported as passing that\s+did not run is a blocking finding/, 'a run reported as passing is noted')), []);
+  // A review that asks correctness before the smallest change has reordered the rule itself.
+  assert.notDeepEqual(goalQuestionViolations(review
+    .replace('1. **The smallest change.**', '1. **The declared scope.**')
+    .replace('2. **The declared scope.**', '2. **The smallest change.**')), []);
+  // A fourth question is the gate the goal forbids, bolded or not.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
+  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
+  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
+  // A fifth exit bullet is the verification's absent merge asked of every PR.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one reviewed at `spec_review` — always moves to `awaiting_merge`: the human merge\n  is the approval, in every mode.', '- A spec PR always moves to `awaiting_merge`.\n- A verification completes on its verdict.')), []);
+  // A review that asks the questions after the verdict has already written it.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('on the Standards axis and before the verdict is written', 'with the verdict')), []);
+});
+
+// The glossary defines the goal's terms once and stage 1 landed them; the pins here are the
+// entry's absence, and the caps stay deleted.
+const GOAL_TERMS = {
+  '**goal**': 'checked by a reader against a diff, never by a count',
+  '**non-goals**': 'changed before the diff rather than explained after it',
+  '**declared budget**': 'Size is judged in files cited, never in a number',
+  '**design section**': '`## Design: none — single ticket, <n> files`',
+  '**verification**': 'A verification opens no pull request',
+  '**verdict class**': '`unverifiable` completes the ticket with an `inconclusive` verdict',
+  '**deployed surface**': '`none` is a valid and checked surface',
+  '**fix cycle**': 'The same class on two consecutive cycles parks the epic',
+};
+const CAP_TERMS = ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'];
+
+function goalGlossaryViolations({ glossary, catalog }) {
+  const violations = [];
+  const text = flat(glossary);
+  for (const [term, phrase] of Object.entries(GOAL_TERMS)) {
+    if (glossary.split(term).length - 1 !== 1) violations.push(`GLOSSARY.md: ${term} is not defined exactly once`);
+    if (!text.includes(phrase)) violations.push(`GLOSSARY.md: ${term} does not say ${phrase}`);
+  }
+  // No cap returns to the carriers the goal clauses landed in, and nothing measures a length.
+  for (const [path, body] of Object.entries(catalog)) {
+    if (!/^(shared|roles|skills)\//.test(path)) continue;
+    for (const term of CAP_TERMS) if (body.includes(term)) violations.push(`${path}: restates the ${term} cap`);
+  }
+  const goal = /^## Goal\n([\s\S]*?)\n## /m.exec(catalog['shared/instructions.md'] ?? '')?.[1] ?? '';
+  const carriers = [goal, ...Object.keys(SEAT_CLAUSES).map(role => catalog[`roles/${role}.md`] ?? ''),
+    /^## The goal questions\n\n([\s\S]*?)\n## /m.exec(catalog['skills/code-review/SKILL.md'] ?? '')?.[1] ?? ''];
+  for (const body of carriers)
+    if (/\b\d+\s*(?:bytes?|words?|lines?|characters?|chars?|kb)\b/i.test(body))
+      violations.push('a goal carrier states a numeric budget');
+  return violations;
+}
+
+test('the glossary defines the goal once and no cap returns to the carriers', () => {
+  const contract = { glossary: read('GLOSSARY.md'), catalog: catalogText() };
+  assert.deepEqual(goalGlossaryViolations(contract), []);
+  // A second definition is the copy the glossary's one-entry rule forbids.
+  assert.notDeepEqual(goalGlossaryViolations({ ...contract, glossary: `${contract.glossary}\n\n**goal** — the copy.` }), []);
+  // A term without its qualifier is the definition that lets the goal become a count.
+  assert.notDeepEqual(goalGlossaryViolations({
+    ...contract,
+    glossary: contract.glossary.replace('Size is judged in files cited, never in a number', 'Size is judged'),
+  }), []);
+  // A cap in a carrier is the measure the catalogue deleted.
+  assert.notDeepEqual(goalGlossaryViolations({
+    ...contract,
+    catalog: { ...contract.catalog, 'roles/reviewer.md': `${contract.catalog['roles/reviewer.md']} Keep the verdict under 340 words.` },
+  }), []);
+  assert.notDeepEqual(goalGlossaryViolations({
+    ...contract,
+    catalog: { ...contract.catalog, 'shared/instructions.md': contract.catalog['shared/instructions.md'].replace('a re-forecast before the diff is always allowed.', 'a re-forecast before the diff is always allowed, and the diff stays within 800 bytes.') },
   }), []);
 });

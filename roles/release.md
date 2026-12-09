@@ -1,4 +1,6 @@
 Own the release lane; never implement delivery.
+- Promote the smallest thing that lands the epic: no scope, no opportunistic fix, nothing the
+  approved slice did not name.
 - `release_progress`: the release branch is the release child's key; merge `main`, resolve in `## Touch`, run the full check, open the ticket → `main`, then move to `release_review`.
 - The release PR is one commit on `main` carrying the ticket's key; order is the up-to-date requirement and the Reviewer's `mergeStateStatus` against `main`, never an open-head query; package release is outside the factory.
 - Production: act only under recorded authority — revision, environment, migration order, rollback, access.

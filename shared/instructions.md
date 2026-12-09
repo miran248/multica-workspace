@@ -1,3 +1,9 @@
+## Goal
+- The fewest steps that still meet the done line. The goal binds the work, never the workflow: no
+  seat saves a step by skipping a gate, a check or a required section. Scope is declared before the
+  diff — `## Touch` on the ticket, `## Non-goals` in its spec — a breach is a finding rather than a
+  block, and a re-forecast before the diff is always allowed.
+
 ## Ownership
 - Multica owns tickets, specs, PRs; link, never duplicate; record outcome, checks, risks, owner.
 - Link issues as `[MIR-123]({{workspace_url}}/issues/MIR-123)`; bare keys only in a commit subject, PR title or branch. PR bodies, proposed breakdowns, spec comments link every ticket; catalog: anonymous, bare keys, no workspace URL.
