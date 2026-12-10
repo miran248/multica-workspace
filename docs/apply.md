@@ -165,7 +165,10 @@ runtime from `runtime list`. A cutover is recorded here as history, never as a d
 | the live workspace's delivery roles (`implementer`, `planner`, `release`, `reviewer`) | `dsh` | `pi`, image `sbx-pi:1.6.0-13` | 2026-12-02 |
 
 The host seat (`general`) stays on `dsh` under its per-role pin; the refusal table above covers
-every family the schema accepts, so the cutover changes neither the table nor the fix.
+every family the schema accepts, so the cutover changes neither the table nor the fix. That seat is
+also the only one that reads the credential group on the host, so what it may report and how it
+answers a name missing from its shell are stated once, as the two credential lines in
+[`roles/general.md`](../roles/general.md), and cited here rather than repeated.
 
 A model id is the runtime's spelling of a model, not the model's own name: the same DeepSeek
 model is `deepseek/deepseek-flash` on Pi and `deepseek-official/deepseek-flash` on Dsh. So the
