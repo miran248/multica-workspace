@@ -30,7 +30,7 @@ Each repair was correct inside the model; the model is what charges for them.
 
 Two platform facts bound the model. The handoff record is a handler plus two edges, and entering a
 status assigns that handler — so the role a run needs is already carried by the assignee, and the
-graph never had to carry it. And a status write into a `handler: none` step enqueues nothing; the
+graph never had to carry it. And a **suppressed** status write into a `handler: none` step enqueues nothing; the
 drill measured that on 0.14.3 (MIR-574, `host_review` verdict `pass`) together with the dispatch
 facts below. What the graph cannot express is the *decision*, and the decision is made by a run that
 already reads the ticket, not by the server.
@@ -76,10 +76,14 @@ write is therefore a working starter as well, and it is rejected for a different
 write would have to come after the record, while the record names the position it belongs to. The
 mention closes that circle, because the trigger and the record are one artifact.
 
-`dispatch` therefore has two values. `mention` for the seven rows that owe a mention: the six that
-start a run — `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` — and `pass`, whose
-mention resolves to the member seat. `none` for `claimed`, where the run is already live and a
-mention would start a second, and for the four terminals, which resolve to no seat. Every write carries
+`dispatch` therefore has two values. `mention` for the seven rows that owe a mention — `promoted`,
+`delivered`, `fail`, `changes`, `stuck`, `cleared`, `pass` — and the mention's effect follows the seat
+it resolves to: an agent mention starts a run, the member mention notifies and starts nothing.
+`delivered` and `stuck` always name an agent, `pass` always names the member, and `promoted`, `fail`,
+`changes` and `cleared` name whichever seat their record carries — so `cleared` back to a gate-held
+ticket, or `fail` after the member's own delivery, notifies rather than starting a run. `none` for
+`claimed`, where the run is already live and a mention would start a second, and for the four
+terminals, which resolve to no seat. Every write carries
 `--no-start`, so nothing but the mention can start a run, and the renderer emits the mention only in
 the `## NEXT` slot and only from the row's resolved seat: a record with a second mention, a misplaced
 mention, a mention of a seat the row did not resolve to, or any mention on a `none` row is refused

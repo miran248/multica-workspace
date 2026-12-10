@@ -231,17 +231,25 @@ So `dispatch` has exactly two values:
 | `mention` | status `--no-start`, role `--no-start`, record with **one** mention of the resolved seat — the run starts, or, for the member seat, the member is notified and nothing starts |
 | `none` | status `--no-start`, role `--no-start`, record with **no** mention — nothing starts |
 
-`mention` is for the seven rows that owe a mention: the six that start a run — `promoted`,
-`delivered`, `fail`, `changes`, `stuck`, `cleared` — and `pass`, whose mention resolves to the member
-seat and notifies without starting anything (g2). `none` covers `claimed` and the four terminals:
-`claimed` is the run's own first write, so a mention there would start a **second** run for the seat
-that is already working (g1 measured exactly that), and the terminals resolve to no seat at all.
+`mention` is for the seven rows that owe a mention: `promoted`, `delivered`, `fail`, `changes`,
+`stuck`, `cleared` and `pass`. What that mention does is decided by the seat it resolves to, not by
+the row: an **agent** mention starts a run, the **member** mention notifies and starts nothing (g2).
+Two of the seven always name an agent — `delivered` and `stuck` write the reviewer and the planner —
+and one always names the member, `pass`; the other four name whichever seat their record resolves to:
+`promoted` writes `owner` (the ticket's live assignee), `fail` and `changes` write `author` (the role
+in the `from:` of the latest `delivered` record), and `cleared` writes `previous` (the pair in the
+`from:` of the latest `stuck` record). So a gate-held ticket taken through `stuck --hold external` and
+`cleared` returns to `in_review`/the member, and its mention notifies without starting anything — the
+same is true of `fail` after a human lane's `delivered`. `none` covers `claimed` and the four
+terminals: `claimed` is the run's own first write, so a mention there would start a **second** run for
+the seat that is already working (g1 measured exactly that), and the terminals resolve to no seat at
+all.
 
 **One mention, in one place, of the row's own seat.** The renderer emits the mention only in the
-`## NEXT` slot, only on a `mention` row, and only from the row's resolved seat — an agent on the six
-run-starting rows, the member on `pass`. A record with a second mention, a mention in `WHAT` or
-`EVIDENCE`, a mention of a seat the row did not resolve to, or any mention on a `none` row is
-refused. That is the same
+`## NEXT` slot, only on a `mention` row, and only from the row's resolved seat — its link type and its
+effect both follow that seat, so an agent mention starts a run and the member mention notifies. A
+record with a second mention, a mention in `WHAT` or `EVIDENCE`, a mention of a seat the row did not
+resolve to, or any mention on a `none` row is refused. That is the same
 shape as the fence's grammar: one writer, one slot, and a parity assertion that fails a second copy —
 a stray mention is a run nobody asked for, which is why it is refused rather than reviewed.
 
@@ -559,8 +567,10 @@ from:{{from}}
 `mention` renders exactly one line — the row's seat as a mention link, `[@<role>]` immediately
 followed by its target, `(mention://agent/<id>)` for an agent seat and `(mention://member/<id>)` for
 the member seat, with the id resolved from that seat — on a `mention` row, and nothing at all on a
-`none` row. It is the record's only mention: the starter on the six agent rows, and the notification on
-`pass`. It sits outside the fence, which stays four keys. `instruction` renders the
+`none` row. It is the record's only mention, and what it does follows the seat it names: the starter
+where that seat is an agent — always on `delivered` and `stuck`, and on `promoted`, `fail`, `changes`
+and `cleared` when their record resolves to one — and the notification where it is the member, which
+`pass` always is and the other four are when their record resolves to her. It sits outside the fence, which stays four keys. `instruction` renders the
 `## INSTRUCTION` section and its bullets, and renders nothing — heading included — when the row needs
 none. `next` is bullets: the move, the seat that makes it, and one sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
 no other key: `status` and `role` are the pair the row writes, `reason` is the event, and `from` is
@@ -717,9 +727,11 @@ can make it green:
   `mention` rows are exactly `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` and
   `pass`, and no `none` row renders one; every write in the plan carries `--no-start`, so the mention is the only
   starter; the rendered record for a `mention` row carries exactly one mention, of that row's
-  resolved seat, in the `## NEXT` slot, and a `none` row's carries none; the member mention on `pass`
-  is rendered and starts no run; a fixture that adds a second mention, moves it into
-  `WHAT`/`EVIDENCE`, mentions a seat the row did not resolve to, or mentions on a `none` row is
+  resolved seat, in the `## NEXT` slot, and a `none` row's carries none; the mention's link type and
+  its effect follow that seat — an agent mention starts a run, the member mention notifies and starts
+  none — with a fixture covering both cases on a row whose seat is dynamic (`cleared` back to the
+  member, and `fail` after the member's own delivery); a fixture that adds a second mention, moves it
+  into `WHAT`/`EVIDENCE`, mentions a seat the row did not resolve to, or mentions on a `none` row is
   refused before any write. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
