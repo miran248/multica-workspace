@@ -1,9 +1,14 @@
 # One route table, seven positions and two templates
 
-`integration: MIR-573` — forked from `main` at the spec sha. `deployed-surface: none`: this is a
-catalogue of prose, a workflow text, one data file and the pins that read them, so the artefact is
-consumable on `main` at the release merge sha, and the verification reads that sha rather than a
-URL.
+`integration: MIR-573` — forked from `main` at the spec sha. `issue: MIR-575` — the epic's stage-1
+spec child, and the merge of its pull request into `MIR-573` is what approves this document. The set
+it publishes, every child `backlog` before that merge: MIR-582 (route machinery), MIR-583 (five
+labels retire), MIR-584 (the seats cite the table, and a blocked reason becomes a property), MIR-585
+(the graph replacement), MIR-586 (the release) and MIR-587 (the verification).
+
+`deployed-surface: none`: this is a catalogue of prose, a workflow text, one data file and the pins
+that read them, so the artefact is consumable on `main` at the release merge sha, and the
+verification reads that sha rather than a URL.
 
 Accepted 2026-12-10. Approval is the merge of this spec's pull request into the epic's integration
 branch, which approves the spec and the published set together. Nothing in this document is edited
@@ -119,7 +124,7 @@ status it is handed.
 2. As a planner, I want a new seat to cost a row, so that adding a lane stops costing two columns, a guide row and a second table.
 3. As a planner, I want the status to carry position only, so that a status never lies about whose turn it is when the assignee changed.
 4. As an implementer, I want the dispatch order to be a rule I follow rather than a sentence I interpret, so that the run I start reads the record I wrote.
-5. As a reviewer, I want a route record with three machine-readable lines, so that I do not parse prose to learn where the ticket goes.
+5. As a reviewer, I want a route record with four machine-readable lines, so that I do not parse prose to learn where the ticket goes or where it came from.
 6. As a reviewer, I want a fail to route back to the author's lane by name, so that a verdict never has to invent a target.
 7. As a reviewer, I want the gate to be a position rather than a status of its own, so that `in_review` plus the member seat is the same fact as `in_review` plus me.
 8. As a human seat, I want the assignment the platform makes when a ticket lands on me to start nothing, so that reading the gate is my move and not a run's.
@@ -183,19 +188,34 @@ it. `status` and `role` are the pair the row writes, `reason` is the event name,
 pair the ticket held before the row applied, resolved to the seat that actually held it, or `none`
 when no seat did.
 
-The fourth line is the one field this design adds to the acceptance's three keys, and it is not
-decoration: `author` and `previous` are assignments back to a seat the ticket no longer holds, so the
-origin has to be written down. Reading it from the timeline instead would make every send-back and
+The fourth line is the origin the record has to carry, and it is not decoration: `author` and
+`previous` are assignments back to a seat the ticket no longer holds, so that pair has to be written
+down where the next run can read it. Reading it from the timeline instead would make every send-back and
 every triage a history query, which is the second store the record exists to avoid. A record missing
 a line, padded, carrying a fifth key, or writing `from` as anything but `<status>/<role>` or `none`
 is refused by the renderer, so the fence has one grammar and the parity test can read it.
 
-**D6 — Two templates, one writer, and word budgets as numbers.** The issue body is
-`repo:`/`branch:` first, then `## goal`, `## acceptance`, `## non-goals`. The comment is `## what`,
-`## evidence`, `## next`, plus `## instruction` when the step needs one. Lowercase keys and headings;
-prose only in `goal` and `what`; every enumerable claim a bullet. Budgets: `goal` ≤ 120 words,
-`what` ≤ 120, each `acceptance` and `evidence` bullet ≤ 40, `acceptance` ≤ 12 bullets, `non-goals`
-≤ 8 bullets, `next` ≤ 5 bullets, `instruction` ≤ 200 words as bullets, and the comment ≤ 300 words
+**D6 — Two templates, one writer, one case, and word budgets as numbers.** The issue body is
+`repo:`/`branch:` first, then `## GOAL`, `## ACCEPTANCE`, `## NON-GOALS`. The comment is `## WHAT`,
+`## EVIDENCE`, `## NEXT`, plus `## INSTRUCTION` when the step needs one.
+
+The case is two rules, and they point opposite ways on purpose. **Section titles are UPPERCASE —
+all caps**, because the gate read the lowercase form as badly paired with the prose beneath it and
+asked for the titles to be lifted; `## GOAL`, not `## Goal`. **Keys stay lowercase**, because `repo:`,
+`branch:`, `status:`, `role:`, `reason:` and `from:` are field names rather than titles, and the
+writer's lowercase field form is already the one the catalogue emits.
+
+Four carriers already spell a heading in title case — `shared/instructions.md`'s `## Handoffs` bullet
+names the three review headings, `tests/contracts.test.js` and `tests/docs.test.js` each pin
+`['## What', '## Evidence', '## Next']` against it, and `skills/to-tickets/SKILL.md`'s issue template
+spells `## What` / `## Acceptance` — and every one of them flips to the all-caps spelling in the
+same pass.
+P6 compares bytes, so the spelling here is the only spelling: `## GOAL`, `## ACCEPTANCE`,
+`## NON-GOALS`, `## WHAT`, `## EVIDENCE`, `## NEXT`, `## INSTRUCTION`.
+
+Prose only under `GOAL` and `WHAT`; every enumerable claim a bullet. Budgets: `GOAL` ≤ 120 words,
+`WHAT` ≤ 120, each `ACCEPTANCE` and `EVIDENCE` bullet ≤ 40, `ACCEPTANCE` ≤ 12 bullets, `NON-GOALS` ≤
+8 bullets, `NEXT` ≤ 5 bullets, `INSTRUCTION` ≤ 200 words as bullets, and the comment ≤ 300 words
 without its instruction. All are asserted by the parity test on rendered fixtures, so a budget is a
 number a reviewer reads in a failing message.
 
@@ -292,7 +312,7 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | --- | --- | --- |
 | `routes/table.json` (new) | data | The seven statuses, the ten role keys and the twelve-event key space, with each derived role's read declared on its row. The only route vocabulary. |
 | `schemas/routes.schema.json` (new) | data | The table's shape: closed status set, closed role set, closed event set, no unknown key, no duplicate pair. |
-| `routes/issue.md`, `routes/comment.md` (new) | data | The two templates, with their placeholders and their budgets declared beside them. |
+| `routes/issue.md`, `routes/comment.md` (new) | data | The two templates: all-caps section titles (`## GOAL`, `## WHAT`, …), lowercase keys, the four-line fence, and their budgets declared beside them. |
 | `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js` (new) | native | The three executors: render, write `--no-start`, record, assign; the frontier walk; the live drift report. |
 | `justfile` | native | Three recipes, `--dry-run` on each. |
 | `templates/default.json` | native | Five label entries deleted; `properties` gains `hold-reason`. |
@@ -305,8 +325,8 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | `templates/workflows/factory.json` | native | Seven built-in steps, `handler: none`, no edges, one instruction line citing the table. |
 | `roles/planner.md` | rule | The promotion table and the freeze/reslice prose become citations of the table and the promote recipe; the loop section's route nouns follow. The `ready-for-agent` application is not here — it is in `skills/to-tickets/SKILL.md` — so this file loses a table, not a label. |
 | `roles/implementer.md`, `roles/general.md`, `roles/release.md`, `roles/reviewer.md` | rule | Per-column prose becomes the row it obeys plus the citation; the `blocked` and back-status sentences become event names. |
-| `shared/instructions.md` | rule | `## Delivery`'s "a status move hands the ticket to its handler" becomes the record/assign order and the citation; `## Handoffs` names the record fence. |
-| `skills/to-tickets/SKILL.md` | rule | The promotion mapping and the `ready-for-agent` line leave; the issue template is cited rather than restated. |
+| `shared/instructions.md` | rule | `## Delivery`'s "a status move hands the ticket to its handler" becomes the record/assign order and the citation; `## Handoffs` names the record fence, and its `## What`/`## Evidence`/`## Next` heading names flip to the all-caps spellings. |
+| `skills/to-tickets/SKILL.md` | rule | The promotion mapping and the `ready-for-agent` line leave; the issue template is cited rather than restated, and its `## What` / `## Acceptance` titles take the all-caps spellings. |
 | `skills/wayfinder/SKILL.md` | rule | Its ticket vocabulary still names a retired label; the name leaves with the seats stage's P3, since it is a brief rather than a catalogue entry. |
 | `skills/to-spec/SKILL.md` | rule | The reslice paragraph cites the freeze row and the table. |
 | `skills/code-review/SKILL.md` | rule | The exit rule names the events it chooses between (`pass`, `pass-nopr`, `merged`) and the citation. |
@@ -315,14 +335,14 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | `docs/adr/0004-…` | rule (immutable) | Not edited. Superseded by ADR-0048. |
 | `docs/adr/0011-…`, `0039-…`, `0045-…` | rule (immutable) | Not edited. Amended by number in ADR-0048. |
 | `docs/adr/README.md` | rule | Unchanged: the format and numbering rules already cover a superseding record. |
-| `tests/parity.test.js` (new) | guard | P1a, P1b, P2, P3, P4, P5, P6, P7. |
+| `tests/parity.test.js` (new) | guard | P1a, P1b, P2, P3, P4, P5, P6 (byte comparison, the titles' case included), P7. |
 | `tests/factory-workflow.test.js` | guard | `COLUMNS`, `PRESENTED`, `ROUTES`, `COLUMN_SNAPSHOT` and its message become the seven statuses with no edges; the walk cases become route-table walks; the two promotion-row counts leave with the row. |
-| `tests/contracts.test.js` | guard | The `## Touch`/`## What` pins move to `goal`/`acceptance`/`non-goals` at the graph stage; the planner's promotion-row count leaves; the record fence replaces the completion-rule citation it read. |
+| `tests/contracts.test.js` | guard | The `## Touch`/`## What` pins move to the all-caps `## NON-GOALS`/`## WHAT` spellings (seats stage, because the shared contract is what they read); the planner's promotion-row count leaves; the record fence replaces the completion-rule citation it read. |
 | `tests/labels.test.js` | guard | Seven triage labels become two; the five retired names become absence assertions and their ledger events; the injected map's string changes. |
 | `tests/migrations.test.js` | guard | The five retire events load and validate; a deletion without its event is refused; the map event covers every custom key the graph declares. |
 | `tests/sync.test.js` | guard | The step-key array becomes the seven built-ins; the declared-status rows leave; a property declaration is created and read back. |
 | `tests/render-factory.test.js` | guard | Seven nodes, no edges, no promotion table. |
-| `tests/docs.test.js` | guard | The guide pins that name a column or a lane follow the new section; the anonymous-catalogue pins are unchanged. |
+| `tests/docs.test.js` | guard | Its three-heading pin — `['## What', '## Evidence', '## Next']` in the shared contract — flips to the all-caps spellings in the seats stage; the anonymous-catalogue pins are unchanged. |
 
 Every entry is a *rule*, a *rendering*, a *native* carrier, a *data* file or a *guard*; no entry is a
 second copy of a rule that already has a home.
@@ -412,34 +432,35 @@ key, field or row reads a record at all.
 repo: {{repository}}
 branch: {{branch}}
 
-## goal
+## GOAL
 
 {{goal}}
 
-## acceptance
+## ACCEPTANCE
 
 {{acceptance}}
 
-## non-goals
+## NON-GOALS
 
 {{non_goals}}
 ```
 
 `repository` is `<owner/name>`, `branch` is the epic's key for a delivery child and `main` for the
-release and verification children. `acceptance` and `non_goals` are rendered as bullets.
+release and verification children. `acceptance` and `non_goals` are rendered as bullets. The two
+field lines are keys and stay lowercase; the three titles are all caps.
 
 ### `routes/comment.md`
 
 ````md
-## what
+## WHAT
 
 {{what}}
 
-## evidence
+## EVIDENCE
 
 {{evidence}}
 
-## next
+## NEXT
 
 ```route
 status:{{status}}
@@ -453,7 +474,7 @@ from:{{from}}
 {{instruction}}
 ````
 
-`instruction` renders the `## instruction` section and its bullets, and renders nothing — heading
+`instruction` renders the `## INSTRUCTION` section and its bullets, and renders nothing — heading
 included — when the row needs none. `next` is bullets: the move, the seat that makes it, and one
 sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
 no other key: `status` and `role` are the pair the row writes, `reason` is the event, and `from` is
@@ -485,13 +506,13 @@ set, the property definitions and every open ticket, and reports each drift as o
 
 ```json
 [
-  { "status_key": "backlog",     "handler": { "type": "none" } },
-  { "status_key": "todo",        "handler": { "type": "none" } },
-  { "status_key": "in_progress", "handler": { "type": "none" } },
-  { "status_key": "in_review",   "handler": { "type": "none" } },
-  { "status_key": "blocked",     "handler": { "type": "none" } },
-  { "status_key": "done",        "handler": { "type": "none" } },
-  { "status_key": "cancelled",   "handler": { "type": "none" } }
+  { "status_key": "backlog",     "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "todo",        "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "in_progress", "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "in_review",   "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "blocked",     "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "done",        "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
+  { "status_key": "cancelled",   "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." }
 ]
 ```
 
@@ -594,17 +615,20 @@ can make it green:
   `cleared` carries no value afterwards. *Seats stage, with the `clear` assertion wired to whatever
   stage lands the `cleared` row, which is the machinery stage's table.*
 - **P6 template parity.** Rendering the issue template and the comment template with a fixture
-  ticket reproduces both files byte for byte, including the fence's four lines and the omitted
-  instruction section; the renderer refuses a fence with a fifth line, a missing `from`, a padded key
-  or an unknown role. *Machinery stage.*
+  ticket reproduces both files byte for byte, including the section titles' all-caps case, the
+  fence's four lines and the omitted instruction section; the renderer refuses a fence with a fifth
+  line, a missing `from`, a padded key or an unknown role, and a title in any other case than
+  `## GOAL`/`## ACCEPTANCE`/`## NON-GOALS`/`## WHAT`/`## EVIDENCE`/`## NEXT`/`## INSTRUCTION`.
+  *Machinery stage.*
 - **P7 budget parity.** The fixture bodies meet D6's numbers, and each budget fails the test when
   exceeded by one word or one bullet. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
 with no edges and walks the table's rows instead of the column graph; its nineteen-row
 `COLUMN_SNAPSHOT` and the two promotion-row counts leave with the rows.
-`tests/contracts.test.js` moves the issue-body headings to `goal`/`acceptance`/`non-goals` and the
-record to the fence. `tests/render-factory.test.js` asserts seven nodes, no edges and no authored
+`tests/contracts.test.js` moves the issue-body headings to the all-caps `## GOAL`/`## ACCEPTANCE`/
+`## NON-GOALS`, flips the shared contract's three-heading pin the same way, and moves the record to
+the fence. `tests/render-factory.test.js` asserts seven nodes, no edges and no authored
 promotion table. `tests/sync.test.js` asserts the seven built-in keys, no declared statuses, and a
 property created and read back. `tests/migrations.test.js` asserts the five retires, the map's
 completeness against the graph's custom keys, and the refusal of a drop without a map.
@@ -670,17 +694,17 @@ named here so the promotion is not inferred.
 | --- | --- | --- | --- | --- |
 | 3 | Route machinery: the table, three recipes and two templates | Implementer | The table as data with its schema and both property operations, both templates, `just route`/`promote`/`audit` with `--dry-run`, the role resolution including the two record reads, and P1a, P2, P6 and P7. | `routes/`, `schemas/routes.schema.json`, `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js`, `justfile`, `tests/parity.test.js`, `tests/support/` |
 | 4 | Catalogue: five labels retire | Implementer | The five catalogue entries deleted with their five ledger retire events, the injected triage map's contents and sentence, and P4. | `templates/default.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `tests/labels.test.js`, `tests/migrations.test.js`, `tests/parity.test.js` |
-| 5 | Seats: the briefs cite the table, and a blocked reason becomes a property | Implementer | The five briefs and the shared contract rewritten to the rows they obey, the promotion table and the skills' route prose replaced by citations, `hold-reason` declared and synced, and P3's brief half with P5. | `roles/`, `shared/instructions.md`, `skills/`, `templates/default.json`, `schemas/catalog.schema.json`, `scripts/config.js`, `scripts/deployment.js`, `tests/parity.test.js`, `tests/contracts.test.js`, `tests/sync.test.js` |
+| 5 | Seats: the briefs cite the table, and a blocked reason becomes a property | Implementer | The five briefs and the shared contract rewritten to the rows they obey, the promotion table and the skills' route prose replaced by citations, `hold-reason` declared and synced, and P3's brief half with P5. | `roles/`, `shared/instructions.md`, `skills/`, `templates/default.json`, `schemas/catalog.schema.json`, `scripts/config.js`, `scripts/deployment.js`, `tests/parity.test.js`, `tests/contracts.test.js`, `tests/docs.test.js`, `tests/sync.test.js` |
 | 6 | Graph replacement: seven positions, no handlers | Implementer | The Factory's steps as the seven built-ins with `handler: none`, the fourteen-key map event, the validator that accepts a handoff-less workflow, the renderer, the guide and the glossary, the four graph pin files, and P1b with P3's guide half. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `scripts/render-factory.js`, `scripts/deployment.js`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js`, `tests/sync.test.js`, `tests/parity.test.js` |
 | 7 | Release the route table | Release | One squash onto `main` carrying every merged child, the two ADRs and the amended contracts; the workspace written once — steps, label deletions, property — with the previous `steps-file` and the reverse map recorded as the rollback; the integration branch deleted. | The union of stages 1–6 |
 | 8 | Verify the released route table | `general` | The live readback: seven statuses with `handler: none`, no custom status, five labels gone, `hold-reason` present, `just audit` clean, and one real ticket walked through position → record → assignment naming the run it produced. | None — evidence, no diff |
 
-Six files are written by two serial stages each — `templates/default.json` (labels, then the
-property), `migrations/changelog.jsonl` (five retires, then the map), `scripts/config.js` (the triage
-sentence, then the property block and the handoff-less workflow), `scripts/deployment.js` (the
-property write, then the step write), `tests/sync.test.js` and `tests/parity.test.js` — and in every
-case the hunks are disjoint and the later child merges the base before review. No two children in one
-stage share a file, so no stage holds a dependency its barrier cannot express.
+Six files are written by more than one serial stage, in this order: `templates/default.json` by two
+(stages 4 and 5 — the labels, then the property), `migrations/changelog.jsonl` by two (4 and 6 — the
+retires, then the map), `scripts/config.js` by three (4, 5 and 6), `scripts/deployment.js` by two (5
+and 6), `tests/sync.test.js` by two (5 and 6) and `tests/parity.test.js` by four (3, 4, 5 and 6). In
+every case the hunks are disjoint and the later child merges the base before review. No two children
+in one stage share a file, so no stage holds a dependency its barrier cannot express.
 
 The release child carries the same `Repo:` with `Branch: main` and only its instance; the
 verification child is published last, in the final stage, with an empty budget and `Branch: main`,

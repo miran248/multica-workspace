@@ -69,11 +69,13 @@ position the human reads rather than a seat the platform launches. The drilled
 cannot cover — a row whose role the ticket already holds — and it is not the default.
 
 **Two templates are the only writers of a ticket and a route record.** The issue body
-(`repo:`/`branch:` first, then `## goal` / `## acceptance` / `## non-goals`) and the comment (`##
-what` / `## evidence` / `## next`, carrying the unpadded `status:`/`role:`/`reason:`/`from:` fence,
-plus `## instruction` when the step needs one) are repository files rendered by `just route`.
-Lowercase keys and headings, prose only in `goal` and `what`, bullets for enumerable claims, and
-word budgets pinned as numbers by the parity test.
+(`repo:`/`branch:` first, then `## GOAL` / `## ACCEPTANCE` / `## NON-GOALS`) and the comment
+(`## WHAT` / `## EVIDENCE` / `## NEXT`, carrying the unpadded
+`status:`/`role:`/`reason:`/`from:` fence, plus `## INSTRUCTION` when the step needs one) are
+repository files rendered by `just route`. **Section titles are UPPERCASE — all caps — and keys stay
+lowercase**: a title is a heading a reader scans, a key is a field name the writer emits, and the two
+carry different case on purpose. Prose only under `GOAL` and `WHAT`, bullets for enumerable claims,
+and word budgets pinned as numbers by the parity test.
 
 **A blocked reason is a property, not a label.** `hold-reason` is a single-select workspace property
 — `needs-info`, `needs-decision`, `external`, `host-unreachable` — carried by a `blocked` ticket.
@@ -83,8 +85,9 @@ enumerable by anyone, and the label family it replaces was a fix for status-as-r
 record removes.
 
 **The parity test is the table's guard.** It asserts the table against the resolved workflow (seven
-statuses, `handler: none`, no edges), against the role bindings (every role resolves to a bound
-agent or the approval owner), against the briefs (no route prose survives uncited), against the label
+statuses, `handler: none`, no edges), against the role bindings (the five agent keys resolve through the
+catalogue's bindings, `human` through the approval owner, `owner` is the ticket's live assignee and
+`none` is no assignee), against the briefs (no route prose survives uncited), against the label
 catalogue and the property set, against the rendered templates byte for byte, and against the word
 budgets. `just audit` runs the live half read-only: the workspace is read back and drift is
 reported, never assumed.
