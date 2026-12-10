@@ -551,9 +551,9 @@ detail; the subject carries the two identifiers and nothing else.
 
 - **Review send-back.** Each review column declares its own back status: `spec_review` to
   `spec_progress`, `agent_review` to `agent_progress`, `human_review` to `human_progress`,
-  `release_review` to `release_progress`, `verify_review` to `verify_progress`. The platform's
-  needs-changes control uses that declared status, so a send-back cannot hand a ticket to the
-  wrong seat.
+  `release_review` to `release_progress`, `host_review` to `host_progress`, `verify_review` to
+  `verify_progress`. The platform's needs-changes control uses that declared status, so a
+  send-back cannot hand a ticket to the wrong seat.
 - **Merge is the transition.** No pull-request review column declares `done`: those four declare
   `awaiting_merge` as their `next`, and a PASS either merges at the reviewed head or moves the
   ticket there. `verify_review` and `host_review` are the other class — no pull request, so each
