@@ -20,8 +20,10 @@ const applies = (event, scope) => !event.workspaces || event.workspaces.includes
 
 /** Validate the ledger against one workspace's resolved catalog.
  *  Events scoped elsewhere are ignored here; an event must name a declared end state,
- *  must not collide with a still-declared name, and may chain to a later event. */
-export function validateLedger(events, { validate, declared, scope }) {
+ *  must not collide with a still-declared name, and may chain to a later event. A `map`
+ *  event describes a workflow step a later write drops, so it is validated against that
+ *  workflow's declared step keys the same way a rename is validated against its entity. */
+export function validateLedger(events, { validate, declared, statuses = {}, scope }) {
   for (const event of events) {
     const { line, ...body } = event;
     try { validate(body); } catch (error) { throw new Error(`Migration ledger line ${line}: ${error.message}`); }
@@ -45,6 +47,17 @@ export function validateLedger(events, { validate, declared, scope }) {
       if (typeof event.name !== 'string') throw new Error(`Migration ledger line ${event.line}: retire needs name`);
       if (event.from !== undefined || event.to !== undefined) throw new Error(`Migration ledger line ${event.line}: retire takes name, not from/to`);
       if (declared[event.entity].has(event.name)) throw new Error(`Migration ledger line ${event.line}: ${event.name} is still declared; remove it from the catalog first`);
+    } else if (event.kind === 'map') {
+      const steps = statuses[event.name];
+      if (!steps) throw new Error(`Migration ledger line ${event.line}: ${event.name} is not a declared workflow`);
+      for (const [from, to] of Object.entries(event.map)) {
+        const identity = `map:${event.name}:${from}`;
+        if (seen.has(identity)) throw new Error(`Migration ledger line ${event.line}: duplicate map source ${from}`);
+        seen.add(identity);
+        if (steps.has(from)) throw new Error(`Migration ledger line ${event.line}: ${from} is still declared in ${event.name}; remove the old step first`);
+        const chained = applicable.slice(index + 1).some(later => later.kind === 'map' && later.name === event.name && Object.hasOwn(later.map, to));
+        if (!steps.has(to) && !chained) throw new Error(`Migration ledger line ${event.line}: ${to} is neither declared nor mapped later`);
+      }
     }
   }
   return applicable;

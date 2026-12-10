@@ -116,3 +116,57 @@ test('purging a consumed rename leaves the catalog as the only declaration', t =
   assert.equal(result.result.operations, 0);
   assert.equal(writes(f.state).length, 0);
 });
+
+test('a map event names the workflow, its old-to-new pairs and a note', t => {
+  const f = fixture(t);
+  writeLedger(f, [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'todo' }, note: 'retire the old column' }]);
+  const events = resolve(f.binding, f.root).migrations;
+  assert.deepEqual(events.map(event => [event.kind, event.entity, event.name, event.map]),
+    [['map', 'workflow', 'Factory', { gone: 'todo' }]]);
+});
+
+test('a map event refuses a shape that could not move an issue', t => {
+  for (const [event, why] of [
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', note: 'no pairs' }, 'no pairs'],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: {}, note: 'empty' }, 'an empty pair map'],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { '': 'todo' }, note: 'blank key' }, 'an empty source'],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: '' }, note: 'blank target' }, 'an empty target'],
+    [{ kind: 'map', entity: 'label', name: 'Factory', map: { gone: 'todo' }, note: 'wrong entity' }, 'a pair on another entity'],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'todo' } }, 'no note'],
+    [{ kind: 'rename', entity: 'label', from: 'gone', to: 'bug', map: { gone: 'todo' } }, 'a map on another kind'],
+  ]) {
+    const f = fixture(t); writeLedger(f, [event]);
+    assert.throws(() => resolve(f.binding, f.root), /Migration ledger/, why);
+  }
+});
+
+test('a map event fails closed on a source still declared, a target nowhere, or an unknown workflow', t => {
+  for (const [event, why, pattern] of [
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { spec_progress: 'todo' }, note: 'x' }, 'a source the catalog still declares', /spec_progress is still declared in Factory/],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'nowhere' }, note: 'x' }, 'a target no step carries', /nowhere is neither declared nor mapped later/],
+    [{ kind: 'map', entity: 'workflow', name: 'Ghost', map: { gone: 'todo' }, note: 'x' }, 'a workflow the catalog does not declare', /Ghost is not a declared workflow/],
+  ]) {
+    const f = fixture(t); writeLedger(f, [event]);
+    assert.throws(() => resolve(f.binding, f.root), pattern, why);
+    // Resolution is offline: a malformed event blocks before anything is read or written.
+    assert.equal(f.state.calls.length, 0, `${why}: resolution read the platform`);
+  }
+});
+
+test('a map event may chain into a later event for the same workflow, and may not repeat a source', t => {
+  const f = fixture(t);
+  writeLedger(f, [
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'middle' }, note: 'first' },
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { middle: 'todo' }, note: 'second' },
+  ]);
+  assert.doesNotThrow(() => resolve(f.binding, f.root));
+  // The chain is what makes `middle` a declared end state; without it the first event is refused.
+  writeLedger(f, [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'middle' }, note: 'first' }]);
+  assert.throws(() => resolve(f.binding, f.root), /middle is neither declared nor mapped later/);
+  // Two events moving the same source are ambiguous, so the ledger refuses the second name.
+  writeLedger(f, [
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'todo' }, note: 'first' },
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'backlog' }, note: 'second' },
+  ]);
+  assert.throws(() => resolve(f.binding, f.root), /duplicate map source/);
+});

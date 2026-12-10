@@ -8,10 +8,14 @@
 | Labels | Kind | Lane |
 |---|---|---|
 | any | spec child | `spec_progress` |
-| neither or `has-human-release` | delivery | `in_progress` |
+| neither or `has-human-release` | delivery | `agent_progress` |
 | `has-human-implementer` | delivery | `human_progress` |
+| `general` | delivery | `host_progress` |
 | any | release | `release_progress` |
 
+- `has-human-implementer` wins over the planned owner for the epic's whole delivery lane: a
+  `general`-assigned child inside such an epic is a publish-time finding, not a second promotion
+  path. A later status move reassigns natively, so the human hands a ticket over by moving it.
 - A verification child is promoted to `verify_progress`, whatever the epic's labels: it is the one
   kind no mode selects, and it follows the release it verifies.
 - `done` at acceptance; the final child is release plus its verification, because a release is
@@ -79,4 +83,9 @@ One journal comment per iteration, in the shape shared `## Handoffs` already fix
 
 ### The drill
 
-A drill ticket produces platform evidence and no diff, and the graph has no status for that. So the drill is promoted into this lane rather than by the four-row table above, executed with this seat's own tools, and completed on its archived `issue timeline` evidence by manual move to `done` — no pull request, no merge, no delivery run. It is the one ticket that completes on evidence instead of a merge, and the one promotion that bypasses the table; both are stated so no run invents a column for it and no reviewer waits for a pull request that will never exist.
+A drill ticket produces platform evidence and no diff, and the graph has no status for that. It is
+planned like any other ticket — published to the `general` seat and promoted into `host_progress` by
+its planned owner — then executed with this seat's own tools and completed on its archived `issue
+timeline` evidence by manual move to `done`: no pull request, no merge, no delivery run. That
+completion is the one place evidence replaces a merge, and it is stated so no reviewer waits for a
+pull request that will never exist.

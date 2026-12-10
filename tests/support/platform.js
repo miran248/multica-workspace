@@ -36,6 +36,8 @@ export function command(state, workspace, ...args) {
   const [entity, action, third] = args;
   const flags = {};
   for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) flags[args[i].slice(2).replaceAll('-', '_')] = args[++i];
+  // `--map` is the one repeatable flag: the server moves one status's issues per pair.
+  const maps = args.flatMap((arg, index) => arg === '--map' ? [args[index + 1].split('=')] : []);
   if (entity === 'version') return { version: state.cliVersion ?? declaredFloor() };
   if (entity === 'workspace' && action === 'list') return { workspaces: [state.workspace] };
   if (!workspace && entity === 'workspace' && action === 'get') return state.workspace;
@@ -46,7 +48,8 @@ export function command(state, workspace, ...args) {
   if (entity === 'autopilot' && action === 'runs') return state.runs ?? [];
   if (entity === 'project' && action === 'list') return state.projects;
   if (entity === 'issue' && action === 'list') {
-    const matching = state.issues.filter(issue => !flags.assignee_id || issue.assignee_id === flags.assignee_id);
+    const matching = state.issues.filter(issue => (!flags.assignee_id || issue.assignee_id === flags.assignee_id)
+      && (!flags.status || issue.status === flags.status));
     const offset = Number(flags.offset ?? 0), limit = Number(flags.limit ?? 50);
     const page = matching.slice(offset, offset + limit).map(issue => ({ identifier: issue.identifier, status: issue.status }));
     return { issues: page, has_more: offset + page.length < matching.length };
@@ -88,6 +91,8 @@ export function command(state, workspace, ...args) {
       const parsed = JSON.parse(readFileSync(flags.steps_file, 'utf8'));
       ensureStatuses(state, parsed);
       record.steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key, handler: { type: 'none' }, instructions: '' }));
+      // The server moves the issues off each mapped status as part of the same write.
+      for (const [from, to] of maps) for (const issue of state.issues) if (issue.status === from) issue.status = to;
     }
     return record;
   }

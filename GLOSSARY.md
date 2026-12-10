@@ -141,20 +141,22 @@ the epic to `epic_progress` and the child to `spec_progress`. The change window 
 window, and the slice freezes at the first started child. One prose copy in `skills/grilling`; the
 Planner contract names the route.
 
-**planned owner** — the assignee an issue carries from creation: the role promotion will pick,
-paired with `--project` at create time. Status entry still reassigns natively, so the planned
-owner only has to be right until the first move. Every agent-created issue carries one, and the
-Planner is the fallback when the catalog cannot name the seat. The human lane's planned owner is
-the live human seat — the member the workflow's `human` handler binds — read at create time; no
-ticket is unassigned, and the `human_progress` member handler still binds the member at promotion.
-One rule in shared `## Ownership`, read by the publisher's pre-flight and the `spec_review` PASS,
-with no human-lane exemption.
+**planned owner** — the assignee an issue carries from creation: the lane promotion will pick,
+paired with `--project` at create time, so a child published to the `general` seat starts in
+`host_progress` and one published to the human seat starts in `human_progress`. Status entry still
+reassigns natively, so the planned owner only has to be right until the first move. Every
+agent-created issue carries one, and the Planner is the fallback when the catalog cannot name the
+seat. The human lane's planned owner is the live human seat — the member the workflow's `human`
+handler binds — read at create time; no ticket is unassigned, and the `human_progress` member
+handler still binds the member at promotion. One rule in shared `## Ownership`, read by the
+publisher's pre-flight and the `spec_review` PASS, with no human-lane exemption.
 
 **factory mode** — the epic-level choice of who implements, encoded by the
 `has-human-implementer` label before the spec run. With neither label the epic is autonomous;
-`has-human-implementer` selects the human lane at promotion. `has-human-release` is not a mode
-or a promotion input: it is the merge gate the one exit rule in `code-review` reads at each PASS,
-from the PR's base and the epic's label. The release child is always the release seat's. Both
+`has-human-implementer` selects the human lane at promotion. The mode selects the lane where it
+speaks, and the planned owner selects among the lanes it leaves open. `has-human-release` is not a
+mode or a promotion input: it is the merge gate the one exit rule in `code-review` reads at each
+PASS, from the PR's base and the epic's label. The release child is always the release seat's. Both
 labels are the renamed `human-assigned` and `manual-merge`; both are migration-ledger events, so
 existing epics keep their labels and their history.
 
@@ -168,6 +170,19 @@ no sync deploys is not a carrier. The rule inventory in the accepted spec is the
 applies the exit rule in `code-review`, merging at the reviewed head or landing at
 `awaiting_merge` when the base is `main` and the epic carries `has-human-release`. The procedure
 lives once in `roles/release.md`; the release ticket carries only its instance.
+
+**agent lane** — the columns for a ticket an agent implements: `agent_progress` on the
+Implementer and `agent_review` on the Reviewer, emerald, and a FAIL in `agent_review` returns the
+ticket to `agent_progress`. The Factory declares the pair itself, because the platform's own work
+columns cannot be renamed, recoloured or re-described and one of their descriptions is false here;
+the built-ins stay in the Default workflow, which must keep accepting every status (ADR-0017,
+ADR-0045).
+
+**host lane** — the columns for work a sandboxed seat cannot do: `host_progress` on `general`, the
+only unsandboxed seat, and `host_review` on the Reviewer. The deliverable is an applied host state
+and its evidence, and the lane opens no pull request: the evidence comment is the handoff. Three
+verdicts, three routes — `pass` completes, `fail` returns to `host_progress`, and `unreachable`
+parks the ticket for the Planner. Slate, so machine work reads as machine work. ADR-0044.
 
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
@@ -272,11 +287,12 @@ read time.
 reported on the ticket with the commit SHA and the evidence. The release verifies it against the
 expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
-**human lane** — the human's columns: `human_progress` for implementation, `human_review` for
-the Reviewer's verdict, and `awaiting_merge` for the human merge that approves a spec or
-completes a `has-human-release` delivery. Every pull-request review declares `awaiting_merge` as
-its next, and a verification's verdict is its completion. Violet; `human_progress`
-and `awaiting_merge` are member-handled, so entering them assigns the human and starts no run.
+**human lane** — the human's columns: `human_progress` for implementation and `human_review` for
+the Reviewer's verdict. `awaiting_merge` is not the lane's own column but the human gate: a spec
+approval always lands there, and a `main`-based pull request lands there under
+`has-human-release`. `code-review`'s completion rule decides what closes a ticket — the gate's
+merge, or a verdict review's verdict. Violet; `human_progress` and `awaiting_merge` are
+member-handled, so entering them assigns the human and starts no run.
 
 **declared status** — a custom status a workflow step creates through `new_status`, including
 its name, category, icon and colour. Sync creates a missing one with the workflow write,
