@@ -235,21 +235,22 @@ iterates the resolved columns and its promotion pins belong to D13's stage. Afte
 move again for the rename, and `tests/migrations.test.js` gains the map cases.
 
 **D13 — The promotion row is a stage of its own, because its pins cannot be split.** The row is one
-table in two files (`roles/planner.md` and the guide's authored promotion section) and its shape is
-asserted in **three** — `tests/contracts.test.js` counts the planner's rows, `tests/factory-workflow.test.js`
-counts the guide's and compares the two, and `tests/render-factory.test.js` counts again and compares
-the guide's rows with the planner's. Adding the row therefore turns `tests/contracts.test.js` red on
-the graph child's head while the row itself sits in another child's file, and no arrangement of two
-same-stage children fixes it: the graph child must re-render the guide, so both children need
-`docs/factory.md`, and the row cannot live without the three counts moving with it. A same-stage
-dependency is a slicing defect and the fix is a distinct stage, so the row leaves stage 2 and takes
-stage 3. Its stage also owns the sentences that count the rows — the guide's three `four-row` /
-`four rows` passages and `skills/to-tickets`' promotion mapping — and the drill paragraph, which
-today says the drill is “promoted into this lane rather than by the four-row table” and is the one
-promotion that bypasses it: with the row in place the drill is promoted like any other ticket, so the
-paragraph and its pin change together. Everything after stage 3 shifts by one; the epic's grouping is
-preserved where it holds (graph and carriers in parallel, the map a stage before the drop, the drill
-after the row, release then verification).
+table in two files (`roles/planner.md` and the guide's authored promotion section) and that shape is
+asserted **five** times: `tests/contracts.test.js` and `tests/factory-workflow.test.js` each compare
+the planner's rows to four literal rows, `tests/factory-workflow.test.js` and
+`tests/render-factory.test.js` each compare the guide's section to four rows, and
+`tests/render-factory.test.js` compares the guide's rows with the planner's. Adding the row therefore
+turns `tests/contracts.test.js` red on the graph child's head while the row itself sits in another
+child's file, and no arrangement of two same-stage children fixes it: the graph child must re-render
+the guide, so both children need `docs/factory.md`, and the row cannot live without all five counts
+moving with it. A same-stage dependency is a slicing defect and the fix is a distinct stage, so the
+row leaves stage 2 and takes stage 3. Its stage also owns the sentences that count the rows — the
+guide's three `four-row` / `four rows` passages and `skills/to-tickets`' promotion mapping — and the
+drill paragraph, which today says the drill is “promoted into this lane rather than by the four-row
+table” and is the one promotion that bypasses it: with the row in place the drill is promoted like any
+other ticket, so the paragraph and its pin change together. Everything after stage 3 shifts by one;
+the epic's grouping is preserved where it holds (graph and carriers in parallel, the map a stage
+before the drop, the drill after the row, release then verification).
 
 **D14 — `docs/apply.md` is repaired with the rule it followed.** Its operator lane names the human
 seat instead of the deleted vocabulary, in both places, and `tests/docs.test.js`'s two pins move with
@@ -285,8 +286,8 @@ the platform stores or acts on, **rendering** is generated from a source, **guar
 | `scripts/deployment.js` | native | The workflow write threads `--map` from the live map event; the plan carries the pairs; the read-back asserts no issue remains on a dropped key. |
 | `skills/code-review/SKILL.md` | rule | The completion rule's one section. The exit rule keeps its four bullets. |
 | `skills/to-tickets/SKILL.md` | rule | The promotion mapping stops being `four-row`; the never-create list names `agent_progress` instead of `in_progress`. |
-| `tests/factory-workflow.test.js` | guard | `COLUMNS`, `PRESENTED`, `ROUTES`, `COLUMN_SNAPSHOT` and its message, the verdict set, the walk cases, the host text, the `blocked` exception; the promotion row count in the guide section, the two `four-row` guide pins, the `to-tickets` mapping pin, the drill pin, the completion-rule citation. |
-| `tests/contracts.test.js` | guard | `HOST_RULE` inverted: the line's absence, no file reintroducing it, the boundary sentence pinned where it moved with its capital, both seat sentences kept; the planner's promotion-row count, its test title and the comment that names four rows. |
+| `tests/factory-workflow.test.js` | guard | `COLUMNS`, `PRESENTED`, `ROUTES`, `COLUMN_SNAPSHOT` and its message, the verdict set, the walk cases, the host text, the `blocked` exception; both promotion-row counts (the planner's literal rows and the guide section's), the two `four-row` guide pins, the `to-tickets` mapping pin, the drill pin, the completion-rule citation. |
+| `tests/contracts.test.js` | guard | `HOST_RULE` inverted: the line's absence, no file reintroducing it, the boundary sentence pinned where it moved with its capital, the seat assertions read from `## Ownership`, both seat sentences kept; the planner's promotion-row count, its test title and the comment that names four rows. |
 | `tests/docs.test.js` | guard | The two `docs/apply.md` lane pins. |
 | `tests/migrations.test.js` | guard | A map event's shape, its fail-closed rules, its refusal of a drop without a map. |
 | `tests/sync.test.js` | guard | The step-key array and the declared-status rows. |
@@ -543,9 +544,9 @@ distinct assertions.
 - `COLUMN_SNAPSHOT` gains the two host rows in column order and its failure message stops saying
   `seventeen columns`; the loop contract compares that snapshot to the resolved workflow, so without
   it the graph change is red on the loop test rather than the graph test.
-- The promotion pins move in stage 3 with the row and the sentences: the guide section's row count
-  (`four` to `five`), the two `four-row` matches, the `to-tickets` mapping match, and the drill pin —
-  the last two read the new sentences, not a count.
+- The promotion pins move in stage 3 with the row and the sentences: both row counts in this file (the
+  planner's literal four and the guide section's four), the two `four-row` matches, the `to-tickets`
+  mapping match, and the drill pin — the last two read the new sentences, not a count.
 
 **`tests/sync.test.js`** gains the two host keys in its step-key array and their declared status
 rows with icon and colour; after the rename the same array and rows carry `agent_progress` /
