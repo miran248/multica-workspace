@@ -435,9 +435,13 @@ vocabulary; nothing else in the file moves.
 - **`agent lane`** — a new entry, because the glossary has none today and names neither built-in key: `agent_progress` / `agent_review` on emerald, and the built-ins stay in the Default workflow for the reason ADR-0017 gives.
 - **`human lane`** — reads `awaiting_merge` as the gate rather than the lane's own column, and a verdict review's completion as its verdict.
 
-The first three entries are stage 3's promotion child, because that child owns the promotion table
-they describe and the pins that read them; the `agent lane` entry is stage 5's and the `human lane`
-entry stage 6's. `GLOSSARY.md` therefore has one owner per stage and never two in the same stage.
+The five entries do not land in one stage, and each says which child owns it. `host lane` is stage 2's
+graph child: it describes the two columns, and that child's acceptance pins the entry. `planned owner`
+and `factory mode` are stage 3's promotion child, because both sentences describe the row that child
+adds and are read by the pins it moves. `agent lane` is stage 5's and `human lane` stage 6's.
+`GLOSSARY.md` therefore has one owner per stage and never two in the same stage, and the file's entry
+count is not pinned anywhere — so an entry claimed twice would land as a duplicate rather than as a
+red test, which is why each one is assigned here rather than left to the reader.
 
 ### `roles/planner.md` — the drill paragraph, which the row changes
 
@@ -624,7 +628,7 @@ stage apart.
 | 1 | This spec child | — | Planner | This document, ADR-0044, ADR-0045, the carrier inventory and the spec PR into the integration branch. | `docs/specs/`, `docs/adr/` |
 | 2 | The host pair in the graph | — | Implementer | The two host steps with their exact text, the `verify_review` rebinding, the `blocked` dedup, the glossary's host-lane entry, and the graph and rendering pins. | `templates/workflows/factory.json`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/sync.test.js` |
 | 2 | Carriers: the host line and the operator guide | — | Implementer | The `host:` line's deletion, the human-lane boundary moved to `## Ownership` without repeating the general-seat sentence, the two seat assertions read from where the seat still is, the operator lane re-worded, and the inverted contract pin. | `shared/instructions.md`, `docs/apply.md`, `tests/contracts.test.js`, `tests/docs.test.js` |
-| 3 | The planned-owner promotion row | — | Implementer | The fifth row in the planner's table and the guide's, the precedence sentence, the sentences that counted four rows, `to-tickets`' mapping, the drill paragraph that no longer bypasses the table, the glossary's selector entries, and the three row-count pins with the pins on those sentences. | `roles/planner.md`, `docs/factory.md`, `GLOSSARY.md`, `skills/to-tickets/SKILL.md`, `tests/contracts.test.js`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js` |
+| 3 | The planned-owner promotion row | — | Implementer | The fifth row in the planner's table and the guide's, the precedence sentence, the sentences that counted four rows, `to-tickets`' mapping, the drill paragraph that no longer bypasses the table, the glossary's two selector entries, and the five promotion-table assertions in the three pin files. | `roles/planner.md`, `docs/factory.md`, `GLOSSARY.md`, `skills/to-tickets/SKILL.md`, `tests/contracts.test.js`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js` |
 | 4 | The catalogue can retire a status | — | Implementer | The `map` event in the ledger and its schema, `--map` on the workflow write with a plan that carries the pairs and a read-back that no issue remains on a dropped key, the ledger's own prose, and the pins that a drop without a map is refused. | `migrations/`, `schemas/migration.schema.json`, `scripts/deployment.js`, `tests/migrations.test.js`, `tests/sync.test.js` |
 | 5 | The rename to the agent columns | — | Implementer | `agent_progress` / `agent_review` replacing the built-ins in the Factory steps, the ledger event that maps them, the guards, the delivery row, the guide's references and the slicing skills' never-create list. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `roles/planner.md`, `skills/to-tickets/SKILL.md`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/sync.test.js`, `tests/render-factory.test.js` |
 | 6 | One completion rule, one copy | — | Implementer | The rule's section in `code-review`, the six review columns citing it, the gate re-described, the guide's passages citing it, and the pins that fail a second copy. | `skills/code-review/SKILL.md`, `templates/workflows/factory.json`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js` |
