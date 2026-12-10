@@ -111,8 +111,9 @@ assertions — not against prose that promises a behaviour.
 **The deletion test.** Delete the table and the four conditional routes are prose again, in five
 briefs and a test file — the state this slice exists to end. Delete `handler: none` and the graph
 becomes a second, partial route record that a status write can enforce, which is how a stale column
-dispatches the wrong seat. Delete the record-before-assignment order and the run starts before the
-record exists, reading it as later history — measured, not argued. Delete the templates and every
+dispatches the wrong seat. Delete the record and the trigger goes with it: with the mention the record
+*is* the starter, so there is no order to get wrong — the run exists because the record does, and a
+run that began before it would have read the ticket as it was a moment earlier. Delete the templates and every
 seat's body diverges by author, which is the state the five briefs are in today. Delete the parity
 test and the table drifts from the workflow silently, because the platform will still accept a
 status it does not know and the catalogue will still render.
@@ -368,7 +369,7 @@ red on its own head and every assertion has one owner in the set.
 consumable on `main` at the release merge sha. `just audit` reads the live workspace, the workflow,
 the label set and the property, and its report is the verification child's evidence: seven statuses
 with `handler: none`, the five labels absent, `hold-reason` present, and one real ticket walked
-through position → record → assignment with the run it produced named.
+through position → record-with-its-mention → run with the run it produced named.
 
 ## The carrier inventory
 
@@ -781,7 +782,7 @@ named here so the promotion is not inferred.
 | 5 | Seats: the briefs cite the table, and a blocked reason becomes a property | Implementer | The five briefs and the shared contract rewritten to the rows they obey, the promotion table and the skills' route prose replaced by citations, `hold-reason` declared and synced, and P3's brief half with P5. | `roles/`, `shared/instructions.md`, `skills/`, `templates/default.json`, `schemas/catalog.schema.json`, `scripts/config.js`, `scripts/deployment.js`, `tests/parity.test.js`, `tests/contracts.test.js`, `tests/docs.test.js`, `tests/sync.test.js` |
 | 6 | Graph replacement: seven positions, no handlers | Implementer | The Factory's steps as the seven built-ins with `handler: none`, the fourteen-key map event, the validator that accepts a handoff-less workflow, the renderer, the guide and the glossary, the four graph pin files, and P1b with P3's guide half. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `scripts/render-factory.js`, `scripts/deployment.js`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js`, `tests/sync.test.js`, `tests/parity.test.js` |
 | 7 | Release the route table | Release | One squash onto `main` carrying every merged child, the two ADRs and the amended contracts; the workspace written once — steps, label deletions, property — with the previous `steps-file` and the reverse map recorded as the rollback; the integration branch deleted. | The union of stages 1–6 |
-| 8 | Verify the released route table | `general` | The live readback: seven statuses with `handler: none`, no custom status, five labels gone, `hold-reason` present, `just audit` clean, and one real ticket walked through position → record → assignment naming the run it produced. | None — evidence, no diff |
+| 8 | Verify the released route table | `general` | The live readback: seven statuses with `handler: none`, no custom status, five labels gone, `hold-reason` present, `just audit` clean, and one real ticket walked through position → record-with-its-mention → run naming the run it produced. | None — evidence, no diff |
 
 Six files are written by more than one serial stage, in this order: `templates/default.json` by two
 (stages 4 and 5 — the labels, then the property), `migrations/changelog.jsonl` by two (4 and 6 — the
