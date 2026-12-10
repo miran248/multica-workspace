@@ -171,6 +171,13 @@ applies the exit rule in `code-review`, merging at the reviewed head or landing 
 `awaiting_merge` when the base is `main` and the epic carries `has-human-release`. The procedure
 lives once in `roles/release.md`; the release ticket carries only its instance.
 
+**agent lane** — the columns for a ticket an agent implements: `agent_progress` on the
+Implementer and `agent_review` on the Reviewer, emerald, and a FAIL in `agent_review` returns the
+ticket to `agent_progress`. The Factory declares the pair itself, because the platform's own work
+columns cannot be renamed, recoloured or re-described and one of their descriptions is false here;
+the built-ins stay in the Default workflow, which must keep accepting every status (ADR-0017,
+ADR-0045).
+
 **host lane** — the columns for work a sandboxed seat cannot do: `host_progress` on `general`, the
 only unsandboxed seat, and `host_review` on the Reviewer. The deliverable is an applied host state
 and its evidence, and the lane opens no pull request: the evidence comment is the handoff. Three
