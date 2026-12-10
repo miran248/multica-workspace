@@ -256,18 +256,18 @@ the platform stores or acts on, **rendering** is generated from a source, **guar
 | `roles/release.md` | rule | Unchanged: the in-place handover and the "never claims the install" sentence are the rule this lane reuses. |
 | `docs/apply.md` | rule | The operator lane's `host: human` label re-worded to the human seat, in both places. |
 | `docs/factory.md` | rendering + rule | The generated column table and graph (two new columns, then two renamed); the promotion table's fifth row; a host-lane section; the `deployment` route; the human-gate description; the completion rule cited, not restated; the `blocked` enumeration gone. |
-| `GLOSSARY.md` | rule | A `host lane` entry; the `planned owner` and `factory mode` entries gain the planned-owner selector; the `agent lane` entry names the new columns; the `human lane` entry reads the gate and the verdict completion. |
+| `GLOSSARY.md` | rule | A `host lane` entry; the `planned owner` and `factory mode` entries gain the planned-owner selector; a new `agent lane` entry names the new columns, because no such entry exists today and the file names neither built-in key; the `human lane` entry reads the gate and the verdict completion. |
 | `docs/adr/0011-the-mode-selects-the-lane-at-promotion.md` | rule (immutable) | Not edited. Amended by number in ADR-0044. |
 | `docs/adr/0037-the-operator-read-lives-on-the-epic.md` | rule (immutable) | Not edited. Its `host: human` lane phrase is superseded by ADR-0044; the decision stands. |
 | `docs/adr/0039-verification-is-a-lane-on-the-general-seat.md` | rule (immutable) | Not edited. ADR-0044 rebinds its `deployment` route and cites its act/verdict split. |
 | `migrations/changelog.jsonl` | native | The `map` event that retires the two built-in keys in the Factory workflow. |
 | `schemas/migration.schema.json` | native | `kind` gains `map`; the `map` property and its `required` pairs; `additionalProperties: false` kept. |
-| `migrations/README.md` | rule | The `map` event's shape and its two fail-closed rules, beside the rename and retire examples. |
+| `migrations/README.md` | rule | The `map` event's shape and its three fail-closed rules, beside the rename and retire examples. |
 | `scripts/deployment.js` | native | The workflow write threads `--map` from the live map event; the plan carries the pairs; the read-back asserts no issue remains on a dropped key. |
 | `skills/code-review/SKILL.md` | rule | The completion rule's one section. The exit rule keeps its four bullets. |
 | `skills/to-tickets/SKILL.md` | rule | The never-create list names `agent_progress` instead of `in_progress`. |
 | `tests/factory-workflow.test.js` | guard | `COLUMNS`, `PRESENTED`, `ROUTES`, the verdict set, the promotion rows, the walk cases, the host text, the completion-rule citation, the `blocked` exception. |
-| `tests/contracts.test.js` | guard | `HOST_RULE` inverted: the line's absence, no file reintroducing it, both seat sentences kept. |
+| `tests/contracts.test.js` | guard | `HOST_RULE` inverted: the line's absence, no file reintroducing it, the boundary sentence pinned where it moved, both seat sentences kept. |
 | `tests/docs.test.js` | guard | The two `docs/apply.md` lane pins. |
 | `tests/migrations.test.js` | guard | A map event's shape, its fail-closed rules, its refusal of a drop without a map. |
 | `tests/sync.test.js` | guard | The step-key array and the declared-status rows. |
@@ -283,7 +283,10 @@ a sentence in the carrier and not here is a finding.
 
 ### The two host steps
 
-Both go after `release_review` and before `awaiting_merge`, in this order:
+`host_progress` is declared after `release_progress` and `host_review` after `release_review`, in that
+order: the step array is the column order the graph guard asserts, and the two bands stay one band
+each — work columns, then review columns. `awaiting_merge` keeps its position after both, so the
+gate is declared last among the review columns it serves.
 
 ```json
 {
@@ -367,22 +370,37 @@ followed by, inside the Planner contract and replacing the table-only reading of
 
 ### `awaiting_merge` — the gate
 
-The clause that reads as one lane's column becomes:
+The column's two opening sentences — the instruction and the restatement of the completion rule —
+become, in **stage 5**, when the rule has a section to cite:
 
 ```md
 This column is the human gate rather than one lane's: a spec approval always lands here, and a
-`main`-based pull request lands here under `has-human-release`.
+`main`-based pull request lands here under `has-human-release`. Merge the reviewed pull request at
+its exact head when you are satisfied, and do not move the ticket: `code-review`'s completion rule
+makes the merge the completion.
 ```
+
+Stage 2 adds only the first sentence and leaves `the merge completes this ticket, so do not move it`
+standing, because the rule's section does not exist until stage 5 — and stage 2 changes no assertion
+there. Stage 4 renames the lane the change-first list names (`in_progress` → `agent_progress`). Stage
+5 replaces the second sentence with the citation and moves the `merge completes this ticket`
+assertion off the column and onto the rule, so the two land together and neither stage leaves a
+dangling citation or a red pin. The rest of the column is unchanged: the spec approval clause, the
+change-first list, the head-branch deletion, the auto-merge prohibition and the goal question.
 
 ### `shared/instructions.md`
 
 `:16` is deleted whole. One bullet is appended to `## Ownership`:
 
 ```md
-- Approval, secrets and account-level steps stay with the human lane: a ticket whose acceptance
-  needs the host is planned to the live `general` seat, and a step a run may not take is the
-  human's, never a sandboxed seat's.
+- Approval, secrets and account-level steps stay with the human lane, and a step a run may not take
+  is never a sandboxed seat's.
 ```
+
+The bullet carries the boundary and nothing else. It does not repeat `:10`'s sentence — a ticket
+whose acceptance needs the host is planned to the live `general` seat — because that sentence is the
+carrier the selector rests on and `:10` keeps it; repeating it a second time in the same section is
+the copy ADR-0010 names, and this slice exists to remove one, not add one.
 
 ### `docs/apply.md`
 
@@ -394,8 +412,12 @@ vocabulary; nothing else in the file moves.
 - **`host lane`** — a new entry: `host_progress` on `general` and `host_review` on the Reviewer; the deliverable is an applied host state and its evidence; the lane opens no pull request; `pass` completes, `fail` returns, `unreachable` parks it for the Planner. Slate, so machine work reads as machine work.
 - **`planned owner`** — gains the selector sentence: the assignee an issue carries from creation is the lane promotion picks, so a child published to `general` starts in `host_progress` and one published to the human seat starts in `human_progress`.
 - **`factory mode`** — gains ADR-0011's amendment: the mode selects the lane where it speaks, and the planned owner selects among the lanes it leaves open.
-- **`agent lane`** — names `agent_progress` / `agent_review` and says the built-ins stay in the Default workflow for the reason ADR-0017 gives.
+- **`agent lane`** — a new entry, because the glossary has none today and names neither built-in key: `agent_progress` / `agent_review` on emerald, and the built-ins stay in the Default workflow for the reason ADR-0017 gives.
 - **`human lane`** — reads `awaiting_merge` as the gate rather than the lane's own column, and a verdict review's completion as its verdict.
+
+The first three entries are stage 2's graph child, because that child owns the promotion table they
+describe and the pins that read them; the `agent lane` entry is stage 4's and the `human lane` entry
+stage 5's. `GLOSSARY.md` therefore has one owner per stage and never two in the same stage.
 
 ## Testing Decisions
 
@@ -405,13 +427,23 @@ must not return. The prior art is the pin: the graph and its routes in
 in `tests/migrations.test.js`, the rendered guide in `tests/render-factory.test.js`. No test asserts
 a count of words, and none asserts a lane count in prose.
 
-**`tests/contracts.test.js` — inverted, not deleted.** `HOST_RULE` becomes an absence assertion: the
-`host: general | human | none` line is gone from shared `## Delivery`, no file in the catalogue
-reintroduces it, and the human-lane boundary clause is still asserted somewhere it is now read —
-`## Ownership`. The two seat sentences stay asserted exactly as they are: `roles/release.md`
-publishes the artefact and never claims the install, `roles/general.md` reports the evidence. A
-contract with the line put back must fail, and so must one where the boundary clause went missing
-with it.
+**`tests/contracts.test.js` — inverted, not deleted.** `HOST_RULE` carries three phrases today — the
+lane line, `only unsandboxed seat`, and `never a sandboxed lane's`. The line is what is deleted, and
+the other two leave the pin **with** it rather than being reworded: they are clauses of the deleted
+sentence, no other shared carrier states them, and the fact they describe is carried by ADR-0039 and
+the guide's verification section. So:
+
+- the lane line becomes an absence assertion — gone from shared `## Delivery`, and no catalogue file
+  reintroduces it, with the existing second-copy loop unchanged in shape;
+- `only unsandboxed seat` and `never a sandboxed lane's` leave `HOST_RULE`; nothing asserts them in
+  shared, and the contract test does not invent a home for them;
+- the boundary sentence is pinned where it moved — `## Ownership` — by the phrase `approval, secrets
+  and account-level steps stay with the human lane`, so the boundary cannot vanish with the line;
+- the two seat sentences stay asserted exactly as they are: `roles/release.md` publishes the
+  artefact and never claims the install, `roles/general.md` reports the evidence.
+
+A contract with the line put back must fail, and so must one where the boundary sentence went
+missing with the line.
 
 **`tests/docs.test.js`** moves its two `docs/apply.md` pins to the new wording, so a deleted
 vocabulary cannot survive in the operator guide.
@@ -492,7 +524,12 @@ enforces); and a UI surface for the host lane, since this repository has none.
 ## Proposed breakdown
 
 Stage 1 is this spec child; its merge approves the spec and the set. Stage 2 is two children whose
-declared budgets intersect in no file, so they run in parallel and each is green on its own head.
+declared budgets intersect in no file, so they run in parallel and each is green on its own head:
+the graph child owns the workflow, the promotion table, the guide, the glossary and the three graph
+pins; the carriers child owns the shared line, the operator guide and the two contract pins. The
+glossary sits with the graph child because the promotion table it describes and the pins that read it
+are that child's — a declaration and its pin in two same-stage children is the trap this split
+avoids.
 Stages 3 to 5 are the capability and the dedup, in the one order that keeps every sync safe. Stage 6
 walks the new lane on a throwaway project, stage 7 releases, and stage 8 verifies the released
 surface. No child carries a dependency edge: the intra-epic edges are the platform's stage
@@ -502,7 +539,7 @@ barriers, and the one hard order — the map before any drop — is a stage apar
 | --- | --- | --- | --- | --- | --- |
 | 1 | This spec child | — | Planner | This document, ADR-0044, ADR-0045, the carrier inventory and the spec PR into the integration branch. | `docs/specs/`, `docs/adr/` |
 | 2 | The host pair in the graph | — | Implementer | The two host steps with their exact text, the `verify_review` rebinding, the `blocked` dedup, the fifth promotion row, and the graph, guide and rendering pins. | `templates/workflows/factory.json`, `roles/planner.md`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/sync.test.js`, `tests/render-factory.test.js` |
-| 2 | Carriers and the planned-owner selector | — | Implementer | The `host:` line's deletion, the human-lane boundary moved to `## Ownership`, the operator lane re-worded, the inverted contract pin and the role/glossary sentences that name the selector. | `shared/instructions.md`, `docs/apply.md`, `GLOSSARY.md`, `tests/contracts.test.js`, `tests/docs.test.js` |
+| 2 | Carriers: the host line and the operator guide | — | Implementer | The `host:` line's deletion, the human-lane boundary moved to `## Ownership` without repeating the general-seat sentence, the operator lane re-worded, and the inverted contract pin with the two phrases that leave it named. | `shared/instructions.md`, `docs/apply.md`, `tests/contracts.test.js`, `tests/docs.test.js` |
 | 3 | The catalogue can retire a status | — | Implementer | The `map` event in the ledger and its schema, `--map` on the workflow write with a plan that carries the pairs and a read-back that no issue remains on a dropped key, the ledger's own prose, and the pins that a drop without a map is refused. | `migrations/`, `schemas/migration.schema.json`, `scripts/deployment.js`, `tests/migrations.test.js`, `tests/sync.test.js` |
 | 4 | The rename to the agent columns | — | Implementer | `agent_progress` / `agent_review` replacing the built-ins in the Factory steps, the ledger event that maps them, the guards, the promotion row, the guide's references and the slicing skills' never-create list. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `roles/planner.md`, `skills/to-tickets/SKILL.md`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/sync.test.js`, `tests/render-factory.test.js` |
 | 5 | One completion rule, one copy | — | Implementer | The rule's section in `code-review`, the six review columns citing it, the gate re-described, the guide's passages citing it, and the pins that fail a second copy. | `skills/code-review/SKILL.md`, `templates/workflows/factory.json`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js` |
