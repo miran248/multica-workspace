@@ -15,10 +15,11 @@ const TERMINAL = new Set(['done', 'cancelled']);
 const ICONS = new Set(['dotted', 'circle', 'half', 'three_quarters', 'check', 'slash', 'cross']);
 const REVIEWS = ['spec_review', 'in_review', 'human_review', 'release_review'];
 const WORK = ['spec_progress', 'in_progress', 'human_progress', 'release_progress'];
-// The one review column with no pull request to read: its verdict is its completion.
-const VERDICTS = ['verify_review'];
-const PRESENTED = ['epic_progress', 'spec_progress', 'spec_review', 'human_progress', 'release_progress', 'human_review', 'release_review', 'awaiting_merge', 'verify_progress', 'verify_review'];
-const COLUMNS = ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'in_progress', 'human_progress', 'release_progress', 'in_review', 'human_review', 'release_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled'];
+// The review columns with no pull request to read: a verdict is their completion, so neither is a
+// pull-request review and neither declares `awaiting_merge`.
+const VERDICTS = ['verify_review', 'host_review'];
+const PRESENTED = ['epic_progress', 'spec_progress', 'spec_review', 'human_progress', 'release_progress', 'host_progress', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review'];
+const COLUMNS = ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'in_progress', 'human_progress', 'release_progress', 'host_progress', 'in_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled'];
 const LABELS = /has-human-release|has-human-implementer|manual-merge|human-assigned/;
 const PREFIXED_HEAD = ['spec', '/<epic>'].join('');
 const PREFIXED_PREFIX = ['spec', '/*'].join('');
@@ -38,16 +39,20 @@ const ROUTES = {
   in_progress: ['in_review', 'blocked', 'spec_progress'],
   human_progress: ['human_review', 'blocked', 'spec_progress'],
   release_progress: ['release_review', 'blocked'],
+  host_progress: ['host_review', 'blocked', 'spec_progress'],
   in_review: ['in_progress', 'awaiting_merge'],
   human_review: ['human_progress', 'awaiting_merge', 'spec_review'],
   release_review: ['release_progress', 'awaiting_merge'],
+  host_review: ['host_progress', 'blocked', 'done'],
   awaiting_merge: ['spec_progress', 'in_progress', 'human_progress', 'release_progress'],
   verify_progress: ['verify_review', 'blocked'],
-  verify_review: ['verify_progress', 'done', 'blocked'],
-  blocked: ['spec_progress', 'human_progress', 'in_progress', 'release_progress', 'verify_progress', 'cancelled'],
+  verify_review: ['verify_progress', 'done', 'host_progress'],
+  // `blocked` names no column: the lane it triages back to is the one the ticket's timeline
+  // records, and an enumeration here is the copy each new lane makes wrong.
+  blocked: [],
 };
 
-test('the graph resolves seventeen columns, each with a legal edge and a seat', () => {
+test('the graph resolves nineteen columns, each with a legal edge and a seat', () => {
   assert.deepEqual([...steps.keys()], COLUMNS);
   for (const step of workflow.steps) {
     const key = step.status_key;
@@ -64,8 +69,12 @@ test('the graph resolves seventeen columns, each with a legal edge and a seat', 
       assert.equal(type, 'none', `${key}: terminal column must not hand off`);
       assert.equal(step.next_status_key ?? null, null, `${key}: terminal column must not advance`);
     } else if (type !== 'none') {
-      const named = workflow.steps.some(item => item.status_key !== key && step.instructions.includes(item.status_key));
-      assert.ok(named, `${key}: instructions do not name where the ticket moves`);
+      // `blocked` is the one handled column whose target is read from the ticket rather than
+      // fixed: a named column here would be the enumeration this lane deleted.
+      if (key === 'blocked') assert.match(step.instructions, /returns to the lane its timeline records/);
+      else assert.ok(
+        workflow.steps.some(item => item.status_key !== key && step.instructions.includes(item.status_key)),
+        `${key}: instructions do not name where the ticket moves`);
     }
   }
   assert.equal(steps.get('epic_progress').handler.type, 'none');
@@ -150,6 +159,12 @@ test('entering a column reassigns the ticket to the seat that handles it', () =>
   const specApproval = walk(['spec_progress', 'spec_review', 'awaiting_merge']);
   assert.equal(specApproval.status, 'awaiting_merge');
   assert.equal(specApproval.assignee, 'human');
+
+  // A host act completes on its verdict, not on a merge: the lane ends on the Reviewer and is
+  // never routed into the human gate, because it has no pull request to merge.
+  const host = walk(['host_progress', 'host_review', 'done']);
+  assert.equal(host.status, 'done');
+  assert.equal(host.assignee, 'reviewer');
 });
 
 test('the route table resolves: every named target is a column and every column names its targets', () => {
@@ -159,14 +174,16 @@ test('the route table resolves: every named target is a column and every column 
   }
   for (const step of workflow.steps) {
     if (!step.instructions) continue;
-    for (const [, mentioned] of step.instructions.matchAll(/\b(backlog|todo|epic_progress|spec_progress|spec_review|in_progress|human_progress|release_progress|in_review|human_review|release_review|awaiting_merge|verify_progress|verify_review|blocked|done|cancelled)\b/g))
+    for (const [, mentioned] of step.instructions.matchAll(/\b(backlog|todo|epic_progress|spec_progress|spec_review|in_progress|human_progress|release_progress|host_progress|in_review|human_review|release_review|host_review|awaiting_merge|verify_progress|verify_review|blocked|done|cancelled)\b/g))
       assert.ok(steps.has(mentioned), `${step.status_key} names unknown status ${mentioned}`);
   }
   const merge = steps.get('awaiting_merge').instructions;
   assert.match(merge, /merge completes this ticket/);
   assert.match(merge, /approves the spec, its proposed breakdown and the published children/);
   assert.doesNotMatch(merge, /move (it|this ticket) to done/);
+  // The timeline is the only triage route: a lane list beside it is the copy this column dropped.
   assert.match(steps.get('blocked').instructions, /timeline records/);
+  assert.doesNotMatch(steps.get('blocked').instructions, /[a-z]+_(progress|review)/);
   assert.doesNotMatch(steps.get('blocked').instructions, /Blocked by/);
 });
 
@@ -917,7 +934,7 @@ test('the repository is published beside the base and read beside it', () => {
 // A loop epic is a container in the same Factory workflow, so its rule lives in the guide and the
 // Planner's own contract while the graph stays untouched. A guide section that loses the
 // iteration boundary, a dispatch rule that widens what a container may file, or a park that drifts
-// back to `blocked` is the failure this matrix catches; the seventeen columns are asserted rather
+// back to `blocked` is the failure this matrix catches; the nineteen columns are asserted rather
 // than assumed, so a loop status, column or handler added to the workflow file fails here.
 const COLUMN_SNAPSHOT = [
   ['backlog', 'none', null, null, null],
@@ -928,9 +945,11 @@ const COLUMN_SNAPSHOT = [
   ['in_progress', 'agent', 'implementer', 'in_review', null],
   ['human_progress', 'member', 'human', 'human_review', null],
   ['release_progress', 'agent', 'release', 'release_review', null],
+  ['host_progress', 'agent', 'general', 'host_review', null],
   ['in_review', 'agent', 'reviewer', 'awaiting_merge', 'in_progress'],
   ['human_review', 'agent', 'reviewer', 'awaiting_merge', 'human_progress'],
   ['release_review', 'agent', 'reviewer', 'awaiting_merge', 'release_progress'],
+  ['host_review', 'agent', 'reviewer', 'done', 'host_progress'],
   ['awaiting_merge', 'member', 'human', null, null],
   ['verify_progress', 'agent', 'general', 'verify_review', null],
   ['verify_review', 'agent', 'reviewer', 'done', 'verify_progress'],
@@ -1006,7 +1025,7 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (/creating the child epic there starts nothing|born silent/.test(planner))
     violations.push('roles/planner.md: the old premise returns');
   // The workflow file is asserted unchanged, not merely intended.
-  if (JSON.stringify(snapshot) !== JSON.stringify(COLUMN_SNAPSHOT)) violations.push('templates/workflows/factory.json: the seventeen columns, handlers or edges changed');
+  if (JSON.stringify(snapshot) !== JSON.stringify(COLUMN_SNAPSHOT)) violations.push('templates/workflows/factory.json: the nineteen columns, handlers or edges changed');
   return violations;
 }
 
@@ -1072,13 +1091,15 @@ function verdictViolations({ progress, review, blocked, merge }) {
     if (!(review.instructions ?? '').includes(cls)) violations.push(`verify_review: does not name the ${cls} class`);
   if (!/no pull request and no merge/.test(review.instructions ?? '')) violations.push('verify_review: restates a merge');
   if (!/move to done is your last action/.test(review.instructions ?? '')) violations.push('verify_review: done is not the last action');
-  if (!/A `deployment` class opens no code cycle: move the ticket to blocked/.test(review.instructions ?? ''))
+  if (!/A `deployment` class opens no code cycle: move the ticket to host_progress/.test(review.instructions ?? ''))
     violations.push('verify_review: a deployment failure opens a code cycle');
   if (!/commands the verification ran/.test(review.instructions ?? '')) violations.push('verify_review: the receipts are not read');
   if (!/never re-run the deployment/.test(review.instructions ?? '')) violations.push('verify_review: the deployment is re-run rather than judged');
   if (/Open (the|a) (verification )?pull request/.test(progress.instructions ?? '')) violations.push('verify_progress: opens a pull request');
   if (!/back to verify_progress/.test(review.instructions ?? '')) violations.push('verify_review: no route back on unjudgeable evidence');
-  if (!/verify_progress/.test(blocked ?? '')) violations.push('blocked: the verification lane is not a triage route');
+  // The lane a triage ticket resumes in is the one its timeline records, so `blocked` names no
+  // column at all — the lane the ticket came from is what the woken run reads, not a list here.
+  if (/[a-z]+_(progress|review)/.test(blocked ?? '')) violations.push('blocked: the timeline route is restated as an enumeration');
   if (!/Merge what improves the codebase; a breach of the goal is a question to answer, not a veto\./.test(merge ?? ''))
     violations.push('awaiting_merge: the human lane sentence is missing');
   return violations;
@@ -1092,12 +1113,12 @@ test('a verification completes on its verdict and the class decides the route', 
     merge: steps.get('awaiting_merge').instructions,
   };
   assert.deepEqual(verdictViolations(contract), []);
-  assert.deepEqual(VERDICTS, ['verify_review']);
+  assert.deepEqual(VERDICTS, ['verify_review', 'host_review']);
   // The four PR review columns and the four PR work columns stay what they were: a verdict is
   // neither, so no shared rule can be read against a column with no link.
   assert.deepEqual(REVIEWS.map(key => steps.get(key).next_status_key), ['awaiting_merge', 'awaiting_merge', 'awaiting_merge', 'awaiting_merge']);
   assert.equal(WORK.length, 4);
-  assert.equal(VERDICTS.length, 1);
+  assert.equal(VERDICTS.length, 2);
   // Each declared presentation is the one the table renders.
   assert.deepEqual(['verify_progress', 'verify_review'].map(key => steps.get(key).new_status.name), ['Verify progress', 'Verify review']);
   // A handler swap is the failure the snapshot and this matrix both exist to catch.
@@ -1106,10 +1127,96 @@ test('a verification completes on its verdict and the class decides the route', 
   // A review that re-runs the deployment instead of judging the evidence is the second failure.
   assert.notDeepEqual(verdictViolations({ ...contract, review: { ...contract.review, instructions: contract.review.instructions.replace('never re-run the deployment', 're-run the deployment') } }), []);
   // A deployment failure treated as a defect pays for a code cycle it does not need.
-  assert.notDeepEqual(verdictViolations({ ...contract, review: { ...contract.review, instructions: contract.review.instructions.replace('A `deployment` class opens no code cycle: move the ticket to blocked', 'A `deployment` class opens a code cycle') } }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, review: { ...contract.review, instructions: contract.review.instructions.replace('A `deployment` class opens no code cycle: move the ticket to host_progress', 'A `deployment` class opens a code cycle') } }), []);
   // A verification work column that opens a pull request re-enters the delivery contract.
   assert.notDeepEqual(verdictViolations({ ...contract, progress: { ...contract.progress, instructions: `${contract.progress.instructions} Open the verification pull request.` } }), []);
-  assert.notDeepEqual(verdictViolations({ ...contract, blocked: 'Triage why the ticket stopped.' }), []);
+  // A `blocked` that lists the lanes again is the copy the graph no longer has.
+  assert.notDeepEqual(verdictViolations({ ...contract, blocked: 'Triage why the ticket stopped: spec work to spec_progress, a release to release_progress.' }), []);
+});
+
+// The host lane is two columns on the seats that already exist, and it is act-only: the
+// deliverable is an applied host state and its evidence, the review judges the recorded block and
+// never re-runs the act, and the verdict — not a merge — is the completion. Its vocabulary is its
+// own, and no part of it enters the human gate.
+function hostViolations({ progress, review, guide: text }) {
+  const violations = [];
+  const act = progress.instructions ?? '';
+  const verdict = review.instructions ?? '';
+  if (progress.handler.type !== 'agent' || progress.handler.role !== 'general')
+    violations.push('host_progress: not an agent column on general');
+  if (review.handler.type !== 'agent' || review.handler.role !== 'reviewer')
+    violations.push('host_review: not an agent column on the Reviewer');
+  if (progress.next_status_key !== 'host_review') violations.push('host_progress: next is not host_review');
+  if (review.next_status_key !== 'done') violations.push('host_review: next is not done');
+  if (review.back_status_key !== 'host_progress') violations.push('host_review: back is not host_progress');
+  for (const [name, body] of [['host_progress', act], ['host_review', verdict]])
+    if (/awaiting_merge/.test(body)) violations.push(`${name}: routes into the human gate`);
+  // The evidence block is the five fields the verification lane already writes and reads.
+  for (const [term, field] of [
+    ['the commands run', /commands you ran/],
+    ['their returns', /what each returned/],
+    ['the host identity', /host identity/],
+    ['the state before and after', /state read before and after/],
+    ['the timestamp', /timestamp/]])
+    if (!field.test(act)) violations.push(`host_progress: the evidence block has no ${term}`);
+  if (!/opens no pull request/.test(act)) violations.push('host_progress: opens a pull request');
+  if (!/evidence comment is the handoff/.test(act)) violations.push('host_progress: the evidence is not the handoff');
+  if (!/move the ticket to host_review/.test(act)) violations.push('host_progress: does not name where it moves');
+  if (!/last action/.test(act)) violations.push('host_progress: the move is not last');
+  for (const word of ['`pass`', '`fail`', '`unreachable`'])
+    if (!verdict.includes(word)) violations.push(`host_review: does not name the ${word} verdict`);
+  if (!/never re-run the act/.test(verdict)) violations.push('host_review: the act is re-run rather than judged');
+  if (!/move it to done/.test(verdict)) violations.push('host_review: pass is not the completion');
+  if (!/move the ticket back to host_progress/.test(verdict)) violations.push('host_review: fail is not the return');
+  if (!/moves to blocked/.test(verdict)) violations.push('host_review: unreachable is not parked for the Planner');
+  if (!/verdict is the completion/.test(verdict)) violations.push('host_review: the verdict is not the completion');
+  if (!/no pull request and no merge/.test(verdict)) violations.push('host_review: restates a merge');
+  // A verdict vocabulary is a route table, so the verification's classes cannot be lent out.
+  for (const cls of ['`defect`', '`deployment`', '`unverifiable`'])
+    if (verdict.includes(cls)) violations.push(`host_review: borrows the verification's ${cls} class`);
+  // The guide states the lane once, and it is not a second rule: the seats, the evidence block,
+  // the three verdicts with their routes, the no-PR duty and the presentation.
+  const section = /^## The host lane\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
+  if (!section) violations.push('docs/factory.md: no host lane section');
+  const stated = section.replace(/\s+/g, ' ');
+  for (const [term, pattern] of [
+    ['the work seat', /`host_progress` is handled by `general`, the only unsandboxed seat/],
+    ['the review seat', /`host_review` by the Reviewer/],
+    ['the act-only rule', /A host ticket's deliverable is an applied host state plus its evidence/],
+    ['the no-PR rule', /opens no pull request/],
+    ['the evidence block', /the commands run and what each returned, the host identity/],
+    ['the state read', /the state read before and after, and the timestamp/],
+    ['the one evidence shape', /the same block the verification lane writes and later reads/],
+    ['the independent verdict', /judges that block where it was recorded and never re-runs the act/],
+    ['the pass route', /`pass` completes the ticket to `done`/],
+    ['the fail route', /`fail` returns it to `host_progress`/],
+    ['the unreachable route', /`unreachable` moves it to `blocked`/],
+    ['the own vocabulary', /a verdict vocabulary is a route table/],
+    ['the presentation', /slate/],
+    ['ADR-0044', /ADR-0044/],
+  ]) if (!pattern.test(stated)) violations.push(`docs/factory.md: the host lane has no ${term}`);
+  return violations;
+}
+
+test('the host lane is act-only and its verdict is the completion', () => {
+  const contract = { progress: steps.get('host_progress'), review: steps.get('host_review'), guide };
+  assert.deepEqual(hostViolations(contract), []);
+  // Slate on both columns, half for the act and three-quarters for the verdict.
+  assert.deepEqual(['host_progress', 'host_review'].map(key => [steps.get(key).new_status.icon, steps.get(key).new_status.color]),
+    [['half', '#64748b'], ['three_quarters', '#64748b']]);
+  // A seat swap is the failure the snapshot and this matrix both exist to catch.
+  assert.notDeepEqual(hostViolations({ ...contract, progress: { ...contract.progress, handler: { type: 'agent', role: 'implementer' } } }), []);
+  // A host review that waits at the human gate has invented a pull request to merge.
+  assert.notDeepEqual(hostViolations({ ...contract, review: { ...contract.review, next_status_key: 'awaiting_merge' } }), []);
+  // An act column that opens a pull request re-enters the delivery contract this lane has none of.
+  assert.notDeepEqual(hostViolations({ ...contract, progress: { ...contract.progress, instructions: contract.progress.instructions.replace('This column opens no pull request', 'This column opens a pull request') } }), []);
+  // A review that re-runs the act judges its own work.
+  assert.notDeepEqual(hostViolations({ ...contract, review: { ...contract.review, instructions: contract.review.instructions.replace('never re-run the act', 're-run the act') } }), []);
+  // A borrowed `deployment` class opens the fix cycle this lane does not have.
+  assert.notDeepEqual(hostViolations({ ...contract, review: { ...contract.review, instructions: `${contract.review.instructions} A \`deployment\` class files a fix.` } }), []);
+  // A guide that loses the three words leaves both routes unstated.
+  assert.notDeepEqual(hostViolations({ ...contract, guide: contract.guide.replace(/`unreachable` moves it to `blocked`/, 'an unreachable host parks the ticket') }), []);
+  assert.notDeepEqual(hostViolations({ ...contract, guide: contract.guide.replace(/^## The host lane\n\n([\s\S]*?)\n\n## /m, '') }), []);
 });
 
 // The guide states the lane once and it is not a second rule: the section carries the pairs, the
@@ -1136,7 +1243,7 @@ function verificationGuideViolations({ guide: text, merge }) {
     ['the defect class', /`defect`/],
     ['the deployment class', /`deployment`/],
     ['the unverifiable class', /`unverifiable`/],
-    ['the deployment route', /No code cycle: the verification ticket moves to `blocked`/],
+    ['the deployment route', /No code cycle: the verification ticket moves to `host_progress`/],
     ['the inconclusive verdict', /`inconclusive` verdict/],
     ['the fix cycle', /a fix cycle inside the same epic/],
     ['the fix cycle without a spec child', /no spec child/],
@@ -1199,7 +1306,7 @@ test('the guide carries the verification lane, its classes and the promotion pro
   // A guide without the no-PR exception leaves shared Handoffs contradicting the column.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A verification opens no pull request/g, 'A verification opens a pull request') }), []);
   // A deployment failure described as a defect is the code cycle the class exists to prevent.
-  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace('No code cycle: the verification ticket moves to `blocked`', 'The verification ticket moves to `blocked` and a fix is filed') }), []);
+  assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace('No code cycle: the verification ticket moves to `host_progress`', 'The verification ticket moves to `blocked` and a fix is filed') }), []);
   // A fifth promotion row contradicts the four-row table and the Planner's copy of it.
   assert.notDeepEqual(verificationGuideViolations({
     ...contract,

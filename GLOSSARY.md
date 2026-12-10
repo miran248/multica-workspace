@@ -169,6 +169,12 @@ applies the exit rule in `code-review`, merging at the reviewed head or landing 
 `awaiting_merge` when the base is `main` and the epic carries `has-human-release`. The procedure
 lives once in `roles/release.md`; the release ticket carries only its instance.
 
+**host lane** — the columns for work a sandboxed seat cannot do: `host_progress` on `general`, the
+only unsandboxed seat, and `host_review` on the Reviewer. The deliverable is an applied host state
+and its evidence, and the lane opens no pull request: the evidence comment is the handoff. Three
+verdicts, three routes — `pass` completes, `fail` returns to `host_progress`, and `unreachable`
+parks the ticket for the Planner. Slate, so machine work reads as machine work. ADR-0044.
+
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
 merge, and `release-deploy` on the producer's completed run when a `v*` tag points at the run's

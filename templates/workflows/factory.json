@@ -90,6 +90,21 @@
       "instructions": "Deliver the release ticket as one reviewable pull request: follow `roles/release.md`. Link the PR to this ticket, then move it to release_review: the linked PR is the handoff, the move is your last action. Never merge and never review your own work. An external blocker moves the ticket to blocked with the reason."
     },
     {
+      "status_key": "host_progress",
+      "new_status": {
+        "name": "Host progress",
+        "category": "started",
+        "icon": "half",
+        "color": "#64748b"
+      },
+      "handler": {
+        "type": "agent",
+        "role": "general"
+      },
+      "next_status_key": "host_review",
+      "instructions": "Apply the host state the ticket asks for, on the host, and nothing more. Record the commands you ran and what each returned, the host identity the act applied to, the state read before and after, and the timestamp, as one comment on this ticket before you move it. This column opens no pull request: the deliverable is an applied host state and its evidence, so there is no diff and no link to read back. Then move the ticket to host_review: the evidence comment is the handoff and the move is your last action. An external blocker moves the ticket to blocked with the reason. Planner-owned spec text belongs in spec_progress, not here."
+    },
+    {
       "status_key": "in_review",
       "handler": {
         "type": "agent",
@@ -130,6 +145,22 @@
       "next_status_key": "awaiting_merge",
       "back_status_key": "release_progress",
       "instructions": "Review the release pull request at its exact head against the ticket's acceptance criteria and the repository standards, using the method and the exit rule in `code-review`. The exit rule decides the merge or a move to awaiting_merge; a merge completes this ticket, so do not move it. On a blocking finding, comment the evidence and move the ticket back to release_progress. Review only an open pull request: if the link is not open, there is nothing to review, so comment the state and move the ticket back to release_progress. Never enable auto-merge. Never review or merge your own work."
+    },
+    {
+      "status_key": "host_review",
+      "new_status": {
+        "name": "Host review",
+        "category": "started",
+        "icon": "three_quarters",
+        "color": "#64748b"
+      },
+      "handler": {
+        "type": "agent",
+        "role": "reviewer"
+      },
+      "next_status_key": "done",
+      "back_status_key": "host_progress",
+      "instructions": "Judge the host act's evidence where it was recorded: never re-run the act, and never take a claim for a check. Post the verdict with the evidence per criterion and the commands the host run recorded, and name it one of three words: `pass` — the host state the ticket names is applied, so complete the ticket and move it to done; `fail` — the act was wrong or half-applied, so move the ticket back to host_progress; `unreachable` — the host could not be read, so nothing is claimed and the ticket moves to blocked with what could not be reached. This review has no pull request and no merge: the verdict is the completion and the move is your last action. Never judge your own act."
     },
     {
       "status_key": "awaiting_merge",
@@ -174,7 +205,7 @@
       },
       "next_status_key": "done",
       "back_status_key": "verify_progress",
-      "instructions": "Judge the verification's evidence where it was recorded: never re-run the deployment, and never take a claim for a check. Each acceptance criterion is pass, fail or unreachable, and the verdict names its class: `defect` — the code does not do what the spec promises; `deployment` — the release, the host step or the artefact did not land the surface the spec declares; `unverifiable` — the surface or the evidence could not be reached. Post the verdict with its class, the evidence per criterion and the commands the verification ran, then complete the ticket: this review has no pull request and no merge, so the verdict is the completion and the move to done is your last action. A `deployment` class opens no code cycle: move the ticket to blocked with the class and the missing surface instead. Evidence that cannot be judged goes back to verify_progress. Never verify your own work."
+      "instructions": "Judge the verification's evidence where it was recorded: never re-run the deployment, and never take a claim for a check. Each acceptance criterion is pass, fail or unreachable, and the verdict names its class: `defect` — the code does not do what the spec promises; `deployment` — the release, the host step or the artefact did not land the surface the spec declares; `unverifiable` — the surface or the evidence could not be reached. Post the verdict with its class, the evidence per criterion and the commands the verification ran, then complete the ticket: this review has no pull request and no merge, so the verdict is the completion and the move to done is your last action. A `deployment` class opens no code cycle: move the ticket to host_progress with the class and the missing surface instead. Evidence that cannot be judged goes back to verify_progress. Never verify your own work."
     },
     {
       "status_key": "blocked",
@@ -182,7 +213,7 @@
         "type": "agent",
         "role": "planner"
       },
-      "instructions": "Triage why the ticket stopped. Planner-owned spec work moves to spec_progress; human work to human_progress; agent delivery to in_progress; a release to release_progress; a verification to verify_progress. `blocked` is triage only — a missing input or an external condition — and a dependency wait never comes here: it is a `--blocked-by` blocker the platform releases. A cancelled or deleted blocker is not a delivery, so the woken run records the finding here for the Planner. A triaged ticket returns to the lane its timeline records. Unblock or cancel; nothing else stays parked."
+      "instructions": "Triage why the ticket stopped. `blocked` is triage only — a missing input or an external condition — and a dependency wait never comes here: it is a `--blocked-by` blocker the platform releases. A cancelled or deleted blocker is not a delivery, so the woken run records the finding here for the Planner. A triaged ticket returns to the lane its timeline records. Unblock or cancel; nothing else stays parked."
     },
     {
       "status_key": "done"
