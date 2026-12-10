@@ -1,7 +1,8 @@
 # One route table, seven positions and two templates
 
-`integration: MIR-573` — forked from `main` at the spec sha. `issue: MIR-575` — the epic's stage-1
-spec child, and the merge of its pull request into `MIR-573` is what approves this document. The set
+`integration: MIR-573` — forked from `main` at the spec sha. `issue: MIR-575` — the epic's stage-2
+spec child (stage 1 was MIR-574, the dispatch drill), and the merge of its pull request into
+`MIR-573` is what approves this document. The set
 it publishes, every child `backlog` before that merge: MIR-582 (route machinery), MIR-583 (five
 labels retire), MIR-584 (the seats cite the table, and a blocked reason becomes a property), MIR-585
 (the graph replacement), MIR-586 (the release) and MIR-587 (the verification).
@@ -81,8 +82,11 @@ Five moves. The first is the record; the other four are what it makes possible.
   recorded as superseded, not re-litigated.
 - **A second carrier of whose turn it is** — a `role:` field, a `delivers:` line, a per-ticket host
   declaration, a label family under a new prefix.
-- **Rewriting historical tickets.** The reader accepts the capital and lowercase field forms; the
-  writer emits the lowercase one, and the bodies already on the platform keep working.
+- **Rewriting historical tickets.** The reader accepts the capital and lowercase field forms and
+  either heading case; the writer emits the lowercase field form and the all-caps titles, and the
+  bodies already on the platform keep working. The case rule governs what the templates render and
+  what this slice's own records show — the spec's, the epic's and the ticket's — not a body written
+  before it.
 - **A workspace write before the release.** The children run on the current Factory; the workspace is
   written once, at the release, and rolled back by the previous `steps-file`.
 - **New agents, squads, autopilots or wakes.** The five seats and the member seat are the whole

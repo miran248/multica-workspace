@@ -85,9 +85,10 @@ enumerable by anyone, and the label family it replaces was a fix for status-as-r
 record removes.
 
 **The parity test is the table's guard.** It asserts the table against the resolved workflow (seven
-statuses, `handler: none`, no edges), against the role bindings (the five agent keys resolve through the
-catalogue's bindings, `human` through the approval owner, `owner` is the ticket's live assignee and
-`none` is no assignee), against the briefs (no route prose survives uncited), against the label
+statuses, `handler: none`, no edges), against the role bindings (the five agent keys resolve through
+the catalogue's bindings, `human` through the approval owner, `owner` is the ticket's live assignee,
+`none` is no assignee, and `author` and `previous` take the `from:` of the one record each names),
+against the briefs (no route prose survives uncited), against the label
 catalogue and the property set, against the rendered templates byte for byte, and against the word
 budgets. `just audit` runs the live half read-only: the workspace is read back and drift is
 reported, never assumed.
