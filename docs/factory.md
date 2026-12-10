@@ -429,10 +429,11 @@ The two labels compose into four modes — autonomous, `has-human-release`,
 | any | spec child | `spec_progress` |
 | neither or `has-human-release` | delivery | `in_progress` |
 | `has-human-implementer` | delivery | `human_progress` |
+| `general` | delivery | `host_progress` |
 | any | release | `release_progress` |
 
-A verification child is promoted to `verify_progress` beside those four rows, whatever the epic's
-labels: no label selects a verification, so it is a sentence here rather than a fifth row, and it
+A verification child is promoted to `verify_progress` beside that table, whatever the epic's
+labels: no label selects a verification, so it is prose here rather than a row, and it
 follows the release it verifies.
 
 Promotion hands the handler the ticket's `Repo:` and `Branch:` lines: the repository where the
@@ -441,8 +442,8 @@ needs no inference. An absent `Repo:` means the project's only resource reposito
 without the line in a project that binds more than one is a finding, fixed by a new epic that
 names the other repository, never by a relation.
 
-The Planner reads the ticket's kind from its stage, not from a body marker; the same four-row
-table is the one in `roles/planner.md`. `has-human-release` is not a promotion input. Who merges
+The Planner reads the ticket's kind from its stage, not from a body marker; the same table is the
+one in `roles/planner.md`. `has-human-release` is not a promotion input. Who merges
 is the exit rule in `skills/code-review/`, read at each PASS from the PR's base and the epic's
 label and never cached in a lane:
 
@@ -491,7 +492,7 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   the spec PR, targeted at the integration branch, to the child only. The merge approves the set
   and wakes you to promote, not to slice: create no child after the merge that approves its set,
   and make a change inside the reslice window a revision, after the freeze a new epic. Promote
-  the frontier by the four-row table in `roles/planner.md`, applying `ready-for-agent`; keep later
+  the frontier by the promotion table in `roles/planner.md`, applying `ready-for-agent`; keep later
   stages in `backlog`. Release order is the repository's up-to-date requirement and the Reviewer's
   `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked`, accept the epic
   on evidence after the release merge with the release readback, delete the integration branch,
