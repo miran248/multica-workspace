@@ -42,10 +42,12 @@ ticket — so the decision has an owner, and the graph is a second, incomplete r
 
 **And the dispatch mechanism was undocumented.** Shared `## Delivery` told every seat that a status
 move hands the ticket to its handler. The drill (MIR-574, `host_review` verdict `pass`, on 0.14.3)
-measured what actually starts a run: a bare `assign` starts exactly one, `--no-start` starts none, a
-comment starts none, a status write into a `handler: none` step starts none, and record-then-assign
-puts the record in the state the run reads while assign-then-record does not. Any design that says
-"the assignee is the role" has to stand on that measurement, and this spec does.
+measured what actually starts a run, and the drill's second round (case g) measured the one this
+slice now builds on: **a comment carrying one agent mention starts exactly one run for that agent**
+— on a `handler: none` step, for a ticket that already holds that agent, and for a different seat
+than the one holding it — while a member mention starts none. Everything else here follows from that
+and from the drill's first round: `--no-start` starts nothing, and the record is in the issue state at
+the instant the run exists because the record *is* the mention.
 
 ## Solution
 
@@ -58,12 +60,10 @@ Five moves. The first is the record; the other four are what it makes possible.
 - **Seven built-in statuses carry position only, and every step declares `handler: none`.** A status
   says where a ticket sits; the assignee says whose turn it is. Entering a status dispatches
   nothing, so the graph cannot disagree with the table.
-- **Every row writes its role once, and declares how that write dispatches.** `status … --no-start` →
-  record comment → one role write: unsuppressed on an `assign` row, so the assignment is the starter;
-  suppressed on `wakeup` and `none` rows, where a wakeup follows or nothing runs. The order is what
-  the run reads, corrected to the drill's measurement: the record must be in the issue state at
-  dispatch, not in its later history — and no row leans on a same-seat assignment, which the drill
-  never measured.
+- **Every write is suppressed, and the record is the starter.** `status … --no-start` → role
+  `--no-start` → the record comment, which on a `mention` row carries exactly one agent mention of
+  the resolved seat. The mention starts the run and the record is its evidence, so there is no second
+  artifact and no ordering question: the run exists because the record does.
 - **Two templates become the only writer of a ticket body and a route record**, rendered by
   `just route`, with their shape and their word budgets pinned as data. A new seat writes the same
   body as every other seat.
@@ -179,67 +179,66 @@ on this ticket** — not the timeline, not a scan, not a second store — and th
 origin pair D5 requires. `human` resolves to the workspace's approval owner — the member seat the
 live workflow's handler names — and every fixed role resolves through the catalogue's agent bindings.
 
-**D4 — Every row writes its role exactly once, and `dispatch` names how that write starts the run.**
-A row writes its `to` status with `--no-start` and posts the record; its `role` is written once, and
-the row's `dispatch` decides how that one write behaves. On an `assign` row the role write is
-**unsuppressed** and comes after the record, so the assignment is the run's starter. On a `wakeup` or
-`none` row it is **suppressed**: `wakeup` then triggers one wakeup for the event, and `none` starts
-nothing because the row owes no run.
+**D4 — The record is the starter: one mention, on the rows that owe a run.** Every write a route
+makes is suppressed. `just route` writes the `to` status with `--no-start`, writes the row's `role`
+with `--no-start`, then posts the record comment — and on a `mention` row that comment carries exactly
+one agent mention of the resolved seat, rendered from it. The mention starts the run: the platform
+enqueues one for the mentioned agent with the comment as the run's evidence, so the record is in the
+issue state at the instant the run exists. That is the ordering the drill's first round bought
+(record-then-assign puts the record in the state the run reads; assign-then-record does not), without
+a second artifact and without an unsuppressed write.
 
-One write, never two. A suppressed pre-write followed by an unsuppressed re-write would look like the
-same sequence from the outside and be the same-seat assignment this decision rules out: by the time
-the second write ran, the resolved seat would already hold the ticket, so either the guard refuses
-every `assign` row or the starter passes the guard and wakes nobody. The single unsuppressed write is
-what keeps `delivered`, `fail` and `changes` legal.
+Measured on 0.14.3, case g, on throwaway objects in a throwaway project:
 
-That separation is what keeps three rows correct. `pass` writes `role: human` and starts nothing, so
-the gate is reached and the member is assigned — the platform's notification of the assignment is the
-handoff, and a run would be a seat with nothing to do. `stuck` and `cleared` write `planner` and
-`previous` and *do* start a run, by the wakeup, because the seat can be the one the ticket already
-holds. Read the other way — the mechanism owning the write — `pass` would leave the ticket with the
-reviewer and the gate would never be reached.
+- **g1** — one agent mention, on a `todo`-positioned, agent-held, `handler: none` ticket: **one
+  run**, for the mentioned agent, attribution `source: delegation`, evidence
+  `{kind: comment, ref_id: …}`.
+- **g3** — the same write with a *different* seat mentioned (`in_review`, the implementer holding,
+  the reviewer mentioned): **one run for the reviewer**. The mention dispatches, not the assignee, so
+  a row never needs the seat to change.
+- **g2** — one member mention: **zero runs**. A member is not an agent; the assignment's notification
+  is the whole handoff.
+- **g4** — a status write *without* `--no-start` on an agent-held ticket: **one run**, evidence
+  `issue_assignment`. The first round's case f, which reported zero, did not reproduce. The status
+  write is therefore a working starter — and it is still rejected, for a reason that is not "it does
+  not work": the position write would have to come *after* the record, while the record names the
+  position it was posted for. The mention removes that circle, because the trigger and the record are
+  one artifact.
 
-The drill (MIR-574) measured two mechanisms and one boundary. A bare `assign` starts exactly one
-`issue_assignment` run and `--no-start` starts none; record-then-assign puts the record in the state
-the run reads; comments start nothing; a status write into a `handler: none` step starts nothing.
-`wakeup create … --instruction-file` + `trigger` starts exactly one run and delivers the instruction
-in its `handoff_note`. **Every drilled assignment gave the ticket to an agent who did not hold it**,
-so a same-seat assignment — `assign` to the agent already assigned — is unmeasured. That is the case
-promotion meets by construction: a child is published with its planned owner, and `promoted` resolves
-to `owner`.
+So `dispatch` has exactly two values:
 
-So the table declares the mechanism per row and this design never asks the unmeasured question:
-`promoted`, `stuck` and `cleared` — the three rows that can resolve to the seat the ticket already
-holds — declare `wakeup`, the drilled path; `delivered`, `fail` and `changes` declare `assign`, where
-the target is a seat that by construction does not hold the ticket (the reviewer is never the author,
-and the author is not the reviewer); and the rest declare `none`, writing the position and the record
-with no run at all.
+| `dispatch` | the row's writes |
+| --- | --- |
+| `mention` | status `--no-start`, role `--no-start`, record with **one** mention of the resolved seat — the run starts |
+| `none` | status `--no-start`, role `--no-start`, record with **no** mention — nothing starts |
 
-**A third mechanism was proposed and the drill measures it out.** Write the position *without*
-`--no-start` when the resolved seat already holds the ticket, so the status write itself starts the
-run. That is sound on a step that carries a handler, and it is exactly what case f measured against:
-a status write into a `handler: none` step, on an agent-assigned issue, produced zero runs over 24
-seconds. Every Factory step is `handler: none` by D1 — that is what stops the graph from routing — so
-the position write can never be the dispatch here. The recipe therefore keeps `--no-start` on every
-position write and lets the row's declared mechanism carry the run; the `status` variant is recorded
-as the mechanism this graph cannot use, with the case that rules it out, rather than left as a
-plausible idea a later implementer might try in the one path that starts children.
+`mention` is for the six rows that owe a run: `promoted`, `delivered`, `fail`, `changes`, `stuck`,
+`cleared`. `none` covers `claimed` (the run is already live), `pass` (the member seat: the assignment
+notifies), and the four terminals.
 
-Two guards keep the declaration honest. `just route` refuses an `assign` whose resolved seat already
-holds the ticket **as the row is read, before it writes anything** — `drift: row would be silent` — so
-a mis-declared row fails loudly instead of promoting a frontier on paper, and the refusal can never be
-confused with the row's own role write. And neither mechanism can dispatch a member seat: a member is not an
-agent, so there is no run to start and both the status write and the assignment enqueue nothing —
-that is the platform's rule, not an unlisted measurement, and it is why the gate is a position the
-human reads rather than a seat the platform launches. A wakeup is created for the one event,
-triggered, and deleted once it fires.
+**One mention, in one place.** The renderer emits the mention only in the `## NEXT` slot, only on a
+`mention` row, and only from the row's resolved seat; a record with a second mention, a mention in
+`WHAT` or `EVIDENCE`, a member mention, or any mention on a `none` row is refused. That is the same
+shape as the fence's grammar: one writer, one slot, and a parity assertion that fails a second copy —
+a stray mention is a run nobody asked for, which is why it is refused rather than reviewed.
+
+The two earlier mechanisms are dropped rather than kept as fallbacks. An unsuppressed assignment
+started the run only when the seat changed, which the mention does not require (g3). The drilled
+wakeup worked but needed an `--instruction-file`, because the record had to be handed across twice;
+with the mention the record is the instruction. Neither is a second path — a fallback that is never
+taken is a second mechanism nobody measures again.
+
+Two rules survive from the earlier design. Every write stays `--no-start`, so no write can start a run
+by accident and the mention is the only starter. And a member seat is never mentioned: the assignment
+already notifies, and g2 shows a member mention starts nothing anyway.
 
 **D5 — The record is a fence, and the fence carries both ends of the row.** The comment template
 carries one fenced block of exactly four lines — `status:<to>`, `role:<role>`, `reason:<event>`,
 `from:<from-status>/<from-role>` — with no space after the colon, no other keys and no prose inside
 it. `status` and `role` are the pair the row writes, `reason` is the event name, and `from` is the
 pair the ticket held before the row applied, resolved to the seat that actually held it, or `none`
-when no seat did.
+when no seat did. The mention D4 starts the run with is *not* a fence field: the fence is the
+machine-readable record of what was written, and the mention is a rendered line above it.
 
 The fourth line is the origin the record has to carry, and it is not decoration: `author` and
 `previous` are assignments back to a seat the ticket no longer holds, so that pair has to be written
@@ -276,8 +275,8 @@ number a reviewer reads in a failing message.
 ticket's live status and applies the row, dispatch included; `promote` reads the live children and
 applies `promoted` to the frontier — the lowest open stage whose predecessors are terminal —
 skipping any child not in `backlog`, so a rerun is idempotent, writing each promoted child's `todo`
-position and `owner` role with `--no-start` and then triggering one wakeup per child, because that row
-can never dispatch by assignment; `audit` reads the live workflow, labels, properties and open
+position and `owner` role with `--no-start` and then posting its record with the one mention that
+starts it; `audit` reads the live workflow, labels, properties and open
 tickets and reports drift, exiting non-zero, writing nothing. Each of the three takes `--dry-run`,
 which prints the writes and the rendered bytes it would make. No seat's brief may call
 `issue status` or `issue assign` directly for a transition: the recipes are the writer, and the
@@ -366,9 +365,9 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | Carrier | Kind | What changes |
 | --- | --- | --- |
 | `routes/table.json` (new) | data | The seven statuses, the ten role keys and the twelve-event key space, with each derived role's read declared on its row. The only route vocabulary. |
-| `schemas/routes.schema.json` (new) | data | The table's shape: closed status set, closed role set, closed event set, closed `dispatch` set (`assign` \| `wakeup` \| `none`), no unknown key, no duplicate pair. |
+| `schemas/routes.schema.json` (new) | data | The table's shape: closed status set, closed role set, closed event set, closed `dispatch` set (`mention` \| `none`), and the one-mention rule, no unknown key, no duplicate pair. |
 | `routes/issue.md`, `routes/comment.md` (new) | data | The two templates: all-caps section titles (`## GOAL`, `## WHAT`, …), lowercase keys, the four-line fence, and their budgets declared beside them. |
-| `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js` (new) | native | The three executors: render, write `--no-start`, record, assign; the frontier walk; the live drift report. |
+| `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js` (new) | native | The three executors: render, two suppressed writes, the record with its one mention; the frontier walk; the live drift report. |
 | `justfile` | native | Three recipes, `--dry-run` on each. |
 | `templates/default.json` | native | Five label entries deleted; `properties` gains `hold-reason`. |
 | `schemas/catalog.schema.json` | native | The `properties` block: name, type, description, options, closed shape. |
@@ -421,8 +420,8 @@ Every set below is closed, and the schema refuses a member it does not declare:
 - `routes[].event` — one event name.
 - `routes[].to` — a status key, or the one derived target `previous`.
 - `routes[].role` — one of the ten role keys.
-- `routes[].dispatch` — required, one of `assign`, `wakeup` or `none`: the mechanism the row starts
-  its run with, applied literally and never inferred (D4).
+- `routes[].dispatch` — required, `mention` or `none`: whether the record carries the one mention
+  that starts the run (D4).
 - `routes[].property` — absent, or a `{ "name": "hold-reason", "op": "set" | "clear" }` object.
 - Every `(from, event)` pair is unique; a pair with no row is refused rather than defaulted.
 
@@ -446,16 +445,16 @@ Every set below is closed, and the schema refuses a member it does not declare:
     "none":        { "assignee": null }
   },
   "routes": [
-    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "wakeup" },
+    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "mention" },
     { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "none" },
-    { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "assign" },
+    { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "mention" },
     { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "none" },
     { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none",     "dispatch": "none" },
     { "from": "in_review", "event": "merged",    "to": "done",        "role": "none",     "dispatch": "none" },
-    { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author",   "dispatch": "assign" },
-    { "from": "in_review", "event": "changes",   "to": "in_progress", "role": "author",   "dispatch": "assign" },
-    { "from": ["todo", "in_progress", "in_review"], "event": "stuck", "to": "blocked", "role": "planner", "dispatch": "wakeup", "property": { "name": "hold-reason", "op": "set" } },
-    { "from": "blocked",  "event": "cleared",   "to": "previous",    "role": "previous", "dispatch": "wakeup", "property": { "name": "hold-reason", "op": "clear" } },
+    { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author",   "dispatch": "mention" },
+    { "from": "in_review", "event": "changes",   "to": "in_progress", "role": "author",   "dispatch": "mention" },
+    { "from": ["todo", "in_progress", "in_review"], "event": "stuck", "to": "blocked", "role": "planner", "dispatch": "mention", "property": { "name": "hold-reason", "op": "set" } },
+    { "from": "blocked",  "event": "cleared",   "to": "previous",    "role": "previous", "dispatch": "mention", "property": { "name": "hold-reason", "op": "clear" } },
     { "from": "in_progress", "event": "accepted", "to": "done",      "role": "none",     "dispatch": "none" },
     { "from": ["backlog", "todo", "in_progress", "in_review", "blocked"], "event": "abandoned", "to": "cancelled", "role": "none", "dispatch": "none" }
   ]
@@ -526,14 +525,18 @@ reason:{{event}}
 from:{{from}}
 ```
 
+{{mention}}
 {{next}}
 
 {{instruction}}
 ````
 
-`instruction` renders the `## INSTRUCTION` section and its bullets, and renders nothing — heading
-included — when the row needs none. `next` is bullets: the move, the seat that makes it, and one
-sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
+`mention` renders exactly one line — the row's seat as a mention link, `[@<role>]` immediately
+followed by its target `(mention://agent/<id>)`, with the id resolved from that seat — on a `mention`
+row, and nothing at all on a `none` row. It is the record's only mention and the run's
+starter, and it sits outside the fence: the fence stays four keys. `instruction` renders the
+`## INSTRUCTION` section and its bullets, and renders nothing — heading included — when the row needs
+none. `next` is bullets: the move, the seat that makes it, and one sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
 no other key: `status` and `role` are the pair the row writes, `reason` is the event, and `from` is
 the pair the ticket held before the row applied — `<status>/<role>`, or `none` when no seat held it.
 
@@ -549,13 +552,11 @@ just audit [--dry-run]
 
 `route` resolves `(live status, event)`; on no row it exits non-zero and prints the events that
 status accepts. It renders both templates into the process's output for review, then — unless
-`--dry-run` — writes the `to` status with `--no-start`, posts the record, and writes the row's `role`
-**exactly once**, with the row's `dispatch` deciding how that one write behaves: `assign` writes it
-unsuppressed, so the assignment is the starter, and the recipe refuses before any write if that seat
-already holds the ticket (`drift: row would be silent`); `wakeup` writes it suppressed, then creates
-one wakeup for the event with the record's `INSTRUCTION` section as its instruction file, triggers it
-and deletes it; `none` writes it suppressed and starts nothing. A second role write is refused — the
-route always writes the role once. It then applies the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
+`--dry-run` — writes the `to` status with `--no-start`, writes the row's `role` with `--no-start`,
+and posts the record comment, which carries one agent mention of that role when the row's `dispatch`
+is `mention` and none when it is `none`. Every write is suppressed; the mention is the only starter,
+and a record that would carry a second mention, a misplaced one or a member mention is refused
+before anything is written. It then applies the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
 `clear` unsets the value, and a row with no operation leaves it alone. `stuck` therefore requires
 `just route <ticket> stuck --hold <needs-info|needs-decision|external|host-unreachable>`, and
 `cleared` takes no `--hold` and unsets whatever is there. `promote` walks `issue children`, takes the lowest
@@ -630,12 +631,10 @@ Triage labels (canonical role → workspace issue label): bug→bug, enhancement
 The `## Delivery` bullet that says a status move hands the ticket to its handler becomes:
 
 ```md
-- A transition is one route row: `just route <ticket> <event>` writes the position with `--no-start`,
-  posts the record, then writes the row's role once and lets its `dispatch` start the run — the role
-  write unsuppressed on `assign`, suppressed on `wakeup` and `none`, where a wakeup follows or nothing
-  runs. The record first is what the run reads. `assign` is used only where the role cannot already
-  hold the ticket; the rows that can reach that seat declare `wakeup`. Never write a position, an
-  assignee or a wakeup for a transition by hand.
+- A transition is one route row: `just route <ticket> <event>` writes the position and the role with
+  `--no-start`, then posts the record — and the record's one agent mention is what starts the run.
+  Every write is suppressed; the mention is the only starter, and it is never a member mention.
+  Never write a position, an assignee or a mention for a transition by hand.
 ```
 
 ## Testing Decisions
@@ -681,20 +680,19 @@ can make it green:
   stage lands the `cleared` row, which is the machinery stage's table.*
 - **P6 template parity.** Rendering the issue template and the comment template with a fixture
   ticket reproduces both files byte for byte, including the section titles' all-caps case, the
-  fence's four lines and the omitted instruction section; the renderer refuses a fence with a fifth
-  line, a missing `from`, a padded key or an unknown role, and a title in any other case than
-  `## GOAL`/`## ACCEPTANCE`/`## NON-GOALS`/`## WHAT`/`## EVIDENCE`/`## NEXT`/`## INSTRUCTION`.
-  *Machinery stage.*
+  fence's four lines, the one mention line and the omitted instruction section; the renderer refuses
+  a fence with a fifth line, a missing `from`, a padded key or an unknown role, and a title in any
+  other case than `## GOAL`/`## ACCEPTANCE`/`## NON-GOALS`/`## WHAT`/`## EVIDENCE`/`## NEXT`/
+  `## INSTRUCTION`. *Machinery stage.*
 - **P7 budget parity.** The fixture bodies meet D6's numbers, and each budget fails the test when
   exceeded by one word or one bullet. *Machinery stage.*
-- **P8 dispatch parity.** Every row declares `dispatch` and it is one of the three; no row that can
-  resolve to the seat the ticket already holds — `promoted`, `stuck`, `cleared` — declares `assign`;
-  every `assign` row names a role that cannot be the live assignee at that row (the reviewer is never
-  the author, and the author is not the reviewer); **the plan carries exactly one role write per
-  route** — unsuppressed on an `assign` row, suppressed on a `wakeup` or `none` row, never a
-  suppressed pre-write followed by an unsuppressed re-write; and a fixture that routes an `assign`
-  row onto a ticket already carrying the resolved seat is refused with `drift: row would be silent`
-  before any write. *Machinery stage.*
+- **P8 dispatch parity.** Every row declares `dispatch` and it is `mention` or `none`; the six
+  `mention` rows are exactly `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` and no
+  `none` row renders one; every write in the plan carries `--no-start`, so the mention is the only
+  starter; the rendered record for a `mention` row carries exactly one mention, of that row's
+  resolved seat, in the `## NEXT` slot, and a `none` row's carries none; a fixture that adds a second
+  mention, moves it into `WHAT`/`EVIDENCE`, mentions a member, or mentions on a `none` row is
+  refused before any write. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
 with no edges and walks the table's rows instead of the column graph; its nineteen-row
@@ -727,8 +725,8 @@ snapshot:
   no `blocked` ticket lacks a value, and no ticket outside `blocked` carries one;
 - the five retired labels are absent from the workspace and from every brief's injected map;
   `bug` and `enhancement` remain;
-- one real ticket is walked through position → record → assignment, and the run it produced is named
-  in the report;
+- one real ticket is walked through position → record-with-its-mention → run, and the run the mention
+  produced is named in the report;
 - the rollback carrier — the previous `steps-file` and the reverse map — is recorded on the release
   child.
 
@@ -765,7 +763,7 @@ named here so the promotion is not inferred.
 
 | Stage | Ticket | Owner | Delivers | `Touch` |
 | --- | --- | --- | --- | --- |
-| 3 | Route machinery: the table, three recipes and two templates | Implementer | The table as data with its schema and both property operations, both templates, `just route`/`promote`/`audit` with `--dry-run`, the role resolution including the two record reads, the per-row dispatch including the wakeup path and its refusal, and P1a, P2, P6, P7 and P8. | `routes/`, `schemas/routes.schema.json`, `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js`, `justfile`, `tests/parity.test.js`, `tests/support/` |
+| 3 | Route machinery: the table, three recipes and two templates | Implementer | The table as data with its schema and both property operations, both templates, `just route`/`promote`/`audit` with `--dry-run`, the role resolution including the two record reads, the per-row dispatch with its one-mention rule and its refusal of a stray mention, and P1a, P2, P6, P7 and P8. | `routes/`, `schemas/routes.schema.json`, `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js`, `justfile`, `tests/parity.test.js`, `tests/support/` |
 | 4 | Catalogue: five labels retire | Implementer | The five catalogue entries deleted with their five ledger retire events, the injected triage map's contents and sentence, and P4. | `templates/default.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `tests/labels.test.js`, `tests/migrations.test.js`, `tests/parity.test.js` |
 | 5 | Seats: the briefs cite the table, and a blocked reason becomes a property | Implementer | The five briefs and the shared contract rewritten to the rows they obey, the promotion table and the skills' route prose replaced by citations, `hold-reason` declared and synced, and P3's brief half with P5. | `roles/`, `shared/instructions.md`, `skills/`, `templates/default.json`, `schemas/catalog.schema.json`, `scripts/config.js`, `scripts/deployment.js`, `tests/parity.test.js`, `tests/contracts.test.js`, `tests/docs.test.js`, `tests/sync.test.js` |
 | 6 | Graph replacement: seven positions, no handlers | Implementer | The Factory's steps as the seven built-ins with `handler: none`, the fourteen-key map event, the validator that accepts a handoff-less workflow, the renderer, the guide and the glossary, the four graph pin files, and P1b with P3's guide half. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `scripts/render-factory.js`, `scripts/deployment.js`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js`, `tests/sync.test.js`, `tests/parity.test.js` |

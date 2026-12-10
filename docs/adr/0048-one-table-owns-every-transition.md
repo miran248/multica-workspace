@@ -56,34 +56,32 @@ refused. Twelve events: `promoted`, `claimed`, `delivered`, `pass`, `pass-nopr`,
 `changes`, `stuck`, `cleared`, `accepted`, `abandoned`. Nothing else may decide a transition — not a
 skill, not a role file, not the guide, not a workflow instruction.
 
-**Every row writes its role exactly once, and `dispatch` names how that write starts the run.** `just
-route <ticket> <event>` writes the `to` status with `--no-start`, posts the record comment, then
-writes the row's `role` exactly once: unsuppressed on an `assign` row, after the record, so the
-assignment is the starter; suppressed on a `wakeup` or `none` row, with a wakeup triggered after it or
-nothing started. One write, never two — a suppressed pre-write followed by an unsuppressed re-write
-would be the same-seat assignment this record rules out, because by then the resolved seat would
-already hold the ticket. The record is posted first because the run reads the issue as it was at
-dispatch: the drill measured one run for record-then-assign and one run for assign-then-record, the
-second created before the record existed and reading it only as later history.
+**The record is the starter: one mention, on the rows that owe a run.** `just route <ticket>
+<event>` writes the `to` status and the row's `role`, both with `--no-start`, then posts the record
+comment — and on a `mention` row that comment carries exactly one agent mention of the resolved seat.
+The mention starts the run and the record is the run's evidence, so the record is in the issue state
+at the instant the run exists, and there is no second artifact to keep in step.
 
-The drill measured two mechanisms and one boundary. A bare `assign` starts exactly one
-`issue_assignment` run and `--no-start` starts none; comments enqueue nothing of their own, so the
-upstream duplicate-chain story did not reproduce; and `wakeup create --instruction-file` + `trigger`
-starts one run whose `handoff_note` carries the instruction. Every drilled assignment gave the ticket
-to an agent who did not already hold it, so a same-seat assignment is unmeasured — and that is the
-case promotion meets by construction, because a child is published with its planned owner. The rows
-that can resolve to the seat the ticket already holds — `promoted`, and `stuck`/`cleared` on a
-ticket that seat already owns — therefore declare `wakeup`, the path that was measured; the rows
-whose target cannot already hold the ticket (`delivered`, `fail`, `changes`) declare `assign`; and
-the rows that owe no run declare `none`, which is `pass` and the four terminals. `pass` still writes
-`role: human`: the role write is every row's output, and a member is not an agent, so there is no run
-to start — the platform's notification of the assignment is the gate.
+The drill measured it on 0.14.3 (case g, MIR-575). One agent mention on a `handler: none` step, on a
+ticket that already held that agent, started exactly one run with the comment as its evidence; the
+same write naming a different seat started one run for *that* seat, so the mention dispatches and the
+assignee does not; and a member mention started none, which is the platform's rule — a member is not
+an agent. The drill's earlier case f, a status write into a `handler: none` step starting nothing, did
+not reproduce on re-measurement: that write started one run with `issue_assignment` evidence. A status
+write is therefore a working starter as well, and it is rejected for a different reason — the position
+write would have to come after the record, while the record names the position it belongs to. The
+mention closes that circle, because the trigger and the record are one artifact.
 
-A status write without `--no-start` was considered as the same-seat dispatch and is refused by case f,
-which produced zero runs on an agent-assigned issue in a `handler: none` step; every step here is
-`handler: none`, which is what stops the graph from routing. `just route` refuses an `assign` whose
-resolved seat already holds the ticket, checked before the row writes anything, so a mis-declared row
-fails loudly instead of promoting a frontier on paper.
+`dispatch` therefore has two values. `mention` for the six rows that owe a run: `promoted`,
+`delivered`, `fail`, `changes`, `stuck`, `cleared`. `none` for `claimed`, `pass`, and the four
+terminals, where the two suppressed writes and the record are the whole route. Every write carries
+`--no-start`, so nothing but the mention can start a run, and the renderer emits the mention only in
+the `## NEXT` slot, only from the row's resolved seat, and never for a member: a record with a second
+mention, a misplaced mention, a member mention, or any mention on a `none` row is refused before
+anything is written — a stray mention is a run nobody asked for. The two mechanisms this record
+carried on the way here — an unsuppressed assignment, and a wakeup with an instruction file — are
+dropped rather than kept as fallbacks: the first needed the seat to change, and the second handed the
+record across twice.
 
 **Two templates are the only writers of a ticket and a route record.** The issue body
 (`repo:`/`branch:` first, then `## GOAL` / `## ACCEPTANCE` / `## NON-GOALS`) and the comment
