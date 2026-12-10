@@ -56,17 +56,27 @@ refused. Twelve events: `promoted`, `claimed`, `delivered`, `pass`, `pass-nopr`,
 `changes`, `stuck`, `cleared`, `accepted`, `abandoned`. Nothing else may decide a transition — not a
 skill, not a role file, not the guide, not a workflow instruction.
 
-**Dispatch is the assignment, carried by the table's only executors.** `just route <ticket> <event>`
-writes the status with `--no-start`, posts the record comment, then assigns the row's role without
-`--no-start`. The record is posted first because the run reads the issue as it was at dispatch: the
-drill measured one run for record-then-assign and one run for assign-then-record, the second created
-before the record existed and reading it only as later history. A bare `assign` starts exactly one
+**Every row declares how it dispatches, and no row relies on an unmeasured mechanism.** `just route
+<ticket> <event>` writes the status with `--no-start`, posts the record comment, then starts the run
+by the row's declared `dispatch` — `assign`, `wakeup` or `none` — never by one it infers. The record
+is posted first because the run reads the issue as it was at dispatch: the drill measured one run for
+record-then-assign and one run for assign-then-record, the second created before the record existed
+and reading it only as later history.
+
+The drill measured two mechanisms and one boundary. A bare `assign` starts exactly one
 `issue_assignment` run and `--no-start` starts none; comments enqueue nothing of their own, so the
-upstream duplicate-chain story did not reproduce. A status write into a `handler: none` step
-enqueued nothing. Assigning the member seat starts no run, which is what makes the human gate a
-position the human reads rather than a seat the platform launches. The drilled
-`wakeup create --instruction-file` + `trigger` is the named backup for the one case the assignment
-cannot cover — a row whose role the ticket already holds — and it is not the default.
+upstream duplicate-chain story did not reproduce; and `wakeup create --instruction-file` + `trigger`
+starts one run whose `handoff_note` carries the instruction. Every drilled assignment gave the ticket
+to an agent who did not already hold it, so a same-seat assignment is unmeasured — and that is the
+case promotion meets by construction, because a child is published with its planned owner. The three
+rows that can resolve to the seat the ticket already holds — `promoted`, `stuck`, `cleared` —
+therefore declare `wakeup`, the path that was measured. A status write without `--no-start` was
+considered as the same-seat dispatch and is refused by case f, which produced zero runs on an
+agent-assigned issue in a `handler: none` step; every step here is `handler: none`, which is what
+stops the graph from routing. Assigning the member seat starts no run either, which is what makes the
+human gate a position the human reads rather than a seat the platform launches. `just route` refuses
+an `assign` whose resolved seat already holds the ticket, so a mis-declared row fails loudly instead
+of promoting a frontier on paper.
 
 **Two templates are the only writers of a ticket and a route record.** The issue body
 (`repo:`/`branch:` first, then `## GOAL` / `## ACCEPTANCE` / `## NON-GOALS`) and the comment

@@ -58,9 +58,10 @@ Five moves. The first is the record; the other four are what it makes possible.
 - **Seven built-in statuses carry position only, and every step declares `handler: none`.** A status
   says where a ticket sits; the assignee says whose turn it is. Entering a status dispatches
   nothing, so the graph cannot disagree with the table.
-- **Dispatch is the assignment, and the record comes first.** `status … --no-start` → record comment
-  → `assign …`. The order is what the run reads, corrected to the drill's measurement: the record
-  must be in the issue state at dispatch, not in its later history.
+- **Every row declares how it dispatches, and the record comes first.** `status … --no-start` →
+  record comment → the row's declared `assign` or `wakeup`. The order is what the run reads,
+  corrected to the drill's measurement: the record must be in the issue state at dispatch, not in
+  its later history — and no row leans on a same-seat assignment, which the drill never measured.
 - **Two templates become the only writer of a ticket body and a route record**, rendered by
   `just route`, with their shape and their word budgets pinned as data. A new seat writes the same
   body as every other seat.
@@ -84,9 +85,11 @@ Five moves. The first is the record; the other four are what it makes possible.
   declaration, a label family under a new prefix.
 - **Rewriting historical tickets.** The reader accepts the capital and lowercase field forms and
   either heading case; the writer emits the lowercase field form and the all-caps titles, and the
-  bodies already on the platform keep working. The case rule governs what the templates render and
-  what this slice's own records show — the spec's, the epic's and the ticket's — not a body written
-  before it.
+  bodies already on the platform keep working. The case rule governs what the two templates render
+  and what the epic's and the ticket's bodies show, not a body written before it; and it does not
+  reach this spec's own headings, which keep the to-spec template's title case (`## Problem
+  Statement`, `## Non-goals`) that `tests/factory-workflow.test.js` pins — a different carrier, owned
+  by no child of this slice.
 - **A workspace write before the release.** The children run on the current Factory; the workspace is
   written once, at the release, and rolled back by the previous `steps-file`.
 - **New agents, squads, autopilots or wakes.** The five seats and the member seat are the whole
@@ -174,16 +177,41 @@ on this ticket** — not the timeline, not a scan, not a second store — and th
 origin pair D5 requires. `human` resolves to the workspace's approval owner — the member seat the
 live workflow's handler names — and every fixed role resolves through the catalogue's agent bindings.
 
-**D4 — Dispatch is the assignment, the record is before it, and the one uncovered case has a drilled
-backup.** `just route` writes the status with `--no-start`, posts the rendered record comment, then
-assigns the row's role without `--no-start`. Measured on 0.14.3 (MIR-574, `pass`): a bare `assign`
-starts exactly one `issue_assignment` run, `--no-start` starts none, comments start none, and
-record-then-assign puts the record in the state the run reads. A row whose role the ticket already
-holds is the one case where the assignment cannot be shown to dispatch; there the recipe falls back
-to the drilled `wakeup create … --instruction-file` + `trigger`, which started one run and delivered
-the instruction in its `handoff_note`. The fallback is named, bounded and cited — not the default.
-Assigning `human` starts nothing, and that is the gate working: the member reads the ticket when the
-platform notifies them of the assignment.
+**D4 — Every row declares how it dispatches, and no row relies on an unmeasured mechanism.** The
+recipe writes the status with `--no-start`, posts the rendered record comment, then starts the run by
+the mechanism the row declares — `assign`, `wakeup` or `none` — and never by one it infers.
+
+The drill (MIR-574) measured two mechanisms and one boundary. A bare `assign` starts exactly one
+`issue_assignment` run and `--no-start` starts none; record-then-assign puts the record in the state
+the run reads; comments start nothing; a status write into a `handler: none` step starts nothing.
+`wakeup create … --instruction-file` + `trigger` starts exactly one run and delivers the instruction
+in its `handoff_note`. **Every drilled assignment gave the ticket to an agent who did not hold it**,
+so a same-seat assignment — `assign` to the agent already assigned — is unmeasured. That is the case
+promotion meets by construction: a child is published with its planned owner, and `promoted` resolves
+to `owner`.
+
+So the table declares the mechanism per row and this design never asks the unmeasured question:
+`promoted`, `stuck` and `cleared` — the three rows that can resolve to the seat the ticket already
+holds — declare `wakeup`, the drilled path; `delivered`, `fail` and `changes` declare `assign`, where
+the target is a seat that by construction does not hold the ticket (the reviewer is never the author,
+and the author is not the reviewer); and the rest declare `none`, writing the position and the record
+with no run at all.
+
+**A third mechanism was proposed and the drill measures it out.** Write the position *without*
+`--no-start` when the resolved seat already holds the ticket, so the status write itself starts the
+run. That is sound on a step that carries a handler, and it is exactly what case f measured against:
+a status write into a `handler: none` step, on an agent-assigned issue, produced zero runs over 24
+seconds. Every Factory step is `handler: none` by D1 — that is what stops the graph from routing — so
+the position write can never be the dispatch here. The recipe therefore keeps `--no-start` on every
+position write and lets the row's declared mechanism carry the run; the `status` variant is recorded
+as the mechanism this graph cannot use, with the case that rules it out, rather than left as a
+plausible idea a later implementer might try in the one path that starts children.
+
+Two guards keep the declaration honest. `just route` refuses an `assign` whose resolved seat already
+holds the ticket — `drift: row would be silent` — so a mis-declared row fails loudly instead of
+promoting a frontier on paper. And a member seat is never dispatched by either mechanism: assigning a
+member starts no run, which is the gate working, and the platform's notification is the whole
+handoff. A wakeup is created for the one event, triggered, and deleted once it fires.
 
 **D5 — The record is a fence, and the fence carries both ends of the row.** The comment template
 carries one fenced block of exactly four lines — `status:<to>`, `role:<role>`, `reason:<event>`,
@@ -224,9 +252,10 @@ without its instruction. All are asserted by the parity test on rendered fixture
 number a reviewer reads in a failing message.
 
 **D7 — `just route`, `just promote` and `just audit` are the only executors.** `route` reads the
-ticket's live status and applies the row; `promote` reads the live children and applies `promoted`
-to the frontier — the lowest open stage whose predecessors are terminal — skipping any child not in
-`backlog`, so a rerun is idempotent; `audit` reads the live workflow, labels, properties and open
+ticket's live status and applies the row, dispatch included; `promote` reads the live children and
+applies `promoted` to the frontier — the lowest open stage whose predecessors are terminal —
+skipping any child not in `backlog`, so a rerun is idempotent, and dispatching each promoted child by
+`wakeup` because that row can never dispatch by assignment; `audit` reads the live workflow, labels, properties and open
 tickets and reports drift, exiting non-zero, writing nothing. Each of the three takes `--dry-run`,
 which prints the writes and the rendered bytes it would make. No seat's brief may call
 `issue status` or `issue assign` directly for a transition: the recipes are the writer, and the
@@ -279,10 +308,10 @@ it is stated in the release child's body so a recovery needs no reasoning. Nothi
 route against the board before the verification, which is the point of the release being last but
 one.
 
-**D12 — The parity test is one file with seven assertion names, one of them in two halves.** P1
+**D12 — The parity test is one file with eight assertion names, one of them in two halves.** P1
 status parity (P1a and P1b), P2 role parity, P3 prose parity, P4 label parity, P5 property parity, P6
-template parity, P7 budget parity — eight assertion definitions across seven names. Each is listed
-with its carrier and its stage below. A second test file that restates a row, a label
+template parity, P7 budget parity, P8 dispatch parity — nine assertion definitions across eight
+names. Each is listed with its carrier and its stage below. A second test file that restates a row, a label
 name or a budget is a finding: the table is the fixture, and the assertions read it rather than
 copying it.
 
@@ -329,7 +358,7 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | `templates/workflows/factory.json` | native | Seven built-in steps, `handler: none`, no edges, one instruction line citing the table. |
 | `roles/planner.md` | rule | The promotion table and the freeze/reslice prose become citations of the table and the promote recipe; the loop section's route nouns follow. The `ready-for-agent` application is not here — it is in `skills/to-tickets/SKILL.md` — so this file loses a table, not a label. |
 | `roles/implementer.md`, `roles/general.md`, `roles/release.md`, `roles/reviewer.md` | rule | Per-column prose becomes the row it obeys plus the citation; the `blocked` and back-status sentences become event names. |
-| `shared/instructions.md` | rule | `## Delivery`'s "a status move hands the ticket to its handler" becomes the record/assign order and the citation; `## Handoffs` names the record fence, and its `## What`/`## Evidence`/`## Next` heading names flip to the all-caps spellings. |
+| `shared/instructions.md` | rule | `## Delivery`'s "a status move hands the ticket to its handler" becomes the record-then-dispatch order and the citation; `## Handoffs` names the record fence, and its `## What`/`## Evidence`/`## Next` heading names flip to the all-caps spellings. |
 | `skills/to-tickets/SKILL.md` | rule | The promotion mapping and the `ready-for-agent` line leave; the issue template is cited rather than restated, and its `## What` / `## Acceptance` titles take the all-caps spellings. |
 | `skills/wayfinder/SKILL.md` | rule | Its ticket vocabulary still names a retired label; the name leaves with the seats stage's P3, since it is a brief rather than a catalogue entry. |
 | `skills/to-spec/SKILL.md` | rule | The reslice paragraph cites the freeze row and the table. |
@@ -370,6 +399,8 @@ Every set below is closed, and the schema refuses a member it does not declare:
 - `routes[].event` — one event name.
 - `routes[].to` — a status key, or the one derived target `previous`.
 - `routes[].role` — one of the ten role keys.
+- `routes[].dispatch` — required, one of `assign`, `wakeup` or `none`: the mechanism the row starts
+  its run with, applied literally and never inferred (D4).
 - `routes[].property` — absent, or a `{ "name": "hold-reason", "op": "set" | "clear" }` object.
 - Every `(from, event)` pair is unique; a pair with no row is refused rather than defaulted.
 
@@ -393,18 +424,18 @@ Every set below is closed, and the schema refuses a member it does not declare:
     "none":        { "assignee": null }
   },
   "routes": [
-    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner" },
-    { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner" },
-    { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer" },
-    { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human" },
-    { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none" },
-    { "from": "in_review", "event": "merged",    "to": "done",        "role": "none" },
-    { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author" },
-    { "from": "in_review", "event": "changes",   "to": "in_progress", "role": "author" },
-    { "from": ["todo", "in_progress", "in_review"], "event": "stuck", "to": "blocked", "role": "planner", "property": { "name": "hold-reason", "op": "set" } },
-    { "from": "blocked",  "event": "cleared",   "to": "previous",    "role": "previous", "property": { "name": "hold-reason", "op": "clear" } },
-    { "from": "in_progress", "event": "accepted", "to": "done",      "role": "none" },
-    { "from": ["backlog", "todo", "in_progress", "in_review", "blocked"], "event": "abandoned", "to": "cancelled", "role": "none" }
+    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "wakeup" },
+    { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "none" },
+    { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "assign" },
+    { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "none" },
+    { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none",     "dispatch": "none" },
+    { "from": "in_review", "event": "merged",    "to": "done",        "role": "none",     "dispatch": "none" },
+    { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author",   "dispatch": "assign" },
+    { "from": "in_review", "event": "changes",   "to": "in_progress", "role": "author",   "dispatch": "assign" },
+    { "from": ["todo", "in_progress", "in_review"], "event": "stuck", "to": "blocked", "role": "planner", "dispatch": "wakeup", "property": { "name": "hold-reason", "op": "set" } },
+    { "from": "blocked",  "event": "cleared",   "to": "previous",    "role": "previous", "dispatch": "wakeup", "property": { "name": "hold-reason", "op": "clear" } },
+    { "from": "in_progress", "event": "accepted", "to": "done",      "role": "none",     "dispatch": "none" },
+    { "from": ["backlog", "todo", "in_progress", "in_review", "blocked"], "event": "abandoned", "to": "cancelled", "role": "none", "dispatch": "none" }
   ]
 }
 ```
@@ -496,8 +527,11 @@ just audit [--dry-run]
 
 `route` resolves `(live status, event)`; on no row it exits non-zero and prints the events that
 status accepts. It renders both templates into the process's output for review, then — unless
-`--dry-run` — writes the status with `--no-start`, posts the record, assigns the role, and applies
-the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
+`--dry-run` — writes the status with `--no-start`, posts the record, starts the run by the row's
+declared `dispatch` (`assign` changes the assignee; `wakeup` creates one wakeup for the event with
+the record's `INSTRUCTION` section as its instruction file, triggers it and deletes it; `none` writes
+nothing more), refuses an `assign` whose resolved seat already holds the ticket, and applies the
+row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
 `clear` unsets the value, and a row with no operation leaves it alone. `stuck` therefore requires
 `just route <ticket> stuck --hold <needs-info|needs-decision|external|host-unreachable>`, and
 `cleared` takes no `--hold` and unsets whatever is there. `promote` walks `issue children`, takes the lowest
@@ -573,8 +607,9 @@ The `## Delivery` bullet that says a status move hands the ticket to its handler
 
 ```md
 - A transition is one route row: `just route <ticket> <event>` writes the position with `--no-start`,
-  posts the record, then assigns the role. The record first is what the run reads. Never write a
-  position or an assignee for a transition by hand.
+  posts the record, then starts the run the row declares — `assign` where the seat changes, `wakeup`
+  where it does not. The record first is what the run reads. Never write a position, an assignee or a
+  wakeup for a transition by hand.
 ```
 
 ## Testing Decisions
@@ -586,7 +621,7 @@ in `tests/migrations.test.js`, the rendered guide in `tests/render-factory.test.
 `tests/labels.test.js`. The new file follows the same shape: resolve the fixture, read the data file,
 assert the carriers against it.
 
-**`tests/parity.test.js` — seven assertion names, P1 in two halves**, each written in the stage that
+**`tests/parity.test.js` — eight assertion names, P1 in two halves**, each written in the stage that
 can make it green:
 
 - **P1 status parity, in two assertions.** *P1a, machinery stage:* the table's `statuses` are exactly
@@ -626,6 +661,12 @@ can make it green:
   *Machinery stage.*
 - **P7 budget parity.** The fixture bodies meet D6's numbers, and each budget fails the test when
   exceeded by one word or one bullet. *Machinery stage.*
+- **P8 dispatch parity.** Every row declares `dispatch` and it is one of the three; no row that can
+  resolve to the seat the ticket already holds — `promoted`, `stuck`, `cleared` — declares `assign`;
+  every `assign` row names a role that cannot be the live assignee at that row (the reviewer is never
+  the author, and the author is not the reviewer); and a fixture that routes an `assign` row onto a
+  ticket already carrying the resolved seat is refused with `drift: row would be silent` rather than
+  written. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
 with no edges and walks the table's rows instead of the column graph; its nineteen-row
@@ -639,7 +680,7 @@ completeness against the graph's custom keys, and the refusal of a drop without 
 
 **What the checks must show at the released head.** `just validate` resolves the catalogue with the
 five retires, the map event and the property, and reports no deployment reason. `just test` is green
-on a fresh checkout with all eight of the parity test's assertion definitions present. `just render-factory --check`
+on a fresh checkout with all nine of the parity test's assertion definitions present. `just render-factory --check`
 reports the guide current. `just route --dry-run` on a fixture ticket prints the seven writes and
 the rendered bytes without making one. `just audit` against a converged workspace prints no drift.
 
@@ -696,7 +737,7 @@ named here so the promotion is not inferred.
 
 | Stage | Ticket | Owner | Delivers | `Touch` |
 | --- | --- | --- | --- | --- |
-| 3 | Route machinery: the table, three recipes and two templates | Implementer | The table as data with its schema and both property operations, both templates, `just route`/`promote`/`audit` with `--dry-run`, the role resolution including the two record reads, and P1a, P2, P6 and P7. | `routes/`, `schemas/routes.schema.json`, `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js`, `justfile`, `tests/parity.test.js`, `tests/support/` |
+| 3 | Route machinery: the table, three recipes and two templates | Implementer | The table as data with its schema and both property operations, both templates, `just route`/`promote`/`audit` with `--dry-run`, the role resolution including the two record reads, the per-row dispatch including the wakeup path and its refusal, and P1a, P2, P6, P7 and P8. | `routes/`, `schemas/routes.schema.json`, `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js`, `justfile`, `tests/parity.test.js`, `tests/support/` |
 | 4 | Catalogue: five labels retire | Implementer | The five catalogue entries deleted with their five ledger retire events, the injected triage map's contents and sentence, and P4. | `templates/default.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `tests/labels.test.js`, `tests/migrations.test.js`, `tests/parity.test.js` |
 | 5 | Seats: the briefs cite the table, and a blocked reason becomes a property | Implementer | The five briefs and the shared contract rewritten to the rows they obey, the promotion table and the skills' route prose replaced by citations, `hold-reason` declared and synced, and P3's brief half with P5. | `roles/`, `shared/instructions.md`, `skills/`, `templates/default.json`, `schemas/catalog.schema.json`, `scripts/config.js`, `scripts/deployment.js`, `tests/parity.test.js`, `tests/contracts.test.js`, `tests/docs.test.js`, `tests/sync.test.js` |
 | 6 | Graph replacement: seven positions, no handlers | Implementer | The Factory's steps as the seven built-ins with `handler: none`, the fourteen-key map event, the validator that accepts a handoff-less workflow, the renderer, the guide and the glossary, the four graph pin files, and P1b with P3's guide half. | `templates/workflows/factory.json`, `migrations/changelog.jsonl`, `scripts/config.js`, `scripts/render-factory.js`, `scripts/deployment.js`, `docs/factory.md`, `GLOSSARY.md`, `tests/factory-workflow.test.js`, `tests/render-factory.test.js`, `tests/sync.test.js`, `tests/parity.test.js` |
