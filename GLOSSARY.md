@@ -141,20 +141,22 @@ the epic to `epic_progress` and the child to `spec_progress`. The change window 
 window, and the slice freezes at the first started child. One prose copy in `skills/grilling`; the
 Planner contract names the route.
 
-**planned owner** — the assignee an issue carries from creation: the role promotion will pick,
-paired with `--project` at create time. Status entry still reassigns natively, so the planned
-owner only has to be right until the first move. Every agent-created issue carries one, and the
-Planner is the fallback when the catalog cannot name the seat. The human lane's planned owner is
-the live human seat — the member the workflow's `human` handler binds — read at create time; no
-ticket is unassigned, and the `human_progress` member handler still binds the member at promotion.
-One rule in shared `## Ownership`, read by the publisher's pre-flight and the `spec_review` PASS,
-with no human-lane exemption.
+**planned owner** — the assignee an issue carries from creation: the lane promotion will pick,
+paired with `--project` at create time, so a child published to the `general` seat starts in
+`host_progress` and one published to the human seat starts in `human_progress`. Status entry still
+reassigns natively, so the planned owner only has to be right until the first move. Every
+agent-created issue carries one, and the Planner is the fallback when the catalog cannot name the
+seat. The human lane's planned owner is the live human seat — the member the workflow's `human`
+handler binds — read at create time; no ticket is unassigned, and the `human_progress` member
+handler still binds the member at promotion. One rule in shared `## Ownership`, read by the
+publisher's pre-flight and the `spec_review` PASS, with no human-lane exemption.
 
 **factory mode** — the epic-level choice of who implements, encoded by the
 `has-human-implementer` label before the spec run. With neither label the epic is autonomous;
-`has-human-implementer` selects the human lane at promotion. `has-human-release` is not a mode
-or a promotion input: it is the merge gate the one exit rule in `code-review` reads at each PASS,
-from the PR's base and the epic's label. The release child is always the release seat's. Both
+`has-human-implementer` selects the human lane at promotion. The mode selects the lane where it
+speaks, and the planned owner selects among the lanes it leaves open. `has-human-release` is not a
+mode or a promotion input: it is the merge gate the one exit rule in `code-review` reads at each
+PASS, from the PR's base and the epic's label. The release child is always the release seat's. Both
 labels are the renamed `human-assigned` and `manual-merge`; both are migration-ledger events, so
 existing epics keep their labels and their history.
 

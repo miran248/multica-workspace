@@ -53,10 +53,10 @@ function guideViolations(text) {
     if (!columns.includes(`| \`${key}\` |`)) violations.push(`the column table omits ${key}`);
   }
 
-  // The authored promotion table is four rows and every lane it names resolves.
+  // The authored promotion table is five rows and every lane it names resolves.
   const section = promotionSection(text);
   const rows = section.split('\n').filter(line => /^\|/.test(line) && !/^\| ---/.test(line)).slice(1);
-  if (rows.length !== 4) violations.push(`the promotion table has ${rows.length} rows, not four`);
+  if (rows.length !== 5) violations.push(`the promotion table has ${rows.length} rows, not five`);
   for (const row of rows) {
     const cells = row.split('|').map(cell => cell.trim()).filter(Boolean);
     if (cells.length !== 3) { violations.push(`the promotion row is not three cells: ${row}`); continue; }
@@ -100,10 +100,11 @@ test('the promotion table and the exit rule agree with the workflow', () => {
   assert.match(section, /^\| any \| spec child \| `spec_progress` \|$/m);
   assert.match(section, /^\| neither or `has-human-release` \| delivery \| `in_progress` \|$/m);
   assert.match(section, /^\| `has-human-implementer` \| delivery \| `human_progress` \|$/m);
+  assert.match(section, /^\| `general` \| delivery \| `host_progress` \|$/m);
   assert.match(section, /^\| any \| release \| `release_progress` \|$/m);
   for (const key of REVIEWS) assert.ok(section.includes(`\`${key}\``), `the exit rule omits ${key}`);
   assert.ok(!/_gate\b|gate lane/i.test(document), 'the guide names a gate lane');
-  // The guide's four rows and `roles/planner.md`'s are one table, so neither can drift alone.
+  // The guide's five rows and `roles/planner.md`'s are one table, so neither can drift alone.
   const rows = text => text.split('\n').filter(line => /^\|/.test(line) && !/^\|[- |]+$/.test(line)).slice(1);
   assert.deepEqual(rows(section), rows(readFileSync(join(ROOT, 'roles/planner.md'), 'utf8')));
 });

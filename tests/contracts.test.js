@@ -742,32 +742,38 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
 });
 
 // The pair is a Planner reading: a release is followed by its verification, so the epic's last
-// child is a verification — stated beside the promotion table, which keeps its four
+// child is a verification — stated beside the promotion table, which keeps its five
 // label-selected rows because no label selects a verification.
 const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
 const PLANNER_PROMOTION = ['A verification child is promoted to `verify_progress`', "whatever the epic's labels", 'it is the one kind no mode selects', 'it follows the release it verifies'];
+// The sentence beside the table: the epic-wide label wins, and a move reassigns natively.
+const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion', 'A later status move reassigns natively, so the human hands a ticket over by moving it'];
 
 function plannerPairViolations(planner) {
   const violations = [];
   const text = flat(planner);
   for (const phrase of PLANNER_PAIR) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
+  for (const phrase of PLANNER_PRECEDENCE) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
   const rows = planner.split('\n').filter(line => /^\|/.test(line)).filter(line => !/^\|[- |]+$/.test(line)).slice(1);
-  if (rows.length !== 4) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not four`);
+  if (rows.length !== 5) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not five`);
   if (rows.some(row => /verify_progress/.test(row))) violations.push('roles/planner.md: a verification row replaced the prose');
   return violations;
 }
 
-test('the planner reads the release plus its verification beside an unchanged four-row table', () => {
+test('the planner reads the release plus its verification beside a five-row table', () => {
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
   assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
-  // A fifth row makes the promotion table answer a question no label asks.
-  assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | verification | \`verify_progress\` |\n`), []);
+  // A verification row — in place of any of the five — answers a question no label asks.
+  assert.notDeepEqual(plannerPairViolations(planner.replace('| any | release | `release_progress` |', '| any | verification | `verify_progress` |')), []);
   // A promotion line that leaves the label selection open lets a mode promote a verification.
   assert.notDeepEqual(plannerPairViolations(planner.replace("whatever the epic's labels", 'when the epic is labelled')), []);
+  // Dropping either half of the precedence leaves the planned owner an unstated selector.
+  assert.notDeepEqual(plannerPairViolations(planner.replace(/wins over the planned owner for the epic's whole delivery lane/, 'is one input among several')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace(/A later status move reassigns natively/, 'A status move asks permission')), []);
 });
 
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:

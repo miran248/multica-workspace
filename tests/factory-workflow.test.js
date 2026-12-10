@@ -201,6 +201,7 @@ test('the exit rule lives once and the promotion table lives once', () => {
     '| any | spec child | `spec_progress` |',
     '| neither or `has-human-release` | delivery | `in_progress` |',
     '| `has-human-implementer` | delivery | `human_progress` |',
+    '| `general` | delivery | `host_progress` |',
     '| any | release | `release_progress` |',
   ]);
   assert.match(planner, /has-human-release/);
@@ -256,7 +257,10 @@ test('the guide carries the blocker model once and no retired sweep section', ()
 
 test('no skill or glossary carries a gate twin or the deleted promotion lanes', () => {
   const tickets = read('skills/to-tickets/SKILL.md');
-  assert.match(tickets, /four-row mapping in `roles\/planner\.md`/);
+  assert.match(tickets, /the promotion table in `roles\/planner\.md`/);
+  // A host ticket is promoted by the table's planned-owner row, not by a label.
+  assert.match(tickets, /a host ticket published to the `general` seat is promoted into `host_progress` by the same table/);
+  assert.doesNotMatch(tickets, /four-row/);
   assert.doesNotMatch(tickets, /_gate|gate lane/);
   assert.doesNotMatch(tickets, /`in_progress` for agent work/);
   assert.doesNotMatch(tickets, /merge the current `main` in, resolve, run the full suite/);
@@ -802,7 +806,8 @@ test('the usage guide names every column, the labels and the promotion route', (
   for (const key of steps.keys()) assert.ok(guide.includes(`\`${key}\``), `docs/factory.md does not name ${key}`);
   for (const label of ['has-human-implementer', 'has-human-release']) assert.ok(guide.includes(`\`${label}\``), `docs/factory.md does not name ${label}`);
   for (const label of ['human-assigned', 'manual-merge']) assert.ok(!guide.includes(`\`${label}\``), `docs/factory.md still names ${label}`);
-  assert.match(guide, /four-row/);
+  assert.match(guide, /the promotion table in `roles\/planner\.md`/);
+  assert.doesNotMatch(guide, /four-row|four rows/);
   assert.match(guide, /`skills\/code-review\/`/);
   for (const mode of ['autonomous', 'human']) assert.ok(guide.toLowerCase().includes(mode), `docs/factory.md has no ${mode} mode`);
 });
@@ -845,7 +850,7 @@ function guideViolations({ guide: text, apply, workflowFile }) {
     ['the epic state', /`epic_progress`/],
     ['the release lane', /`release_progress`/],
     ['the exit-rule pointer', /`skills\/code-review\/`/],
-    ['the promotion pointer', /four-row/],
+    ['the promotion pointer', /the promotion table in `roles\/planner\.md`/],
   ]) if (!pattern.test(text)) violations.push(`docs/factory.md: no ${term}`);
   for (const term of DELETED_TOPOLOGY)
     if (text.includes(term)) violations.push('docs/factory.md: keeps the deleted topology');
@@ -1000,7 +1005,7 @@ const LOOP_CHARTER = [
   ['the creation run', /A run starts for the issue's agent assignee, not from the column/],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
   ['the park', /park is `human_progress`/],
-  ['the drill lane', /promoted into this lane/],
+  ['the drill lane', /planned like any other ticket/],
 ];
 
 function loopViolations({ guide: text, planner, snapshot }) {
@@ -1018,8 +1023,8 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!/means to abandon the programme says so at the park/.test(planner))
     violations.push('roles/planner.md: abandonment is declared nowhere');
   if (!/a triage column, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
-  if (!/promoted into this lane/.test(planner) || !/four-row table/.test(planner))
-    violations.push('roles/planner.md: the drill lane is not stated as an override of the table');
+  if (!/planned like any other ticket/.test(planner) || !/promoted into `host_progress` by\s+its planned owner/.test(planner))
+    violations.push('roles/planner.md: the drill is not promoted by the table like every other ticket');
   // The old premise must not return. The column does not decide a run, and the container is not
   // born silent: either sentence coming back is the error the correction removes.
   if (/creating the child epic there starts nothing|born silent/.test(planner))
@@ -1221,7 +1226,7 @@ test('the host lane is act-only and its verdict is the completion', () => {
 
 // The guide states the lane once and it is not a second rule: the section carries the pairs, the
 // classes and the no-PR exception, the promotion paragraph states the one kind no label selects,
-// and the promotion table stays four rows.
+// and the promotion table carries the five rows the Planner's does.
 function verificationGuideViolations({ guide: text, merge }) {
   const violations = [];
   const flat = text.replace(/\s+/g, ' ');
@@ -1261,7 +1266,7 @@ function verificationGuideViolations({ guide: text, merge }) {
     violations.push('docs/factory.md: the promotion section does not promote a verification');
   if (!/no label selects a verification/.test(promotion)) violations.push('docs/factory.md: the promotion paragraph does not say why it is prose');
   const rows = promotion.split('\n').filter(line => /^\|/.test(line) && !/^\| ---/.test(line)).slice(1);
-  if (rows.length !== 4) violations.push(`docs/factory.md: the promotion table has ${rows.length} rows, not four`);
+  if (rows.length !== 5) violations.push(`docs/factory.md: the promotion table has ${rows.length} rows, not five`);
   // `stage` is the platform's parallel barrier, so the release and its verification cannot share
   // the final stage: publishing them together promotes both at once and verifies the integration
   // branch instead of `main`.
@@ -1307,7 +1312,7 @@ test('the guide carries the verification lane, its classes and the promotion pro
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace(/A verification opens no pull request/g, 'A verification opens a pull request') }), []);
   // A deployment failure described as a defect is the code cycle the class exists to prevent.
   assert.notDeepEqual(verificationGuideViolations({ ...contract, guide: contract.guide.replace('No code cycle: the verification ticket moves to `host_progress`', 'The verification ticket moves to `blocked` and a fix is filed') }), []);
-  // A fifth promotion row contradicts the four-row table and the Planner's copy of it.
+  // A verification row contradicts the five-row table and the Planner's copy of it.
   assert.notDeepEqual(verificationGuideViolations({
     ...contract,
     guide: contract.guide.replace('| any | release | `release_progress` |', '| any | release | `release_progress` |\n| any | verification | `verify_progress` |'),
