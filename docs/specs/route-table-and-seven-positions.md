@@ -184,12 +184,14 @@ on this ticket** — not the timeline, not a scan, not a second store — and th
 origin pair D5 requires. `human` resolves to the workspace's approval owner — the member seat the
 live workflow's handler names — and every fixed role resolves through the catalogue's agent bindings.
 
-**D4 — The record is the starter: one mention, on the rows that owe a run.** Every write a route
+**D4 — The record is the starter: one mention, on the rows that owe a mention.** Every write a route
 makes is suppressed. `just route` writes the `to` status with `--no-start`, writes the row's `role`
 with `--no-start`, then posts the record comment — and on a `mention` row that comment carries exactly
-one agent mention of the resolved seat, rendered from it. The mention starts the run: the platform
-enqueues one for the mentioned agent with the comment as the run's evidence, so the record is in the
-issue state at the instant the run exists. That is the ordering the drill's first round bought
+one mention of the resolved seat, rendered from it. What that mention does depends on the seat it
+names: an **agent** mention starts the run — the platform enqueues one for the mentioned agent with
+the comment as the run's evidence, so the record is in the issue state at the instant the run exists —
+while the **member** mention on `pass` notifies and starts nothing (g2), which is the human gate. Both
+are one mention of the row's own seat; only the agent one is a starter. That is the ordering the drill's first round bought
 (record-then-assign puts the record in the state the run reads; assign-then-record does not), without
 a second artifact and without an unsuppressed write.
 
@@ -260,7 +262,7 @@ carries one fenced block of exactly four lines — `status:<to>`, `role:<role>`,
 `from:<from-status>/<from-role>` — with no space after the colon, no other keys and no prose inside
 it. `status` and `role` are the pair the row writes, `reason` is the event name, and `from` is the
 pair the ticket held before the row applied, resolved to the seat that actually held it, or `none`
-when no seat did. The mention D4 starts the run with is *not* a fence field: the fence is the
+when no seat did. The mention D4 dispatches with is *not* a fence field: the fence is the
 machine-readable record of what was written, and the mention is a rendered line above it.
 
 The fourth line is the origin the record has to carry, and it is not decoration: `author` and
@@ -443,8 +445,8 @@ Every set below is closed, and the schema refuses a member it does not declare:
 - `routes[].event` — one event name.
 - `routes[].to` — a status key, or the one derived target `previous`.
 - `routes[].role` — one of the ten role keys.
-- `routes[].dispatch` — required, `mention` or `none`: whether the record carries the one mention
-  that starts the run (D4).
+- `routes[].dispatch` — required, `mention` or `none`: whether the record carries the one mention of
+  the resolved seat — the starter on an agent seat, the notification on the member seat (D4).
 - `routes[].property` — absent, or a `{ "name": "hold-reason", "op": "set" | "clear" }` object.
 - Every `(from, event)` pair is unique; a pair with no row is refused rather than defaulted.
 
@@ -555,9 +557,10 @@ from:{{from}}
 ````
 
 `mention` renders exactly one line — the row's seat as a mention link, `[@<role>]` immediately
-followed by its target `(mention://agent/<id>)`, with the id resolved from that seat — on a `mention`
-row, and nothing at all on a `none` row. It is the record's only mention and the run's
-starter, and it sits outside the fence: the fence stays four keys. `instruction` renders the
+followed by its target, `(mention://agent/<id>)` for an agent seat and `(mention://member/<id>)` for
+the member seat, with the id resolved from that seat — on a `mention` row, and nothing at all on a
+`none` row. It is the record's only mention: the starter on the six agent rows, and the notification on
+`pass`. It sits outside the fence, which stays four keys. `instruction` renders the
 `## INSTRUCTION` section and its bullets, and renders nothing — heading included — when the row needs
 none. `next` is bullets: the move, the seat that makes it, and one sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
 no other key: `status` and `role` are the pair the row writes, `reason` is the event, and `from` is
@@ -817,9 +820,11 @@ parity test would have to read the source. A JSON file is the fixture the test r
 record is a history, and the two derived roles — `author` and `previous` — are read from it. The
 comment is already the ticket's transcript, and a fenced block in it costs no new carrier.
 
-**Why the human gate stays a dispatch-free assignment.** Assigning the member seat starts no run, so
-the gate is the one route whose dispatch is the platform's notification. Making it a run would mean
-a seat that reads the ticket and does nothing, which is the column this slice retires.
+**Why the human gate is mentioned rather than dispatched.** `pass` declares `dispatch: mention` and
+its mention resolves to the member: the member is notified and given a clickable link, and no run
+starts because a member is not an agent (g2). The alternative — `dispatch: none` — left the gate
+silent, which is why the gate asked for the mention; the other alternative, a run for the member, would
+mean a seat that reads the ticket and does nothing, which is the column this slice retires.
 
 **Reversibility.** Every judgement here is prose, a data file and one ledger event. The table can be
 amended a row at a time; the graph can be re-declared by an ordinary spec because its seven statuses

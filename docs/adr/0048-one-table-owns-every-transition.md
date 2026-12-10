@@ -58,7 +58,7 @@ refused. Twelve events: `promoted`, `claimed`, `delivered`, `pass`, `pass-nopr`,
 `changes`, `stuck`, `cleared`, `accepted`, `abandoned`. Nothing else may decide a transition — not a
 skill, not a role file, not the guide, not a workflow instruction.
 
-**The record is the starter: one mention, on the rows that owe a run.** `just route <ticket>
+**The record is the starter: one mention, on the rows that owe a mention.** `just route <ticket>
 <event>` writes the `to` status and the row's `role`, both with `--no-start`, then posts the record
 comment — and on a `mention` row that comment carries exactly one mention of the resolved seat. For
 an agent seat the mention starts the run and the record is the run's evidence, so the record is in
