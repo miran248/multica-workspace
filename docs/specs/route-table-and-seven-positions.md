@@ -58,10 +58,10 @@ Five moves. The first is the record; the other four are what it makes possible.
 - **Seven built-in statuses carry position only, and every step declares `handler: none`.** A status
   says where a ticket sits; the assignee says whose turn it is. Entering a status dispatches
   nothing, so the graph cannot disagree with the table.
-- **Every row declares how it dispatches, and the record comes first.** `status … --no-start` →
-  record comment → the row's declared `assign` or `wakeup`. The order is what the run reads,
-  corrected to the drill's measurement: the record must be in the issue state at dispatch, not in
-  its later history — and no row leans on a same-seat assignment, which the drill never measured.
+- **Every row writes its role, and declares how it dispatches.** `status … --no-start` → role write
+  `--no-start` → record comment → the declared `assign` or `wakeup`. The order is what the run reads,
+  corrected to the drill's measurement: the record must be in the issue state at dispatch, not in its
+  later history — and no row leans on a same-seat assignment, which the drill never measured.
 - **Two templates become the only writer of a ticket body and a route record**, rendered by
   `just route`, with their shape and their word budgets pinned as data. A new seat writes the same
   body as every other seat.
@@ -177,9 +177,19 @@ on this ticket** — not the timeline, not a scan, not a second store — and th
 origin pair D5 requires. `human` resolves to the workspace's approval owner — the member seat the
 live workflow's handler names — and every fixed role resolves through the catalogue's agent bindings.
 
-**D4 — Every row declares how it dispatches, and no row relies on an unmeasured mechanism.** The
-recipe writes the status with `--no-start`, posts the rendered record comment, then starts the run by
-the mechanism the row declares — `assign`, `wakeup` or `none` — and never by one it infers.
+**D4 — Every row writes its role, and `dispatch` names only how the run starts.** The role write is
+not conditional on the mechanism: a row always writes its `to` status, always writes its `role`, and
+always posts the record — and both writes are suppressed (`--no-start`) so neither can start
+anything by accident. `dispatch` then names one thing only, the run-starter: `assign` re-writes the
+role without `--no-start`, so the assignment itself starts the run; `wakeup` leaves the role in place
+and triggers one wakeup for the event; `none` starts no run, because the row owes none.
+
+That separation is what keeps three rows correct. `pass` writes `role: human` and starts nothing, so
+the gate is reached and the member is assigned — the platform's notification of the assignment is the
+handoff, and a run would be a seat with nothing to do. `stuck` and `cleared` write `planner` and
+`previous` and *do* start a run, by the wakeup, because the seat can be the one the ticket already
+holds. Read the other way — the mechanism owning the write — `pass` would leave the ticket with the
+reviewer and the gate would never be reached.
 
 The drill (MIR-574) measured two mechanisms and one boundary. A bare `assign` starts exactly one
 `issue_assignment` run and `--no-start` starts none; record-then-assign puts the record in the state
@@ -209,9 +219,11 @@ plausible idea a later implementer might try in the one path that starts childre
 
 Two guards keep the declaration honest. `just route` refuses an `assign` whose resolved seat already
 holds the ticket — `drift: row would be silent` — so a mis-declared row fails loudly instead of
-promoting a frontier on paper. And a member seat is never dispatched by either mechanism: assigning a
-member starts no run, which is the gate working, and the platform's notification is the whole
-handoff. A wakeup is created for the one event, triggered, and deleted once it fires.
+promoting a frontier on paper. And neither mechanism can dispatch a member seat: a member is not an
+agent, so there is no run to start and both the status write and the assignment enqueue nothing —
+that is the platform's rule, not an unlisted measurement, and it is why the gate is a position the
+human reads rather than a seat the platform launches. A wakeup is created for the one event,
+triggered, and deleted once it fires.
 
 **D5 — The record is a fence, and the fence carries both ends of the row.** The comment template
 carries one fenced block of exactly four lines — `status:<to>`, `role:<role>`, `reason:<event>`,
@@ -254,8 +266,9 @@ number a reviewer reads in a failing message.
 **D7 — `just route`, `just promote` and `just audit` are the only executors.** `route` reads the
 ticket's live status and applies the row, dispatch included; `promote` reads the live children and
 applies `promoted` to the frontier — the lowest open stage whose predecessors are terminal —
-skipping any child not in `backlog`, so a rerun is idempotent, and dispatching each promoted child by
-`wakeup` because that row can never dispatch by assignment; `audit` reads the live workflow, labels, properties and open
+skipping any child not in `backlog`, so a rerun is idempotent, writing each promoted child's `todo`
+position and `owner` role with `--no-start` and then triggering one wakeup per child, because that row
+can never dispatch by assignment; `audit` reads the live workflow, labels, properties and open
 tickets and reports drift, exiting non-zero, writing nothing. Each of the three takes `--dry-run`,
 which prints the writes and the rendered bytes it would make. No seat's brief may call
 `issue status` or `issue assign` directly for a transition: the recipes are the writer, and the
@@ -344,7 +357,7 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | Carrier | Kind | What changes |
 | --- | --- | --- |
 | `routes/table.json` (new) | data | The seven statuses, the ten role keys and the twelve-event key space, with each derived role's read declared on its row. The only route vocabulary. |
-| `schemas/routes.schema.json` (new) | data | The table's shape: closed status set, closed role set, closed event set, no unknown key, no duplicate pair. |
+| `schemas/routes.schema.json` (new) | data | The table's shape: closed status set, closed role set, closed event set, closed `dispatch` set (`assign` \| `wakeup` \| `none`), no unknown key, no duplicate pair. |
 | `routes/issue.md`, `routes/comment.md` (new) | data | The two templates: all-caps section titles (`## GOAL`, `## WHAT`, …), lowercase keys, the four-line fence, and their budgets declared beside them. |
 | `scripts/route.js`, `scripts/promote.js`, `scripts/audit.js` (new) | native | The three executors: render, write `--no-start`, record, assign; the frontier walk; the live drift report. |
 | `justfile` | native | Three recipes, `--dry-run` on each. |
@@ -527,11 +540,13 @@ just audit [--dry-run]
 
 `route` resolves `(live status, event)`; on no row it exits non-zero and prints the events that
 status accepts. It renders both templates into the process's output for review, then — unless
-`--dry-run` — writes the status with `--no-start`, posts the record, starts the run by the row's
-declared `dispatch` (`assign` changes the assignee; `wakeup` creates one wakeup for the event with
-the record's `INSTRUCTION` section as its instruction file, triggers it and deletes it; `none` writes
-nothing more), refuses an `assign` whose resolved seat already holds the ticket, and applies the
-row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
+`--dry-run` — writes the `to` status with `--no-start`, writes the row's `role` with `--no-start`,
+posts the record, and starts the run by the row's declared `dispatch`, which names the starter and
+nothing else: `assign` re-writes the role without `--no-start` so the assignment is the starter (and
+the recipe refuses if that seat already holds the ticket, `drift: row would be silent`); `wakeup`
+creates one wakeup for the event with the record's `INSTRUCTION` section as its instruction file,
+triggers it and deletes it; `none` starts nothing. It then applies the row's declared `property`
+operation: `set` takes its option from `--hold` and refuses without one,
 `clear` unsets the value, and a row with no operation leaves it alone. `stuck` therefore requires
 `just route <ticket> stuck --hold <needs-info|needs-decision|external|host-unreachable>`, and
 `cleared` takes no `--hold` and unsets whatever is there. `promote` walks `issue children`, takes the lowest
@@ -607,9 +622,11 @@ The `## Delivery` bullet that says a status move hands the ticket to its handler
 
 ```md
 - A transition is one route row: `just route <ticket> <event>` writes the position with `--no-start`,
-  posts the record, then starts the run the row declares — `assign` where the seat changes, `wakeup`
-  where it does not. The record first is what the run reads. Never write a position, an assignee or a
-  wakeup for a transition by hand.
+  writes the row's role with `--no-start`, posts the record, then starts the run its `dispatch`
+  names — `assign` re-writes the role so the assignment is the starter, `wakeup` triggers one wakeup,
+  and `none` starts nothing because the row owes no run. The record first is what the run reads.
+  `assign` is used only where the role cannot already hold the ticket; the rows that can reach that
+  seat declare `wakeup`. Never write a position, an assignee or a wakeup for a transition by hand.
 ```
 
 ## Testing Decisions
