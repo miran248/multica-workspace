@@ -392,6 +392,10 @@ function resolveChecked(catalog, binding, root) {
       squad: new Set(Object.values(squads).map(squad => squad.name)),
       workflow: new Set(Object.values(projectWorkflows).map(item => item.name)),
       autopilot: new Set([...autopilots.map(item => item.title), sync.title]) },
+    // A `map` event moves issues off a workflow step, so it is checked against the step keys
+    // that workflow declares rather than against a name set.
+    statuses: Object.fromEntries(Object.values(projectWorkflows).map(workflow =>
+      [workflow.name, new Set(workflow.steps.map(step => step.status_key))])),
     scope: binding.identity.workspace_slug,
   });
   const shared = { catalog: structuredClone(catalog), autopilots: definitions, workflows: projectWorkflows, assets };
