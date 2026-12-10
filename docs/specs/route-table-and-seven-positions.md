@@ -570,7 +570,7 @@ the member seat, with the id resolved from that seat — on a `mention` row, and
 `none` row. It is the record's only mention, and what it does follows the seat it names: the starter
 where that seat is an agent — always on `delivered` and `stuck`, and on `promoted`, `fail`, `changes`
 and `cleared` when their record resolves to one — and the notification where it is the member, which
-`pass` always is and the other four are when their record resolves to her. It sits outside the fence, which stays four keys. `instruction` renders the
+`pass` always is and the other four are when their record resolves to the member. It sits outside the fence, which stays four keys. `instruction` renders the
 `## INSTRUCTION` section and its bullets, and renders nothing — heading included — when the row needs
 none. `next` is bullets: the move, the seat that makes it, and one sentence of the reason. The fence is exactly four lines, `key:value`, no space after the colon, and
 no other key: `status` and `role` are the pair the row writes, `reason` is the event, and `from` is
