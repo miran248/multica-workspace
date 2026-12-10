@@ -8,7 +8,7 @@
 | Labels | Kind | Lane |
 |---|---|---|
 | any | spec child | `spec_progress` |
-| neither or `has-human-release` | delivery | `in_progress` |
+| neither or `has-human-release` | delivery | `agent_progress` |
 | `has-human-implementer` | delivery | `human_progress` |
 | `general` | delivery | `host_progress` |
 | any | release | `release_progress` |

@@ -13,7 +13,7 @@ import { GUIDE, MARKERS, WORKFLOW, renderDocument } from '../scripts/render-fact
 const workflow = readJSON(join(ROOT, WORKFLOW));
 const document = readFileSync(join(ROOT, GUIDE), 'utf8');
 const steps = new Map(workflow.steps.map(step => [step.status_key, step]));
-const REVIEWS = ['spec_review', 'in_review', 'human_review', 'release_review'];
+const REVIEWS = ['spec_review', 'agent_review', 'human_review', 'release_review'];
 function block(text, name) {
   const [start, end] = MARKERS[name];
   const from = text.indexOf(start);
@@ -90,7 +90,7 @@ test('a hand edit inside the column table or the graph is a failure', () => {
   const columnEdit = document.replace('| `backlog` | none |', '| `backlog` | Planner |');
   assert.notEqual(columnEdit, document);
   assert.notDeepEqual(guideViolations(columnEdit), []);
-  const graphEdit = document.replace('  spec_progress --> spec_review', '  spec_progress --> in_review');
+  const graphEdit = document.replace('  spec_progress --> spec_review', '  spec_progress --> agent_review');
   assert.notEqual(graphEdit, document);
   assert.notDeepEqual(guideViolations(graphEdit), []);
 });
@@ -98,7 +98,7 @@ test('a hand edit inside the column table or the graph is a failure', () => {
 test('the promotion table and the exit rule agree with the workflow', () => {
   const section = promotionSection(document);
   assert.match(section, /^\| any \| spec child \| `spec_progress` \|$/m);
-  assert.match(section, /^\| neither or `has-human-release` \| delivery \| `in_progress` \|$/m);
+  assert.match(section, /^\| neither or `has-human-release` \| delivery \| `agent_progress` \|$/m);
   assert.match(section, /^\| `has-human-implementer` \| delivery \| `human_progress` \|$/m);
   assert.match(section, /^\| `general` \| delivery \| `host_progress` \|$/m);
   assert.match(section, /^\| any \| release \| `release_progress` \|$/m);

@@ -43,11 +43,11 @@ flowchart TD
   epic_progress
   spec_progress
   spec_review
-  in_progress
+  agent_progress
   human_progress
   release_progress
   host_progress
-  in_review
+  agent_review
   human_review
   release_review
   host_review
@@ -61,12 +61,12 @@ flowchart TD
   spec_progress --> spec_review
   spec_review --> awaiting_merge
   spec_review -.-> spec_progress
-  in_progress --> in_review
+  agent_progress --> agent_review
   human_progress --> human_review
   release_progress --> release_review
   host_progress --> host_review
-  in_review --> awaiting_merge
-  in_review -.-> in_progress
+  agent_review --> awaiting_merge
+  agent_review -.-> agent_progress
   human_review --> awaiting_merge
   human_review -.-> human_progress
   release_review --> awaiting_merge
@@ -398,11 +398,11 @@ The column table and the presentation it carries are generated from the workflow
 | `epic_progress` | none | `half` | #0ea5e9 | — | — |
 | `spec_progress` | Planner | `half` | #3b82f6 | `spec_review` | — |
 | `spec_review` | Reviewer | `three_quarters` | #3b82f6 | `awaiting_merge` | `spec_progress` |
-| `in_progress` | Implementer | — | — | `in_review` | — |
+| `agent_progress` | Implementer | `half` | #10b981 | `agent_review` | — |
 | `human_progress` | human | `half` | #8b5cf6 | `human_review` | — |
 | `release_progress` | Release | `half` | #f97316 | `release_review` | — |
 | `host_progress` | General | `half` | #64748b | `host_review` | — |
-| `in_review` | Reviewer | — | — | `awaiting_merge` | `in_progress` |
+| `agent_review` | Reviewer | `three_quarters` | #10b981 | `awaiting_merge` | `agent_progress` |
 | `human_review` | Reviewer | `three_quarters` | #8b5cf6 | `awaiting_merge` | `human_progress` |
 | `release_review` | Reviewer | `three_quarters` | #f97316 | `awaiting_merge` | `release_progress` |
 | `host_review` | Reviewer | `three_quarters` | #64748b | `done` | `host_progress` |
@@ -427,7 +427,7 @@ The two labels compose into four modes — autonomous, `has-human-release`,
 | Epic labels | Ticket | Lane |
 | --- | --- | --- |
 | any | spec child | `spec_progress` |
-| neither or `has-human-release` | delivery | `in_progress` |
+| neither or `has-human-release` | delivery | `agent_progress` |
 | `has-human-implementer` | delivery | `human_progress` |
 | `general` | delivery | `host_progress` |
 | any | release | `release_progress` |
@@ -449,7 +449,7 @@ label and never cached in a lane:
 
 - `spec_review`: a PASS moves to `awaiting_merge` in every mode — the spec-approval exception
   (D4), read before the base and the label.
-- `in_review`, `human_review`, `release_review`: a PASS merges at the reviewed head when the base
+- `agent_review`, `human_review`, `release_review`: a PASS merges at the reviewed head when the base
   is the integration branch, or when the base is `main` and the epic carries no
   `has-human-release`; it moves to `awaiting_merge` when the base is `main` and the epic carries
   `has-human-release`.
@@ -481,7 +481,7 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   the merge completes the ticket, so do not move it to `done` yourself. Only a spec approval or
   a review the exit rule sent there reaches you; a ticket PR into the integration branch is
   Reviewer-merged. Merge what improves the codebase; a breach of the goal is a question to answer,
-  not a veto. Never move human work into `in_progress`.
+  not a veto. Never move human work into `agent_progress`.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child; at the kickoff apply the
   chosen labels to the epic, record the one `human` seat from the live handler on the epic as a
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
@@ -497,7 +497,7 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked`, accept the epic
   on evidence after the release merge with the release readback, delete the integration branch,
   and run the cancelled sweep in the run that cancels the epic.
-- **Reviewer.** Owns `spec_review`, `in_review`, `human_review`, `release_review`, `verify_review`
+- **Reviewer.** Owns `spec_review`, `agent_review`, `human_review`, `release_review`, `verify_review`
   and `host_review`: one verdict at the exact head, evidence per criterion, then the move or the
   merge. Post the verdict first, at the reviewed head, before the status move or the merge: the
   move starts the next handler and the merge completes the ticket, so anything written afterwards
@@ -512,9 +512,9 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   is a review with nothing to read back — it judges the evidence comment where it was
   recorded, and the ticket's completion is its verdict rather than a merge. `host_review` is the
   other, reading the host act's block the same way. The Reviewer never reviews its own work.
-- **Implementer.** Owns `in_progress`: read the ticket's `Repo:` and `Branch:` lines at the top
+- **Implementer.** Owns `agent_progress`: read the ticket's `Repo:` and `Branch:` lines at the top
   of its body, open the PR in that repository, branch from that base (`main` when absent), merge
-  the base in before `in_review`, then implement, validate and link the PR.
+  the base in before `agent_review`, then implement, validate and link the PR.
 - **Release.** Owns `release_progress` into `release_review`; the procedure and the deploy-time
   `production:` approval live in `roles/release.md`.
 - **General.** Owns `verify_progress`: execute each acceptance check against the surface the spec
@@ -550,7 +550,7 @@ detail; the subject carries the two identifiers and nothing else.
 ## Edge cases
 
 - **Review send-back.** Each review column declares its own back status: `spec_review` to
-  `spec_progress`, `in_review` to `in_progress`, `human_review` to `human_progress`,
+  `spec_progress`, `agent_review` to `agent_progress`, `human_review` to `human_progress`,
   `release_review` to `release_progress`, `verify_review` to `verify_progress`. The platform's
   needs-changes control uses that declared status, so a send-back cannot hand a ticket to the
   wrong seat.
@@ -591,7 +591,7 @@ detail; the subject carries the two identifiers and nothing else.
   and wakes the Planner. The PR heads the spec child's key and targets the integration branch,
   and carries the proposed breakdown and the published children, so the merge approves both;
   the children already exist in `backlog`, and the wake promotes the frontier. A spec PR is
-  reviewed at `spec_review`, never at `in_review`, and the Reviewer never merges or enables
+  reviewed at `spec_review`, never at `agent_review`, and the Reviewer never merges or enables
   auto-merge on it.
 - **Publishing before approval.** The spec run publishes the children before the merge because
   creating them after it is exactly the child-set change that fires the barrier twice. They are

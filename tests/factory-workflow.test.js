@@ -13,13 +13,13 @@ const workflow = resolved.shared.workflows.factory;
 const steps = new Map(workflow.steps.map(step => [step.status_key, step]));
 const TERMINAL = new Set(['done', 'cancelled']);
 const ICONS = new Set(['dotted', 'circle', 'half', 'three_quarters', 'check', 'slash', 'cross']);
-const REVIEWS = ['spec_review', 'in_review', 'human_review', 'release_review'];
-const WORK = ['spec_progress', 'in_progress', 'human_progress', 'release_progress'];
+const REVIEWS = ['spec_review', 'agent_review', 'human_review', 'release_review'];
+const WORK = ['spec_progress', 'agent_progress', 'human_progress', 'release_progress'];
 // The review columns with no pull request to read: a verdict is their completion, so neither is a
 // pull-request review and neither declares `awaiting_merge`.
 const VERDICTS = ['verify_review', 'host_review'];
-const PRESENTED = ['epic_progress', 'spec_progress', 'spec_review', 'human_progress', 'release_progress', 'host_progress', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review'];
-const COLUMNS = ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'in_progress', 'human_progress', 'release_progress', 'host_progress', 'in_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled'];
+const PRESENTED = ['epic_progress', 'spec_progress', 'spec_review', 'agent_progress', 'human_progress', 'release_progress', 'host_progress', 'agent_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review'];
+const COLUMNS = ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'agent_progress', 'human_progress', 'release_progress', 'host_progress', 'agent_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled'];
 const LABELS = /has-human-release|has-human-implementer|manual-merge|human-assigned/;
 const PREFIXED_HEAD = ['spec', '/<epic>'].join('');
 const PREFIXED_PREFIX = ['spec', '/*'].join('');
@@ -36,15 +36,15 @@ const read = path => readFileSync(join(ROOT, path), 'utf8');
 const ROUTES = {
   spec_progress: ['spec_review', 'blocked'],
   spec_review: ['spec_progress', 'awaiting_merge'],
-  in_progress: ['in_review', 'blocked', 'spec_progress'],
+  agent_progress: ['agent_review', 'blocked', 'spec_progress'],
   human_progress: ['human_review', 'blocked', 'spec_progress'],
   release_progress: ['release_review', 'blocked'],
   host_progress: ['host_review', 'blocked', 'spec_progress'],
-  in_review: ['in_progress', 'awaiting_merge'],
+  agent_review: ['agent_progress', 'awaiting_merge'],
   human_review: ['human_progress', 'awaiting_merge', 'spec_review'],
   release_review: ['release_progress', 'awaiting_merge'],
   host_review: ['host_progress', 'blocked', 'done'],
-  awaiting_merge: ['spec_progress', 'in_progress', 'human_progress', 'release_progress'],
+  awaiting_merge: ['spec_progress', 'agent_progress', 'human_progress', 'release_progress'],
   verify_progress: ['verify_review', 'blocked'],
   verify_review: ['verify_progress', 'done', 'host_progress'],
   // `blocked` names no column: the lane it triages back to is the one the ticket's timeline
@@ -90,13 +90,26 @@ test('the graph resolves nineteen columns, each with a legal edge and a seat', (
   for (const key of steps.keys()) assert.doesNotMatch(key, /_gate$/, `${key}: a gate lane is not a state`);
 });
 
+test('the work columns carry their own name and the built-ins stay in Default', () => {
+  // The Factory declares its own twins, so neither built-in work key survives among its steps.
+  for (const builtin of ['in_progress', 'in_review']) assert.ok(!steps.has(builtin), `the Factory still declares ${builtin}`);
+  // The catalogue binds one workflow and declares no steps for Default, which must keep
+  // accepting every status a project hands it (ADR-0017).
+  assert.deepEqual(Object.keys(resolved.shared.workflows), ['factory'], 'the catalogue declares the Factory and leaves Default to the platform');
+  // A live carrier that still promotes, renders or names a built-in key is a ticket the sync
+  // will move onto a column the prose no longer describes. The ledger is the one carrier that
+  // names both keys, because a `map` event is their pair.
+  for (const path of ['roles/planner.md', 'skills/to-tickets/SKILL.md', 'docs/factory.md', 'GLOSSARY.md'])
+    assert.doesNotMatch(read(path), /\bin_(?:progress|review)\b/, `${path} still names a built-in work key`);
+});
+
 test('each pull-request review column declares awaiting_merge as its next and its own back status', () => {
   assert.deepEqual(REVIEWS.map(key => [key, steps.get(key).next_status_key, steps.get(key).back_status_key]), [
     ['spec_review', 'awaiting_merge', 'spec_progress'],
-    ['in_review', 'awaiting_merge', 'in_progress'],
+    ['agent_review', 'awaiting_merge', 'agent_progress'],
     ['human_review', 'awaiting_merge', 'human_progress'],
     ['release_review', 'awaiting_merge', 'release_progress']]);
-  assert.equal(steps.get('in_progress').next_status_key, 'in_review');
+  assert.equal(steps.get('agent_progress').next_status_key, 'agent_review');
   assert.equal(steps.get('human_progress').next_status_key, 'human_review');
   assert.equal(steps.get('release_progress').next_status_key, 'release_review');
   // The merge completes the ticket: a manual advance or a wrong send-back would close it
@@ -129,10 +142,10 @@ test('entering a column reassigns the ticket to the seat that handles it', () =>
     return issue;
   };
 
-  const autonomous = walk(['in_progress', 'in_review', 'done']);
+  const autonomous = walk(['agent_progress', 'agent_review', 'done']);
   assert.equal(autonomous.assignee, 'reviewer');
 
-  const manualMerge = walk(['in_progress', 'in_review', 'awaiting_merge']);
+  const manualMerge = walk(['agent_progress', 'agent_review', 'awaiting_merge']);
   assert.equal(manualMerge.status, 'awaiting_merge');
   assert.equal(manualMerge.assignee, 'human');
 
@@ -174,7 +187,7 @@ test('the route table resolves: every named target is a column and every column 
   }
   for (const step of workflow.steps) {
     if (!step.instructions) continue;
-    for (const [, mentioned] of step.instructions.matchAll(/\b(backlog|todo|epic_progress|spec_progress|spec_review|in_progress|human_progress|release_progress|host_progress|in_review|human_review|release_review|host_review|awaiting_merge|verify_progress|verify_review|blocked|done|cancelled)\b/g))
+    for (const [, mentioned] of step.instructions.matchAll(/\b(backlog|todo|epic_progress|spec_progress|spec_review|agent_progress|human_progress|release_progress|host_progress|agent_review|human_review|release_review|host_review|awaiting_merge|verify_progress|verify_review|blocked|done|cancelled)\b/g))
       assert.ok(steps.has(mentioned), `${step.status_key} names unknown status ${mentioned}`);
   }
   const merge = steps.get('awaiting_merge').instructions;
@@ -199,7 +212,7 @@ test('the exit rule lives once and the promotion table lives once', () => {
   const rows = planner.split('\n').filter(line => /^\|/.test(line)).filter(line => !/^\|[- |]+$/.test(line)).slice(1);
   assert.deepEqual(rows, [
     '| any | spec child | `spec_progress` |',
-    '| neither or `has-human-release` | delivery | `in_progress` |',
+    '| neither or `has-human-release` | delivery | `agent_progress` |',
     '| `has-human-implementer` | delivery | `human_progress` |',
     '| `general` | delivery | `host_progress` |',
     '| any | release | `release_progress` |',
@@ -263,6 +276,8 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
   assert.doesNotMatch(tickets, /four-row/);
   assert.doesNotMatch(tickets, /_gate|gate lane/);
   assert.doesNotMatch(tickets, /`in_progress` for agent work/);
+  // The never-create list names the declared column, not the built-in the rename retired.
+  assert.match(tickets, /Never create a child `todo`, `agent_progress`/);
   assert.doesNotMatch(tickets, /merge the current `main` in, resolve, run the full suite/);
   assert.match(tickets, /release procedure lives once in `roles\/release\.md`/);
   const glossary = read('GLOSSARY.md');
@@ -303,7 +318,7 @@ test('the linked PR is the handoff and the move or merge comes last', () => {
   for (const key of REVIEWS) {
     assert.match(steps.get(key).instructions, /awaiting_merge/, `${key} does not declare awaiting_merge`);
   }
-  for (const key of ['in_review', 'human_review', 'release_review']) {
+  for (const key of ['agent_review', 'human_review', 'release_review']) {
     assert.match(steps.get(key).instructions, /exit rule in `code-review`/, `${key} does not point at the exit rule`);
     assert.match(steps.get(key).instructions, new RegExp(`back to ${steps.get(key).back_status_key}`), `${key} does not name its back status`);
   }
@@ -681,13 +696,13 @@ function deliveryViolations({ shared, implementer, reviewer, inProgress, humanPr
   for (const [name, text] of [['roles/implementer.md', implementer], ['roles/reviewer.md', reviewer]])
     for (const phrase of ['`Branch:`', '`## Touch`', 'Conventional Commits', 'squash'])
       if (text.includes(phrase)) violations.push(`${name}: repeats the delivery contract: ${phrase}`);
-  for (const [name, text] of [['in_progress', inProgress], ['human_progress', humanProgress]]) {
+  for (const [name, text] of [['agent_progress', inProgress], ['human_progress', humanProgress]]) {
     if (/`Branch:`/.test(text)) violations.push(`${name}: restates the base rule`);
     if (/`## Touch`|`Touch:`/.test(text)) violations.push(`${name}: restates the scope rule`);
     if (/[Mm]erge the base/.test(text)) violations.push(`${name}: restates the base-merge rule`);
   }
   for (const [name, text, back] of [
-    ['in_review', inReview, 'in_progress'],
+    ['agent_review', inReview, 'agent_progress'],
     ['human_review', humanReview, 'human_progress'],
     ['release_review', releaseReview, 'release_progress'],
   ]) {
@@ -711,9 +726,9 @@ test('the delivery contract, the base and the label read each have one home', ()
     shared: read('shared/instructions.md'),
     implementer: read('roles/implementer.md'),
     reviewer: read('roles/reviewer.md'),
-    inProgress: steps.get('in_progress').instructions,
+    inProgress: steps.get('agent_progress').instructions,
     humanProgress: steps.get('human_progress').instructions,
-    inReview: steps.get('in_review').instructions,
+    inReview: steps.get('agent_review').instructions,
     humanReview: steps.get('human_review').instructions,
     releaseReview: steps.get('release_review').instructions,
     awaitingMerge: steps.get('awaiting_merge').instructions,
@@ -782,7 +797,7 @@ test('the conflicts rule is found and updated in place, never re-created', () =>
   };
   assert.deepEqual(mergeableViolations(contract), []);
   // A column that restates the condition is the second copy the contract removes.
-  const armedColumn = { ...contract, columns: { ...contract.columns, in_review: `${contract.columns.in_review} --until-pr conflicts` } };
+  const armedColumn = { ...contract, columns: { ...contract.columns, agent_review: `${contract.columns.agent_review} --until-pr conflicts` } };
   assert.notDeepEqual(mergeableViolations(armedColumn), []);
   const splitInRole = { ...contract, catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} Lockfile/disjoint hunks` } };
   assert.notDeepEqual(mergeableViolations(splitInRole), []);
@@ -947,11 +962,11 @@ const COLUMN_SNAPSHOT = [
   ['epic_progress', 'none', null, null, null],
   ['spec_progress', 'agent', 'planner', 'spec_review', null],
   ['spec_review', 'agent', 'reviewer', 'awaiting_merge', 'spec_progress'],
-  ['in_progress', 'agent', 'implementer', 'in_review', null],
+  ['agent_progress', 'agent', 'implementer', 'agent_review', null],
   ['human_progress', 'member', 'human', 'human_review', null],
   ['release_progress', 'agent', 'release', 'release_review', null],
   ['host_progress', 'agent', 'general', 'host_review', null],
-  ['in_review', 'agent', 'reviewer', 'awaiting_merge', 'in_progress'],
+  ['agent_review', 'agent', 'reviewer', 'awaiting_merge', 'agent_progress'],
   ['human_review', 'agent', 'reviewer', 'awaiting_merge', 'human_progress'],
   ['release_review', 'agent', 'reviewer', 'awaiting_merge', 'release_progress'],
   ['host_review', 'agent', 'reviewer', 'done', 'host_progress'],

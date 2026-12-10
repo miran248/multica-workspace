@@ -142,7 +142,7 @@ test('a map event refuses a shape that could not move an issue', t => {
 
 test('a map event fails closed on a source still declared, a target nowhere, or an unknown workflow', t => {
   for (const [event, why, pattern] of [
-    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { in_progress: 'todo' }, note: 'x' }, 'a source the catalog still declares', /in_progress is still declared in Factory/],
+    [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { spec_progress: 'todo' }, note: 'x' }, 'a source the catalog still declares', /spec_progress is still declared in Factory/],
     [{ kind: 'map', entity: 'workflow', name: 'Factory', map: { gone: 'nowhere' }, note: 'x' }, 'a target no step carries', /nowhere is neither declared nor mapped later/],
     [{ kind: 'map', entity: 'workflow', name: 'Ghost', map: { gone: 'todo' }, note: 'x' }, 'a workflow the catalog does not declare', /Ghost is not a declared workflow/],
   ]) {
