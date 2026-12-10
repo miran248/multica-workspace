@@ -50,7 +50,7 @@ repository adopts the integration branch:
 
 **Require branches to be up to date** is the one prerequisite with a procedure, because GitHub
 carries it inside *Require status checks to pass* and offers it in two carriers. It is account-level
-operator state: a person applies it, the lane is `host: human`, and no run writes it.
+operator state: a person applies it, the lane is the human seat, and no run writes it.
 
 - **Carrier.** A branch protection rule on `main`, or a branch ruleset targeting `main` with its
   enforcement active. Either satisfies the requirement, and a repository may already use either.
@@ -102,7 +102,7 @@ catalog is anonymous and no approved document holds live state. The record lives
 where the read, its delta and the acceptance already are.
 
 A read that still finds the requirement absent is an **operator delta**: the setting is named, the
-lane is `host: human`, and it is reported with the record. It is never a park, never a hold on a
+lane is the human seat, and it is reported with the record. It is never a park, never a hold on a
 green merge and never a write a run attempts, and a later applied read is a new record, not a
 correction of the old one. None of this changes what the catalog does: it asserts the expected state
 and verifies nothing, no script reads a repository setting, and `just validate` stays offline.
