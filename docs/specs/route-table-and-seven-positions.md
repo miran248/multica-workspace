@@ -58,8 +58,10 @@ Five moves. The first is the record; the other four are what it makes possible.
   `just audit` as its only executors. A pair with no row is refused, and nothing else — not a role
   file, not a skill, not the guide, not a workflow instruction — may decide a transition.
 - **Seven built-in statuses carry position only, and every step declares `handler: none`.** A status
-  says where a ticket sits; the assignee says whose turn it is. Entering a status dispatches
-  nothing, so the graph cannot disagree with the table.
+  says where a ticket sits; the assignee says whose turn it is. A **suppressed** status write
+  dispatches nothing — and a **bare** one starts one run for the seat already holding the ticket
+  (case g4), which is why every write a recipe makes carries `--no-start` and why no seat writes a
+  position by hand. The graph cannot route, and the table is the only thing that decides.
 - **Every write is suppressed, and the record is the starter.** `status … --no-start` → role
   `--no-start` → the record comment, which on a `mention` row carries exactly one agent mention of
   the resolved seat. The mention starts the run and the record is its evidence, so there is no second
@@ -199,11 +201,22 @@ Measured on 0.14.3, case g, on throwaway objects in a throwaway project:
 - **g2** — one member mention: **zero runs**. A member is not an agent; the assignment's notification
   is the whole handoff.
 - **g4** — a status write *without* `--no-start` on an agent-held ticket: **one run**, evidence
-  `issue_assignment`. The first round's case f, which reported zero, did not reproduce. The status
-  write is therefore a working starter — and it is still rejected, for a reason that is not "it does
-  not work": the position write would have to come *after* the record, while the record names the
-  position it was posted for. The mention removes that circle, because the trigger and the record are
-  one artifact.
+  `issue_assignment`, no assignee change. The status write is therefore a working starter, and it is
+  still rejected for a reason that is not "it does not work": the position write would have to come
+  *after* the record, while the record names the position it was posted for. The mention removes that
+  circle, because the trigger and the record are one artifact.
+
+**g4 against the first round's case f, reconciled rather than waved away.** Case f wrote
+`in_progress`, on a ticket whose assignee had just been written by a suppressed `assign`, and saw no
+run over 24 seconds; g4 wrote `todo`, on a ticket whose assignee had been set at creation and never
+written since, and saw one. The pair therefore does not settle the platform's rule — the two differ
+in the position written and in whether a suppressed assignment preceded the write — and this spec
+does not need it to. What the delivery must know is narrower and is measured both times: **a
+suppressed write starts nothing**, which is why every recipe write is suppressed, and a bare write
+*can* start a run for the seat already held (g4), which is why no seat writes a position by hand and
+why the mention, not a write, is the starter. Whether a bare write bridges an unassigned ticket to
+its assignee is left open, unrelied on, and named here so the next reader does not mistake the two
+cases for the same measurement.
 
 So `dispatch` has exactly two values:
 

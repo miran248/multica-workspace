@@ -43,8 +43,10 @@ own, and no name the platform refuses to let the catalogue correct. A status say
 sits; it never says whose turn it is.
 
 **Every step declares `handler: none`.** A workflow's steps are the seven statuses with no handler,
-no `next` and no `back`. Entering a status dispatches nothing and routes nothing, so the graph
-cannot be the router and cannot disagree with the table.
+no `next` and no `back`. A *suppressed* status write dispatches nothing and routes nothing, and a
+*bare* one can start a run for the seat already holding the ticket (drill case g4) — which is why
+every write a route makes carries `--no-start`, and why the record's one mention, not a write, is
+what starts a run. So the graph cannot be the router and cannot disagree with the table.
 
 **The assignee is the only role carrier.** `in_review` plus the reviewer is a verdict pending;
 `in_review` plus the member seat is a human merge owed; `in_progress` is a run live. No label, no
@@ -129,8 +131,9 @@ previous `steps-file` plus the reverse map.
   position each key meant. The map is deleted once every workspace has passed it; the live read-back
   is the verification's.
 - The human gate is still a human gate: a spec approval and a `main`-based pull request under
-  `has-human-release` land on the member seat at `in_review`, and the assignment dispatches nothing,
-  which is the one place a route deliberately does not start a run.
+  `has-human-release` land on the member seat at `in_review`, and that route declares `dispatch:
+  none` — assigning a member starts no run, because a member is not an agent, and the notification
+  of the assignment is the whole handoff.
 - The table is a rule, not a snapshot: `just audit` reports what the live workspace holds and the
   report is evidence, not a spec defect (ADR-0021).
 - Reversibility: the seven statuses are the platform's own, so the graph can be re-declared by an
