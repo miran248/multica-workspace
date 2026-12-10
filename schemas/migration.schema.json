@@ -2,7 +2,7 @@
   "type": "object",
   "properties": {
     "kind": {
-      "enum": ["rename", "retire"]
+      "enum": ["rename", "retire", "map"]
     },
     "entity": {
       "enum": ["agent", "autopilot", "label", "skill", "squad", "workflow"]
@@ -21,6 +21,19 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 120
+    },
+    "map": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
     },
     "note": {
       "type": "string",
@@ -53,6 +66,31 @@
         "properties": {
           "entity": { "const": "autopilot" }
         }
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {
+          "kind": { "const": "map" }
+        }
+      },
+      "then": {
+        "required": ["name", "map", "note"],
+        "properties": {
+          "entity": { "const": "workflow" }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {
+          "kind": { "not": { "const": "map" } }
+        }
+      },
+      "then": {
+        "not": { "required": ["map"] }
       }
     }
   ],

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deploy, buildPlan } from '../scripts/deploy.js';
+import { assertMapped } from '../scripts/deployment.js';
 import { readJSON } from '../scripts/config.js';
 import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
 import { declaredFloor, id } from './support/platform.js';
@@ -292,4 +293,58 @@ test('an absent sync control is reported, never created by a sync', t => {
   assert.equal(result.sync_control, 'absent');
   assert.ok(!f.state.autopilots.some(pilot => pilot.title === 'Daily catalog sync'));
   assert.equal(f.state.autopilots.length, 0);
+});
+
+/** The rename the map makes legal: the built-in work column replaced by its declared twin,
+ *  including the route `in_review` takes back to it. */
+const renameWorkColumn = f => {
+  const path = join(f.root, 'templates/workflows/factory.json');
+  const workflow = JSON.parse(readFileSync(path, 'utf8').replaceAll('"in_progress"', '"agent_progress"'));
+  workflow.steps.find(step => step.status_key === 'agent_progress').new_status =
+    { name: 'Agent progress', category: 'started', icon: 'half', color: '#10b981' };
+  writeFileSync(path, JSON.stringify(workflow));
+};
+
+test('a step drop without a live map event is refused with a plan and writes nothing', t => {
+  const f = fixture(t); apply(f);
+  renameWorkColumn(f);
+  f.state.issues.push({ id: id(940), identifier: 'MIR-940', status: 'in_progress', assignee_id: f.state.agents.find(agent => agent.name === 'implementer').id });
+  f.state.calls = [];
+  assert.throws(() => buildPlan(f.binding, f), /drops status in_progress with no live map event/);
+  assert.equal(writes(f.state).length, 0);
+});
+
+test('a live map event threads the pairs, moves the issues and reads back clean', t => {
+  const f = fixture(t); apply(f);
+  renameWorkColumn(f);
+  f.state.issues.push({ id: id(941), identifier: 'MIR-941', status: 'in_progress', assignee_id: f.state.agents.find(agent => agent.name === 'implementer').id });
+  writeFileSync(join(f.root, 'migrations/changelog.jsonl'),
+    `${JSON.stringify({ kind: 'map', entity: 'workflow', name: 'Factory', map: { in_progress: 'agent_progress' }, note: 'the work columns carry their own name' })}\n`);
+  // The plan carries the pairs, so `sync --dry-run` shows the move before anything is written.
+  const plan = buildPlan(f.binding, f);
+  assert.deepEqual(plan.operations.find(op => op.entity === 'workflow').map, { in_progress: 'agent_progress' });
+  const result = apply(f);
+  assert.equal(result.status, 'verified');
+  assert.ok(f.state.calls.some(call => call.includes('--map') && call.includes('in_progress=agent_progress')));
+  assert.equal(f.state.issues.find(issue => issue.identifier === 'MIR-941').status, 'agent_progress');
+  assert.equal(f.state.workflows[0].steps.filter(step => step.status_key === 'agent_progress').length, 1);
+  // The applied run records the move the way it records a rename, so an operator reads it back.
+  assert.deepEqual(result.migrations, ['in_progress→agent_progress']);
+  assert.equal(buildPlan(f.binding, f).operations.length, 0);
+});
+
+test('a map the platform did not apply fails the read-back', t => {
+  const readback = (...args) => ({ issues: args.includes('in_progress') ? [{ identifier: 'MIR-942', status: 'in_progress' }] : [] });
+  assert.throws(() => assertMapped(readback, { in_progress: 'agent_progress' }), /Map did not apply: MIR-942 still holds in_progress/);
+  assert.doesNotThrow(() => assertMapped(() => ({ issues: [] }), { in_progress: 'agent_progress' }));
+});
+
+test('a chained map collapses to the step the workflow declares', t => {
+  const f = fixture(t); apply(f);
+  renameWorkColumn(f);
+  writeFileSync(join(f.root, 'migrations/changelog.jsonl'), [
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { in_progress: 'middle' }, note: 'first' },
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { middle: 'agent_progress' }, note: 'second' },
+  ].map(event => JSON.stringify(event)).join('\n') + '\n');
+  assert.deepEqual(buildPlan(f.binding, f).operations.find(op => op.entity === 'workflow').map, { in_progress: 'agent_progress' });
 });
