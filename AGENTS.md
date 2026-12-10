@@ -30,8 +30,10 @@ that way — that is what makes the catalog reusable and public.
 - `migrations/changelog.jsonl` is the only place for a rename or an authorized retirement.
   Scope an autopilot event to a workspace slug, or to `"*"` when its title renders identically
   in every workspace and the anonymous catalog cannot name one.
-- Keep the anonymity test green: no live UUIDs, no personal email or user name, no workspace
-  slug or consumer repository URL in catalog and documentation files.
+- Keep the catalog anonymous by review: no live UUIDs, no personal email or user name, no home
+  path, and no private repository or project name in catalog and documentation files. The
+  scanner that enforced this was removed (ADR-0046); the repository's own public origin,
+  account handle included, is not identity.
 - Every GitHub Actions workflow this catalog ships carries a top-level, bare kebab-case `name:`
   and the `.yaml` extension; `just test` walks `.github/workflows/` and `templates/repo/` and
   asserts all three. The producer's name is a cross-repository interface, so the test never
