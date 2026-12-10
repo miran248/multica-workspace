@@ -46,9 +46,11 @@ flowchart TD
   in_progress
   human_progress
   release_progress
+  host_progress
   in_review
   human_review
   release_review
+  host_review
   awaiting_merge
   verify_progress
   verify_review
@@ -62,12 +64,15 @@ flowchart TD
   in_progress --> in_review
   human_progress --> human_review
   release_progress --> release_review
+  host_progress --> host_review
   in_review --> awaiting_merge
   in_review -.-> in_progress
   human_review --> awaiting_merge
   human_review -.-> human_progress
   release_review --> awaiting_merge
   release_review -.-> release_progress
+  host_review --> done
+  host_review -.-> host_progress
   verify_progress --> verify_review
   verify_review --> done
   verify_review -.-> verify_progress
@@ -81,8 +86,8 @@ drawing. Any ticket can enter `blocked`; it is a triage column, never a parking 
 `cancelled` are terminal and hand off to nobody. A merge completes the linked ticket: that is
 the platform's PR rule, not a status edge. The four pull-request review columns all declare
 `awaiting_merge` as their `next`, so the unattended advance is the human and the merge is the
-handled exception; `verify_review` is the fifth review column, and the one whose `next` is `done`,
-because a verification has nothing to merge.
+handled exception; `verify_review` and `host_review` are the review columns whose `next` is `done`,
+because neither has anything to merge.
 `epic_progress` is the epic's state and handles nobody: the Planner creates the epic in
 `backlog`, moves it there at the kickoff when it starts the spec child, and moves it to `done`
 on acceptance.
@@ -236,8 +241,8 @@ The verdict names one of three classes, and the class decides the route:
 - `defect` — the code does not do what the spec promises. The verification completes as `done`
   and opens the fix cycle.
 - `deployment` — the release, the host step or the artefact did not land the surface the spec
-  declares. No code cycle: the verification ticket moves to `blocked` for triage, and `general` or
-  the human lane redoes the deploy.
+  declares. No code cycle: the verification ticket moves to `host_progress` with the class and the
+  missing surface, and the host lane redoes the act.
 - `unverifiable` — the surface or the evidence could not be reached. The ticket completes as `done`
   with an `inconclusive` verdict, and the epic's acceptance records the gap rather than claiming a
   PASS.
@@ -262,6 +267,30 @@ shared `## Handoffs` — the operator's fix, and a `blocked` move rather than a 
 applied to it: there is no link to read back, and the column's own text says the evidence comment
 is the deliverable. That rule stays as it is and is not edited for this lane; a run that finds the
 two texts side by side cites this column rather than "fixing" shared.
+
+## The host lane
+
+Some tickets deliver a host state rather than a diff — apply a manifest, install or restart a
+service, provision an environment — and no sandboxed seat can run one. The lane is two columns on
+the seats that already exist: `host_progress` is handled by `general`, the only unsandboxed seat,
+and `host_review` by the Reviewer. Both are slate, so machine work reads as machine work: the
+chip's colour is its dot and its border, which is why the pair is neither white nor another lane's
+hue.
+
+The lane is act-only. A host ticket's deliverable is an applied host state plus its evidence, so
+`host_progress` opens no pull request: there is no diff and no link to read back, and the evidence
+comment is the handoff. The comment carries the commands run and what each returned, the host
+identity the act applied to, the state read before and after, and the timestamp — the same block
+the verification lane writes and later reads for a host act, so the two lanes never keep a second
+format.
+
+`host_review` judges that block where it was recorded and never re-runs the act: evidence gathered
+and judged by one seat is a claim, not a verdict. The verdict is one of three words, and the word
+is the route: `pass` completes the ticket to `done`; `fail` returns it to `host_progress`, because
+the act was wrong or half-applied; `unreachable` moves it to `blocked` with what could not be
+reached, because nothing was read and nothing is claimed. The verification's `defect | deployment |
+unverifiable` is not reused here: a verdict vocabulary is a route table, and `defect` would open a
+fix cycle this lane does not have. ADR-0044 records the lane and the alternatives it rejects.
 
 ## The loop epic
 
@@ -372,9 +401,11 @@ The column table and the presentation it carries are generated from the workflow
 | `in_progress` | Implementer | — | — | `in_review` | — |
 | `human_progress` | human | `half` | #8b5cf6 | `human_review` | — |
 | `release_progress` | Release | `half` | #f97316 | `release_review` | — |
+| `host_progress` | General | `half` | #64748b | `host_review` | — |
 | `in_review` | Reviewer | — | — | `awaiting_merge` | `in_progress` |
 | `human_review` | Reviewer | `three_quarters` | #8b5cf6 | `awaiting_merge` | `human_progress` |
 | `release_review` | Reviewer | `three_quarters` | #f97316 | `awaiting_merge` | `release_progress` |
+| `host_review` | Reviewer | `three_quarters` | #64748b | `done` | `host_progress` |
 | `awaiting_merge` | human | `three_quarters` | #8b5cf6 | — | — |
 | `verify_progress` | General | `half` | #14b8a6 | `verify_review` | — |
 | `verify_review` | Reviewer | `three_quarters` | #14b8a6 | `done` | `verify_progress` |
@@ -465,8 +496,8 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked`, accept the epic
   on evidence after the release merge with the release readback, delete the integration branch,
   and run the cancelled sweep in the run that cancels the epic.
-- **Reviewer.** Owns `spec_review`, `in_review`, `human_review`, `release_review` and
-  `verify_review`: one verdict at the exact head, evidence per criterion, then the move or the
+- **Reviewer.** Owns `spec_review`, `in_review`, `human_review`, `release_review`, `verify_review`
+  and `host_review`: one verdict at the exact head, evidence per criterion, then the move or the
   merge. Post the verdict first, at the reviewed head, before the status move or the merge: the
   move starts the next handler and the merge completes the ticket, so anything written afterwards
   arrives too late for both. A spec PASS reviews the spec and its proposed breakdown, leaves the
@@ -477,9 +508,9 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   against the current `main` first. FAIL comments the evidence and moves the ticket to the review
   column's back status. A pull-request review starts from an open pull request: with no open link,
   comment the state and send the ticket back rather than judging or completing it. `verify_review`
-  is the one review with nothing to read back — it judges the evidence comment where it was
-  recorded, and the ticket's completion is its verdict rather than a merge. The Reviewer never
-  reviews its own work.
+  is a review with nothing to read back — it judges the evidence comment where it was
+  recorded, and the ticket's completion is its verdict rather than a merge. `host_review` is the
+  other, reading the host act's block the same way. The Reviewer never reviews its own work.
 - **Implementer.** Owns `in_progress`: read the ticket's `Repo:` and `Branch:` lines at the top
   of its body, open the PR in that repository, branch from that base (`main` when absent), merge
   the base in before `in_review`, then implement, validate and link the PR.
@@ -488,7 +519,9 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
 - **General.** Owns `verify_progress`: execute each acceptance check against the surface the spec
   declares, record the command, what it returned and the sha it ran against — or that it could not
   be reached — and hand the evidence to `verify_review`. It is the only seat on the host, so a
-  verification that needs a host step is its work; it opens no pull request.
+  verification that needs a host step is its work; it opens no pull request. Owns `host_progress`
+  too: apply the host state the ticket asks for and record the same block before moving the ticket
+  to `host_review`.
 
 ## The handoff is proved
 

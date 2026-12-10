@@ -37,7 +37,7 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
     assert.match(agent.instructions, /github\.com\/example\/multica-workspace/);
   }
   const workflow = f.state.workflows[0];
-  assert.deepEqual(workflow.steps.map(step => step.status_key), ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'in_progress', 'human_progress', 'release_progress', 'in_review', 'human_review', 'release_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled']);
+  assert.deepEqual(workflow.steps.map(step => step.status_key), ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'in_progress', 'human_progress', 'release_progress', 'host_progress', 'in_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled']);
   const planner = f.state.agents.find(agent => agent.name === 'planner').id;
   const reviewer = f.state.agents.find(agent => agent.name === 'reviewer').id;
   assert.equal(workflow.steps.find(step => step.status_key === 'spec_progress').handler.id, planner);
@@ -49,6 +49,10 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
   assert.equal(workflow.steps.find(step => step.status_key === 'release_progress').handler.id, f.state.agents.find(agent => agent.name === 'release').id);
   assert.equal(workflow.steps.find(step => step.status_key === 'release_review').handler.id, reviewer);
   assert.equal(workflow.steps.find(step => step.status_key === 'release_review').back_status_key, 'release_progress');
+  assert.equal(workflow.steps.find(step => step.status_key === 'host_progress').handler.id, f.state.agents.find(agent => agent.name === 'general').id);
+  assert.equal(workflow.steps.find(step => step.status_key === 'host_progress').next_status_key, 'host_review');
+  assert.equal(workflow.steps.find(step => step.status_key === 'host_review').handler.id, reviewer);
+  assert.equal(workflow.steps.find(step => step.status_key === 'host_review').back_status_key, 'host_progress');
   assert.equal(workflow.steps.find(step => step.status_key === 'in_review').handler.id, reviewer);
   assert.equal(workflow.steps.find(step => step.status_key === 'human_review').handler.id, reviewer);
   assert.equal(workflow.steps.find(step => step.status_key === 'human_review').back_status_key, 'human_progress');
@@ -58,8 +62,8 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
   assert.deepEqual(f.state.statuses.map(status => [status.key, status.icon, status.color]), [
     ['epic_progress', 'half', '#0ea5e9'], ['spec_progress', 'half', '#3b82f6'],
     ['spec_review', 'three_quarters', '#3b82f6'], ['human_progress', 'half', '#8b5cf6'],
-    ['release_progress', 'half', '#f97316'], ['human_review', 'three_quarters', '#8b5cf6'],
-    ['release_review', 'three_quarters', '#f97316'], ['awaiting_merge', 'three_quarters', '#8b5cf6'],
+    ['release_progress', 'half', '#f97316'], ['host_progress', 'half', '#64748b'], ['human_review', 'three_quarters', '#8b5cf6'],
+    ['release_review', 'three_quarters', '#f97316'], ['host_review', 'three_quarters', '#64748b'], ['awaiting_merge', 'three_quarters', '#8b5cf6'],
     ['verify_progress', 'half', '#14b8a6'], ['verify_review', 'three_quarters', '#14b8a6']]);
   assert.equal(f.state.labels.length, 15);
   assert.equal(journal(f).status, 'verified');
