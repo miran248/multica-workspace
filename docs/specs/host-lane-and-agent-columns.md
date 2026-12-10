@@ -285,8 +285,8 @@ a sentence in the carrier and not here is a finding.
 
 `host_progress` is declared after `release_progress` and `host_review` after `release_review`, in that
 order: the step array is the column order the graph guard asserts, and the two bands stay one band
-each — work columns, then review columns. `awaiting_merge` keeps its position after both, so the
-gate is declared last among the review columns it serves.
+each — work columns, then review columns. `awaiting_merge` keeps its position after both and before
+the verification lane, so the gate is declared once the review columns it serves are in place.
 
 ```json
 {
