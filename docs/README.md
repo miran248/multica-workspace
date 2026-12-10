@@ -20,4 +20,4 @@ just validate && just test     # or: npm run validate && npm test
 ```
 
 Both are offline: the platform is a stateful test double, and no workspace or credential is
-needed. CI runs the same two commands on every push and pull request.
+needed. The repository runs no CI: these two commands are the check, run before delivery.

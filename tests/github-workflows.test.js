@@ -124,14 +124,3 @@ test('the root producer is the reference copy and no consumer lands beside it', 
   assert.match(manifest['.'], /^\d+\.\d+\.\d+$/);
   assert.equal(read('version.txt').trim(), manifest['.'], 'version.txt and the manifest disagree');
 });
-
-test('validate.yaml replaces validate.yml and its live references move', () => {
-  assert.deepEqual(walk('.github/workflows').filter(path => path.endsWith('.yml')), []);
-  for (const path of ['docs/apply.md', 'tests/factory-workflow.test.js']) {
-    const text = read(path);
-    assert.ok(text.includes('validate.yaml'), `${path} does not cite validate.yaml`);
-    assert.ok(!text.includes('validate.yml'), `${path} still cites validate.yml`);
-  }
-  // An accepted spec is a record, not live documentation.
-  assert.match(read('docs/specs/catalog-rollout.md'), /validate\.yml/);
-});

@@ -123,7 +123,7 @@ an enforced byte identity; Git is the pin, and each skill directory is its file 
 - Run `just validate && just test`, then open a PR. A merge reaches every workspace's next
   scheduled sync; runtime access and verification stay local.
 
-CI runs `npm run validate` and `npm test` on every push and pull request.
+There is no CI: `npm run validate` and `npm test` are the check, run before delivery.
 
 ## License
 

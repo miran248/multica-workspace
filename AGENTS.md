@@ -38,7 +38,8 @@ that way — that is what makes the catalog reusable and public.
   and the `.yaml` extension; `just test` walks `.github/workflows/` and `templates/repo/` and
   asserts all three. The producer's name is a cross-repository interface, so the test never
   asserts `name == stem` (ADR-0032).
-- Run `just validate` and `just test` before delivery.
+- Run `just validate` and `just test` before delivery: the repository runs no CI, so this is the
+  check (ADR-0047).
 
 ## The sync contract
 

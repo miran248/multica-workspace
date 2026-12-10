@@ -59,7 +59,6 @@ test('the guide states the up-to-date step, both carriers and the confirming rea
     ['the ruleset carrier', /branch ruleset targeting `main`/],
     ['the carrier\'s active enforcement', /enforcement active/],
     ['the required check as the repository\'s own', /`name:` of the workflow or of its job/],
-    ['the required check named', /which is `validate` here/],
     ['the strict switch inside the check section', /inside \*Require status checks to pass\*/],
     ['the main-only scope', /`main` alone/],
     ['the integration branch left ungated', /Never the integration branch/],

@@ -55,7 +55,7 @@ operator state: a person applies it, the lane is the human seat, and no run writ
 - **Carrier.** A branch protection rule on `main`, or a branch ruleset targeting `main` with its
   enforcement active. Either satisfies the requirement, and a repository may already use either.
 - **Required check.** The repository's own check, selected: the `name:` of the workflow or of its
-  job, in the workflow filtered to `main` — which is `validate` here. The strict switch lives
+  job, in the workflow filtered to `main`. The strict switch lives
   inside *Require status checks to pass*, so a carrier with no check selected enforces nothing, and
   GitHub offers a check only after it has run against `main` once.
 - **Switch.** *Require branches to be up to date before merging*, on. It is the strict mode of the
@@ -114,9 +114,10 @@ The CI trigger shape is part of the same operator state:
 | `push` | `branches: [main]` | the post-merge run is the only check of the merged tree and the deploy/bookkeeping point |
 | `pull_request` | `branches: [main]` | the release PR is the first automated check of the integrated tree; the spec PR and the ticket PRs into the integration branch cost no run |
 
-`.github/workflows/validate.yaml` in this repository is the reference implementation: it runs on
-`push: branches: [main]` and on `pull_request: branches: [main]`. Filtering an N-ticket spec to
-those triggers reduces it from `2N + 2` runs to two — the release PR and the post-merge push.
+The catalog ships no check workflow of its own: `just validate` and `just test` are its check,
+run locally before delivery. An adopting repository's check runs on `push: branches: [main]`
+and on `pull_request: branches: [main]`; filtering an N-ticket spec to those triggers reduces
+it from `2N + 2` runs to two — the release PR and the post-merge push.
 
 ## The deploy chain
 
