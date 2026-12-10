@@ -1,0 +1,89 @@
+# Changelog
+
+## 1.0.0 (2026-12-10)
+
+
+### Features
+
+* **catalog:** drop every brevity cap, MIR-424 ([#95](https://github.com/miran248/multica-workspace/issues/95)) ([38abafa](https://github.com/miran248/multica-workspace/commit/38abafa8ad98522bffd5f5686609f680b55c3465))
+* **catalog:** import the anonymous multica-workspace catalog ([a96ac9a](https://github.com/miran248/multica-workspace/commit/a96ac9af0da76585d22e7134da1c0bfdbd3e3c23))
+* **catalog:** let a role pin its provider, MIR-366 ([#89](https://github.com/miran248/multica-workspace/issues/89)) ([a7eb664](https://github.com/miran248/multica-workspace/commit/a7eb66429d143b4f6228d9201c06285187cd98c8))
+* **catalog:** link issue references to the workspace, MIR-170 ([#55](https://github.com/miran248/multica-workspace/issues/55)) ([f865023](https://github.com/miran248/multica-workspace/commit/f86502342bc7fef642c2b047a23aa0f98577312e))
+* **catalog:** make the runtime selector provider-agnostic, MIR-275 ([#69](https://github.com/miran248/multica-workspace/issues/69)) ([ea639aa](https://github.com/miran248/multica-workspace/commit/ea639aad223f43c6d1d068438788385a2cbe2295))
+* **catalog:** plan host steps to the one unsandboxed seat, MIR-434 ([#99](https://github.com/miran248/multica-workspace/issues/99)) ([7bb19ca](https://github.com/miran248/multica-workspace/commit/7bb19ca88f2c8da3921034f5b8410f598cab0d9c))
+* **catalog:** release the deploy chain reference, MIR-349 ([#88](https://github.com/miran248/multica-workspace/issues/88)) ([f88a7fb](https://github.com/miran248/multica-workspace/commit/f88a7fbc32a4836496bf8a54817ff7c8d78ca8a7))
+* **catalog:** release the loop epic to main, MIR-430 ([#100](https://github.com/miran248/multica-workspace/issues/100)) ([a7c882c](https://github.com/miran248/multica-workspace/commit/a7c882c13f5102fefa49c95c011fc8e1339e9cf6))
+* **factory:** close the creation contract and handoff gate, MIR-268 ([#68](https://github.com/miran248/multica-workspace/issues/68)) ([00e1398](https://github.com/miran248/multica-workspace/commit/00e1398803a297ec379ca6da813ebfb5570efcd5))
+* **factory:** deliver one integration branch per spec, MIR-167 ([#52](https://github.com/miran248/multica-workspace/issues/52)) ([3598b3d](https://github.com/miran248/multica-workspace/commit/3598b3d81210bfc1e4aae4276912a37c92d01d06))
+* **factory:** freeze the slice and link one PR per ticket, MIR-292 ([#73](https://github.com/miran248/multica-workspace/issues/73)) ([074cd90](https://github.com/miran248/multica-workspace/commit/074cd90772675ffca890ca6628be545c048b72e9))
+* **factory:** publish the repository beside the base, MIR-367 ([#92](https://github.com/miran248/multica-workspace/issues/92)) ([5992946](https://github.com/miran248/multica-workspace/commit/59929469b2834b2318fc7cea7120dea007161579))
+* **factory:** publish the whole slice in the spec run ([#39](https://github.com/miran248/multica-workspace/issues/39)) ([110cbd9](https://github.com/miran248/multica-workspace/commit/110cbd9961692befaab18ed4628e78c8463174c8))
+* **factory:** release native carriers and one copy per rule, MIR-234 ([#63](https://github.com/miran248/multica-workspace/issues/63)) ([34443ea](https://github.com/miran248/multica-workspace/commit/34443ea27698ad2c4c6d6d2d1bb26faf978a001a))
+* **factory:** release the host lane and the agent columns to main, MIR-544 ([#127](https://github.com/miran248/multica-workspace/issues/127)) ([c8d0824](https://github.com/miran248/multica-workspace/commit/c8d08246cd36949da4ff2765e8e200c48cd35581))
+* **factory:** release the native-dependencies slice, MIR-326 ([#85](https://github.com/miran248/multica-workspace/issues/85)) ([9dd24cd](https://github.com/miran248/multica-workspace/commit/9dd24cd4dfccf9ebfc9c3c3f92685025b4cc2f1c))
+* **factory:** release the platform-realignment slice, MIR-307 ([b66e9d7](https://github.com/miran248/multica-workspace/commit/b66e9d749170649c5dba0bcff9ffb0086cd7ee02))
+* **labels:** declare the five wayfinder labels ([#6](https://github.com/miran248/multica-workspace/issues/6)) ([404ce75](https://github.com/miran248/multica-workspace/commit/404ce75d20c4df96bd31f1f9242157699ddb43c5))
+* **platform:** promote the 0.14.3 floor and the leaner contract to main, MIR-521 ([#116](https://github.com/miran248/multica-workspace/issues/116)) ([48e5f91](https://github.com/miran248/multica-workspace/commit/48e5f9187ee2e50e84c78bdfa2cc797a53644134))
+* **skills:** restore codebase-design and guard skill references ([#4](https://github.com/miran248/multica-workspace/issues/4)) ([051756e](https://github.com/miran248/multica-workspace/commit/051756ed414f9fa287960c2acdee216151e8b7fc))
+* **workflow:** add a spec progress and review lane ([#17](https://github.com/miran248/multica-workspace/issues/17)) ([4ed9019](https://github.com/miran248/multica-workspace/commit/4ed90197b4da11a60ebbebbe8a4076b5e4bf2370))
+* **workflow:** approve the spec by merge and review human work in its own column ([#23](https://github.com/miran248/multica-workspace/issues/23)) ([27b2ace](https://github.com/miran248/multica-workspace/commit/27b2ace0067a468e11a89ac63b7bed78038d40a2))
+* **workflow:** route human work and declare status presentation ([#18](https://github.com/miran248/multica-workspace/issues/18)) ([7eb4374](https://github.com/miran248/multica-workspace/commit/7eb437459da0828e5ae5f301e140c5c5bbefa87e))
+
+
+### Bug Fixes
+
+* **catalog:** keep every seat on flash ([#94](https://github.com/miran248/multica-workspace/issues/94)) ([c9aa5d8](https://github.com/miran248/multica-workspace/commit/c9aa5d88ffa9827009b3d532d8986b6e49ff1ba8))
+* **catalog:** pin the model id per role ([#93](https://github.com/miran248/multica-workspace/issues/93)) ([2cbad18](https://github.com/miran248/multica-workspace/commit/2cbad1818f6907d274d918129fcafe957581a79e))
+* **factory:** drop the handler-less epic instruction, MIR-234 ([#64](https://github.com/miran248/multica-workspace/issues/64)) ([8c71a62](https://github.com/miran248/multica-workspace/commit/8c71a62c9c92f905bb0ac5ca9957a99299a5c6d0))
+* **factory:** post the handoff before the move and keep auto-merge off ([#38](https://github.com/miran248/multica-workspace/issues/38)) ([56e221e](https://github.com/miran248/multica-workspace/commit/56e221eb02cda51fd59524002b70cb0f0a54fe11))
+* **factory:** run the repository's own check at release, MIR-293 ([#72](https://github.com/miran248/multica-workspace/issues/72)) ([d2efd4d](https://github.com/miran248/multica-workspace/commit/d2efd4d43afdd0b13c9c57ea0a722868ae170a22))
+* **scripts:** delete skills without the JSON flag and confirm ([#2](https://github.com/miran248/multica-workspace/issues/2)) ([53ad0b0](https://github.com/miran248/multica-workspace/commit/53ad0b0fab5957bc17daf2cde022e9ad9c8cd6eb))
+* **skills:** stop gating skill invocation in the catalog ([#13](https://github.com/miran248/multica-workspace/issues/13)) ([ee0fa8b](https://github.com/miran248/multica-workspace/commit/ee0fa8b521fa6735c7e1af91914307ad3498d260))
+
+
+### Documentation
+
+* add the knowledge layer and drop just from CI ([#12](https://github.com/miran248/multica-workspace/issues/12)) ([aa6cfd6](https://github.com/miran248/multica-workspace/commit/aa6cfd6370a753ce54c70a25e832c1909f7d2bbf))
+* **adr:** note the per-role harness in ADR 0030, MIR-365 ([#91](https://github.com/miran248/multica-workspace/issues/91)) ([434d3fe](https://github.com/miran248/multica-workspace/commit/434d3fe97ee94f2bb493ff01ee5a0c8d0c5af3d3))
+* **browser:** record the sandbox headless-browser recipe ([#47](https://github.com/miran248/multica-workspace/issues/47)) ([4ff1de2](https://github.com/miran248/multica-workspace/commit/4ff1de2f14aa5640469364085cd0e54629d364cd))
+* **catalog:** record the Pi cutover in the catalog prose, MIR-364 ([#90](https://github.com/miran248/multica-workspace/issues/90)) ([fc78c00](https://github.com/miran248/multica-workspace/commit/fc78c00192479501134172affaec599d7d326286))
+* **catalog:** release the corrected loop charter to main, MIR-451 ([#103](https://github.com/miran248/multica-workspace/issues/103)) ([c422686](https://github.com/miran248/multica-workspace/commit/c422686b3b35cd5ac3b994e781f770930efdaa36))
+* **factory:** put the ticket key after a comma in the commit subject ([#32](https://github.com/miran248/multica-workspace/issues/32)) ([3eb26c9](https://github.com/miran248/multica-workspace/commit/3eb26c99da50f75733e1426671c5976dbeb12629))
+* **general:** release the credential read's two lines to main, MIR-529 ([#119](https://github.com/miran248/multica-workspace/issues/119)) ([d16547c](https://github.com/miran248/multica-workspace/commit/d16547ce84484df3d34f243f24a73ac0c1280e30))
+* **handoff:** fix the handoff and caps-table pointers ([#53](https://github.com/miran248/multica-workspace/issues/53)) ([7e5827c](https://github.com/miran248/multica-workspace/commit/7e5827cae222daf6b9bb2e575db6931615afc931))
+* **release:** release the goal and the verification lane to main, MIR-502 ([#111](https://github.com/miran248/multica-workspace/issues/111)) ([617c3d0](https://github.com/miran248/multica-workspace/commit/617c3d0791caec8f4ca6c28014f680153272194d))
+* **release:** release the up-to-date head on main slice, MIR-463 ([#107](https://github.com/miran248/multica-workspace/issues/107)) ([418c10a](https://github.com/miran248/multica-workspace/commit/418c10af3029dffbbb264edd8cbcc402d9dd6b1c))
+* remove retired-catalog transition steps ([#1](https://github.com/miran248/multica-workspace/issues/1)) ([cf29cb6](https://github.com/miran248/multica-workspace/commit/cf29cb6df81fa7619fc3ef4709fa8172b0d617ce))
+* **roles:** make the 90m check planner's only delivery guard ([a6f2fff](https://github.com/miran248/multica-workspace/commit/a6f2fff6469f5e38dfb85410046c0ec19b4ff35f))
+* **roles:** make the 90m check planner's only delivery guard ([b8d3b58](https://github.com/miran248/multica-workspace/commit/b8d3b58315a9ae5b506be2efd83563cb88d0d262))
+* **skills:** stage serial tickets apart and park later stages in backlog ([4c86c74](https://github.com/miran248/multica-workspace/commit/4c86c74ceb350599c8bcdb743db5c83ec03442ae))
+* **skills:** stage serial tickets apart and park later stages in backlog ([b94d6b8](https://github.com/miran248/multica-workspace/commit/b94d6b89b0c16cf05027b3a074af52d646fa6e6c))
+* **spec:** propose the catalog rollout ([#10](https://github.com/miran248/multica-workspace/issues/10)) ([18fe566](https://github.com/miran248/multica-workspace/commit/18fe566046bc18d3e8252a34904d2b5123ef5d26))
+* **spec:** propose the catalog skill cleanup ([#8](https://github.com/miran248/multica-workspace/issues/8)) ([93d0f81](https://github.com/miran248/multica-workspace/commit/93d0f81fa872bf0405284e388f4deceda8e60573))
+* **spec:** propose the Planner skill dedupe ([#5](https://github.com/miran248/multica-workspace/issues/5)) ([8cb7081](https://github.com/miran248/multica-workspace/commit/8cb70813d0fcc5baf2c0d406cddc13fc6f437e5e))
+* **spec:** record issue references as workspace links, MIR-172 ([#54](https://github.com/miran248/multica-workspace/issues/54)) ([c4cff6f](https://github.com/miran248/multica-workspace/commit/c4cff6f3243bbaeb7e098fb2fc9638fa9bfd0448))
+
+
+### Code Refactoring
+
+* **roles:** point Planner and Reviewer at their skills ([#14](https://github.com/miran248/multica-workspace/issues/14)) ([bbf72ba](https://github.com/miran248/multica-workspace/commit/bbf72ba8be7c7d0e55799302796e8b8ceb40babf))
+* **scripts:** remove unused exports ([#3](https://github.com/miran248/multica-workspace/issues/3)) ([d5dd583](https://github.com/miran248/multica-workspace/commit/d5dd583d5c5eb7fa7fd4660dd907ccd2f076444a))
+* **skills:** retire Planner's duplicate skills and align survivors ([#7](https://github.com/miran248/multica-workspace/issues/7)) ([a802d4b](https://github.com/miran248/multica-workspace/commit/a802d4b2e048b878cfc4d63a3a6db8724dcd7d52))
+* **skills:** retire the last three local contracts ([#9](https://github.com/miran248/multica-workspace/issues/9)) ([19d51b5](https://github.com/miran248/multica-workspace/commit/19d51b5731dafb4ebad9590ad31daeacb665d17e))
+
+
+### Tests
+
+* **anonymity:** remove the identity scanner, MIR-566 ([#128](https://github.com/miran248/multica-workspace/issues/128)) ([55e07ad](https://github.com/miran248/multica-workspace/commit/55e07adc81fe427ee2d5303f7d00a5aa56fc86a7))
+* **catalog:** pin the cold start to its creation run's end, MIR-452 ([#104](https://github.com/miran248/multica-workspace/issues/104)) ([9b591fa](https://github.com/miran248/multica-workspace/commit/9b591fa31f4b321e442037bf190b0cdb88e6fda2))
+
+
+### Continuous Integration
+
+* run validate and test on every push and pull request ([#11](https://github.com/miran248/multica-workspace/issues/11)) ([0f1bdd4](https://github.com/miran248/multica-workspace/commit/0f1bdd4fd4ee7eab9233390a0a0ef2e2aac68f54))
+* **workflows:** delete validate, MIR-567 ([#129](https://github.com/miran248/multica-workspace/issues/129)) ([6feb0c9](https://github.com/miran248/multica-workspace/commit/6feb0c91b03bf1b3329f205ff59f079609001dd1))
+
+
+### Miscellaneous Chores
+
+* **release:** list every commit type in the changelog, MIR-571 ([#130](https://github.com/miran248/multica-workspace/issues/130)) ([70f4973](https://github.com/miran248/multica-workspace/commit/70f4973993dd2fb28b6846c8e7cb5ffa51a68f9a))
