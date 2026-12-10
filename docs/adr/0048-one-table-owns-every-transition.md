@@ -69,17 +69,18 @@ position the human reads rather than a seat the platform launches. The drilled
 cannot cover — a row whose role the ticket already holds — and it is not the default.
 
 **Two templates are the only writers of a ticket and a route record.** The issue body
-(`repo:`/`branch:` first, then `## goal` / `## acceptance` / `## non-goals`) and the comment
-(`## what` / `## evidence` / `## next`, carrying the unpadded `status:`/`role:`/`reason:` fence, plus
-`## instruction` when the step needs one) are repository files rendered by `just route`. Lowercase
-keys and headings, prose only in `goal` and `what`, bullets for enumerable claims, and word budgets
-pinned as numbers by the parity test.
+(`repo:`/`branch:` first, then `## goal` / `## acceptance` / `## non-goals`) and the comment (`##
+what` / `## evidence` / `## next`, carrying the unpadded `status:`/`role:`/`reason:`/`from:` fence,
+plus `## instruction` when the step needs one) are repository files rendered by `just route`.
+Lowercase keys and headings, prose only in `goal` and `what`, bullets for enumerable claims, and
+word budgets pinned as numbers by the parity test.
 
 **A blocked reason is a property, not a label.** `hold-reason` is a single-select workspace property
-— `needs-info`, `needs-decision`, `external`, `host-unreachable` — carried by a `blocked` ticket, and
-`just route <ticket> stuck` is its only writer. A property is exclusive and filterable where a label
-is additive and enumerable by anyone, and the label family it replaces was a fix for
-status-as-router that this record removes.
+— `needs-info`, `needs-decision`, `external`, `host-unreachable` — carried by a `blocked` ticket.
+The `stuck` row's declared operation sets it, the `cleared` row's clears it, and those two routes
+are its only writers. A property is exclusive and filterable where a label is additive and
+enumerable by anyone, and the label family it replaces was a fix for status-as-router that this
+record removes.
 
 **The parity test is the table's guard.** It asserts the table against the resolved workflow (seven
 statuses, `handler: none`, no edges), against the role bindings (every role resolves to a bound
