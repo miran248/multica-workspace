@@ -58,10 +58,12 @@ Five moves. The first is the record; the other four are what it makes possible.
 - **Seven built-in statuses carry position only, and every step declares `handler: none`.** A status
   says where a ticket sits; the assignee says whose turn it is. Entering a status dispatches
   nothing, so the graph cannot disagree with the table.
-- **Every row writes its role, and declares how it dispatches.** `status … --no-start` → role write
-  `--no-start` → record comment → the declared `assign` or `wakeup`. The order is what the run reads,
-  corrected to the drill's measurement: the record must be in the issue state at dispatch, not in its
-  later history — and no row leans on a same-seat assignment, which the drill never measured.
+- **Every row writes its role once, and declares how that write dispatches.** `status … --no-start` →
+  record comment → one role write: unsuppressed on an `assign` row, so the assignment is the starter;
+  suppressed on `wakeup` and `none` rows, where a wakeup follows or nothing runs. The order is what
+  the run reads, corrected to the drill's measurement: the record must be in the issue state at
+  dispatch, not in its later history — and no row leans on a same-seat assignment, which the drill
+  never measured.
 - **Two templates become the only writer of a ticket body and a route record**, rendered by
   `just route`, with their shape and their word budgets pinned as data. A new seat writes the same
   body as every other seat.
@@ -177,12 +179,18 @@ on this ticket** — not the timeline, not a scan, not a second store — and th
 origin pair D5 requires. `human` resolves to the workspace's approval owner — the member seat the
 live workflow's handler names — and every fixed role resolves through the catalogue's agent bindings.
 
-**D4 — Every row writes its role, and `dispatch` names only how the run starts.** The role write is
-not conditional on the mechanism: a row always writes its `to` status, always writes its `role`, and
-always posts the record — and both writes are suppressed (`--no-start`) so neither can start
-anything by accident. `dispatch` then names one thing only, the run-starter: `assign` re-writes the
-role without `--no-start`, so the assignment itself starts the run; `wakeup` leaves the role in place
-and triggers one wakeup for the event; `none` starts no run, because the row owes none.
+**D4 — Every row writes its role exactly once, and `dispatch` names how that write starts the run.**
+A row writes its `to` status with `--no-start` and posts the record; its `role` is written once, and
+the row's `dispatch` decides how that one write behaves. On an `assign` row the role write is
+**unsuppressed** and comes after the record, so the assignment is the run's starter. On a `wakeup` or
+`none` row it is **suppressed**: `wakeup` then triggers one wakeup for the event, and `none` starts
+nothing because the row owes no run.
+
+One write, never two. A suppressed pre-write followed by an unsuppressed re-write would look like the
+same sequence from the outside and be the same-seat assignment this decision rules out: by the time
+the second write ran, the resolved seat would already hold the ticket, so either the guard refuses
+every `assign` row or the starter passes the guard and wakes nobody. The single unsuppressed write is
+what keeps `delivered`, `fail` and `changes` legal.
 
 That separation is what keeps three rows correct. `pass` writes `role: human` and starts nothing, so
 the gate is reached and the member is assigned — the platform's notification of the assignment is the
@@ -218,8 +226,9 @@ as the mechanism this graph cannot use, with the case that rules it out, rather 
 plausible idea a later implementer might try in the one path that starts children.
 
 Two guards keep the declaration honest. `just route` refuses an `assign` whose resolved seat already
-holds the ticket — `drift: row would be silent` — so a mis-declared row fails loudly instead of
-promoting a frontier on paper. And neither mechanism can dispatch a member seat: a member is not an
+holds the ticket **as the row is read, before it writes anything** — `drift: row would be silent` — so
+a mis-declared row fails loudly instead of promoting a frontier on paper, and the refusal can never be
+confused with the row's own role write. And neither mechanism can dispatch a member seat: a member is not an
 agent, so there is no run to start and both the status write and the assignment enqueue nothing —
 that is the platform's rule, not an unlisted measurement, and it is why the gate is a position the
 human reads rather than a seat the platform launches. A wakeup is created for the one event,
@@ -540,13 +549,13 @@ just audit [--dry-run]
 
 `route` resolves `(live status, event)`; on no row it exits non-zero and prints the events that
 status accepts. It renders both templates into the process's output for review, then — unless
-`--dry-run` — writes the `to` status with `--no-start`, writes the row's `role` with `--no-start`,
-posts the record, and starts the run by the row's declared `dispatch`, which names the starter and
-nothing else: `assign` re-writes the role without `--no-start` so the assignment is the starter (and
-the recipe refuses if that seat already holds the ticket, `drift: row would be silent`); `wakeup`
-creates one wakeup for the event with the record's `INSTRUCTION` section as its instruction file,
-triggers it and deletes it; `none` starts nothing. It then applies the row's declared `property`
-operation: `set` takes its option from `--hold` and refuses without one,
+`--dry-run` — writes the `to` status with `--no-start`, posts the record, and writes the row's `role`
+**exactly once**, with the row's `dispatch` deciding how that one write behaves: `assign` writes it
+unsuppressed, so the assignment is the starter, and the recipe refuses before any write if that seat
+already holds the ticket (`drift: row would be silent`); `wakeup` writes it suppressed, then creates
+one wakeup for the event with the record's `INSTRUCTION` section as its instruction file, triggers it
+and deletes it; `none` writes it suppressed and starts nothing. A second role write is refused — the
+route always writes the role once. It then applies the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
 `clear` unsets the value, and a row with no operation leaves it alone. `stuck` therefore requires
 `just route <ticket> stuck --hold <needs-info|needs-decision|external|host-unreachable>`, and
 `cleared` takes no `--hold` and unsets whatever is there. `promote` walks `issue children`, takes the lowest
@@ -622,11 +631,11 @@ The `## Delivery` bullet that says a status move hands the ticket to its handler
 
 ```md
 - A transition is one route row: `just route <ticket> <event>` writes the position with `--no-start`,
-  writes the row's role with `--no-start`, posts the record, then starts the run its `dispatch`
-  names — `assign` re-writes the role so the assignment is the starter, `wakeup` triggers one wakeup,
-  and `none` starts nothing because the row owes no run. The record first is what the run reads.
-  `assign` is used only where the role cannot already hold the ticket; the rows that can reach that
-  seat declare `wakeup`. Never write a position, an assignee or a wakeup for a transition by hand.
+  posts the record, then writes the row's role once and lets its `dispatch` start the run — the role
+  write unsuppressed on `assign`, suppressed on `wakeup` and `none`, where a wakeup follows or nothing
+  runs. The record first is what the run reads. `assign` is used only where the role cannot already
+  hold the ticket; the rows that can reach that seat declare `wakeup`. Never write a position, an
+  assignee or a wakeup for a transition by hand.
 ```
 
 ## Testing Decisions
@@ -681,9 +690,11 @@ can make it green:
 - **P8 dispatch parity.** Every row declares `dispatch` and it is one of the three; no row that can
   resolve to the seat the ticket already holds — `promoted`, `stuck`, `cleared` — declares `assign`;
   every `assign` row names a role that cannot be the live assignee at that row (the reviewer is never
-  the author, and the author is not the reviewer); and a fixture that routes an `assign` row onto a
-  ticket already carrying the resolved seat is refused with `drift: row would be silent` rather than
-  written. *Machinery stage.*
+  the author, and the author is not the reviewer); **the plan carries exactly one role write per
+  route** — unsuppressed on an `assign` row, suppressed on a `wakeup` or `none` row, never a
+  suppressed pre-write followed by an unsuppressed re-write; and a fixture that routes an `assign`
+  row onto a ticket already carrying the resolved seat is refused with `drift: row would be silent`
+  before any write. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
 with no edges and walks the table's rows instead of the column graph; its nineteen-row

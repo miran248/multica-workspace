@@ -56,13 +56,15 @@ refused. Twelve events: `promoted`, `claimed`, `delivered`, `pass`, `pass-nopr`,
 `changes`, `stuck`, `cleared`, `accepted`, `abandoned`. Nothing else may decide a transition — not a
 skill, not a role file, not the guide, not a workflow instruction.
 
-**Every row writes its role, and `dispatch` names only how the run starts.** `just route <ticket>
-<event>` writes the `to` status and the row's `role`, both with `--no-start`, posts the record
-comment, then starts the run by the row's declared mechanism — `assign` re-writes the role so the
-assignment is the starter, `wakeup` triggers one wakeup for the event, `none` starts nothing. The
-record is posted first because the run reads the issue as it was at dispatch: the drill measured one
-run for record-then-assign and one run for assign-then-record, the second created before the record
-existed and reading it only as later history.
+**Every row writes its role exactly once, and `dispatch` names how that write starts the run.** `just
+route <ticket> <event>` writes the `to` status with `--no-start`, posts the record comment, then
+writes the row's `role` exactly once: unsuppressed on an `assign` row, after the record, so the
+assignment is the starter; suppressed on a `wakeup` or `none` row, with a wakeup triggered after it or
+nothing started. One write, never two — a suppressed pre-write followed by an unsuppressed re-write
+would be the same-seat assignment this record rules out, because by then the resolved seat would
+already hold the ticket. The record is posted first because the run reads the issue as it was at
+dispatch: the drill measured one run for record-then-assign and one run for assign-then-record, the
+second created before the record existed and reading it only as later history.
 
 The drill measured two mechanisms and one boundary. A bare `assign` starts exactly one
 `issue_assignment` run and `--no-start` starts none; comments enqueue nothing of their own, so the
@@ -80,8 +82,8 @@ to start — the platform's notification of the assignment is the gate.
 A status write without `--no-start` was considered as the same-seat dispatch and is refused by case f,
 which produced zero runs on an agent-assigned issue in a `handler: none` step; every step here is
 `handler: none`, which is what stops the graph from routing. `just route` refuses an `assign` whose
-resolved seat already holds the ticket, so a mis-declared row fails loudly instead of promoting a
-frontier on paper.
+resolved seat already holds the ticket, checked before the row writes anything, so a mis-declared row
+fails loudly instead of promoting a frontier on paper.
 
 **Two templates are the only writers of a ticket and a route record.** The issue body
 (`repo:`/`branch:` first, then `## GOAL` / `## ACCEPTANCE` / `## NON-GOALS`) and the comment
