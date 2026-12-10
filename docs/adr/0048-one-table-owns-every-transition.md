@@ -1,0 +1,132 @@
+# 0048 — One table owns every transition, and a status carries only position
+
+- Status: Accepted, 2026-12-10 (approved in the MIR-573 spec merge)
+- Supersedes: [0004-columns-carry-agent-decided-routes.md](0004-columns-carry-agent-decided-routes.md)
+  in full — its review columns that declare their own back target, its route table pinned in a
+  test file, and its acceptance that a route a column cannot express lives in instructions.
+- Amends: [0011-the-mode-selects-the-lane-at-promotion.md](0011-the-mode-selects-the-lane-at-promotion.md)
+  — the mode selects the planned owner, and the assignee is the role, so there are no gate twins to
+  select; [0039-verification-is-a-lane-on-the-general-seat.md](0039-verification-is-a-lane-on-the-general-seat.md)
+  — verification is an assignee and a table row, not two columns; and
+  [0045-the-work-columns-carry-their-own-name.md](0045-the-work-columns-carry-their-own-name.md)
+  — the work columns are retired, not renamed.
+
+## Context
+
+The Factory routes by column. Every status declares one handler, one `next` and one `back`, so the
+graph is the route table as long as a route is unconditional. Nineteen steps carry fourteen custom
+keys, and the routes that are not unconditional — promotion, the human gate, the two send-backs
+from the gate, triage — are prose in instructions that nothing can fail. ADR-0004 accepted that
+price deliberately and pinned the prose targets in `tests/factory-workflow.test.js`, because a
+column cannot express a condition.
+
+The price compounds as the graph grows. A new seat costs a column, a guide row and a route-table
+row in two files, and its edges have to be right in each. A new lane costs five: the host lane
+bought two columns for one seat. The labels exist so a column can branch on a mode (ADR-0011), and
+the gate twins exist so that branch stays out of an instruction. Verification needed a lane of its
+own because a column cannot complete without a merge (ADR-0039). The work columns were replaced by
+declared twins because a built-in carries a description the catalogue cannot correct (ADR-0045).
+Each repair was correct inside the model; the model is what charges for them.
+
+Two platform facts bound the model. The handoff record is a handler plus two edges, and entering a
+status assigns that handler — so the role a run needs is already carried by the assignee, and the
+graph never had to carry it. And a status write into a `handler: none` step enqueues nothing; the
+drill measured that on 0.14.3 (MIR-574, `host_review` verdict `pass`) together with the dispatch
+facts below. What the graph cannot express is the *decision*, and the decision is made by a run that
+already reads the ticket, not by the server.
+
+## Decision
+
+**Seven built-in statuses carry position and nothing else.** `backlog`, `todo`, `in_progress`,
+`in_review`, `blocked`, `done`, `cancelled`: zero custom keys, zero presentation of the catalogue's
+own, and no name the platform refuses to let the catalogue correct. A status says where a ticket
+sits; it never says whose turn it is.
+
+**Every step declares `handler: none`.** A workflow's steps are the seven statuses with no handler,
+no `next` and no `back`. Entering a status dispatches nothing and routes nothing, so the graph
+cannot be the router and cannot disagree with the table.
+
+**The assignee is the only role carrier.** `in_review` plus the reviewer is a verdict pending;
+`in_review` plus the member seat is a human merge owed; `in_progress` is a run live. No label, no
+column and no prose names a second carrier of whose turn it is.
+
+**One table owns every transition.** `(status, event) → (status, role)` is a repository file, its
+key space is the declared statuses crossed with the declared events, and a pair with no row is
+refused. Twelve events: `promoted`, `claimed`, `delivered`, `pass`, `pass-nopr`, `merged`, `fail`,
+`changes`, `stuck`, `cleared`, `accepted`, `abandoned`. Nothing else may decide a transition — not a
+skill, not a role file, not the guide, not a workflow instruction.
+
+**Dispatch is the assignment, carried by the table's only executors.** `just route <ticket> <event>`
+writes the status with `--no-start`, posts the record comment, then assigns the row's role without
+`--no-start`. The record is posted first because the run reads the issue as it was at dispatch: the
+drill measured one run for record-then-assign and one run for assign-then-record, the second created
+before the record existed and reading it only as later history. A bare `assign` starts exactly one
+`issue_assignment` run and `--no-start` starts none; comments enqueue nothing of their own, so the
+upstream duplicate-chain story did not reproduce. A status write into a `handler: none` step
+enqueued nothing. Assigning the member seat starts no run, which is what makes the human gate a
+position the human reads rather than a seat the platform launches. The drilled
+`wakeup create --instruction-file` + `trigger` is the named backup for the one case the assignment
+cannot cover — a row whose role the ticket already holds — and it is not the default.
+
+**Two templates are the only writers of a ticket and a route record.** The issue body
+(`repo:`/`branch:` first, then `## goal` / `## acceptance` / `## non-goals`) and the comment
+(`## what` / `## evidence` / `## next`, carrying the unpadded `status:`/`role:`/`reason:` fence, plus
+`## instruction` when the step needs one) are repository files rendered by `just route`. Lowercase
+keys and headings, prose only in `goal` and `what`, bullets for enumerable claims, and word budgets
+pinned as numbers by the parity test.
+
+**A blocked reason is a property, not a label.** `hold-reason` is a single-select workspace property
+— `needs-info`, `needs-decision`, `external`, `host-unreachable` — carried by a `blocked` ticket, and
+`just route <ticket> stuck` is its only writer. A property is exclusive and filterable where a label
+is additive and enumerable by anyone, and the label family it replaces was a fix for
+status-as-router that this record removes.
+
+**The parity test is the table's guard.** It asserts the table against the resolved workflow (seven
+statuses, `handler: none`, no edges), against the role bindings (every role resolves to a bound
+agent or the approval owner), against the briefs (no route prose survives uncited), against the label
+catalogue and the property set, against the rendered templates byte for byte, and against the word
+budgets. `just audit` runs the live half read-only: the workspace is read back and drift is
+reported, never assumed.
+
+**Two hard orders survive the model.** Nothing may drop a live status before the step-level `--map`
+capability ships, and a drop without a map is refused with a plan (ADR-0045's prerequisite, released
+before this epic's graph stage). The epic is executed by the graph it replaces: its children run on
+the current Factory, the workspace is written exactly once at the release, and the rollback is the
+previous `steps-file` plus the reverse map.
+
+## Consequences
+
+- The board is seven columns and a seat is a row in one file. A new lane costs a row, a role
+  binding and a template fixture — never a column, an edge, a guide row and a second route table.
+- A status write cannot dispatch, so a wrong move is a wrong record on a ticket rather than a wrong
+  run in a lane. The mistake is visible where it was made, and `just audit` names it.
+- The routing rule has one home and one shape, so it can be tested as data. A brief that restates a
+  transition is a red pin instead of an undetected second copy.
+- The five `state:*` labels and the triage map's state half retire, because nothing branches on a
+  label any more; the category half stays. The catalogue's label set is smaller than the schema it
+  ships today.
+- The fourteen custom keys are retired through one step-level map, and their tickets land on the
+  position each key meant. The map is deleted once every workspace has passed it; the live read-back
+  is the verification's.
+- The human gate is still a human gate: a spec approval and a `main`-based pull request under
+  `has-human-release` land on the member seat at `in_review`, and the assignment dispatches nothing,
+  which is the one place a route deliberately does not start a run.
+- The table is a rule, not a snapshot: `just audit` reports what the live workspace holds and the
+  report is evidence, not a spec defect (ADR-0021).
+- Reversibility: the seven statuses are the platform's own, so the graph can be re-declared by an
+  ordinary spec; the map is a ledger event, deleted once passed; the labels and the property are
+  declared in the catalogue and come back by the same sync that removed them.
+
+## Alternatives rejected
+
+- **Generate the table from the columns.** It cannot be total. The gate, the send-back lane and
+  triage are conditional, and a generator would emit the unconditional rows and leave the rest in
+  prose — the defect this record removes, with a new artefact to keep in step.
+- **Keep the columns and add a classifier or an orchestrator that reads the prose and routes.** It
+  moves the decision to the least-enforced layer and needs a new agent to make it; the routed
+  decisions are lookups over a table the catalogue already owns.
+- **One `in_review` with the mode in a label.** That is the label-as-router ADR-0011 replaced, read
+  back in the other direction; the assignee already says whose turn it is, and a label would be the
+  second carrier.
+- **A per-ticket `role:` field instead of the assignee.** It duplicates the one field the platform
+  already dispatches on, and a ticket whose field and assignee disagree has no resolver.
