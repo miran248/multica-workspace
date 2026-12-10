@@ -112,8 +112,8 @@ test('each pull-request review column declares awaiting_merge as its next and it
   assert.equal(steps.get('agent_progress').next_status_key, 'agent_review');
   assert.equal(steps.get('human_progress').next_status_key, 'human_review');
   assert.equal(steps.get('release_progress').next_status_key, 'release_review');
-  // The merge completes the ticket: a manual advance or a wrong send-back would close it
-  // without a merge, so the human column declares no edge at all.
+  // The completion rule closes a merged ticket: a manual advance or a wrong send-back would close
+  // it without one, so the human gate declares no edge at all.
   assert.equal(steps.get('awaiting_merge').next_status_key ?? null, null);
   assert.equal(steps.get('awaiting_merge').back_status_key ?? null, null);
 });
@@ -191,9 +191,11 @@ test('the route table resolves: every named target is a column and every column 
       assert.ok(steps.has(mentioned), `${step.status_key} names unknown status ${mentioned}`);
   }
   const merge = steps.get('awaiting_merge').instructions;
-  assert.match(merge, /merge completes this ticket/);
+  assert.match(merge, /is the human gate rather than one lane's/);
+  assert.match(merge, /completion rule makes the merge the completion/);
   assert.match(merge, /approves the spec, its proposed breakdown and the published children/);
   assert.doesNotMatch(merge, /move (it|this ticket) to done/);
+  assert.doesNotMatch(merge, /[Mm]erge completes (this|the) ticket/);
   // The timeline is the only triage route: a lane list beside it is the copy this column dropped.
   assert.match(steps.get('blocked').instructions, /timeline records/);
   assert.doesNotMatch(steps.get('blocked').instructions, /[a-z]+_(progress|review)/);
@@ -222,8 +224,13 @@ test('the exit rule lives once and the promotion table lives once', () => {
   assert.doesNotMatch(planner, /production/i);
   assert.match(read('roles/release.md'), /production:/);
 
-  // No column instruction restates the exit rule or names an epic label.
-  for (const step of workflow.steps) assert.doesNotMatch(step.instructions ?? '', LABELS, `${step.status_key} names a label`);
+  // No column instruction restates the exit rule or names an epic label. The one exception is the
+  // human gate, which names the condition it serves and then cites the rule that reads it.
+  for (const step of workflow.steps) {
+    if (step.status_key === 'awaiting_merge') continue;
+    assert.doesNotMatch(step.instructions ?? '', LABELS, `${step.status_key} names a label`);
+  }
+  assert.match(steps.get('awaiting_merge').instructions, /`main`-based pull request lands here under `has-human-release`/);
   // The reviewer points at the rule instead of naming a column exit.
   assert.doesNotMatch(read('roles/reviewer.md'), /awaiting_merge/);
   assert.match(read('roles/reviewer.md'), /exit rule/);
@@ -231,6 +238,70 @@ test('the exit rule lives once and the promotion table lives once', () => {
   for (const role of ['general', 'implementer', 'reviewer', 'release']) assert.doesNotMatch(read(`roles/${role}.md`), LABELS, `${role} names a label`);
   assert.doesNotMatch(read('shared/instructions.md'), LABELS);
   assert.match(read('skills/code-review/SKILL.md'), /has-human-release/);
+});
+
+// One completion rule, one carrier: `code-review` states it once, every review column and the human
+// gate cite it, and no column restates a clause. The exit rule and the completion rule answer
+// different questions — who merges, and what closes a ticket — so each keeps its own section and
+// neither gains the other's sentence.
+const COMPLETION_CLAUSES = [
+  ['the merge', /A merge completes the ticket\./],
+  ['the gate', /`awaiting_merge` when the human must merge/],
+  ['the spec approval', /`spec_review` in every mode/],
+  ['the main-based pull request', /a `main`-based pull request under `has-human-release`/],
+  ['the no-PR class', /`done` when there is no pull request to merge/],
+  ['the citation duty', /A review column cites this rule and restates none of it\./],
+];
+const RESTATED = [/merge completes (this|the) ticket/i, /there is no pull request to merge/, /when the human must merge/];
+
+function completionViolations({ codeReview, columns, guide: text, glossary }) {
+  const violations = [];
+  const section = /## The completion rule\n\n([\s\S]*?)\n\n## /.exec(codeReview)?.[1] ?? '';
+  if (!section) violations.push('code-review: no completion rule section');
+  for (const [term, clause] of COMPLETION_CLAUSES)
+    if (!clause.test(section.replace(/\s+/g, ' '))) violations.push(`code-review: the rule has no ${term}`);
+  if ((codeReview.match(/## The completion rule\n/g) ?? []).length !== 1) violations.push('code-review: the rule is stated twice');
+  for (const key of [...REVIEWS, ...VERDICTS, 'awaiting_merge'])
+    if (!/completion rule/.test(columns[key] ?? '')) violations.push(`${key}: does not cite the completion rule`);
+  for (const [key, body] of Object.entries(columns))
+    for (const restated of RESTATED)
+      if (restated.test(body)) violations.push(`${key}: restates the completion rule`);
+  // The guide's human passage and the glossary's human-lane entry read the rule, they do not copy it.
+  const human = /^- \*\*Human\.\*\*([\s\S]*?)(?=\n- \*\*)/m.exec(text)?.[1] ?? '';
+  if (!/completion rule/.test(human)) violations.push('docs/factory.md: the human passage does not cite the completion rule');
+  if (/merge completes the ticket/.test(human)) violations.push('docs/factory.md: the human passage restates the completion rule');
+  const lane = /\*\*human lane\*\* — ([\s\S]*?)\n\n/.exec(glossary)?.[1] ?? '';
+  if (!/human gate/.test(lane)) violations.push('GLOSSARY.md: the human lane is not the gate');
+  if (!/completion rule/.test(lane)) violations.push('GLOSSARY.md: the human lane does not cite the completion rule');
+  return violations;
+}
+
+test('one completion rule, cited by every review column and restated by none', () => {
+  const contract = {
+    codeReview: read('skills/code-review/SKILL.md'),
+    columns: Object.fromEntries(workflow.steps.map(step => [step.status_key, step.instructions ?? ''])),
+    guide,
+    glossary: read('GLOSSARY.md'),
+  };
+  assert.deepEqual(completionViolations(contract), []);
+  // The exit rule still answers only who merges: its four bullets, and none of the new sentences.
+  const exit = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(contract.codeReview)?.[1] ?? '';
+  assert.equal([...exit.matchAll(/^- /gm)].length, 4);
+  assert.doesNotMatch(exit, /merge completes the ticket/);
+  // A second copy in a column is the defect: the rule has one carrier and the columns cite it.
+  for (const key of [...REVIEWS, ...VERDICTS]) {
+    const copy = `${contract.columns[key]} A merge completes this ticket, so do not move it.`;
+    assert.notDeepEqual(completionViolations({ ...contract, columns: { ...contract.columns, [key]: copy } }), [], `${key}: a restated clause is not caught`);
+    const uncited = contract.columns[key].replace('completion rule', 'exit rule');
+    assert.notDeepEqual(completionViolations({ ...contract, columns: { ...contract.columns, [key]: uncited } }), [], `${key}: a missing citation is not caught`);
+  }
+  // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
+  assert.notDeepEqual(completionViolations({ ...contract, codeReview: contract.codeReview.replace(/`done` when there is no pull request\s+to merge/, 'closing it by hand') }), []);
+  assert.notDeepEqual(completionViolations({ ...contract, codeReview: `${contract.codeReview}\n## The completion rule\n\nA merge completes the ticket.\n` }), []);
+  // The guide and the glossary cite; a merge sentence put back in either is the copy this removes.
+  assert.notDeepEqual(completionViolations({ ...contract, guide: contract.guide.replace(/`code-review`'s completion rule makes the merge the completion/, 'the merge is the completion') }), []);
+  assert.notDeepEqual(completionViolations({ ...contract, guide: contract.guide.replace(/`code-review`'s completion rule makes the merge the completion/, '`code-review`\'s completion rule applies, since the merge completes the ticket') }), []);
+  assert.notDeepEqual(completionViolations({ ...contract, glossary: contract.glossary.replace(/not the lane's own column but the human gate/, 'the human merge column') }), []);
 });
 
 test('no stale-review timer is armed and the stage wake is the promotion', () => {
@@ -300,13 +371,14 @@ test('the glossary reads the verification as the final-stage child', () => {
   assert.doesNotMatch(glossary, /\*\*slice release\*\* — the final-stage child/);
 });
 
-test('the glossary reads a verification verdict as its completion', () => {
+test('the glossary reads the human gate and the verdict completion', () => {
   const glossary = read('GLOSSARY.md');
-  assert.match(
-    glossary,
-    /Every pull-request review declares `awaiting_merge` as\s+its next, and a verification's verdict is its completion\./,
-  );
-  assert.doesNotMatch(glossary, /Every review declares `awaiting_merge`/);
+  const lane = /\*\*human lane\*\* — ([\s\S]*?)\n\n/.exec(glossary)?.[1] ?? '';
+  assert.match(lane, /not the lane's own column but the human gate/);
+  assert.match(lane, /a spec\s+approval always lands there/);
+  assert.match(lane, /a verdict review's verdict/);
+  assert.match(lane, /`code-review`'s completion rule/);
+  assert.doesNotMatch(lane, /Every pull-request review declares/);
 });
 
 test('the linked PR is the handoff and the move or merge comes last', () => {
@@ -319,7 +391,7 @@ test('the linked PR is the handoff and the move or merge comes last', () => {
     assert.match(steps.get(key).instructions, /awaiting_merge/, `${key} does not declare awaiting_merge`);
   }
   for (const key of ['agent_review', 'human_review', 'release_review']) {
-    assert.match(steps.get(key).instructions, /exit rule in `code-review`/, `${key} does not point at the exit rule`);
+    assert.match(steps.get(key).instructions, /exit rule and the completion rule in `code-review`/, `${key} does not point at the rule`);
     assert.match(steps.get(key).instructions, new RegExp(`back to ${steps.get(key).back_status_key}`), `${key} does not name its back status`);
   }
   const handoff = read('shared/instructions.md');
@@ -706,18 +778,19 @@ function deliveryViolations({ shared, implementer, reviewer, inProgress, humanPr
     ['human_review', humanReview, 'human_progress'],
     ['release_review', releaseReview, 'release_progress'],
   ]) {
-    if (!/exit rule in `code-review`/.test(text)) violations.push(`${name}: does not point at the exit rule`);
+    if (!/exit rule and the completion rule in `code-review`/.test(text)) violations.push(`${name}: does not point at the rules`);
     if (!/awaiting_merge/.test(text)) violations.push(`${name}: no awaiting_merge route`);
     if (!new RegExp(`back to ${back}`).test(text)) violations.push(`${name}: no back status ${back}`);
     if (LABELS.test(text)) violations.push(`${name}: names an epic label`);
   }
-  if (!/merge completes this ticket/.test(awaitingMerge)) violations.push('awaiting_merge: no merge-completes rule');
-  if (LABELS.test(awaitingMerge)) violations.push('awaiting_merge: names an epic label');
+  if (!/human gate rather than one lane's/.test(awaitingMerge)) violations.push('awaiting_merge: is not described as the gate');
+  if (!/completion rule makes the merge the completion/.test(awaitingMerge)) violations.push('awaiting_merge: does not cite the completion rule');
   if (!/exit rule/.test(reviewer)) violations.push('roles/reviewer.md: does not point at the exit rule');
   if (/awaiting_merge/.test(reviewer)) violations.push('roles/reviewer.md: names a column exit');
   if (!/gh pr view .*--json baseRefName/.test(codeReview)) violations.push('code-review: no base lookup');
   if (!/multica issue get <parent> --output json/.test(codeReview)) violations.push('code-review: no label lookup');
   if (!/has-human-release/.test(codeReview)) violations.push('code-review: no label read');
+  if (!/## The completion rule/.test(codeReview)) violations.push('code-review: no completion rule');
   return violations;
 }
 
@@ -744,8 +817,9 @@ test('the delivery contract, the base and the label read each have one home', ()
   // A rule without its lookup commands is a remembered decision.
   const noLookup = { ...contract, codeReview: contract.codeReview.replace(/`gh pr view <pr> --json baseRefName`/, 'the base') };
   assert.notDeepEqual(deliveryViolations(noLookup), []);
-  // A human column that names a label is the third copy the scan must catch.
-  const labelInColumn = { ...contract, awaitingMerge: `${contract.awaitingMerge} Applies under \`has-human-release\`.` };
+  // A human column that names a label is the third copy the scan must catch: the gate names the
+  // condition it serves, and `code-review`'s completion rule is what reads it.
+  const labelInColumn = { ...contract, inReview: `${contract.inReview} Applies under \`has-human-release\`.` };
   assert.notDeepEqual(deliveryViolations(labelInColumn), []);
 });
 

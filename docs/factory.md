@@ -83,11 +83,11 @@ The graph is rendered from the workflow file: a solid arrow is the column's decl
 dotted arrow its declared `back`. Routes the instructions take beyond those edges — the
 promotion into a work lane, the triage out of `blocked` — are rules in the prose, not a second
 drawing. Any ticket can enter `blocked`; it is a triage column, never a parking spot. `done` and
-`cancelled` are terminal and hand off to nobody. A merge completes the linked ticket: that is
-the platform's PR rule, not a status edge. The four pull-request review columns all declare
-`awaiting_merge` as their `next`, so the unattended advance is the human and the merge is the
-handled exception; `verify_review` and `host_review` are the review columns whose `next` is `done`,
-because neither has anything to merge.
+`cancelled` are terminal and hand off to nobody. A merged ticket is closed by the platform's PR
+rule, not by a status edge; `code-review`'s completion rule is where that is stated. The four
+pull-request review columns all declare `awaiting_merge` as their `next`, so the unattended advance
+is the human and the merge is the handled exception; `verify_review` and `host_review` are the
+review columns whose `next` is `done`, because neither has anything to merge.
 `epic_progress` is the epic's state and handles nobody: the Planner creates the epic in
 `backlog`, moves it there at the kickoff when it starts the spec child, and moves it to `done`
 on acceptance.
@@ -121,8 +121,8 @@ stage — then opens the spec PR, headed by
 the spec child's key and carrying the proposed breakdown, against the integration branch, and
 links it only to the child, never the epic, and never after `Closes`, `Fixes` or `Resolves`.
 The Reviewer leaves the PR open on PASS and moves the child to `awaiting_merge`; the human
-merges it, the workspace PR rule completes the child to `done`, and that completion wakes the
-Planner to promote the frontier — not to slice. The merge still approves the spec and the set:
+merges it, `code-review`'s completion rule closes the child to `done`, and that completion wakes
+the Planner to promote the frontier — not to slice. The merge still approves the spec and the set:
 the children exist, but all are `backlog` and none has started.
 No child is created after the merge that approves its set: the set is final before the child
 closes.
@@ -477,11 +477,11 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
   children, so merging it approves the spec and the set. Implement a
   `has-human-implementer` ticket at `human_progress`, open its PR in the ticket's `Repo:`
   against its `Branch:` base, and move it to `human_review`. At `awaiting_merge`, merge the
-  reviewed PR:
-  the merge completes the ticket, so do not move it to `done` yourself. Only a spec approval or
-  a review the exit rule sent there reaches you; a ticket PR into the integration branch is
-  Reviewer-merged. Merge what improves the codebase; a breach of the goal is a question to answer,
-  not a veto. Never move human work into `agent_progress`.
+  reviewed PR: `code-review`'s completion rule makes the merge the completion, so do not move it
+  to `done` yourself. Only a spec approval or a review the exit rule sent there reaches you; a
+  ticket PR into the integration branch is Reviewer-merged. Merge what improves the codebase; a
+  breach of the goal is a question to answer, not a veto. Never move human work into
+  `agent_progress`.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child; at the kickoff apply the
   chosen labels to the epic, record the one `human` seat from the live handler on the epic as a
   readback, move the epic to `epic_progress`, and move the stage-1 child to `spec_progress` last.
@@ -500,14 +500,14 @@ alone starts nothing. `todo` is a waiting room, not a handoff.
 - **Reviewer.** Owns `spec_review`, `agent_review`, `human_review`, `release_review`, `verify_review`
   and `host_review`: one verdict at the exact head, evidence per criterion, then the move or the
   merge. Post the verdict first, at the reviewed head, before the status move or the merge: the
-  move starts the next handler and the merge completes the ticket, so anything written afterwards
-  arrives too late for both. A spec PASS reviews the spec and its proposed breakdown, leaves the
-  PR open and then moves to `awaiting_merge`; never merge or enable auto-merge on a spec PR. A
-  delivery or release PASS posts the verdict at the exact head and then applies the exit rule in
-  `skills/code-review/`: merge at the reviewed head, or move to `awaiting_merge` when the base is
-  `main` and the epic carries `has-human-release`. A release PASS checks `mergeStateStatus`
-  against the current `main` first. FAIL comments the evidence and moves the ticket to the review
-  column's back status. A pull-request review starts from an open pull request: with no open link,
+  move starts the next handler and `code-review`'s completion rule closes the ticket on the merge,
+  so anything written afterwards arrives too late for both. A spec PASS reviews the spec and its
+  proposed breakdown, leaves the PR open and then moves to `awaiting_merge`; never merge or enable
+  auto-merge on a spec PR. A delivery or release PASS posts the verdict at the exact head and then
+  applies the exit rule in `skills/code-review/`: merge at the reviewed head, or move to
+  `awaiting_merge` when the base is `main` and the epic carries `has-human-release`. A release PASS
+  checks `mergeStateStatus` against the current `main` first. FAIL comments the evidence and moves
+  the ticket to the review column's back status. A pull-request review starts from an open pull request: with no open link,
   comment the state and send the ticket back rather than judging or completing it. `verify_review`
   is a review with nothing to read back — it judges the evidence comment where it was
   recorded, and the ticket's completion is its verdict rather than a merge. `host_review` is the
@@ -556,10 +556,10 @@ detail; the subject carries the two identifiers and nothing else.
   wrong seat.
 - **Merge is the transition.** No pull-request review column declares `done`: those four declare
   `awaiting_merge` as their `next`, and a PASS either merges at the reviewed head or moves the
-  ticket there. A verification is the one exception — it has no pull request and no merge, so
-  `verify_review` declares `done` as its `next` and completes the ticket on its verdict. A merge
-  completes the ticket; moving it to `done` by hand would close it without
-  a merge, so don't. A change request moves it to the lane that owns the work.
+  ticket there. `verify_review` and `host_review` are the other class — no pull request, so each
+  declares `done` as its `next` and completes on its verdict. `code-review`'s completion rule is
+  what closes a ticket in either class; a hand move to `done` would close it without what the rule
+  requires, so don't. A change request moves it to the lane that owns the work.
 - **The release is a delivery PR with a `main` base.** The release child is reviewed at
   `release_review`: a PASS applies the exit rule, merging in autonomous mode and landing at
   `awaiting_merge` when the epic carries `has-human-release`. It is not a second approval — the
@@ -635,11 +635,11 @@ what closes it.
 | no serialization | two slices with a release each | no open-head query runs; the second release waits on the Reviewer's `mergeStateStatus` read, with the up-to-date requirement where the repository carries it; a missing requirement is reported as an operator delta, not filled by a park |
 | release readback | the release merge completes the release child | the Planner's acceptance run reads the squash on `main`, the checks and the applied catalog back; no wakeup on the release child is registered |
 | cancelled sweep | an epic cancelled before its release merges | the run that cancels the epic closes its open PRs, deletes the integration branch, cancels the remaining children and records what merged and what is abandoned |
-| autonomous | epic, spec child + three parallel children + one serial child | the whole slice already exists in `backlog` when the spec PR is reviewed; the human merge completes the child and a **single** Planner wake promotes the parallel stage (no child is created after the merge); each PASS is posted before its delivery PR merges and closes the ticket |
+| autonomous | epic, spec child + three parallel children + one serial child | the whole slice already exists in `backlog` when the spec PR is reviewed; the human merge closes the child under `code-review`'s completion rule and a **single** Planner wake promotes the parallel stage (no child is created after the merge); each PASS is posted before its delivery PR merges and closes the ticket |
 | integration topology | the same slice with the fork, the release child and filtered triggers | the spec PR and every delivery PR target the integration branch; a child's PASS merges into the branch and completes the child, with no CI run started for the branch; the release child runs in `release_progress`, is reviewed at `release_review`, runs the repository's checks and lands as one squash on `main`, deleting the release branch; the Planner then deletes the integration branch on acceptance |
 | smallest epic | a single-ticket breakdown | the slice publishes one delivery child, the release and its verification, all `backlog`; the spec PR and the delivery PR target the integration branch, and the release is the only path to `main` |
 | spec rework | a spec FAIL after the slice is published | the children stay `backlog`; the spec run reconciles them to the revised breakdown; no run starts |
-| human merge | `has-human-release` epic | PASS lands at `awaiting_merge`; the human merges and the merge completes the ticket |
+| human merge | `has-human-release` epic | PASS lands at `awaiting_merge`; the human merges and `code-review`'s completion rule closes the ticket |
 | human implements | `has-human-implementer` epic | the ticket sits in `human_progress` assigned to the human; its PR is reviewed at `human_review`, the PASS is posted, then merged |
 | human implements and merges | both labels | `human_progress` to `human_review` to `awaiting_merge`; the human merges |
 | blocked | any ticket moved to `blocked` | the Planner triages it back to the lane its timeline records, or cancels it |

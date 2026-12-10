@@ -287,11 +287,12 @@ read time.
 reported on the ticket with the commit SHA and the evidence. The release verifies it against the
 expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
-**human lane** — the human's columns: `human_progress` for implementation, `human_review` for
-the Reviewer's verdict, and `awaiting_merge` for the human merge that approves a spec or
-completes a `has-human-release` delivery. Every pull-request review declares `awaiting_merge` as
-its next, and a verification's verdict is its completion. Violet; `human_progress`
-and `awaiting_merge` are member-handled, so entering them assigns the human and starts no run.
+**human lane** — the human's columns: `human_progress` for implementation and `human_review` for
+the Reviewer's verdict. `awaiting_merge` is not the lane's own column but the human gate: a spec
+approval always lands there, and a `main`-based pull request lands there under
+`has-human-release`. `code-review`'s completion rule decides what closes a ticket — the gate's
+merge, or a verdict review's verdict. Violet; `human_progress` and `awaiting_merge` are
+member-handled, so entering them assigns the human and starts no run.
 
 **declared status** — a custom status a workflow step creates through `new_status`, including
 its name, category, icon and colour. Sync creates a missing one with the workflow write,
