@@ -408,7 +408,7 @@ function resolveChecked(catalog, binding, root) {
 }
 
 /** Offline validation needs a binding shape, not a workspace: these placeholders never reach
- *  the platform, and the anonymity test pins the all-zero prefix as the only allowed UUID. */
+ *  the platform, and the all-zero prefix keeps them distinguishable from a live id. */
 export function syntheticBinding() {
   const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   // The placeholder binding runs at the declared floor, so offline validation resolves the
