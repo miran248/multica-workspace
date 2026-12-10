@@ -67,6 +67,35 @@ const declaredStatuses = workflows => Object.fromEntries(Object.values(workflows
   .filter(step => step.new_status && Object.keys(statusFields(step.new_status)).length)
   .map(step => [step.status_key, statusFields(step.new_status)])));
 
+/** The ledger's `map` events move the issues off a status a workflow write drops, because the
+ *  platform refuses a steps list that drops a status issues still use. Each pair is resolved to
+ *  the final target: the write passes one `old=new` per dropped key, so a chain collapses. */
+function mapPairs(workflow, before, after, migrations) {
+  const kept = new Set(after.steps.map(step => step.status_key));
+  const dropped = (before?.steps ?? []).map(step => step.status_key).filter(key => !kept.has(key));
+  if (!dropped.length) return {};
+  const events = migrations.filter(event => event.kind === 'map' && event.name === workflow.name);
+  const pairs = {};
+  for (const from of dropped) {
+    let target = from, covered = false;
+    for (const event of events) if (Object.hasOwn(event.map, target)) { target = event.map[target]; covered = true; }
+    if (covered) pairs[from] = target;
+  }
+  const unmapped = dropped.filter(key => !Object.hasOwn(pairs, key));
+  if (unmapped.length)
+    throw new Error(`Workflow ${workflow.name} drops status ${unmapped.join(', ')} with no live map event; nothing is written until migrations/changelog.jsonl carries a map event for ${workflow.name}`);
+  return pairs;
+}
+
+/** The platform moves the issues with the write, so an issue still on a dropped key means the
+ *  map did not apply: the write is not configured, and the journal records the failure. */
+export function assertMapped(call, map) {
+  for (const from of Object.keys(map)) {
+    const issues = call('issue', 'list', '--status', from, '--limit', '1', '--fields', 'identifier,status').issues ?? [];
+    if (issues.length) throw new Error(`Map did not apply: ${issues[0].identifier} still holds ${from}; move it before retrying`);
+  }
+}
+
 export function resolvedForDeployment(binding, { root = ROOT } = {}) {
   const output = resolve(binding, root);
   if (output.deployment.reasons.length) throw new Error(`Deployment blocked: ${output.deployment.reasons.join('; ')}`);
@@ -226,9 +255,15 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
     const after = { name: workflow.name, description: workflow.description,
       steps: workflow.steps.map(({ new_status, ...step }) => step) };
     const before = detail ? { name: detail.name, description: detail.description ?? '', steps: workflowSteps(live, binding, detail.steps) } : null;
+    // A drop with no covering ledger event is refused while the plan is resolved: the platform
+    // would reject the write, so nothing is planned and nothing is written.
+    const map = mapPairs(workflow, before, after, resolved.migrations);
     operation('workflow', key, record?.id, before, after, record ? 'update' : 'create');
     const planned = [...operations, ...checks].findLast(item => item.entity === 'workflow' && item.key === key);
-    if (planned) planned.new_statuses = Object.fromEntries(workflow.steps.filter(step => step.new_status).map(step => [step.status_key, step.new_status]));
+    if (planned) {
+      planned.new_statuses = Object.fromEntries(workflow.steps.filter(step => step.new_status).map(step => [step.status_key, step.new_status]));
+      if (Object.keys(map).length) planned.map = map;
+    }
     // The workflow write creates a missing status with its declared presentation, but it
     // reuses an existing one by name and never corrects it. Repair those here, and verify
     // every declared status after the write so a dropped icon cannot pass as configured.
@@ -501,10 +536,12 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
           const record = findRecord('workflow', op);
           if (!same(record.steps.map(step => step.status_key), concrete.steps.map(step => step.status_key)))
             call('workflow', 'update', id, '--name', concrete.name, '--description', concrete.description,
-              '--steps-file', writeSteps(concrete.steps, new Set(record.steps.map(step => step.status_key))));
+              '--steps-file', writeSteps(concrete.steps, new Set(record.steps.map(step => step.status_key))),
+              ...Object.entries(op.map ?? {}).flatMap(([from, to]) => ['--map', `${from}=${to}`]));
           else if (record.name !== concrete.name || (record.description ?? '') !== concrete.description)
             call('workflow', 'update', id, '--name', concrete.name, '--description', concrete.description);
           refresh('workflow', id);
+          if (op.map) assertMapped(call, op.map);
         }
         for (const [index, step] of concrete.steps.entries()) {
           if (step.handler.type === 'none' && !step.instructions && !step.next_status_key && !step.back_status_key) continue;
@@ -541,5 +578,7 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
     pruned: plan.operations.filter(op => op.action === 'archive' || op.action === 'delete').length,
     retired: plan.operations.filter(op => op.action === 'archive' || op.action === 'delete').map(op => ({ entity: op.entity, key: op.key })),
     sync_control: plan.sync_control,
-    migrations: plan.operations.filter(op => op.action === 'rename').map(op => op.key) };
+    migrations: [...plan.operations.filter(op => op.action === 'rename').map(op => op.key),
+      ...plan.operations.flatMap(op => Object.entries(op.map ?? {}).map(([from, to]) => `${from}→${to}`))],
+  };
 }

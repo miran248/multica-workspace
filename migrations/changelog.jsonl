@@ -1,3 +1,4 @@
 {"kind":"rename","entity":"label","from":"human-assigned","to":"has-human-implementer"}
 {"kind":"rename","entity":"label","from":"manual-merge","to":"has-human-release"}
 {"kind":"retire","entity":"autopilot","name":"Stale sweep","workspaces":["*"],"note":"ADR-0031 retires the stale sweep; the title renders identically in every workspace"}
+{"kind":"map","entity":"workflow","name":"Factory","map":{"in_progress":"agent_progress","in_review":"agent_review"},"note":"the work columns carry their own name"}

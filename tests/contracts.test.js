@@ -603,35 +603,44 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);
 });
 
-// Only `general` runs on the host, so a step that needs one is planned to that seat and never to
-// a sandboxed lane. Shared `## Delivery` carries the lane line and the seat; the release lane
-// publishes the artifact and hands the install over, `general` reports the evidence it finds,
-// and neither claims the other's delivery.
-const HOST_RULE = ['host: general | human | none', 'only unsandboxed seat', "never a sandboxed lane's"];
+// Only `general` runs on the host, so shared `## Ownership` plans a ticket that needs the host to
+// that seat. The `host:` lane line shared `## Delivery` carried is gone: a host step's lane is a
+// column's handler, so a second declaration is the copy ADR-0010 names. The one rule in that line
+// that is a different one — approval, secrets and account-level steps stay with the human lane —
+// is pinned where it moved. The release lane publishes the artifact and hands the install over,
+// `general` reports the evidence it finds, and neither claims the other's delivery.
+const HOST_LINE = 'host: general | human | none';
+const HUMAN_BOUNDARY = 'Approval, secrets and account-level steps stay with the human lane';
 const RELEASE_HOST = ['build hash', '`--version`', 'install target', 'never claims the install'];
 const GENERAL_HOST = ['take the host action', 'report the evidence on that ticket', 'never claim its delivery'];
 
 function hostViolations({ shared, release, general, catalog }) {
   const violations = [];
   const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
-  for (const phrase of HOST_RULE) if (!delivery.includes(phrase)) violations.push(`shared Delivery: no ${phrase}`);
-  if (!/approval, secrets and account-level steps/.test(delivery)) violations.push('shared Delivery: no human-lane boundary');
+  const ownership = /^## Ownership\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
+  if (delivery.includes(HOST_LINE)) violations.push('shared Delivery: the host lane line is back');
+  if (!ownership.includes('`general`')) violations.push('shared Ownership: the host seat is not named');
+  if (!ownership.includes(HUMAN_BOUNDARY)) violations.push('shared Ownership: no human-lane boundary');
   for (const phrase of RELEASE_HOST) if (!flat(release).includes(phrase)) violations.push(`roles/release.md: no ${phrase}`);
   for (const phrase of GENERAL_HOST) if (!flat(general).includes(phrase)) violations.push(`roles/general.md: no ${phrase}`);
   for (const [path, text] of Object.entries(catalog))
-    if (path !== 'shared/instructions.md' && text.includes(HOST_RULE[0])) violations.push(`${path}: second copy of the host lane line`);
+    if (path !== 'shared/instructions.md' && text.includes(HOST_LINE)) violations.push(`${path}: second copy of the host lane line`);
   return violations;
 }
 
-test('the host rule names the one unsandboxed seat and the release lane hands the install over', () => {
+test('the host lane line is gone and the boundary it carried lives with the human lane', () => {
   const contract = { shared: read('shared/instructions.md'), release: read('roles/release.md'), general: read('roles/general.md'), catalog: catalogText() };
   assert.deepEqual(hostViolations(contract), []);
-  // The rule names the seat, never its id: an agent id in the lane line is the non-portable form.
-  const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(contract.shared)?.[1] ?? '';
-  assert.match(delivery, /`general`/);
-  assert.doesNotMatch(delivery, /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i);
-  // A contract without the lane line sends a host step to whichever lane reads the ticket.
-  assert.notDeepEqual(hostViolations({ ...contract, shared: contract.shared.replace(/^- A delivery ticket names its host lane:.*$/m, '') }), []);
+  // The seat is named once, in `## Ownership`, and never by id: an agent id is the non-portable form.
+  const ownership = /^## Ownership\n([\s\S]*?)\n## /m.exec(contract.shared)?.[1] ?? '';
+  assert.match(ownership, /`general`/);
+  assert.doesNotMatch(ownership, /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i);
+  // A contract with the lane line put back sends a host step to whichever lane reads the ticket.
+  assert.notDeepEqual(hostViolations({ ...contract, shared: contract.shared.replace('## Delivery\n', `## Delivery\n- A delivery ticket names its host lane: \`${HOST_LINE}\`.\n`) }), []);
+  // The boundary sentence vanishing with the line leaves approval and secrets with no carrier.
+  assert.notDeepEqual(hostViolations({ ...contract, shared: contract.shared.replace(HUMAN_BOUNDARY, 'Approval steps stay where they are') }), []);
+  // A shared contract that stops naming the seat leaves host work with no planned owner.
+  assert.notDeepEqual(hostViolations({ ...contract, shared: contract.shared.replace('the live `general` seat', 'the live seat') }), []);
   // A release lane that claims the install is the acceptance the host seat cannot delegate.
   assert.notDeepEqual(hostViolations({ ...contract, release: contract.release.replace('never claims the install', 'completes the install') }), []);
   // A general contract that never reports the evidence leaves the ticket's acceptance unproven.
@@ -640,7 +649,7 @@ test('the host rule names the one unsandboxed seat and the release lane hands th
   // A role that repeats the lane line is the second copy the contract removes.
   assert.notDeepEqual(hostViolations({
     ...contract,
-    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} host: general | human | none` },
+    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} ${HOST_LINE}` },
   }), []);
 });
 
@@ -733,32 +742,38 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
 });
 
 // The pair is a Planner reading: a release is followed by its verification, so the epic's last
-// child is a verification — stated beside the promotion table, which keeps its four
+// child is a verification — stated beside the promotion table, which keeps its five
 // label-selected rows because no label selects a verification.
 const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
 const PLANNER_PROMOTION = ['A verification child is promoted to `verify_progress`', "whatever the epic's labels", 'it is the one kind no mode selects', 'it follows the release it verifies'];
+// The sentence beside the table: the epic-wide label wins, and a move reassigns natively.
+const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion', 'A later status move reassigns natively, so the human hands a ticket over by moving it'];
 
 function plannerPairViolations(planner) {
   const violations = [];
   const text = flat(planner);
   for (const phrase of PLANNER_PAIR) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
+  for (const phrase of PLANNER_PRECEDENCE) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
   const rows = planner.split('\n').filter(line => /^\|/.test(line)).filter(line => !/^\|[- |]+$/.test(line)).slice(1);
-  if (rows.length !== 4) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not four`);
+  if (rows.length !== 5) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not five`);
   if (rows.some(row => /verify_progress/.test(row))) violations.push('roles/planner.md: a verification row replaced the prose');
   return violations;
 }
 
-test('the planner reads the release plus its verification beside an unchanged four-row table', () => {
+test('the planner reads the release plus its verification beside a five-row table', () => {
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
   assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
-  // A fifth row makes the promotion table answer a question no label asks.
-  assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | verification | \`verify_progress\` |\n`), []);
+  // A verification row — in place of any of the five — answers a question no label asks.
+  assert.notDeepEqual(plannerPairViolations(planner.replace('| any | release | `release_progress` |', '| any | verification | `verify_progress` |')), []);
   // A promotion line that leaves the label selection open lets a mode promote a verification.
   assert.notDeepEqual(plannerPairViolations(planner.replace("whatever the epic's labels", 'when the epic is labelled')), []);
+  // Dropping either half of the precedence leaves the planned owner an unstated selector.
+  assert.notDeepEqual(plannerPairViolations(planner.replace(/wins over the planned owner for the epic's whole delivery lane/, 'is one input among several')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace(/A later status move reassigns natively/, 'A status move asks permission')), []);
 });
 
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:

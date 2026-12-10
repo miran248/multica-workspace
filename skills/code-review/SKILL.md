@@ -62,8 +62,13 @@ Apply at every PASS, after the verdict and before the move or merge. Read the ba
 - A PR whose base is `main` and whose epic carries no `has-human-release` is merged at the
   reviewed head.
 
-A merge completes the ticket, so do not move it. Post the PASS at the exact head before the
-move or the merge. Never enable auto-merge.
+Post the PASS at the exact head before the move or the merge. Never enable auto-merge.
+
+## The completion rule
+
+A merge completes the ticket. `awaiting_merge` when the human must merge — `spec_review` in every
+mode, and a `main`-based pull request under `has-human-release`; `done` when there is no pull request
+to merge. A review column cites this rule and restates none of it.
 
 ## The conflicts condition
 
