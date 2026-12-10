@@ -255,9 +255,10 @@ it is stated in the release child's body so a recovery needs no reasoning. Nothi
 route against the board before the verification, which is the point of the release being last but
 one.
 
-**D12 — The parity test is one file with seven named assertions.** P1a/P1b status parity, P2 role
-parity, P3 prose parity, P4 label parity, P5 property parity, P6 template parity, P7 budget parity.
-Each is listed with its carrier and its stage below. A second test file that restates a row, a label
+**D12 — The parity test is one file with seven assertion names, one of them in two halves.** P1
+status parity (P1a and P1b), P2 role parity, P3 prose parity, P4 label parity, P5 property parity, P6
+template parity, P7 budget parity — eight assertion definitions across seven names. Each is listed
+with its carrier and its stage below. A second test file that restates a row, a label
 name or a budget is a finding: the table is the fixture, and the assertions read it rather than
 copying it.
 
@@ -461,7 +462,9 @@ the pair the ticket held before the row applied — `<status>/<role>`, or `none`
 ### The three recipes
 
 ```
-just route <ticket> <event> [--what <text>] [--instruction <file>] [--dry-run]
+just route <ticket> <event> \
+    [--what <text>] [--instruction <file>] [--dry-run] \
+    [--hold <needs-info|needs-decision|external|host-unreachable>]
 just promote <epic> [--dry-run]
 just audit [--dry-run]
 ```
@@ -558,8 +561,8 @@ in `tests/migrations.test.js`, the rendered guide in `tests/render-factory.test.
 `tests/labels.test.js`. The new file follows the same shape: resolve the fixture, read the data file,
 assert the carriers against it.
 
-**`tests/parity.test.js` — seven named assertions**, each written in the stage that can make it
-green:
+**`tests/parity.test.js` — seven assertion names, P1 in two halves**, each written in the stage that
+can make it green:
 
 - **P1 status parity, in two assertions.** *P1a, machinery stage:* the table's `statuses` are exactly
   the seven built-in keys and no other status name appears anywhere in it — this reads the data file
@@ -567,10 +570,11 @@ green:
   Factory's steps are exactly the table's `statuses`, each `handler: none` with no `next`, no `back`
   and no presentation, and no custom status is declared anywhere in the catalogue. Each half names
   one carrier and one stage, so neither is red before its own stage has run.
-- **P2 role parity.** Every `role` value and every `routes[].role` is a declared key; every fixed key
-  resolves to a bound agent or the workspace's approval owner; `owner`, `author` and `previous`
-  declare the record they read and no other key does; no row names a role the catalogue does not
-  bind. *Machinery stage.*
+- **P2 role parity.** Every `role` value and every `routes[].role` is one of the ten declared keys;
+  the five agent keys resolve through the catalogue's bindings and `human` through the workspace's
+  approval owner; `owner` is the one `assignee: "ticket"` form and `none` the one `null`, with no
+  other key taking either; `author` and `previous` are the only two `assignee: "record"` reads and no
+  third key declares one; no row names a role the catalogue does not bind. *Machinery stage.*
 - **P3 prose parity.** No brief states a transition: `roles/*.md`, `skills/*/SKILL.md`,
   `shared/instructions.md` and the guide's authored sections contain no `→` route, no `next_status`,
   no `back_status`, no `ready-for-agent`, and each cites `routes/table.json`; the raw
@@ -607,7 +611,7 @@ completeness against the graph's custom keys, and the refusal of a drop without 
 
 **What the checks must show at the released head.** `just validate` resolves the catalogue with the
 five retires, the map event and the property, and reports no deployment reason. `just test` is green
-on a fresh checkout with the parity test's seven assertions present. `just render-factory --check`
+on a fresh checkout with all eight of the parity test's assertion definitions present. `just render-factory --check`
 reports the guide current. `just route --dry-run` on a fixture ticket prints the seven writes and
 the rendered bytes without making one. `just audit` against a converged workspace prints no drift.
 
