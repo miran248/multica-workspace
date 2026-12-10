@@ -98,10 +98,27 @@ test('the consumer fires only on success and deploys the tag, not the sha', () =
   assert.match(block(text, 'concurrency'), /cancel-in-progress: false/);
 });
 
-test('the config picks simple with one root package and the manifest seeds 0.0.0', () => {
+test('the config picks simple with one root package, every commit type visible, and the manifest seeds 0.0.0', () => {
   assert.deepEqual(JSON.parse(read('templates/repo/release-please-config.json')), {
     'release-type': 'simple',
     'include-component-in-tag': false,
+    // release-please derives the notes and its user-facing gate from this list: a hidden
+    // section drops its commit type from the changelog, so every conventional type is visible.
+    'changelog-sections': [
+      { type: 'feat', section: 'Features' },
+      { type: 'feature', section: 'Features' },
+      { type: 'fix', section: 'Bug Fixes' },
+      { type: 'perf', section: 'Performance Improvements' },
+      { type: 'revert', section: 'Reverts' },
+      { type: 'docs', section: 'Documentation' },
+      { type: 'refactor', section: 'Code Refactoring' },
+      { type: 'test', section: 'Tests' },
+      { type: 'build', section: 'Build System' },
+      { type: 'ci', section: 'Continuous Integration' },
+      { type: 'chore', section: 'Miscellaneous Chores' },
+      { type: 'style', section: 'Styles' },
+      { type: 'deps', section: 'Dependencies' },
+    ],
     packages: { '.': {} },
   });
   assert.deepEqual(JSON.parse(read('templates/repo/.release-please-manifest.json')), { '.': '0.0.0' });
