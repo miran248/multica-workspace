@@ -60,27 +60,30 @@ skill, not a role file, not the guide, not a workflow instruction.
 
 **The record is the starter: one mention, on the rows that owe a run.** `just route <ticket>
 <event>` writes the `to` status and the row's `role`, both with `--no-start`, then posts the record
-comment — and on a `mention` row that comment carries exactly one agent mention of the resolved seat.
-The mention starts the run and the record is the run's evidence, so the record is in the issue state
-at the instant the run exists, and there is no second artifact to keep in step.
+comment — and on a `mention` row that comment carries exactly one mention of the resolved seat. For
+an agent seat the mention starts the run and the record is the run's evidence, so the record is in
+the issue state at the instant the run exists, and there is no second artifact to keep in step. For
+the member seat — `pass`, the human gate — the same mention notifies and starts nothing, which is what
+makes the gate clickable without launching a seat.
 
 The drill measured it on 0.14.3 (case g, MIR-575). One agent mention on a `handler: none` step, on a
 ticket that already held that agent, started exactly one run with the comment as its evidence; the
 same write naming a different seat started one run for *that* seat, so the mention dispatches and the
-assignee does not; and a member mention started none, which is the platform's rule — a member is not
-an agent. The drill's earlier case f, a status write into a `handler: none` step starting nothing, did
+assignee does not; and a member mention started none while still resolving to the member, which is
+the platform's rule — a member is not an agent — and is why `pass` carries one. The drill's earlier case f, a status write into a `handler: none` step starting nothing, did
 not reproduce on re-measurement: that write started one run with `issue_assignment` evidence. A status
 write is therefore a working starter as well, and it is rejected for a different reason — the position
 write would have to come after the record, while the record names the position it belongs to. The
 mention closes that circle, because the trigger and the record are one artifact.
 
-`dispatch` therefore has two values. `mention` for the six rows that owe a run: `promoted`,
-`delivered`, `fail`, `changes`, `stuck`, `cleared`. `none` for `claimed`, `pass`, and the four
-terminals, where the two suppressed writes and the record are the whole route. Every write carries
+`dispatch` therefore has two values. `mention` for the seven rows that owe a mention: the six that
+start a run — `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` — and `pass`, whose
+mention resolves to the member seat. `none` for `claimed`, where the run is already live and a
+mention would start a second, and for the four terminals, which resolve to no seat. Every write carries
 `--no-start`, so nothing but the mention can start a run, and the renderer emits the mention only in
-the `## NEXT` slot, only from the row's resolved seat, and never for a member: a record with a second
-mention, a misplaced mention, a member mention, or any mention on a `none` row is refused before
-anything is written — a stray mention is a run nobody asked for. The two mechanisms this record
+the `## NEXT` slot and only from the row's resolved seat: a record with a second mention, a misplaced
+mention, a mention of a seat the row did not resolve to, or any mention on a `none` row is refused
+before anything is written — a stray agent mention is a run nobody asked for. The two mechanisms this record
 carried on the way here — an unsuppressed assignment, and a wakeup with an instruction file — are
 dropped rather than kept as fallbacks: the first needed the seat to change, and the second handed the
 record across twice.
@@ -132,8 +135,8 @@ previous `steps-file` plus the reverse map.
   is the verification's.
 - The human gate is still a human gate: a spec approval and a `main`-based pull request under
   `has-human-release` land on the member seat at `in_review`, and that route declares `dispatch:
-  none` — assigning a member starts no run, because a member is not an agent, and the notification
-  of the assignment is the whole handoff.
+  mention` — its member mention notifies and starts nothing, because a member is not an agent, so the
+  gate is a person told about the ticket rather than a seat the platform launches.
 - The table is a rule, not a snapshot: `just audit` reports what the live workspace holds and the
   report is evidence, not a spec defect (ADR-0021).
 - Reversibility: the seven statuses are the platform's own, so the graph can be re-declared by an

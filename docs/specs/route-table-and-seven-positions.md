@@ -63,9 +63,11 @@ Five moves. The first is the record; the other four are what it makes possible.
   (case g4), which is why every write a recipe makes carries `--no-start` and why no seat writes a
   position by hand. The graph cannot route, and the table is the only thing that decides.
 - **Every write is suppressed, and the record is the starter.** `status … --no-start` → role
-  `--no-start` → the record comment, which on a `mention` row carries exactly one agent mention of
-  the resolved seat. The mention starts the run and the record is its evidence, so there is no second
-  artifact and no ordering question: the run exists because the record does.
+  `--no-start` → the record comment, which on a `mention` row carries exactly one mention of the
+  resolved seat. An agent mention starts the run and the record is its evidence, so there is no
+  second artifact and no ordering question: the run exists because the record does. A member mention
+  is the same link with one difference — it notifies and starts nothing (g2), which is precisely what
+  the human gate needs: the member is clickable and notified, and no seat is launched.
 - **Two templates become the only writer of a ticket body and a route record**, rendered by
   `just route`, with their shape and their word budgets pinned as data. A new seat writes the same
   body as every other seat.
@@ -199,8 +201,9 @@ Measured on 0.14.3, case g, on throwaway objects in a throwaway project:
 - **g3** — the same write with a *different* seat mentioned (`in_review`, the implementer holding,
   the reviewer mentioned): **one run for the reviewer**. The mention dispatches, not the assignee, so
   a row never needs the seat to change.
-- **g2** — one member mention: **zero runs**. A member is not an agent; the assignment's notification
-  is the whole handoff.
+- **g2** — one member mention: **zero runs**, and the mention itself still resolves and notifies (a
+  member is not an agent, so there is no run to start). That is what lets `pass` carry a mention: the
+  human gate is a seat a person is told about, never a seat the platform launches.
 - **g4** — a status write *without* `--no-start` on an agent-held ticket: **one run**, evidence
   `issue_assignment`, no assignee change. The status write is therefore a working starter, and it is
   still rejected for a reason that is not "it does not work": the position write would have to come
@@ -223,16 +226,20 @@ So `dispatch` has exactly two values:
 
 | `dispatch` | the row's writes |
 | --- | --- |
-| `mention` | status `--no-start`, role `--no-start`, record with **one** mention of the resolved seat — the run starts |
+| `mention` | status `--no-start`, role `--no-start`, record with **one** mention of the resolved seat — the run starts, or, for the member seat, the member is notified and nothing starts |
 | `none` | status `--no-start`, role `--no-start`, record with **no** mention — nothing starts |
 
-`mention` is for the six rows that owe a run: `promoted`, `delivered`, `fail`, `changes`, `stuck`,
-`cleared`. `none` covers `claimed` (the run is already live), `pass` (the member seat: the assignment
-notifies), and the four terminals.
+`mention` is for the seven rows that owe a mention: the six that start a run — `promoted`,
+`delivered`, `fail`, `changes`, `stuck`, `cleared` — and `pass`, whose mention resolves to the member
+seat and notifies without starting anything (g2). `none` covers `claimed` and the four terminals:
+`claimed` is the run's own first write, so a mention there would start a **second** run for the seat
+that is already working (g1 measured exactly that), and the terminals resolve to no seat at all.
 
-**One mention, in one place.** The renderer emits the mention only in the `## NEXT` slot, only on a
-`mention` row, and only from the row's resolved seat; a record with a second mention, a mention in
-`WHAT` or `EVIDENCE`, a member mention, or any mention on a `none` row is refused. That is the same
+**One mention, in one place, of the row's own seat.** The renderer emits the mention only in the
+`## NEXT` slot, only on a `mention` row, and only from the row's resolved seat — an agent on the six
+run-starting rows, the member on `pass`. A record with a second mention, a mention in `WHAT` or
+`EVIDENCE`, a mention of a seat the row did not resolve to, or any mention on a `none` row is
+refused. That is the same
 shape as the fence's grammar: one writer, one slot, and a parity assertion that fails a second copy —
 a stray mention is a run nobody asked for, which is why it is refused rather than reviewed.
 
@@ -243,8 +250,10 @@ with the mention the record is the instruction. Neither is a second path — a f
 taken is a second mechanism nobody measures again.
 
 Two rules survive from the earlier design. Every write stays `--no-start`, so no write can start a run
-by accident and the mention is the only starter. And a member seat is never mentioned: the assignment
-already notifies, and g2 shows a member mention starts nothing anyway.
+by accident and the mention is the only starter. And a member seat is mentioned rather than
+dispatched: `pass` writes `role: human` suppressed and lets the record's member mention notify,
+because a member mention starts nothing (g2) — the member is notified and clickable, and no seat is
+launched.
 
 **D5 — The record is a fence, and the fence carries both ends of the row.** The comment template
 carries one fenced block of exactly four lines — `status:<to>`, `role:<role>`, `reason:<event>`,
@@ -462,7 +471,7 @@ Every set below is closed, and the schema refuses a member it does not declare:
     { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "mention" },
     { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "none" },
     { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "mention" },
-    { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "none" },
+    { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "mention" },
     { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none",     "dispatch": "none" },
     { "from": "in_review", "event": "merged",    "to": "done",        "role": "none",     "dispatch": "none" },
     { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author",   "dispatch": "mention" },
@@ -567,10 +576,11 @@ just audit [--dry-run]
 `route` resolves `(live status, event)`; on no row it exits non-zero and prints the events that
 status accepts. It renders both templates into the process's output for review, then — unless
 `--dry-run` — writes the `to` status with `--no-start`, writes the row's `role` with `--no-start`,
-and posts the record comment, which carries one agent mention of that role when the row's `dispatch`
-is `mention` and none when it is `none`. Every write is suppressed; the mention is the only starter,
-and a record that would carry a second mention, a misplaced one or a member mention is refused
-before anything is written. It then applies the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
+and posts the record comment, which carries one mention of that role when the row's `dispatch` is
+`mention` and none when it is `none`. Every write is suppressed; an agent mention is the only
+starter, a member mention notifies and starts nothing, and a record that would carry a second
+mention, a misplaced one or a mention of a seat the row did not resolve to is refused before
+anything is written. It then applies the row's declared `property` operation: `set` takes its option from `--hold` and refuses without one,
 `clear` unsets the value, and a row with no operation leaves it alone. `stuck` therefore requires
 `just route <ticket> stuck --hold <needs-info|needs-decision|external|host-unreachable>`, and
 `cleared` takes no `--hold` and unsets whatever is there. `promote` walks `issue children`, takes the lowest
@@ -646,9 +656,9 @@ The `## Delivery` bullet that says a status move hands the ticket to its handler
 
 ```md
 - A transition is one route row: `just route <ticket> <event>` writes the position and the role with
-  `--no-start`, then posts the record — and the record's one agent mention is what starts the run.
-  Every write is suppressed; the mention is the only starter, and it is never a member mention.
-  Never write a position, an assignee or a mention for a transition by hand.
+  `--no-start`, then posts the record — and the record's one mention is what starts the run, or, for
+  the member seat, what notifies without starting one. Every write is suppressed; the mention is the
+  only starter. Never write a position, an assignee or a mention for a transition by hand.
 ```
 
 ## Testing Decisions
@@ -700,12 +710,13 @@ can make it green:
   `## INSTRUCTION`. *Machinery stage.*
 - **P7 budget parity.** The fixture bodies meet D6's numbers, and each budget fails the test when
   exceeded by one word or one bullet. *Machinery stage.*
-- **P8 dispatch parity.** Every row declares `dispatch` and it is `mention` or `none`; the six
-  `mention` rows are exactly `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` and no
-  `none` row renders one; every write in the plan carries `--no-start`, so the mention is the only
+- **P8 dispatch parity.** Every row declares `dispatch` and it is `mention` or `none`; the seven
+  `mention` rows are exactly `promoted`, `delivered`, `fail`, `changes`, `stuck`, `cleared` and
+  `pass`, and no `none` row renders one; every write in the plan carries `--no-start`, so the mention is the only
   starter; the rendered record for a `mention` row carries exactly one mention, of that row's
-  resolved seat, in the `## NEXT` slot, and a `none` row's carries none; a fixture that adds a second
-  mention, moves it into `WHAT`/`EVIDENCE`, mentions a member, or mentions on a `none` row is
+  resolved seat, in the `## NEXT` slot, and a `none` row's carries none; the member mention on `pass`
+  is rendered and starts no run; a fixture that adds a second mention, moves it into
+  `WHAT`/`EVIDENCE`, mentions a seat the row did not resolve to, or mentions on a `none` row is
   refused before any write. *Machinery stage.*
 
 **The four graph pin files move in one commit.** `tests/factory-workflow.test.js` reads seven steps
