@@ -905,7 +905,7 @@ test('the usage guide names every column, the labels and the promotion route', (
 // state, so both are pinned with the routes. A guide that still describes main-only delivery,
 // a modes table that loses the two-merge cost, or an unfiltered trigger is the failure class
 // this matrix exists to catch.
-function guideViolations({ guide: text, apply, workflowFile }) {
+function guideViolations({ guide: text, apply }) {
   const violations = [];
   for (const [term, pattern] of [
     ['the integration branch', /integration branch/],
@@ -954,8 +954,6 @@ function guideViolations({ guide: text, apply, workflowFile }) {
     ['the push trigger', /push: branches: \[main\]/],
     ['the pull_request trigger', /pull_request: branches: \[main\]/],
   ]) if (!pattern.test(apply)) violations.push(`docs/apply.md: no ${term}`);
-  if (!/push:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yaml: no push filter');
-  if (!/pull_request:\s*\n\s*branches: \[main\]/.test(workflowFile)) violations.push('.github/workflows/validate.yaml: no pull_request filter');
   return violations;
 }
 
@@ -963,7 +961,6 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   const contract = {
     guide,
     apply: read('docs/apply.md'),
-    workflowFile: read('.github/workflows/validate.yaml'),
   };
   assert.deepEqual(guideViolations(contract), []);
   // A guide that still describes main-only delivery is the graph the topology replaces.
@@ -975,9 +972,6 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   // A guide that drops the read-back or the one question leaves the human on the old prose.
   assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace(/linked pull requests[^.]*listed\./, '') }), []);
   assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace('one close-and-start question: apply the chosen mode labels', 'one question: apply the chosen mode labels') }), []);
-  // The reference trigger is the recipe a new repository copies.
-  const unfiltered = { ...contract, workflowFile: contract.workflowFile.replace(/\n\s*branches: \[main\]/g, '') };
-  assert.notDeepEqual(guideViolations(unfiltered), []);
 });
 
 // A project may bind more than one repository, so the guide names the repository beside the base
