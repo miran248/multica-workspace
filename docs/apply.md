@@ -155,6 +155,14 @@ If the adopter's version lives somewhere else — a `package.json`, a `pyproject
 `include-component-in-tag: false` and the consumer's watch list alone: the `vX.Y.Z` tag shape and
 the `[release-please]` edge are the chain.
 
+`changelog-sections` lists every conventional type and hides none, so the generated notes carry
+documentation, refactors, tests, build and CI along with features and fixes — the changelog is
+the history, not a features-and-fixes sampler. release-please reads the same list to decide
+whether a commit is user-facing, so a push that carries only those types also opens a release
+pull request, as a patch bump; mark a type `hidden: true` to keep it out of both the notes and
+the release. The manifest seeds `0.0.0`, which release-please reads as a first release of
+`1.0.0`; with every section visible, that first changelog is the repository's whole history.
+
 ## Operational notes
 
 The live runtime binding is operator state: the catalog declares the provider family each role
