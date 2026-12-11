@@ -54,7 +54,12 @@ export function validateLedger(events, { validate, declared, statuses = {}, scop
         const identity = `map:${event.name}:${from}`;
         if (seen.has(identity)) throw new Error(`Migration ledger line ${event.line}: duplicate map source ${from}`);
         seen.add(identity);
-        if (steps.has(from)) throw new Error(`Migration ledger line ${event.line}: ${from} is still declared in ${event.name}; remove the old step first`);
+        // A name may return: the platform's built-ins are positions again, so an early event that
+        // moved issues off one is history rather than a live drop. It is legal only when a later
+        // event moves tickets back onto it, which is what makes the source's declaration true.
+        const returned = applicable.slice(index + 1).some(later => later.kind === 'map'
+          && later.name === event.name && Object.values(later.map).includes(from));
+        if (steps.has(from) && !returned) throw new Error(`Migration ledger line ${event.line}: ${from} is still declared in ${event.name}; remove the old step first`);
         const chained = applicable.slice(index + 1).some(later => later.kind === 'map' && later.name === event.name && Object.hasOwn(later.map, to));
         if (!steps.has(to) && !chained) throw new Error(`Migration ledger line ${event.line}: ${to} is neither declared nor mapped later`);
       }

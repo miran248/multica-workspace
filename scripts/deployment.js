@@ -555,7 +555,14 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
         const writeSteps = (steps, existing) => {
           const path = join(temp, 'steps.json');
           const newStatuses = op.new_statuses ?? {};
-          writeFileSync(path, JSON.stringify(steps.map(step => newStatuses[step.status_key] && !existing?.has(step.status_key) ? { new_status: newStatuses[step.status_key] } : { status_key: step.status_key })));
+          // The steps file is the API's step shape: position, the one instruction line, and the
+          // declared presentation for a new status. A handoff — a handler, a next, a back — is not
+          // written here; it is set below, and only for a step that has one.
+          writeFileSync(path, JSON.stringify(steps.map(step => ({
+            ...(newStatuses[step.status_key] && !existing?.has(step.status_key)
+              ? { new_status: newStatuses[step.status_key] } : { status_key: step.status_key }),
+            ...(step.instructions ? { instructions: step.instructions } : {}),
+          }))));
           return path;
         };
         if (op.action === 'create') {
@@ -574,8 +581,11 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
           refresh('workflow', id);
           if (op.map) assertMapped(call, op.map);
         }
+        // A step with no handler and no edge has no handoff to set: the position's one instruction
+        // line is already in the steps file, and the platform's own column text describes it. A
+        // step that gains a handler or an edge later is written here.
         for (const [index, step] of concrete.steps.entries()) {
-          if (step.handler.type === 'none' && !step.instructions && !step.next_status_key && !step.back_status_key) continue;
+          if (step.handler.type === 'none' && !step.next_status_key && !step.back_status_key) continue;
           const path = join(temp, `step-${index}.md`);
           writeFileSync(path, step.instructions ?? '');
           call('workflow', 'handoff', 'set', id, step.status_key, '--handler', handlerArg(step.handler),

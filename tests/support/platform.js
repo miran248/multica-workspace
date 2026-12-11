@@ -106,7 +106,7 @@ export function command(state, workspace, ...args) {
     const parsed = JSON.parse(readFileSync(flags.steps_file, 'utf8'));
     ensureStatuses(state, parsed);
     const steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key,
-      handler: { type: 'none' }, instructions: '' }));
+      handler: { type: 'none' }, instructions: step.instructions ?? '' }));
     const record = { id: id(state.next++), name: flags.name, description: flags.description ?? '', steps };
     state.workflows.push(record); return record;
   }
@@ -118,7 +118,8 @@ export function command(state, workspace, ...args) {
     if (flags.steps_file) {
       const parsed = JSON.parse(readFileSync(flags.steps_file, 'utf8'));
       ensureStatuses(state, parsed);
-      record.steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key, handler: { type: 'none' }, instructions: '' }));
+      record.steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key,
+        handler: { type: 'none' }, instructions: step.instructions ?? '' }));
       // The server moves the issues off each mapped status as part of the same write.
       for (const [from, to] of maps) for (const issue of state.issues) if (issue.status === from) issue.status = to;
     }

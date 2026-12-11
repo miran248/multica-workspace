@@ -67,9 +67,9 @@ request at all takes `pass-nopr`.
 
 ## The completion rule
 
-A merge completes the ticket. `awaiting_merge` when the human must merge — `spec_review` in every
-mode, and a `main`-based pull request under `has-human-release`; `done` when there is no pull request
-to merge. A review column cites this rule and restates none of it.
+A merge completes the ticket. The gate — `in_review` on the member seat — when the human must
+merge: every spec approval, and a `main`-based pull request under `has-human-release`; `done` when
+the row completes a ticket with no pull request to merge. A review column cites this rule and restates none of it.
 
 ## The conflicts condition
 
@@ -83,7 +83,7 @@ configuration with
     multica issue wakeup update <ticket> <wakeup-id> --until-pr conflicts --mode continuous --agent-id <seat>
 
 `update` replaces one rule; use `create` only when no rule exists, never to re-arm. The condition
-survives the PASS into `awaiting_merge`. The seat is the one that owns the work column: the
+survives the PASS into the gate. The seat is the one that owns the work column: the
 Planner for a spec PR, the Implementer for a delivery PR — including a human-authored one, since
 a member is not a wakeup target — and the Release seat for a release PR.
 

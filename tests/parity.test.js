@@ -535,3 +535,79 @@ test('P5 the catalogue declares the blocked reason, and only the route writes it
   delete unflagged.labels.bug.triage;
   assert.equal(validate(unflagged), false, 'a label without triage is accepted');
 });
+
+// P1b's carrier is the resolved workflow, so it is green only at the head that replaces the graph:
+// the Factory's steps are exactly the table's seven positions, each handler none with no edge and
+// no presentation, and the catalogue declares no custom status at all.
+test('P1b the resolved Factory is exactly the seven positions, each handler none and no custom status', () => {
+  const resolved = resolve(syntheticBinding());
+  const workflow = resolved.shared.workflows.factory;
+  assert.deepEqual(workflow.steps.map(step => step.status_key), table.statuses);
+  for (const step of workflow.steps) {
+    assert.equal(step.handler.type, 'none', `${step.status_key}: a handler remains`);
+    assert.equal(step.next_status_key ?? null, null, `${step.status_key}: a next remains`);
+    assert.equal(step.back_status_key ?? null, null, `${step.status_key}: a back remains`);
+    assert.equal(step.new_status ?? null, null, `${step.status_key}: a presentation remains`);
+  }
+  // The catalogue binds one workflow and declares no step for Default, which is the platform's and
+  // keeps accepting every status it is handed (ADR-0017). No custom status is declared anywhere.
+  assert.deepEqual(Object.keys(resolved.shared.workflows), ['factory']);
+  for (const [key, item] of Object.entries(resolved.shared.workflows))
+    assert.deepEqual(item.steps.filter(step => step.new_status), [], `${key}: a custom status is declared`);
+
+  // The assertion is driven from the table's carrier, so a workflow that adds a position, a
+  // handler or an edge fails here rather than at review.
+  const mutate = change => { const copy = structuredClone(workflow); change(copy); return copy; };
+  const violations = candidate => {
+    const lines = [];
+    if (JSON.stringify(candidate.steps.map(step => step.status_key)) !== JSON.stringify(table.statuses))
+      lines.push('the steps are not the table statuses');
+    for (const step of candidate.steps) {
+      if (step.handler.type !== 'none') lines.push(`${step.status_key}: handler`);
+      if (step.next_status_key || step.back_status_key) lines.push(`${step.status_key}: edge`);
+      if (step.new_status) lines.push(`${step.status_key}: presentation`);
+    }
+    return lines;
+  };
+  assert.deepEqual(violations(workflow), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[0].handler = { type: 'agent', role: 'planner' }; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[1].next_status_key = 'in_progress'; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[2].new_status = { name: 'Work', category: 'started' }; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps.pop(); })), []);
+});
+
+// P3's guide half. The guide is prose with two generated blocks; a route stated in the prose is the
+// second carrier the table removes, so the authored text carries no arrow route, no next/back and
+// no retired label, cites the table, and keeps no authored promotion table.
+function guideProse(text) {
+  return text
+    .replace(/<!-- factory:graph:start[\s\S]*?<!-- factory:graph:end -->/g, '')
+    .replace(/<!-- factory:columns:start[\s\S]*?<!-- factory:columns:end -->/g, '');
+}
+
+function guideViolations(text) {
+  const violations = [];
+  const prose = guideProse(text);
+  if (!prose.includes('routes/table.json')) violations.push('the guide does not cite routes/table.json');
+  if (ROUTE_ARROW.test(prose)) violations.push('the guide states a route arrow');
+  if (/\bnext_status\b|\bback_status\b/.test(prose)) violations.push('the guide names a next/back status');
+  if (/\bready-for-agent\b/.test(prose)) violations.push('the guide names the retired label');
+  // No authored promotion table: the rows are the table's, and the guide cites it instead.
+  if (/^\|\s*Epic labels\s*\|/m.test(prose)) violations.push('the guide carries an authored promotion table');
+  if (/^\|\s*Epic labels\s*\|\s*Ticket\s*\|\s*Lane\s*\|/m.test(text)) violations.push('the guide carries an authored promotion table');
+  if (/\bthe promotion table in `roles\/planner\.md`\b/.test(prose)) violations.push('the guide points at a promotion table the Planner no longer has');
+  return violations;
+}
+
+test('P3 the guide cites the table and states no transition of its own', () => {
+  const text = readAsset('docs/factory.md');
+  assert.deepEqual(guideViolations(text), []);
+  // The three failures the assertion exists for.
+  assert.notDeepEqual(guideViolations(`${text}\n- FAIL: \`in_progress\` → \`in_review\`.\n`), []);
+  assert.notDeepEqual(guideViolations(`${text}\n## Copy\n\n| Epic labels | Ticket | Lane |\n| --- | --- | --- |\n| any | delivery | \`agent_progress\` |\n`), []);
+  assert.notDeepEqual(guideViolations(`${text}\n- Promote with \`ready-for-agent\`.\n`), []);
+  assert.notDeepEqual(guideViolations(text.replaceAll('routes/table.json', 'the board')), []);
+  // A stripped image of the guide — one that lost its generated blocks — still carries the prose,
+  // so the exception is the rendering and not the rule.
+  assert.deepEqual(guideViolations(text.replace(/<!-- factory:graph:start[\s\S]*?<!-- factory:graph:end -->/, '')), []);
+});

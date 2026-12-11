@@ -22,19 +22,9 @@ export const MARKERS = {
   ],
 };
 
-const title = role => (role ? role[0].toUpperCase() + role.slice(1) : '');
-const handler = step => {
-  const { type = 'none', role } = step.handler ?? {};
-  if (type === 'agent') return title(role);
-  if (type === 'member') return 'human';
-  return type;
-};
-const key = value => (value ? `\`${value}\`` : '—');
-const value = input => (input === undefined || input === null || input === '' ? '—' : input);
-
-/** The declared graph, nothing else: every column is a node, `next_status_key` is a solid
- *  arrow and `back_status_key` a dotted one. Promotion and triage routes live in the
- *  instructions, so the guide's prose carries them rather than a second drawing. */
+/** The declared graph, nothing else: every position is a node and no step declares an edge, so
+ *  the graph carries seven nodes and no arrows. A route is a row of `routes/table.json`, not a
+ *  column's declared `next`, so the guide's prose cites the table rather than a second drawing. */
 export function renderGraph(workflow) {
   const lines = ['```mermaid', 'flowchart TD'];
   for (const step of workflow.steps) lines.push(`  ${step.status_key}`);
@@ -48,17 +38,12 @@ export function renderGraph(workflow) {
   return lines.join('\n');
 }
 
-/** One row per declared column: the seat that handles it, its declared presentation and its
- *  two edges. A system status declares no presentation, so those cells stay empty. */
+/** One row per declared position. A step declares no handler and no presentation, so the table is
+ *  the seven names and nothing else; an icon or a handler name appearing here would be a
+ *  presentation the workflow no longer carries. */
 export function renderColumns(workflow) {
-  const lines = [
-    '| Column | Handler | Icon | Colour | Next | Back |',
-    '| --- | --- | --- | --- | --- | --- |',
-  ];
-  for (const step of workflow.steps) {
-    const presentation = step.new_status ?? {};
-    lines.push(`| \`${step.status_key}\` | ${handler(step)} | ${key(presentation.icon)} | ${value(presentation.color)} | ${key(step.next_status_key)} | ${key(step.back_status_key)} |`);
-  }
+  const lines = ['| Position |', '| --- |'];
+  for (const step of workflow.steps) lines.push(`| \`${step.status_key}\` |`);
   return lines.join('\n');
 }
 
