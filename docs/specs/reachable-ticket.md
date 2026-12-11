@@ -231,7 +231,7 @@ built. A finding keeps its one-line form, `P2 — file:line: trigger; consequenc
 and `## NON-GOALS` (at most three bullets of at most 25 words, and `- none known` when there is
 none), and acceptance is numbered `A1..An` with at most eight criteria, so a verdict can cite a
 criterion instead of quoting prose. `Repo:` and `Branch:` stay, are always written, and are spelled
-with the capital every live body carries them with. The budgets are kept in
+with the capital the six children this epic filed carry them with. The budgets are kept in
 `routes/budgets.json` — GOAL 120 words, ACCEPTANCE 8 criteria, TRAPS 3 bullets of 25 words,
 NON-GOALS 6 bullets, note 25 words — and enforced by `renderIssue`. The per-bullet cap on
 acceptance is not carried: a criterion is a check, and the only per-line number this slice adds is
@@ -367,8 +367,9 @@ Branch: {{branch}}
 case or out of order.
 
 The two field lines are capitalised in the template: the carrier at this head spells them `repo:`
-and `branch:`, while every live body spells them `Repo:` and `Branch:`, and MIR-602's acceptance
-names the capital. The reader is case-insensitive either way, so this is a spelling of the carrier
+and `branch:`, while the six children this epic filed spell them `Repo:` and `Branch:`, and
+MIR-602's acceptance names the capital. The reader is case-insensitive either way, so this is a
+spelling of the carrier
 rather than a new behaviour — named here because an unnamed change of the carrier is a finding by
 this section's own rule.
 
