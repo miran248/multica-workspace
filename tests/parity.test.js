@@ -4,6 +4,7 @@ import { ROOT, ROLES, loadTemplate, readAsset } from '../scripts/config.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
+  holdReasonOptions,
 } from '../scripts/route.js';
 import { planPromotion } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
@@ -180,7 +181,9 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
     { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member,
       records: parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' }) },
     { event: 'claimed', issue: ticket({ status: 'todo' }), seat: null },
+    { event: 'pass-nopr', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
     { event: 'merged', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
+    { event: 'accepted', issue: ticket({ status: 'in_progress' }), seat: null },
     { event: 'abandoned', issue: ticket({ status: 'backlog' }), seat: null },
   ];
   for (const item of cases) {
@@ -219,6 +222,13 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
     origin: { status: 'in_progress', role: 'implementer' },
     seat: { kind: 'agent', role: 'reviewer', id: agentId('reviewer') },
   }), /NEXT slot/);
+  // A record with exactly one mention, of a seat the row did not resolve to, is refused for the
+  // seat and not for the count.
+  const wrongSeat = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: mentionLine(implementer), next: ['The reviewer reads it.'] });
+  assert.throws(() => assertRecord(wrongSeat, {
+    table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
+    origin: { status: 'in_progress', role: 'implementer' }, seat: reviewer,
+  }), /exactly one mention of \[@reviewer\].*it carries \[@implementer\]/);
   // And any mention on a none row is refused.
   assert.throws(() => planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', what: 'Claimed by [@owner](mention://agent/00000000-0000-4000-8000-000000000100)', context: contextFor(ticket({ status: 'todo' })) }),
     /no mention/);
@@ -271,6 +281,15 @@ test('the recipe resolves the row from the live status and applies it with suppr
   const cleared = planRoute({ table, ticket: blocked, event: 'cleared', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) });
   assert.deepEqual(cleared.property, { name: 'hold-reason', op: 'clear' });
   assert.equal(cleared.status, 'todo');
+  // The options are the catalogue's declaration: empty until the seats stage declares the
+  // property, and then a value it does not list is refused before the status is written.
+  assert.deepEqual(holdReasonOptions(), []);
+  const declared = { propertyOptions: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] };
+  assert.doesNotThrow(() => planRoute({ table, ticket: stuck, event: 'stuck', hold: 'external', context: contextFor(stuck) }, declared));
+  const late = platformDouble({ issue: stuck });
+  assert.throws(() => executeRoute({ runner: late.runner, workspace: 'w', ticket: stuck.id, event: 'stuck', hold: 'bogus', settings: declared }),
+    /bogus is not one of its options/);
+  assert.deepEqual(late.writes(), []);
 });
 
 test('the audit reports one line per drift and writes nothing', () => {
@@ -278,8 +297,8 @@ test('the audit reports one line per drift and writes nothing', () => {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
     labels: Object.values(catalogue.labels).map(label => label.name),
-    properties: [{ name: 'hold-reason' }],
-    issues: [{ identifier: 'MIR-1', status: 'in_progress' }],
+    properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] }],
+    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {} }],
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
@@ -294,6 +313,25 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
     ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress' }],
   } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
+
+  // The blocked reason: once the catalogue declares the property, its options must match the live
+  // declaration, a blocked ticket must carry it and no other ticket may. The property is the seats
+  // stage's carrier, so that half of the report is driven here by a declaration it will write.
+  const declared = { ...catalogue, properties: { 'hold-reason': { options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] } } };
+  assert.deepEqual(drift({ table, catalog: declared, live: converged }), []);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, properties: [{ ...converged.properties[0], options: ['needs-info'] }],
+  } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ needs-info']);
+  const blocked = status => ({ identifier: 'MIR-2', status, properties: {} });
+  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
+    ['MIR-2: hold-reason set ≠ unset']);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' } }],
+  } }), ['MIR-3: hold-reason unset ≠ set']);
+  // A blocked ticket that carries the reason, named through the definition's id, is clean.
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' } }],
+  } }), []);
 });
 
 test('promote takes the frontier stage, its backlog children only, and a rerun makes no write', () => {

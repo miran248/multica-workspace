@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, ROLES, canonical, parseJSON, readAsset } from './config.js';
+import { ROOT, ROLES, canonical, loadTemplate, parseJSON, readAsset } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { resolveOwners } from './workspace.js';
@@ -305,6 +305,14 @@ export function assertRecord(text, { table, route, target, origin, seat }) {
 
 /* ---------------------------------------------------------------- the plan */
 
+/** The `hold-reason` options the catalogue declares. The property is the seats stage's carrier, so
+ *  this reader is empty until that stage declares it and refuses an undeclared `--hold` from then
+ *  on; the audit's options comparison reads the same declaration. */
+export function holdReasonOptions(root = ROOT) {
+  const declared = loadTemplate('default', root).properties?.['hold-reason']?.options;
+  return Array.isArray(declared) ? declared.map(String) : [];
+}
+
 /** The ticket's own body, read for the review rendering: a lowercase or capital field, either
  *  heading case, and nothing invented when a section is absent. */
 export function issueParts(ticket) {
@@ -329,27 +337,33 @@ export function issueParts(ticket) {
   };
 }
 
-function propertyWrite(route, hold) {
+function propertyWrite(route, hold, options = []) {
   if (!route.property) {
     if (hold) throw new Error(`Route ${route.event} declares no property operation and takes no --hold`);
     return null;
   }
   if (route.property.op === 'set') {
     if (!hold) throw new Error(`Route ${route.event} sets ${route.property.name}; pass --hold <needs-info|needs-decision|external|host-unreachable>`);
+    if (options.length && !options.includes(hold))
+      throw new Error(`Route ${route.event} sets ${route.property.name}; ${hold} is not one of its options (${options.join(', ')})`);
     return { name: route.property.name, op: 'set', value: hold };
   }
   if (hold) throw new Error(`Route ${route.event} clears ${route.property.name} and takes no --hold`);
   return { name: route.property.name, op: 'clear' };
 }
 
-export function planRoute({ table = loadTable(), ticket, event, hold, what, evidence = [], next, instruction = [], context }, options = {}) {
+export function planRoute({ table = loadTable(), ticket, event, hold, what, evidence = [], next, instruction = [], context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
   const held = heldSeat(ticket, context);
   const origin = { status: held.kind === 'none' ? null : ticket.status, role: held.role };
   const target = route.to === 'previous' ? readPair(table, 'previous', context).status : route.to;
   if (!target) throw new Error(`Route ${event} resolves to no target status`);
-  const property = propertyWrite(route, hold);
+  // A `set` row refuses a value the catalogue does not declare; the options are read only for the
+  // rows that write the property, and an undeclared property carries no options to compare.
+  const options = settings.propertyOptions
+    ?? (route.property?.op === 'set' ? holdReasonOptions(settings.root) : []);
+  const property = propertyWrite(route, hold, options);
   const comment = renderComment({
     what: what ?? `${event}: ${ticket.status} → ${target}.`,
     evidence,
@@ -360,7 +374,7 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
     role: route.role,
     reason: event,
     from: origin.status ? `${origin.status}/${origin.role}` : 'none',
-  }, options);
+  }, settings);
   assertRecord(comment, { table, route, target, origin, seat });
   const writes = [
     { command: ['issue', 'status', ticket.id, target, '--no-start'] },
@@ -378,7 +392,7 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
     route, seat, origin, status: target, role: route.role, property,
     // The body is rendered for review, never written: a legacy ticket's own body is not the
     // record's budget, so only the shape is checked here.
-    issue: renderIssue(issueParts(ticket), { ...options, enforce: false }),
+    issue: renderIssue(issueParts(ticket), { ...settings, enforce: false }),
     comment, writes,
   };
 }
@@ -418,10 +432,10 @@ export function routeContext({ runner = run, workspace, table, ticket }) {
   return { ticket, agents, human, records: recordHistory(comments, table) };
 }
 
-export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, ...options }) {
+export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, ...options }) {
   const ticket = runner(workspace, 'issue', 'get', reference);
   const context = routeContext({ runner, workspace, table, ticket });
-  const plan = planRoute({ table, ticket, event, context, ...options });
+  const plan = planRoute({ table, ticket, event, context, ...options }, settings);
   if (!dryRun) applyPlan(plan, { runner, workspace, root });
   return plan;
 }
