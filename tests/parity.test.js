@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
 import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
-  planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, RECORD,
+  planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
+  holdReasonOptions, issueParts, lintIssue, RECORD,
 } from '../scripts/route.js';
+import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
-import { agentId, fence, platformDouble, record, seats, ticket } from './support/routes.js';
+import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
 // here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
@@ -26,8 +27,10 @@ const { agents, human } = fixtures;
 // The roster name the member mention displays, read from the fixture's own member list.
 const humanName = fixtures.members[0].name;
 const contextFor = (issue, records = []) => ({ ticket: issue, agents, human, humanName, records });
-const parsed = (...rows) => rows.map(row => parseRecord(fence(row), table));
+const agentSeat = role => ({ kind: 'agent', role, label: role, id: agentId(role) });
+const memberSeat = { kind: 'member', role: 'human', label: humanName, id: human };
 const mentionLine = seat => mentionOf(seat);
+const parsed = (...rows) => rows.map(row => parseRecord(line(row), table));
 
 // P4's five names: the labels D9 retires, in the order their events were written. The names are
 // the ticket's subject, so they are the one list this assertion states; the set that remains is
@@ -111,15 +114,15 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   assert.deepEqual(seatOf('owner'), { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') });
   assert.deepEqual(seatOf('none'), { kind: 'none', role: 'none', label: null, id: null });
   const records = parsed(
-    { status: 'in_progress', role: 'implementer', reason: 'delivered', from: 'todo/general' },
-    { status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' },
+    { event: 'delivered', from: { status: 'todo', role: 'general' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) },
+    { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) },
   );
-  assert.deepEqual(seatOf('author', records), { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
-  assert.deepEqual(seatOf('previous', records), { kind: 'member', role: 'human', label: humanName, id: human });
-  // The record read is the latest of its kind, and a ticket with no such record refuses rather
-  // than falling back to the timeline or to the live assignee.
-  assert.deepEqual(seatOf('author', parsed({ status: 'todo', role: 'implementer', reason: 'delivered', from: 'todo/general' })),
-    { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
+  assert.deepEqual(seatOf('author', records), agentSeat('general'));
+  assert.deepEqual(seatOf('previous', records), memberSeat);
+  // The record read is the latest of its kind — the line's event, never its prose — and a ticket
+  // with no such record refuses rather than falling back to the timeline or to the live assignee.
+  assert.deepEqual(seatOf('author', parsed({ event: 'delivered', from: { status: 'todo', role: 'general' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) })),
+    agentSeat('general'));
   assert.throws(() => seatOf('author'), /No delivered record/);
   // An unbound role: the catalogue binds no agent for it, so resolution refuses.
   assert.throws(() => resolveSeat(table, 'reviewer', { ...contextFor(issue), agents: agents.filter(item => item.name !== 'reviewer') }),
@@ -157,99 +160,228 @@ test('P4 the catalogue holds ten labels, the five retirements resolve, and every
   assert.throws(() => checkLabelParity({ catalogue, ledger, agents: named }), /general: the map names a retired label/);
 });
 
-test('P6 both templates render byte for byte, and the fence refuses every shape it does not declare', () => {
+test('P6 both templates render byte for byte, and the record line refuses every shape it does not declare', () => {
   for (const path of ['routes/issue.md', 'routes/comment.md']) {
     const text = readAsset(path);
     const values = Object.fromEntries([...text.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, key]) => [key, `{{${key}}}`]));
     assert.equal(renderTemplate(text, values), text, `${path} is not the bytes the renderer emits`);
   }
   const headings = text => [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
-  assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
-  // The instruction's heading is rendered with its section, so the file carries the three static
-  // titles and the placeholder for the fourth.
-  assert.deepEqual(headings(readAsset('routes/comment.md')), ['WHAT', 'EVIDENCE', 'NEXT']);
+  assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'TRAPS', 'NON-GOALS']);
+  // The comment template is the line and the optional note: no heading, no fence, nothing to restate.
+  assert.equal(readAsset('routes/comment.md'), '{{record}}\n\n{{note}}\n');
+  assert.deepEqual(headings(readAsset('routes/comment.md')), []);
+  assert.ok(!readAsset('routes/comment.md').includes('```'), 'the comment template carries a fence');
 
   const issue = ticket();
-  const plan = planRoute({
-    table, ticket: issue, event: 'delivered', context: contextFor(issue),
-    what: 'Delivered the slice.', evidence: ['Both checks are green.'], next: ['The reviewer reads it.'],
-  });
+  const plan = planRoute({ table, ticket: issue, event: 'delivered', context: contextFor(issue) });
   assert.deepEqual(parseRecord(plan.comment, table), {
-    status: 'in_review', role: 'reviewer', reason: 'delivered', from: { status: 'in_progress', role: 'implementer' },
+    event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review',
+    mention: { kind: 'agent', label: 'reviewer', id: agentId('reviewer') },
   });
-  for (const title of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(plan.comment.includes(`${title}\n`), title);
-  assert.ok(!plan.comment.includes('## INSTRUCTION'), 'an instruction section is rendered when the step carries none');
-  const withInstruction = renderComment({
-    what: 'Delivered the slice.', status: 'in_review', role: 'reviewer', reason: 'delivered',
-    from: 'in_progress/implementer', mention: '', next: ['The reviewer reads it.'], instruction: ['Read routes/table.json.'],
-  });
-  assert.ok(withInstruction.includes('## INSTRUCTION\n\n- Read routes/table.json.'), 'the instruction section is not rendered');
+  // The record is the comment's first line, and a row with no note is exactly one line.
+  assert.equal(plan.comment.trimEnd(),
+    `**delivered** · \`in_progress/implementer\` → \`in_review\` · [@reviewer](mention://agent/${agentId('reviewer')})`);
+  // The note is the one prose the row takes, below the line and nowhere else.
+  const noted = planRoute({ table, ticket: issue, event: 'delivered', note: 'Both checks are green.', context: contextFor(issue) });
+  assert.match(noted.comment, /^\*\*delivered\*\*[^\n]*\n\nBoth checks are green\.\n$/);
+  assert.doesNotThrow(() => parseRecord(noted.comment, table));
+  // A `none` row ends at the target status: no separator, no mention.
+  const claimed = planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', context: contextFor(ticket({ status: 'todo' })) });
+  assert.equal(claimed.comment.trimEnd(), '**claimed** · `todo/implementer` → `in_progress`');
+  assert.equal(claimed.comment.trimEnd().split('\n').length, 1, 'a none row with no note is one line');
 
-  const good = fence({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer' });
+  // The line refuses every shape it does not declare: an event the table does not hold, a target
+  // outside the seven, a from that is not a pair or a seat, and a trailing field that is no chip.
+  const good = plan.comment.trimEnd();
   assert.doesNotThrow(() => parseRecord(good, table));
-  assert.throws(() => parseRecord(good.replace('\n```', '\nnote:x\n```'), table), /four lines/);
-  assert.throws(() => parseRecord(good.replace('\nfrom:in_progress/implementer', ''), table), /four lines/);
-  assert.throws(() => parseRecord(good.replace('from:in_progress/implementer', 'from:'), table), /from is empty/);
-  assert.throws(() => parseRecord(good.replace('from:in_progress/implementer', 'from:in_progress'), table), /status>\/<role/);
-  assert.throws(() => parseRecord(good.replace('status:in_review', 'status: in_review'), table), /padded/);
-  assert.throws(() => parseRecord(good.replace('status:in_review', ' status:in_review'), table), /padded/);
-  const lines = good.split('\n');
-  const reordered = [lines[0], lines[2], lines[1], lines[3], lines[4], lines[5]].join('\n');
-  assert.throws(() => parseRecord(reordered, table), /line 1 must be status/);
-  // A title in any case but the all-caps one is refused, in both templates.
-  assert.throws(() => renderComment({ what: 'x', status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'none', next: ['y'] },
-    { template: readAsset('routes/comment.md').replace('## WHAT', '## What') }), /all caps/);
-  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], non_goals: ['b'] },
+  assert.throws(() => parseRecord(good.replace('**delivered**', '**shipped**'), table), /not one of the twelve events/);
+  assert.throws(() => parseRecord(good.replace('`in_review`', '`awaiting_merge`'), table), /not one of the seven positions/);
+  assert.throws(() => parseRecord(good.replace('`in_review`', '` in_review`'), table), /not one of the seven positions/);
+  assert.throws(() => parseRecord(good.replace('`in_progress/implementer`', '`in_progress`'), table), /<status>\/<role>/);
+  assert.throws(() => parseRecord(good.replace('`in_progress/implementer`', '`in_progress/archivist`'), table), /not a seat/);
+  assert.throws(() => parseRecord(good.replace(/ · \[@reviewer\]\(mention:\/\/agent\/[0-9a-f-]+\)$/, ' · @reviewer'), table), /one mention/);
+  // The retired fence is no longer a record: it is not the first line's shape, and a record that
+  // begins below it is not the comment's record either.
+  assert.throws(() => parseRecord('```route\nstatus:in_review\nrole:reviewer\nreason:delivered\nfrom:none\n```\n', table), /first line/);
+  assert.throws(() => parseRecord(`## WHAT\n\n${good}`, table), /first line/);
+  // The history is the comments that begin with a record, so a record quoted mid-prose is inert.
+  assert.deepEqual(recordHistory([comment(`The row reads:\n\n${good}\n`)], table), []);
+  assert.equal(recordHistory([comment(`${good}\n`)], table).length, 1);
+  // A first line that opens as a record but is malformed is refused rather than skipped, so
+  // `author` and `previous` cannot read past a record someone meant to post.
+  assert.throws(() => recordHistory([comment(`${good.replace('**delivered**', '**shipped**')}\n`)], table), /not one of the twelve events/);
+  // A title in any case but the all-caps one is refused, in the issue template.
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
     { template: readAsset('routes/issue.md').replace('## GOAL', '## Goal') }), /all caps/);
+  // A body that loses `## TRAPS` does not render: the heading is required by the reader, so the
+  // section cannot be deleted from the template and the renderer still emit a ticket.
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+    { template: readAsset('routes/issue.md').replace('## TRAPS', '## Trapz') }), /all caps/);
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+    { template: readAsset('routes/issue.md').replace('## TRAPS\n\n{{traps}}\n\n', '') }), /out of order or missing/);
+});
+
+test('the creator refuses a loose ticket before any read, and one call creates the child', () => {
+  const parts = {
+    title: 'A child of the epic', parent: 'MIR-600', stage: '3', owner: 'implementer',
+    repository: 'miran248/multica-workspace', branch: 'MIR-600',
+    goal: 'The child is reachable.', acceptance: ['The child is a stage-3 child.'],
+    traps: ['A trap the implementer would walk into.'], non_goals: ['No second creator.'],
+  };
+  const plan = planFile(parts);
+  // The body is the template's bytes: the two field lines above the four sections.
+  assert.match(plan.body, /^Repo: miran248\/multica-workspace\nBranch: MIR-600$/m);
+  assert.match(plan.body, /^## TRAPS\n\n- A trap/m);
+  assert.match(plan.body, /^A1\. The child is a stage-3 child\.$/m);
+
+  // Every missing input is refused offline, and the parent and the stage are the two the door rests
+  // on: `executeFile` is never reached, so the runner below would fail the test if it were called.
+  const runner = () => { throw new Error('the creator read the platform before it refused the body'); };
+  for (const [patch, expected] of [
+    [{ parent: undefined }, /--parent is required/],
+    [{ parent: '  ' }, /--parent is required/],
+    [{ stage: undefined }, /--stage is required/],
+    [{ stage: '0' }, /--stage is required/],
+    [{ stage: 'three' }, /--stage is required/],
+    [{ title: '' }, /--title is required/],
+    [{ owner: '' }, /--owner is required/],
+    [{ repository: '' }, /--repo is required/],
+    [{ branch: '' }, /--branch is required/],
+  ]) {
+    assert.throws(() => planFile({ ...parts, ...patch }), expected, JSON.stringify(patch));
+    assert.throws(() => executeFile(planFile({ ...parts, ...patch }), { runner, workspace: 'w' }), expected, JSON.stringify(patch));
+  }
+  // A body over budget is refused before any write too, from the same file the route reads.
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+  assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
+  assert.throws(() => planFile({ ...parts, goal: many(budgets.goal_words + 1) }), /GOAL is/);
+
+  // One create, carrying the project of the parent the ticket is a child of, the stage and the
+  // planned owner; the body it hands over is the rendered one.
+  const calls = [];
+  const double = (workspace, ...args) => {
+    calls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get')
+      return { id: id(600), identifier: 'MIR-600', project_id: id(9), description: 'the parent body' };
+    if (args[0] === 'issue' && args[1] === 'create') {
+      const body = readFileSync(args[args.indexOf('--description-file') + 1], 'utf8');
+      return { id: id(601), identifier: 'MIR-601', title: parts.title, description: body };
+    }
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const created = executeFile(plan, { runner: double, workspace: 'w' });
+  assert.equal(created.created.identifier, 'MIR-601');
+  assert.equal(created.created.description, plan.body, 'the created body is not the rendered one');
+  const creates = calls.filter(([entity, action]) => entity === 'issue' && action === 'create');
+  assert.equal(creates.length, 1, 'a creation is one call');
+  const create = creates[0];
+  assert.equal(create[create.indexOf('--project') + 1], id(9), 'the project is the parent\'s');
+  assert.equal(create[create.indexOf('--parent') + 1], id(600), 'the parent is the resolved ticket');
+  assert.equal(create[create.indexOf('--stage') + 1], '3');
+  assert.equal(create[create.indexOf('--assignee') + 1], 'implementer');
+  assert.equal(create[create.indexOf('--title') + 1], parts.title);
+
+  // --dry-run prints the bytes and the one call it would make, and writes nothing.
+  const dry = [];
+  const dryRunner = (workspace, ...args) => {
+    dry.push(args);
+    if (args[0] === 'issue' && args[1] === 'get') return { id: id(600), identifier: 'MIR-600', project_id: id(9) };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const dryRun = executeFile(plan, { runner: dryRunner, workspace: 'w', dryRun: true });
+  assert.equal(dryRun.created, null);
+  assert.ok(!dry.some(([entity, action]) => entity === 'issue' && action === 'create'), 'the dry run created a ticket');
+  const printed = fileText(dryRun);
+  assert.match(printed, /^template routes\/issue\.md$/m);
+  assert.ok(printed.includes(plan.body.trimEnd()));
+  assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --description-file -/);
+});
+
+test('the body lint reads a live body with the writer\'s own parser', () => {
+  const body = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'The child is reachable.',
+    acceptance: ['The child is a stage-3 child.'], traps: ['A trap.'], non_goals: ['No second creator.'] });
+  // The shape the creator writes is the shape the lint accepts, prefix and all.
+  assert.equal(lintIssue({ identifier: 'MIR-1', description: body }), null);
+  assert.deepEqual(issueParts({ description: body }).traps, ['A trap.']);
+  // A body that predates the writer is named by the fact that fails, never by a boolean.
+  const legacy = body.replace('## TRAPS\n\n- A trap.\n\n', '');
+  assert.match(lintIssue({ identifier: 'MIR-2', description: legacy }), /out of order or missing/);
+  assert.match(lintIssue({ identifier: 'MIR-3', description: body.replace('## GOAL', '## Goal') }), /not one of .*; a title is all caps/);
+  assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Branch: .*$/m, '') }), /Branch: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-5', description: body.replace(/^Repo: .*$/m, '') }), /Repo: is absent/);
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+  const heavy = body.replace('The child is reachable.', many(budgets.goal_words + 1));
+  assert.match(lintIssue({ identifier: 'MIR-6', description: heavy }), /GOAL is/);
+  assert.match(lintIssue({ identifier: 'MIR-7', description: '' }), /out of order or missing/);
 });
 
 test('P7 the budgets hold, and each fails one word or one bullet over the number it declares', () => {
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const issue = (overrides = {}) => ({
     repository: 'miran248/multica-workspace', branch: 'MIR-573', goal: 'Land the route table.',
-    acceptance: ['The table closes.', 'Both templates render.'], non_goals: ['No orchestrator.'], ...overrides,
+    acceptance: ['The table closes.', 'Both templates render.'], traps: ['The heading is a constant in code.'],
+    non_goals: ['No orchestrator.'], ...overrides,
   });
   assert.doesNotThrow(() => renderIssue(issue()));
   assert.throws(() => renderIssue(issue({ goal: many(budgets.goal_words + 1) })), /GOAL is/);
-  assert.throws(() => renderIssue(issue({ acceptance: [many(budgets.bullet_words + 1)] })), /ACCEPTANCE bullet is/);
+  // ACCEPTANCE is capped by criterion and numbered A1..An so a verdict can cite one; the per-line
+  // cap is the trap bullets and the note's, never a criterion's.
   assert.throws(() => renderIssue(issue({ acceptance: Array.from({ length: budgets.acceptance_bullets + 1 }, () => 'a claim') })), /ACCEPTANCE has/);
+  assert.match(renderIssue(issue()), /^A1\. The table closes\.$/m);
+  assert.match(renderIssue(issue()), /^A2\. Both templates render\.$/m);
+  assert.ok(!renderIssue(issue({ acceptance: ['A1. The table closes.'] })).includes('A1. A1.'), 'a numbered criterion is numbered twice');
+  // A number is only a prefix when its separator follows: a criterion that opens with a version is
+  // the author's text, not a list marker, and the renderer must not rewrite it.
+  assert.match(renderIssue(issue({ acceptance: ['0.14.3 refuses a top-level comment.'] })), /^A1\. 0\.14\.3 refuses a top-level comment\.$/m);
+  assert.match(renderIssue(issue({ acceptance: ['2.0 ships one recipe.'] })), /^A1\. 2\.0 ships one recipe\.$/m);
+  assert.throws(() => renderIssue(issue({ traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') })), /TRAPS has/);
+  assert.throws(() => renderIssue(issue({ traps: [many(budgets.trap_words + 1)] })), /A TRAP is/);
   assert.throws(() => renderIssue(issue({ non_goals: Array.from({ length: budgets.non_goals_bullets + 1 }, () => 'a non-goal') })), /NON-GOALS has/);
+  // No trap renders as the one bullet that says so: a whole-line empty value is dropped, and the
+  // section would go with the heading the body lint requires.
+  assert.match(renderIssue(issue({ traps: [] })), /^## TRAPS\n\n- none known$/m);
 
   const note = (overrides = {}) => ({
-    what: 'Delivered the slice.', status: 'in_review', role: 'reviewer', reason: 'delivered',
-    from: 'in_progress/implementer', mention: '', evidence: ['Both checks are green.'], next: ['The reviewer reads it.'],
-    instruction: [], ...overrides,
+    event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review',
+    mention: mentionLine(agentSeat('reviewer')), ...overrides,
   });
   assert.doesNotThrow(() => renderComment(note()));
-  assert.throws(() => renderComment(note({ what: many(budgets.what_words + 1) })), /WHAT is/);
-  assert.throws(() => renderComment(note({ evidence: [many(budgets.bullet_words + 1)] })), /EVIDENCE bullet is/);
-  assert.throws(() => renderComment(note({ next: Array.from({ length: budgets.next_bullets + 1 }, () => 'a move') })), /NEXT has/);
-  assert.throws(() => renderComment(note({ instruction: [many(budgets.instruction_words + 1)] })), /INSTRUCTION is/);
-  // The whole record, without its instruction, is the eighth number.
-  const heavy = note({ what: many(budgets.what_words), evidence: Array.from({ length: 5 }, () => many(budgets.bullet_words)) });
-  assert.throws(() => renderComment(heavy), /without its instruction/);
+  // The note is the record's only prose and its one number: one word over is refused, and the
+  // note at the budget is accepted so the boundary is pinned from both sides.
+  assert.throws(() => renderComment(note({ note: many(budgets.note_words + 1) })), /The note is/);
+  assert.doesNotThrow(() => renderComment(note({ note: many(budgets.note_words) })));
+  // A note that restates the line is the defect, however short it is.
+  assert.throws(() => renderComment(note({ note: 'Delivered to the reviewer.' })), /repeats `delivered`/);
+  assert.throws(() => renderComment(note({ note: 'It is now in_review.' })), /repeats `in_review`/);
+  assert.doesNotThrow(() => renderComment(note({ note: 'Both checks are green; #141 is open.' })));
+  // A row with no note is the one line: the whole-line empty value drops, and nothing else renders.
+  assert.equal(renderComment(note()).trimEnd().split('\n').length, 1);
 });
 
-test('P8 a mention row carries exactly one mention of its own seat in NEXT, and a none row carries none', () => {
+test('P8 a mention row carries exactly one mention, on its line, and a none row carries none', () => {
   const mentionRows = table.routes.filter(route => route.dispatch === 'mention').map(route => route.event).sort();
   assert.deepEqual(mentionRows, ['changes', 'cleared', 'delivered', 'fail', 'pass', 'promoted', 'stuck']);
   for (const route of table.routes) assert.ok(['mention', 'none'].includes(route.dispatch), route.event);
 
-  const implementer = { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') };
-  const reviewer = { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') };
-  const planner = { kind: 'agent', role: 'planner', label: 'planner', id: agentId('planner') };
-  const member = { kind: 'member', role: 'human', label: humanName, id: human };
+  const implementer = agentSeat('implementer');
+  const reviewer = agentSeat('reviewer');
+  const planner = agentSeat('planner');
+  const member = memberSeat;
+  const recordLine = (event, from, to, seat) => ({ event, from, to, mention: mentionLine(seat) });
   const cases = [
     { event: 'promoted', issue: ticket({ status: 'backlog' }), seat: implementer },
     { event: 'delivered', issue: ticket({ status: 'in_progress' }), seat: reviewer },
     { event: 'pass', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member },
-    { event: 'fail', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member,
-      records: parsed({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/human' }) },
-    { event: 'changes', issue: ticket({ status: 'in_review', assignee_id: human, assignee_type: 'member' }), seat: implementer,
-      records: parsed({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer' }) },
+    // The two derived rows read the line: `author` is the seat the latest `delivered` line names,
+    // and `previous` is the pair the latest `stuck` line names.
+    { event: 'fail', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member, status: 'in_progress', evidence: ['P2 — a finding.'],
+      records: recordHistory([record(recordLine('delivered', { status: 'in_progress', role: 'human' }, 'in_review', reviewer))], table) },
+    { event: 'changes', issue: ticket({ status: 'in_review', assignee_id: human, assignee_type: 'member' }), seat: implementer, status: 'in_progress', evidence: ['P2 — a finding.'],
+      records: recordHistory([record(recordLine('delivered', { status: 'in_progress', role: 'implementer' }, 'in_review', reviewer))], table) },
     { event: 'stuck', issue: ticket({ status: 'todo' }), seat: planner, hold: 'external' },
-    { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member,
-      records: parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' }) },
+    { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member, status: 'in_review',
+      records: recordHistory([record(recordLine('stuck', { status: 'in_review', role: 'human' }, 'blocked', planner))], table) },
     { event: 'claimed', issue: ticket({ status: 'todo' }), seat: null },
     { event: 'pass-nopr', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
     { event: 'merged', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
@@ -257,17 +389,17 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
     { event: 'abandoned', issue: ticket({ status: 'backlog' }), seat: null },
   ];
   for (const item of cases) {
-    const plan = planRoute({ table, ticket: item.issue, event: item.event, hold: item.hold, context: contextFor(item.issue, item.records) });
+    const plan = planRoute({ table, ticket: item.issue, event: item.event, hold: item.hold, evidence: item.evidence, context: contextFor(item.issue, item.records) });
     const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
+    if (item.status) assert.equal(plan.status, item.status, `${item.event}: the target`);
     if (item.seat) {
       assert.deepEqual(plan.seat, item.seat, `${item.event}: the seat`);
       assert.deepEqual(mentions, [mentionLine(item.seat)], `${item.event}: one mention of the resolved seat`);
-      const nextStart = plan.comment.indexOf('## NEXT');
-      const fenceStart = plan.comment.indexOf('```route');
-      assert.ok(nextStart < plan.comment.indexOf(mentions[0]) && plan.comment.indexOf(mentions[0]) > plan.comment.indexOf('\n```', fenceStart),
-        `${item.event}: the mention is not in the NEXT slot`);
+      assert.deepEqual(parseRecord(plan.comment, table).mention, { kind: item.seat.kind, label: item.seat.label, id: item.seat.id }, `${item.event}: the mention is the line's`);
+      assert.ok(plan.comment.split('\n')[0].endsWith(mentions[0]), `${item.event}: the mention is not on the record line`);
     } else {
       assert.deepEqual(mentions, [], `${item.event}: a none row renders no mention`);
+      assert.equal(parseRecord(plan.comment, table).mention, null, `${item.event}: a none row's line carries no mention`);
     }
     // The exact command shape, because the CLI refuses the pair: every position write is
     // suppressed, a seat row's assign is suppressed, and a `none` row's assign is a bare
@@ -280,34 +412,28 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
     for (const write of plan.writes.filter(entry => entry.content)) assert.equal(write.command[1], 'comment');
   }
 
-  // Every refusal happens before anything is written.
+  // Every refusal happens before anything is written as well.
   const issue = ticket({ status: 'in_progress' });
   const double = platformDouble({ issue });
-  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered', what: `Delivered by [@implementer](mention://agent/${agentId('implementer')})` }),
-    /exactly one mention/);
-  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered', next: [`[@implementer](mention://agent/${agentId('implementer')})`] }),
-    /exactly one mention/);
+  // A second mention, anywhere in the comment, is refused before the first write: the note is
+  // prose, and the line is the one place a seat is named.
+  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered',
+    note: `Ping [@implementer](mention://agent/${agentId('implementer')}) when it lands.` }), /exactly one mention/);
   assert.deepEqual(double.writes(), [], 'a refused record made a write');
 
-  // A mention moved out of NEXT is refused for where it sits, not for how many there are.
-  const line = mentionLine({ kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') });
-  const good = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: line, next: ['The reviewer reads it.'] });
-  const moved = good.replace(`${line}\n`, '').replace('## EVIDENCE\n\n', `## EVIDENCE\n\n${line} `);
-  assert.throws(() => assertRecord(moved, {
-    table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
-    origin: { status: 'in_progress', role: 'implementer' },
-    seat: { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') },
-  }), /NEXT slot/);
-  // A record with exactly one mention, of a seat the row did not resolve to, is refused for the
-  // seat and not for the count.
-  const wrongSeat = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: mentionLine(implementer), next: ['The reviewer reads it.'] });
-  assert.throws(() => assertRecord(wrongSeat, {
-    table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
-    origin: { status: 'in_progress', role: 'implementer' }, seat: reviewer,
-  }), /exactly one mention of \[@reviewer\].*it carries \[@implementer\]/);
+  const lineText = mentionLine(reviewer);
+  const good = renderComment({ event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: lineText });
+  const row = { table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
+    origin: { status: 'in_progress', role: 'implementer' }, seat: reviewer };
+  // The same mention repeated below the line is the second mention, refused for the count.
+  assert.throws(() => assertRecord(`${good.trimEnd()}\n\n${lineText} again.\n`, row), /exactly one mention/);
+  // A mention of a seat the row did not resolve is refused for the seat, not for the count.
+  const wrongSeat = renderComment({ event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(implementer) });
+  assert.throws(() => assertRecord(wrongSeat, row), /not the seat the row resolved/);
   // And any mention on a none row is refused.
-  assert.throws(() => planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', what: 'Claimed by [@owner](mention://agent/00000000-0000-4000-8000-000000000100)', context: contextFor(ticket({ status: 'todo' })) }),
-    /no mention/);
+  assert.throws(() => planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed',
+    note: `Set by [@owner](mention://agent/${agentId('implementer')}).`, context: contextFor(ticket({ status: 'todo' })) }),
+  /carries no mention/);
 });
 
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
@@ -330,9 +456,11 @@ test('the recipe resolves the row from the live status and applies it with suppr
   const dryPlan = executeRoute({ runner: dry.runner, workspace: 'w', ticket: ticket({ status: 'in_progress' }).id, event: 'delivered', dryRun: true });
   assert.deepEqual(dry.writes(), []);
   assert.equal(dry.state.issue.status, 'in_progress');
-  // The dry run's stdout is both templates and every write it would make.
+  // The dry run's stdout is the record it would post and every write it would make; it renders no
+  // ticket body, because a legacy ticket's own body is not this row's to rewrite.
   const printed = planText(dryPlan);
-  assert.match(printed, /^template routes\/issue\.md$/m);
+  assert.match(printed, /^template routes\/comment\.md$/m);
+  assert.doesNotMatch(printed, /routes\/issue\.md/);
   assert.match(printed, /write: multica issue status .* --no-start/);
   assert.match(printed, /write: multica issue assign .* --no-start/);
   assert.match(printed, /write: multica issue comment add .* --content-file -/);
@@ -346,7 +474,8 @@ test('the recipe resolves the row from the live status and applies it with suppr
   const blocked = ticket({ status: 'blocked', assignee_id: agentId('planner') });
   const stuck = ticket({ status: 'todo' });
   assert.throws(() => planRoute({ table, ticket: stuck, event: 'stuck', context: contextFor(stuck) }), /sets hold-reason; pass --hold/);
-  assert.throws(() => planRoute({ table, ticket: blocked, event: 'cleared', hold: 'external', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) }),
+  const blockedHistory = parsed({ event: 'stuck', from: { status: 'todo', role: 'implementer' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) });
+  assert.throws(() => planRoute({ table, ticket: blocked, event: 'cleared', hold: 'external', context: contextFor(blocked, blockedHistory) }),
     /takes no --hold/);
   assert.throws(() => planRoute({ table, ticket: ticket({ status: 'in_progress' }), event: 'delivered', hold: 'external', context: contextFor(ticket({ status: 'in_progress' })) }),
     /takes no --hold/);
@@ -354,7 +483,7 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.deepEqual(held.property, { name: 'hold-reason', op: 'set', value: 'external' });
   assert.deepEqual(held.writes.find(write => write.command[1] === 'property').command,
     ['issue', 'property', 'set', stuck.id, '--name', 'hold-reason', '--value', 'external']);
-  const cleared = planRoute({ table, ticket: blocked, event: 'cleared', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) });
+  const cleared = planRoute({ table, ticket: blocked, event: 'cleared', context: contextFor(blocked, blockedHistory) });
   assert.deepEqual(cleared.property, { name: 'hold-reason', op: 'clear' });
   assert.equal(cleared.status, 'todo');
   // The options are the catalogue's declaration: the four the property declares, and a value it
@@ -381,9 +510,9 @@ test('a row posts its record under the declared comment before it moves anything
   assert.deepEqual(plan.writes[0].command,
     ['issue', 'comment', 'add', issue.id, '--content-file', RECORD, '--parent', trigger]);
   assert.deepEqual(plan.writes.map(write => write.command[1]), ['comment', 'status', 'assign']);
-  // The reply is the same record: one mention of the row's own seat, in the NEXT slot.
-  assert.deepEqual([...plan.comment.matchAll(MENTION)].map(([link]) => link),
-    [mentionLine({ kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') })]);
+  // The reply is the same record: one mention of the row's own seat, on its first line.
+  assert.deepEqual([...plan.comment.matchAll(MENTION)].map(([link]) => link), [mentionLine(agentSeat('reviewer'))]);
+  assert.ok(plan.comment.split('\n')[0].endsWith(plan.comment.match(MENTION)[0]));
   // The dry run states the placement it would use, and a row with no declared parent states the
   // top-level one it would otherwise make.
   assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
@@ -412,10 +541,112 @@ test('a row posts its record under the declared comment before it moves anything
     ['comment add', 'status', 'assign']);
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
-  assert.equal(parseRecord(applied.state.comments.at(-1).content, table).status, 'in_review');
+  assert.equal(parseRecord(applied.state.comments.at(-1).content, table).to, 'in_review');
+});
+
+// The run itself is a read: a comment-started run cannot post a top-level comment (#5383, open; PR
+// #5627 closed unmerged on 0.14.3), so the comment that started the run is the placement when none
+// is declared, an explicit one is never overridden, and a run that cannot name its trigger is
+// refused before a single write. The placement is the only wall: the position and the role land.
+test('a comment-started run replies under its trigger and writes the row it computed', () => {
+  const trigger = id(904);
+  const task = id(950);
+  const started = [{ id: task, kind: 'comment', trigger_comment_id: trigger }];
+  const issue = ticket({ status: 'in_progress' });
+
+  // No placement declared: the run's own trigger is where the record goes, and the row completes in
+  // one call — the record, then the position and the role, both of which land.
+  const applied = platformDouble({ issue, commentTriggered: true, runs: started });
+  const plan = executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', task });
+  assert.equal(plan.parent, trigger);
+  assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'assign']);
+  assert.equal(applied.state.comments.at(-1).parent_id, trigger);
+  assert.equal(applied.state.issue.status, 'in_review');
+  assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
+
+  // An explicit placement is never overridden by the run's trigger, and a blank one stays refused.
+  assert.equal(planRoute({ table, ticket: issue, event: 'delivered', parent: id(905), run: { kind: 'comment', trigger }, context: contextFor(issue) }).parent, id(905));
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'delivered', parent: ' ', run: { kind: 'comment', trigger }, context: contextFor(issue) }),
+    /--parent names no comment/);
+
+  // A comment-started run whose trigger the platform does not name is refused before any write: the
+  // refusal names the placement rather than half-applying the row.
+  const unnamed = platformDouble({ issue, commentTriggered: true, runs: [{ id: task, kind: 'comment', trigger_comment_id: null }] });
+  assert.throws(() => executeRoute({ runner: unnamed.runner, workspace: 'w', ticket: unnamed.state.issue.id, event: 'delivered', task }),
+    /comment-started run cannot post a top-level comment/);
+  assert.deepEqual(unnamed.writes(), [], 'the refusal wrote before it refused');
+
+  // A run a mention or an assignment started is not comment-started: its record is top-level.
+  const assigned = platformDouble({ issue, runs: [{ id: task, kind: 'assignment', trigger_comment_id: null }] });
+  executeRoute({ runner: assigned.runner, workspace: 'w', ticket: assigned.state.issue.id, event: 'delivered', task });
+  assert.equal(assigned.state.comments.at(-1).parent_id, null);
+});
+
+// A row that sends the ticket back to its author carries the finding it wakes that seat with: `fail`
+// and `changes` are the table's `author` rows, and the evidence is posted below the line so the run
+// the mention starts reads it. A hand-off nobody reworks takes no finding.
+test('a row that sends the ticket back to its author carries the finding', () => {
+  const delivered = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const finding = 'P2 — scripts/route.js:44: the number is stripped; a version loses its digit; require the separator.';
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+
+  // Both send-back rows refuse an empty finding, before any write.
+  for (const event of ['fail', 'changes']) {
+    assert.throws(() => planRoute({ table, ticket: issue, event, context: contextFor(issue, parsed(delivered)) }), /pass --evidence/);
+    const empty = platformDouble({ issue, comments: [record(delivered)] });
+    assert.throws(() => executeRoute({ runner: empty.runner, workspace: 'w', ticket: empty.state.issue.id, event }), /pass --evidence/);
+    assert.deepEqual(empty.writes(), [], `${event} wrote before it refused`);
+  }
+  // The finding is the prose below the line, and the row then writes the pair it computed.
+  const withFinding = platformDouble({ issue, comments: [record(delivered)] });
+  const plan = executeRoute({ runner: withFinding.runner, workspace: 'w', ticket: withFinding.state.issue.id, event: 'fail', evidence: [finding] });
+  assert.deepEqual(plan.evidence, [finding]);
+  const [first, , bullet] = plan.comment.split('\n');
+  assert.match(first, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · /);
+  assert.equal(bullet, `- ${finding}`);
+  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'assign']);
+  assert.equal(withFinding.state.issue.status, 'in_progress');
+  assert.equal(withFinding.state.issue.assignee_id, agentId('implementer'));
+  // A hand-off nobody reworks takes no finding, and the evidence is refused before any write.
+  const handoff = platformDouble({ issue });
+  assert.throws(() => executeRoute({ runner: handoff.runner, workspace: 'w', ticket: handoff.state.issue.id, event: 'pass', evidence: [finding] }),
+    /takes no --evidence/);
+  assert.deepEqual(handoff.writes(), []);
+  // The evidence obeys the record's one prose budget.
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'fail', evidence: [many(budgets.note_words + 1)], context: contextFor(issue, parsed(delivered)) }),
+    /evidence bullet/);
+});
+
+// The row reads the ticket's revision before it posts: a plan a second run computed from the same
+// snapshot is refused with nothing written, so one transition cannot fire two records and two runs.
+test('a plan the board has moved past is refused before the first write', () => {
+  const snapshot = ticket({ status: 'in_progress', revision: 3 });
+  const plan = planRoute({ table, ticket: snapshot, event: 'delivered', context: contextFor(snapshot) });
+  assert.equal(plan.revision, 3);
+  assert.equal(plan.ticket, snapshot.id);
+  // The board moves between the plan's read and its post: the guard refuses, and no write is made.
+  const moved = platformDouble({ issue: { ...snapshot } });
+  moved.state.issue.revision = 4;
+  assert.throws(() => applyPlan(plan, { runner: moved.runner, workspace: 'w', root: ROOT }), /revision 3 → 4/);
+  assert.deepEqual(moved.writes(), [], 'a refused plan made a write');
+  // A ticket that carries no revision is refused rather than compared with nothing.
+  const anonymous = ticket({ status: 'in_progress', revision: undefined });
+  assert.throws(() => applyPlan(planRoute({ table, ticket: anonymous, event: 'delivered', context: contextFor(anonymous) }),
+    { runner: platformDouble({ issue: ticket() }).runner, workspace: 'w', root: ROOT }), /carries no revision/);
+  // The board's current row applies: the same plan, at the revision it read.
+  const current = platformDouble({ issue: { ...snapshot } });
+  applyPlan(planRoute({ table, ticket: snapshot, event: 'delivered', context: contextFor(snapshot) }), { runner: current.runner, workspace: 'w', root: ROOT });
+  assert.deepEqual(current.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add', 'status', 'assign']);
 });
 
 test('the audit reports one line per drift and writes nothing', () => {
+  // A live body is the writer's shape: the four sections, their budgets and the two field lines.
+  const valid = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+    acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
   const converged = {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
@@ -424,7 +655,7 @@ test('the audit reports one line per drift and writes nothing', () => {
       { id: 'option-1', name: 'needs-info', color: '#6b7280' }, { id: 'option-2', name: 'needs-decision', color: '#6b7280' },
       { id: 'option-3', name: 'external', color: '#6b7280' }, { id: 'option-4', name: 'host-unreachable', color: '#6b7280' },
     ] } }],
-    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {} }],
+    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
@@ -437,8 +668,12 @@ test('the audit reports one line per drift and writes nothing', () => {
     ...converged, properties: [],
   } }), ['property hold-reason: declared ≠ absent']);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress' }],
+    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress', description: valid }],
   } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
+  // The body lint is the creator's own parser, so a live body that predates it is a line by key.
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, issues: [{ identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }],
+  } }).map(line => line.replace(/ ≠ .*/, ' ≠ <fact>')), ['MIR-8: body lint ≠ <fact>']);
 
   // The blocked reason: once the catalogue declares the property, its options must match the live
   // declaration, a blocked ticket must carry it and no other ticket may. The property is the seats
@@ -453,15 +688,15 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select' }],
   } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ ']);
-  const blocked = status => ({ identifier: 'MIR-2', status, properties: {} });
+  const blocked = status => ({ identifier: 'MIR-2', status, properties: {}, description: valid });
   assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
     ['MIR-2: hold-reason set ≠ unset']);
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' } }],
+    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }],
   } }), ['MIR-3: hold-reason unset ≠ set']);
   // A blocked ticket that carries the reason, named through the definition's id, is clean.
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' } }],
+    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }],
   } }), []);
 });
 
@@ -496,7 +731,7 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
   for (const write of plans[0].writes.filter(entry => ['status', 'assign'].includes(entry.command[1])))
     assert.ok(write.command.includes('--no-start'));
   assert.match(plans[0].comment, /\[@implementer\]\(mention:\/\/agent\//);
-  assert.equal(recordHistory([record('todo', 'implementer', 'promoted', 'none')], table).length, 1);
+  assert.equal(recordHistory([record({ event: 'promoted', from: { status: null, role: 'none' }, to: 'todo', mention: mentionLine(agentSeat('implementer')) })], table).length, 1);
   // The rerun reads the same stage with nothing left in backlog, so it applies nothing.
   const after = { stages: children.stages.map(item => ({
     ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),

@@ -30,7 +30,7 @@ test('every relative link in the catalog documentation resolves', () => {
   assert.deepEqual(dangling, []);
 });
 
-test('the review keeps its three headings and one-line findings, and no cap returns', () => {
+test('the review is the record line and one-line findings, and no cap returns', () => {
   const readme = read('README.md');
   const shared = read('shared/instructions.md');
   // Length is the author's judgement, not a gate: no byte or word cap survives in the README
@@ -39,8 +39,10 @@ test('the review keeps its three headings and one-line findings, and no cap retu
   for (const cap of ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'])
     for (const [path, text] of [['README.md', readme], ['shared/instructions.md', shared]])
       assert.ok(!text.includes(cap), `${path} restates the ${cap} cap`);
-  // The review keeps its three headings and one-line findings, with no line or byte cap.
-  for (const heading of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(shared.includes(heading), `shared omits ${heading}`);
+  // The review opens with the record line and keeps one-line findings, with no line or byte cap.
+  assert.match(shared, /one comment whose first line is the record/);
+  for (const retired of ['## WHAT', '## EVIDENCE', '## NEXT', '```route'])
+    assert.ok(!shared.includes(retired), `shared still names ${retired}`);
   assert.match(shared, /one-line findings/);
   assert.doesNotMatch(shared, /10 rendered lines/);
   assert.doesNotMatch(shared, /findings list|evidence table/i);

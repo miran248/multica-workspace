@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, readJSON, resolve } from '../scripts/config.js';
+import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
+import { DECLARED_WAKES, drift } from '../scripts/audit.js';
+import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 
 // Two shapes, each authored once: a ticket body from to-tickets, a comment from the shared
@@ -22,12 +24,54 @@ test('a ticket body is Repo: over Branch: plus Goal, Acceptance and Non-goals', 
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
 });
 
-test('a comment is the three headings, authored once in the shared contract', () => {
+test('a comment is the record line, authored once in the shared contract', () => {
   const shared = read('shared/instructions.md');
   assert.match(shared, /^## Handoffs$/m);
-  for (const heading of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(shared.includes(`\`${heading}\``), heading);
-  assert.match(shared, /P2 — file:line: trigger; consequence; fix/);
+  // The line is the comment's shape: one record on the first line, the prose below it, and the
+  // fence it replaced named nowhere.
+  assert.match(flat(shared), /one comment whose first line is the record/);
+  assert.match(shared, /`\*\*event\*\*` · `from` → `to`/);
+  assert.match(shared, /exactly as `routes\/comment\.md` renders it/);
+  assert.match(flat(shared), /P2 — file:line: trigger; consequence; fix/);
+  for (const retired of ['status:', 'role:', 'reason:', '```route', '## WHAT'])
+    assert.ok(!shared.includes(retired), `shared still names ${retired}`);
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
+});
+
+// The write rights are authored once, in shared `## Ownership` and `## Delivery`, and the five
+// briefs render them from there: a role that states one again is the second copy ADR-0010 names
+// (ADR-0052, ADR-0053). The order is the recipe's, so a reversed clause is the failure this pin
+// also holds — `just sync` would otherwise deploy it into every brief.
+const WRITE_RIGHTS = [
+  'A seat applies the row it computes',
+  "Owner/admin-only workspace operations are the human lane's alone",
+  'A seat routes only a row the ticket assigns to it',
+];
+
+function writeRightViolations({ shared, catalog }) {
+  const violations = [];
+  for (const phrase of WRITE_RIGHTS) if (!shared.includes(phrase)) violations.push(`shared: no ${phrase}`);
+  const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
+  if (!/posts the record first/.test(delivery)) violations.push('shared Delivery: the record is not posted first');
+  if (/then posts the record/.test(delivery)) violations.push('shared Delivery: the reversed order is back');
+  for (const [path, text] of Object.entries(catalog))
+    if (path !== 'shared/instructions.md')
+      for (const phrase of WRITE_RIGHTS) if (text.includes(phrase)) violations.push(`${path}: second copy of ${phrase}`);
+  return violations;
+}
+
+test("the write rights live once in shared, and their order is the recipe's", () => {
+  const contract = { shared: read('shared/instructions.md'), catalog: catalogText() };
+  assert.deepEqual(writeRightViolations(contract), []);
+  // A role that restates a write right is the second copy the contract removes.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} A seat applies the row it computes.` } }), []);
+  // A contract that loses the owner/admin rule leaves the human lane's operation with no carrier.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    shared: contract.shared.replace(WRITE_RIGHTS[1], 'Owner/admin operations are somebody\'s') }), []);
+  // The reversed order is what the recipe shipped before MIR-598 and what `just sync` must not deploy.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    shared: contract.shared.replace('posts the record first', 'writes the position and the role with `--no-start`, then posts the record') }), []);
 });
 
 test('shared instructions keep only generic rules; operational gates live in roles', () => {
@@ -890,4 +934,94 @@ test('the glossary defines the goal once and no cap returns to the carriers', ()
     ...contract,
     catalog: { ...contract.catalog, 'shared/instructions.md': contract.catalog['shared/instructions.md'].replace('a re-forecast before the diff is always allowed.', 'a re-forecast before the diff is always allowed, and the diff stays within 800 bytes.') },
   }), []);
+});
+
+/* ------------------------------------------------- the audit's three ticket checks */
+
+// One live state, built to the catalogue's own declaration: the seven positions with no handler, the
+// live label set, and the `hold-reason` definition, so a case adds only tickets and rules.
+const auditTable = loadTable(ROOT);
+const auditCatalog = loadTemplate();
+const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+  acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
+const auditLive = (issues, wakes = {}) => ({
+  workflow: 'Factory',
+  steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
+  labels: Object.values(auditCatalog.labels).map(label => label.name),
+  properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: auditCatalog.properties['hold-reason'].options.map((name, index) => ({ id: `option-${index}`, name, color: '#6b7280' })) } }],
+  issues,
+  wakes,
+});
+const auditLines = (issues, wakes) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes) });
+const auditTicket = (overrides = {}) => ({ id: 'ticket-1', identifier: 'MIR-10', status: 'todo', status_category: 'todo', description: ticketBody(), properties: {}, ...overrides });
+
+test('a parentless ticket an agent seat owns is a line, and the human seat\'s own is not', () => {
+  // The exemption is the human lane: its tickets are pulled by the person, not by a promotion.
+  assert.deepEqual(auditLines([auditTicket({ assignee_type: 'agent' })]), ['MIR-10: parent ≠ absent']);
+  assert.deepEqual(auditLines([auditTicket({ assignee_type: 'member' })]), []);
+  // A child is reached by its promotion, and a closed ticket is not open.
+  assert.deepEqual(auditLines([auditTicket({ assignee_type: 'agent', parent_issue_id: 'parent' })]), []);
+  assert.deepEqual(auditLines([auditTicket({ assignee_type: 'agent', status: 'done', status_category: 'done' })]), []);
+  // A container is a root by construction — `just file` requires a parent, so it can only emit a
+  // child — and its own shape is not the child body: neither check judges it.
+  assert.deepEqual(auditLines([
+    auditTicket({ id: 'container', identifier: 'MIR-1', status: 'in_progress', status_category: 'in_progress', description: '## WHAT\n\nA container.\n' }),
+    auditTicket({ id: 'child', identifier: 'MIR-2', parent_issue_id: 'container', assignee_type: 'agent' }),
+  ]), []);
+  // The report keeps its order: ticket keys ascending, whatever order the platform paged them in.
+  assert.deepEqual(auditLines([
+    auditTicket({ identifier: 'MIR-20', assignee_type: 'agent' }),
+    auditTicket({ identifier: 'MIR-3', assignee_type: 'agent' }),
+  ]), ['MIR-3: parent ≠ absent', 'MIR-20: parent ≠ absent']);
+});
+
+test('a wakeup rule outside the declared set is a line naming the rule', () => {
+  const holding = auditTicket({ assignee_type: 'agent', status: 'in_progress', status_category: 'in_progress', parent_issue_id: 'parent' });
+  const rules = wakes => auditLines([holding], { 'ticket-1': wakes });
+  // Declared: what wires two tickets together, the reviewer's conflicts watch, and the loop's two.
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } }]), []);
+  assert.deepEqual(rules([{ kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'pull_request', event: 'conflicts' } }]), []);
+  const loop = auditTicket({ ...holding, labels: [{ name: 'has-loop' }] });
+  assert.deepEqual(auditLines([loop], { 'ticket-1': [
+    { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
+    { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 },
+  ] }), []);
+  // Invented: a bare fire-once rule, and the self-status condition the platform retired.
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
+    ['MIR-10: declared wake set ≠ once comment.created']);
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['issue.status_changed'], condition: { type: 'issue_field', field: 'status', value: 'cancelled' } }]),
+    ['MIR-10: declared wake set ≠ once issue_field status=cancelled']);
+  // The heartbeat is the loop epic's, not any ticket's; a disabled rule is not drift at all.
+  assert.deepEqual(rules([{ kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 }]),
+    ['MIR-10: declared wake set ≠ continuous every 86400s']);
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]), []);
+});
+
+test('a live body the writer refuses is a line by key, and legacy bodies are not drift', () => {
+  const missing = ticketBody().replace(/^## TRAPS\n\n- none known\n\n/m, '');
+  assert.match(auditLines([auditTicket({ identifier: 'MIR-8', status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent', parent_issue_id: 'parent', description: missing })])[0],
+    /^MIR-8: body lint ≠ /);
+  // A body carrying none of the writer's headings predates the writer: legacy, not drift.
+  assert.deepEqual(auditLines([auditTicket({ identifier: 'MIR-7', status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent', parent_issue_id: 'parent', description: 'Repo: miran248/multica-workspace\n\n`README.md` is the front door.\n' })]), []);
+  // The epic's keyed allowance is named rather than hidden, so a closed one still reports.
+  assert.match(auditLines([auditTicket({ identifier: 'MIR-592', status: 'done', status_category: 'done', assignee_type: 'agent', parent_issue_id: 'parent', description: missing })])[0],
+    /^MIR-592: body lint ≠ /);
+});
+
+test('the declared wake set is the same three names in the contract and in the audit', () => {
+  const shared = flat(read('shared/instructions.md'));
+  assert.equal(DECLARED_WAKES.length, 3);
+  for (const member of DECLARED_WAKES) assert.ok(shared.includes(member.name), `shared does not name ${member.name}`);
+  assert.match(shared, /a condition that names another ticket or a pull request/);
+  assert.match(shared, /never re-armed/);
+  // The three names are the declaration; a fourth in either carrier is a second set.
+  assert.doesNotMatch(shared, /also declared|a fourth/i);
+  // The five seat briefs render the contract, so each carries the same three names: the bullet is
+  // the set's one prose copy, and no role file repeats it.
+  const agents = resolve(syntheticBinding(), ROOT).agents;
+  for (const role of ROLES) {
+    for (const member of DECLARED_WAKES) assert.ok(flat(agents[role].instructions).includes(member.name), `${role} brief does not name ${member.name}`);
+    assert.match(flat(agents[role].instructions), /never re-armed/);
+  }
+  assert.deepEqual(readdirSync(join(ROOT, 'roles')).filter(name => read(`roles/${name}`).includes('never re-armed')), []);
 });

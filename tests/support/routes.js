@@ -18,32 +18,41 @@ export function seats() {
 export function ticket(overrides = {}) {
   return {
     id: id(500), identifier: 'MIR-1', status: 'in_progress', title: 'A fixture ticket',
-    assignee_type: 'agent', assignee_id: agentId('implementer'), description: '', ...overrides,
+    assignee_type: 'agent', assignee_id: agentId('implementer'), description: '', revision: 7, ...overrides,
   };
 }
 
-/** One record as the template posts it: a four-line fence inside a comment. */
-export const fence = ({ status, role, reason, from }) =>
-  ['```route', `status:${status}`, `role:${role}`, `reason:${reason}`, `from:${from}`, '```'].join('\n');
+/** One record as the template posts it: the line, on the comment's first line, and no note. */
+export const line = ({ event, from, to, mention }) => {
+  const pair = from?.status ? `${from.status}/${from.role}` : 'none';
+  const head = `**${event}** · \`${pair}\` → \`${to}\``;
+  return mention ? `${head} · ${mention}` : head;
+};
 
 let sequence = 0;
 export const comment = (content, created_at = '2026-12-10T00:00:00Z') =>
   ({ id: id(900 + (sequence++)), content, created_at });
 
-export const record = (status, role, reason, from) => comment(`## WHAT\n\nfixture\n\n${fence({ status, role, reason, from })}\n`);
+export const record = row => comment(`${line(row)}\n`);
 
 const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 
 /** A run a comment started may reply under its trigger and may not post a top-level comment;
- *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. */
-export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false } = {}) {
+ *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. The
+ *  run list is the reader's own input: `runs` is what `issue runs` answers, and `task` names the one
+ *  run this process is executing. */
+export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [] } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
+  // Every write moves the ticket, as the platform's does: the row reads the revision before it
+  // posts, so a stale plan is refused rather than half-applied.
+  const moved = () => { state.issue.revision = Number(state.issue.revision ?? 0) + 1; };
   const runner = (workspace, ...args) => {
     calls.push(args);
     const [entity, action, sub] = args;
     const flag = name => { const index = args.indexOf(`--${name}`); return index < 0 ? null : args[index + 1]; };
     if (entity === 'issue' && action === 'get') return { ...state.issue };
+    if (entity === 'issue' && action === 'runs') return runs;
     if (entity === 'issue' && action === 'comment' && sub === 'list') return state.comments;
     if (entity === 'issue' && action === 'comment' && sub === 'add') {
       if (commentTriggered && !flag('parent'))
@@ -51,10 +60,12 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
       const content = readFileSync(flag('content-file'), 'utf8');
       const posted = { ...comment(content), parent_id: flag('parent') };
       state.comments.push(posted);
+      moved();
       return { id: posted.id };
     }
     if (entity === 'issue' && action === 'status') {
       state.issue.status = args[3];
+      moved();
       return { ...state.issue };
     }
     if (entity === 'issue' && action === 'assign') {
@@ -63,11 +74,13 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
         state.issue.assignee_id = flag('to-id');
         state.issue.assignee_type = agents.some(agent => agent.id === flag('to-id')) ? 'agent' : 'member';
       }
+      moved();
       return { ...state.issue };
     }
     if (entity === 'issue' && action === 'property') {
       if (sub === 'set') state.properties[flag('name')] = flag('value');
       if (sub === 'unset') delete state.properties[flag('name')];
+      moved();
       return {};
     }
     if (entity === 'agent' && action === 'list') return { agents };

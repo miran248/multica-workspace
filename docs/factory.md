@@ -77,15 +77,19 @@ no step of its own, and it keeps accepting every status it is handed.
   mention notifies and starts nothing. A `none` row carries no mention and starts nothing.
 - **`property`** is absent, or the route's `hold-reason` operation.
 
-`just route <ticket> <event>` resolves the row from the ticket's live position, renders both
-templates of `routes/` and then — unless `--dry-run` — writes the position and the role with
-`--no-start` and posts the record whose one mention is the starter. Every write is suppressed:
-the mention is the only thing that starts a run, and a record that would carry a second mention, a
-misplaced one, one of a seat the row did not resolve to, or any mention on a `none` row is refused
-before anything is written. `just promote <epic>` walks the live children and applies the
+`just route <ticket> <event>` resolves the row from the ticket's live position and posts the
+record — one line, `**event**` · `from` → `to` · the resolved seat's mention, with a note below it
+only when there is one — then, unless `--dry-run`, writes the position and the role with
+`--no-start`. The record is the comment's first line, and the line's one mention is the starter.
+Every write is suppressed: a record that would carry a second mention, one of a seat the row did
+not resolve to, or any mention on a `none` row is refused before anything is written, and the
+ticket's revision is read again before the record is posted, so a board that already moved is
+refused with nothing written.
+`just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
-the table, the catalogue, the live workflow and the open tickets, writes nothing, and exits
-non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
+the table, the catalogue, the live workflow and the open tickets — and three ticket checks: a
+parentless ticket an agent seat owns, a wakeup rule outside the declared set, and a body the
+writer's own lint refuses — writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
@@ -485,7 +489,9 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
 
 The linked pull request is the delivery handoff. The record and its one mention are the dispatch:
 the position and the role are written with `--no-start`, and the mention of the resolved seat
-starts that seat's run, or — for the member seat — notifies without starting one. The link comes
+starts that seat's run, or — for the member seat — notifies without starting one. The record is one
+line on the comment's first line — `**event**` · `from` → `to` · the resolved seat's mention — so the
+transition is stated once, and the prose a seat needs sits below it. The link comes
 first: after a run opens a pull request it reads the ticket's linked pull requests and moves
 only when the PR is listed. An empty read is the operator's fix — the wrong key, a URL relink, or
 the repository integration — and a `blocked` move, never a started lane. A ticket holds one open
@@ -586,6 +592,7 @@ verdict is the epic's acceptance, and a PASS on the review of it is what closes 
 | no epic link | a spec merge and a release merge with the epic still open | the epic holds no linked PR; the release child holds its release PR; the epic's state moves only by the Planner's hand |
 | native wake | a stage whose children all close while a later stage waits | one Planner run starts from the platform's parent wake and promotes the frontier; no children-done condition exists |
 | one conflicts rule | a reviewed PR revisited twice | `wakeup list` shows one conflicts rule; `wakeup update` replaces it in place; a second rule is never created |
+| declared wakes | a ticket carrying a hand-made wakeup | `just audit` prints the rule under that ticket's key; the declared set stays the three `## Handoffs` names, and a failed hand-off is re-posted or routed again, never re-armed |
 | no unassigned | a published set with a human-lane child | every child carries a planned owner, the human lane's being the workspace's approval owner; the spec PASS finds no ownerless child |
 | no serialization | two slices with a release each | no open-head query runs; the second release waits on the Reviewer's `mergeStateStatus` read, with the up-to-date requirement where the repository carries it; a missing requirement is reported as an operator delta, not filled by a park |
 | release readback | the release merge completes the release child | the Planner's acceptance run reads the squash on `main`, the checks and the applied catalog back; no wakeup on the release child is registered |

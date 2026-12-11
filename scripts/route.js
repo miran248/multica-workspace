@@ -1,22 +1,33 @@
-/** One route row is data and one recipe call. The table is the only route vocabulary, the two
- *  templates are its only writers, and the record's one mention is the only thing that starts a
- *  run: every status write and every seat write carries `--no-start`, so a stray mention is the one
- *  way a route can start a run nobody asked for — which is why it is refused before anything is
- *  written. The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start
- *  cannot be used with --unassign") and an unassign starts nothing either way.
+/** One route row is data and one recipe call. The table is the only route vocabulary, the comment
+ *  template is its only writer, and the record's one mention is the only thing that starts a run:
+ *  every status write and every seat write carries `--no-start`, so a stray mention is the one way a
+ *  route can start a run nobody asked for — which is why it is refused before anything is written.
+ *  The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start cannot
+ *  be used with --unassign") and an unassign starts nothing either way.
  *
  *  The record is posted first, and where it goes is a declared input (`--parent`), never an
  *  inference: a run a comment started may not create a top-level comment, and that refusal arrives
  *  when the comment is written. Writing the record first makes the refusal cost nothing — the
  *  position and the role are still where the row found them — while the reverse order half-applies
- *  a row whose record, and therefore whose hand-off, was lost. */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ *  a row whose record, and therefore whose hand-off, was lost. The ticket's revision is read again
+ *  before that write, so a plan the board has moved past is refused with nothing written.
+ *
+ *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
+ *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
+ *  row uses when none is declared — and a comment-started run whose trigger cannot be named is
+ *  refused before the first write rather than half-applied (ADR-0052). The row that sends the
+ *  ticket back to its author carries the finding it wakes that seat with, and is refused without
+ *  one: a `fail` whose verdict is prose elsewhere is a run with nothing to rework. */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { ROOT, ROLES, canonical, loadTemplate, parseJSON, readAsset } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
+
+/** The run this process is executing, named by the daemon's own `MULTICA_TASK_ID`. */
+export const TASK = 'MULTICA_TASK_ID';
 import { resolveOwners } from './workspace.js';
 
 export const TABLE = 'routes/table.json';
@@ -29,16 +40,24 @@ export const RECORD = '<record>';
 
 /** The five agent seats are the catalogue's own bindings; `human` is the approval owner. */
 export const SEATS = [...ROLES, 'human'];
-export const ISSUE_HEADINGS = ['## GOAL', '## ACCEPTANCE', '## NON-GOALS'];
-export const COMMENT_HEADINGS = ['## WHAT', '## EVIDENCE', '## NEXT', '## INSTRUCTION'];
-const FENCE_KEYS = ['status', 'role', 'reason', 'from'];
+export const ISSUE_HEADINGS = ['## GOAL', '## ACCEPTANCE', '## TRAPS', '## NON-GOALS'];
 
 /** A side-effecting mention: an agent mention starts a run, a member mention notifies. An issue
  *  mention is a link and nothing else, so it is not what this rule counts. */
 export const MENTION = /\[@[^\]\n]*\]\(mention:\/\/(?:agent|member)\/[^)\s]+\)/g;
+/** One mention chip, as the line renders it and the parser reads it. */
+const CHIP = /^\[@([^\]\n]+)\]\(mention:\/\/(agent|member)\/([^)\s]+)\)$/;
 
 export const words = text => (String(text ?? '').trim() ? String(text).trim().split(/\s+/).length : 0);
 export const bulletText = items => items.map(item => `- ${item}`).join('\n');
+
+/** ACCEPTANCE is numbered so a verdict can cite a criterion instead of quoting it. A criterion that
+ *  already carries its own number is not numbered twice: the body lint re-renders live bodies, which
+ *  carry the `A1.` prefix the last render wrote. The number is only a prefix when its separator
+ *  follows, so a criterion that begins with a version keeps it — `0.14.3 refuses …` is not a list
+ *  item, and stripping its `0.` would rewrite what the author wrote. */
+const numbered = items => items.map((item, index) =>
+  `A${index + 1}. ${String(item).replace(/^A?\d+[.)]\s+/i, '')}`).join('\n');
 
 /* ---------------------------------------------------------------- the table */
 
@@ -101,7 +120,7 @@ export function resolveRow(table, status, event) {
   throw new Error(`No route for (${status}, ${event}); ${status} accepts ${accepted.length ? accepted.join(', ') : 'no event'}`);
 }
 
-export const latestRecord = (records, event) => records.filter(record => record.reason === event).at(-1) ?? null;
+export const latestRecord = (records, event) => records.filter(record => record.event === event).at(-1) ?? null;
 
 /* ---------------------------------------------------------------- the seats */
 
@@ -158,9 +177,9 @@ export function resolveSeat(table, roleKey, context) {
   throw new Error(`Unknown assignee form ${assignee} on role ${roleKey}`);
 }
 
-/** The mention line, outside the fence: the agent link starts a run, the member link notifies.
- *  The label is the seat's roster name; the id alone keeps the notification path alive, so a
- *  wrong label looks like a working mention and reaches nobody it names. */
+/** The mention chip: the agent link starts a run, the member link notifies. The label is the
+ *  seat's roster name; the id alone keeps the notification path alive, so a wrong label looks like
+ *  a working mention and reaches nobody it names. */
 export function mentionOf(seat) {
   if (seat.kind === 'agent') return `[@${seat.label}](mention://agent/${seat.id})`;
   if (seat.kind === 'member') return `[@${seat.label}](mention://member/${seat.id})`;
@@ -169,46 +188,64 @@ export function mentionOf(seat) {
 
 /* ---------------------------------------------------------------- the record */
 
+/** The record is one line, and it is the comment's first line: the event, the pair the ticket held
+ *  before the row, the status the row writes, and the mention of the seat it resolved. A `none` row
+ *  ends at the target status. A note may follow on the next line, and it says only what the line
+ *  does not. */
+export const RECORD_LINE = /^\*\*([a-z-]+)\*\* · `([^`]*)` → `([^`]*)`(?: · (.+))?$/;
+/** A first line that begins as a record, so a comment that opens with prose is not one: a record
+ *  quoted below the line stays inert. */
+const RECORD_OPENS = /^\*\*[^*\n]+\*\* · /;
+
+export const beginsAsRecord = text => RECORD_OPENS.test(String(text ?? '').split('\n')[0]);
+
+/** The record line the renderer emits for a row: the pair is `status/role`, or `none` when the
+ *  ticket held no seat, and the separator and the mention are absent on a `none` row. */
+export function recordLine({ event, from, to, mention }) {
+  const pair = from?.status ? `${from.status}/${from.role}` : 'none';
+  const head = `**${event}** · \`${pair}\` → \`${to}\``;
+  return mention ? `${head} · ${mention}` : head;
+}
+
+/** The parser reads the first line, and only the first line: a comment whose first line is not a
+ *  record is not a record, and one that begins as a record but is malformed is refused rather than
+ *  skipped, so `author` and `previous` cannot read past a record someone meant to post. */
 export function parseRecord(text, table) {
-  const fence = /```route\n([\s\S]*?)\n```/.exec(text);
-  if (!fence) throw new Error('The record carries no ```route fence');
-  const lines = fence[1].split('\n');
-  if (lines.length !== 4) throw new Error(`The record fence is exactly four lines; this one has ${lines.length}`);
-  const values = {};
-  for (const [index, key] of FENCE_KEYS.entries()) {
-    const line = lines[index];
-    if (!line.startsWith(`${key}:`)) {
-      if (line.trimStart().startsWith(`${key}:`)) throw new Error(`The record fence ${key} is padded; a key starts at the first column`);
-      throw new Error(`The record fence line ${index + 1} must be ${key}:<value>; it is ${JSON.stringify(line)}`);
-    }
-    const value = line.slice(key.length + 1);
-    if (!value) throw new Error(`The record fence ${key} is empty`);
-    if (/^\s|\s$/.test(value)) throw new Error(`The record fence ${key} is padded; a key is written with no space after the colon`);
-    values[key] = value;
-  }
-  if (!table.statuses.includes(values.status)) throw new Error(`The record fence status ${values.status} is not one of the seven positions`);
-  if (!Object.hasOwn(table.roles, values.role)) throw new Error(`The record fence role ${values.role} is not one of the ten role keys`);
-  if (!table.events.includes(values.reason)) throw new Error(`The record fence reason ${values.reason} is not one of the twelve events`);
-  values.from = parseFrom(values.from, table);
-  return values;
+  const first = String(text ?? '').split('\n')[0];
+  const line = RECORD_LINE.exec(first);
+  if (!line) throw new Error(`The record is the comment's first line — \`**event**\` · \`from\` → \`to\` · the resolved seat's mention — and this line is ${JSON.stringify(first.slice(0, 120))}`);
+  const [, event, from, to, chip] = line;
+  if (!table.events.includes(event)) throw new Error(`The record event ${event} is not one of the twelve events`);
+  if (!table.statuses.includes(to)) throw new Error(`The record target ${to} is not one of the seven positions`);
+  return { event, from: parseFrom(from, table), to, mention: chip === undefined ? null : parseMention(chip) };
 }
 
 function parseFrom(value, table) {
   if (value === 'none') return { status: null, role: 'none' };
   const [status, role, ...rest] = value.split('/');
-  if (rest.length || !status || !role) throw new Error(`The record fence from must be <status>/<role> or none; it is ${value}`);
-  if (!table.statuses.includes(status)) throw new Error(`The record fence from status ${status} is not one of the seven positions`);
-  if (role !== 'none' && !SEATS.includes(role)) throw new Error(`The record fence from role ${role} is not a seat`);
+  if (rest.length || !status || !role) throw new Error(`The record's from is <status>/<role> or none; it is ${JSON.stringify(value)}`);
+  if (!table.statuses.includes(status)) throw new Error(`The record's from status ${status} is not one of the seven positions`);
+  if (role !== 'none' && !SEATS.includes(role)) throw new Error(`The record's from role ${role} is not a seat`);
   return { status, role };
 }
 
-/** Every record on the ticket, in the order it was posted; a malformed fence is refused rather
- *  than skipped, because `author` and `previous` would otherwise read past it. */
+/** The trailing field is the resolved seat's own chip, and the parser reads its identity: the seat
+ *  the assertion compares is an id, never a role name the mention already carries. */
+function parseMention(value) {
+  const chip = CHIP.exec(value.trim());
+  if (!chip) throw new Error(`The record's last field is the resolved seat's one mention, \`[@name](mention://agent/<id>)\`; it is ${JSON.stringify(value)}`);
+  const [, label, kind, id] = chip;
+  return { kind, label, id };
+}
+
+/** Every record on the ticket, in the order it was posted: a comment whose first line is not a
+ *  record is not one, and a malformed record is refused rather than skipped, because `author` and
+ *  `previous` would otherwise read past it. */
 export function recordHistory(comments, table) {
   const records = [];
   for (const comment of comments ?? []) {
     const text = comment.content ?? '';
-    if (!text.includes('```route')) continue;
+    if (!beginsAsRecord(text)) continue;
     records.push({ ...parseRecord(text, table), id: comment.id ?? null, created_at: comment.created_at ?? '' });
   }
   return records.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -234,90 +271,88 @@ export function renderTemplate(template, values) {
   return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-/** The titles are all caps; a template that spells one in another case is refused. */
-function assertHeadings(template, headings, path) {
+/** The titles are all caps; a template that spells one in another case is refused. The path is
+ *  optional because the body lint applies this same reader to a live body, where the reader is the
+ *  whole report (the audit prefixes the ticket key) and the failure is the fact it returns. */
+function assertHeadings(template, headings, path = '') {
+  const where = path ? `${path}: ` : '';
   const found = [...template.matchAll(/^## (.+)$/gm)].map(([, title]) => `## ${title}`);
   for (const heading of found) {
     if (!headings.includes(heading))
-      throw new Error(`${path}: the section title ${heading} is not one of ${headings.join(', ')}; a title is all caps`);
+      throw new Error(`${where}the section title ${heading} is not one of ${headings.join(', ')}; a title is all caps`);
   }
-  const required = headings.filter(heading => heading !== '## INSTRUCTION');
   let position = 0;
   for (const heading of found) {
-    if (heading === required[position]) position += 1;
+    if (heading === headings[position]) position += 1;
   }
-  if (position !== required.length) throw new Error(`${path}: the section titles are out of order or missing (${required.join(', ')})`);
+  if (position !== headings.length) throw new Error(`${where}the section titles are out of order or missing (${headings.join(', ')})`);
 }
 
-export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root), enforce = true } = {}) {
+export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root) } = {}) {
   assertHeadings(template, ISSUE_HEADINGS, ISSUE_TEMPLATE);
   const budgets = loadBudgets(root);
   const goal = String(parts.goal ?? '').trim();
   const acceptance = parts.acceptance ?? [];
+  const traps = parts.traps ?? [];
   const nonGoals = parts.non_goals ?? [];
-  if (enforce) {
-    if (words(goal) > budgets.goal_words) throw new Error(`GOAL is ${words(goal)} words; the budget is ${budgets.goal_words}`);
-    if (acceptance.length > budgets.acceptance_bullets) throw new Error(`ACCEPTANCE has ${acceptance.length} bullets; the budget is ${budgets.acceptance_bullets}`);
-    for (const bullet of acceptance) if (words(bullet) > budgets.bullet_words) throw new Error(`An ACCEPTANCE bullet is ${words(bullet)} words; the budget is ${budgets.bullet_words}`);
-    if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
-  }
+  if (words(goal) > budgets.goal_words) throw new Error(`GOAL is ${words(goal)} words; the budget is ${budgets.goal_words}`);
+  if (acceptance.length > budgets.acceptance_bullets) throw new Error(`ACCEPTANCE has ${acceptance.length} criteria; the budget is ${budgets.acceptance_bullets}`);
+  if (traps.length > budgets.trap_bullets) throw new Error(`TRAPS has ${traps.length} bullets; the budget is ${budgets.trap_bullets}`);
+  for (const trap of traps) if (words(trap) > budgets.trap_words) throw new Error(`A TRAP is ${words(trap)} words; the budget is ${budgets.trap_words}`);
+  if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
   return renderTemplate(template, {
     repository: String(parts.repository ?? ''), branch: String(parts.branch ?? ''),
-    goal, acceptance: bulletText(acceptance), non_goals: bulletText(nonGoals),
+    goal, acceptance: numbered(acceptance),
+    // A whole-line empty value is dropped by the renderer, so a section with no trap would vanish
+    // and take its heading with it: no trap renders as the one bullet that says so.
+    traps: bulletText(traps.length ? traps : ['none known']),
+    non_goals: bulletText(nonGoals),
   });
 }
 
-export function renderComment(parts, { root = ROOT, template = readAsset(COMMENT_TEMPLATE, root), enforce = true } = {}) {
-  assertHeadings(template, COMMENT_HEADINGS, COMMENT_TEMPLATE);
+/** The record is one line plus an optional note, and the note is the only prose the row takes: a
+ *  note over the budget, or one repeating the event token or the target token, restates the line
+ *  and is refused. A whole-line empty value is dropped, so a row with no note is one line. */
+export function renderComment(parts, { root = ROOT, template = readAsset(COMMENT_TEMPLATE, root) } = {}) {
   const budgets = loadBudgets(root);
-  const what = String(parts.what ?? '').trim();
-  const evidence = parts.evidence ?? [];
-  const next = parts.next ?? [];
-  const instruction = parts.instruction ?? [];
-  if (enforce) {
-    if (words(what) > budgets.what_words) throw new Error(`WHAT is ${words(what)} words; the budget is ${budgets.what_words}`);
-    for (const bullet of evidence) if (words(bullet) > budgets.bullet_words) throw new Error(`An EVIDENCE bullet is ${words(bullet)} words; the budget is ${budgets.bullet_words}`);
-    if (next.length > budgets.next_bullets) throw new Error(`NEXT has ${next.length} bullets; the budget is ${budgets.next_bullets}`);
-    if (words(instruction.join(' ')) > budgets.instruction_words) throw new Error(`INSTRUCTION is ${words(instruction.join(' '))} words; the budget is ${budgets.instruction_words}`);
+  const event = String(parts.event ?? '').trim();
+  const to = String(parts.to ?? '').trim();
+  const note = String(parts.note ?? '').trim();
+  const evidence = (parts.evidence ?? []).map(item => String(item ?? '').trim()).filter(Boolean);
+  if (words(note) > budgets.note_words) throw new Error(`The note is ${words(note)} words; the budget is ${budgets.note_words}`);
+  for (const bullet of evidence)
+    if (words(bullet) > budgets.note_words) throw new Error(`An evidence bullet is ${words(bullet)} words; the budget is ${budgets.note_words}`);
+  if (note) {
+    const repeated = [event, to].find(token => token && new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`, 'i').test(note));
+    if (repeated) throw new Error(`The note repeats \`${repeated}\`, which the line already states; a note says only what the line does not`);
   }
-  const values = {
-    what, evidence: bulletText(evidence),
-    status: parts.status, role: parts.role, event: parts.reason, from: parts.from,
-    mention: parts.mention ?? '',
-    next: bulletText(next),
-    instruction: instruction.length ? `## INSTRUCTION\n\n${bulletText(instruction)}` : '',
-  };
-  const text = renderTemplate(template, values);
-  if (enforce) {
-    const withoutInstruction = words(renderTemplate(template, { ...values, instruction: '' }));
-    if (withoutInstruction > budgets.comment_words)
-      throw new Error(`The record is ${withoutInstruction} words without its instruction; the budget is ${budgets.comment_words}`);
-  }
-  return text;
+  const rendered = renderTemplate(template, {
+    record: recordLine({ event, from: parts.from, to, mention: parts.mention ?? '' }),
+    note,
+  });
+  // The finding sits below the line the way the note does: the record stays the comment's first
+  // line, so a quoted record under it is still not a record.
+  return evidence.length ? `${rendered.trimEnd()}\n\n${bulletText(evidence)}\n` : rendered;
 }
 
-/** The record is self-checking: the pair it posts is the pair the parser accepts, the mention is
- *  the row's own seat in the `## NEXT` slot, and any other mention is refused. */
+/** The record is self-checking: the line is the row it was planned for, the mention on it is the
+ *  identity of the seat the row resolved, and no other mention appears anywhere in the comment. */
 export function assertRecord(text, { table, route, target, origin, seat }) {
   const parsed = parseRecord(text, table);
-  const posted = { status: parsed.status, role: parsed.role, reason: parsed.reason, from: parsed.from };
-  const expected = { status: target, role: route.role, reason: route.event, from: origin };
-  if (canonical(posted) !== canonical(expected))
-    throw new Error(`The record fence ${JSON.stringify(posted)} is not the row it was planned for ${JSON.stringify(expected)}`);
-  const wanted = route.dispatch === 'mention' ? [mentionOf(seat)] : [];
+  const expected = { event: route.event, from: origin, to: target };
+  if (parsed.event !== expected.event || canonical(parsed.from) !== canonical(expected.from) || parsed.to !== expected.to)
+    throw new Error(`The record line ${JSON.stringify(parsed)} is not the row it was planned for ${JSON.stringify(expected)}`);
   const found = [...text.matchAll(MENTION)].map(([link]) => link);
-  if (canonical(found) !== canonical(wanted)) {
-    throw new Error(route.dispatch === 'mention'
-      ? `A mention row's record carries exactly one mention of ${wanted[0]}; it carries ${found.join(', ') || 'none'}`
-      : `A ${route.dispatch} row's record carries no mention; it carries ${found.join(', ')}`);
+  const wanted = route.dispatch === 'mention' ? seat : null;
+  if (!wanted) {
+    if (found.length) throw new Error(`A ${route.dispatch} row's record carries no mention; it carries ${found.join(', ')}`);
+    return parsed;
   }
-  const nextStart = text.indexOf('## NEXT');
-  const fenceStart = text.indexOf('```route');
-  const fenceEnd = text.indexOf('\n```', fenceStart);
-  for (const match of text.matchAll(MENTION)) {
-    if (match.index < nextStart || (match.index > fenceStart && match.index < fenceEnd))
-      throw new Error('The mention sits outside the ## NEXT slot; the record renders it in one place only');
-  }
+  // The identity is the id: the mention's label is prose, the seat it dispatches is not.
+  if (!parsed.mention || parsed.mention.kind !== wanted.kind || parsed.mention.id !== wanted.id)
+    throw new Error(`The record's mention is ${parsed.mention ? `${parsed.mention.kind} ${parsed.mention.id}` : 'absent'}, not the seat the row resolved (${wanted.kind} ${wanted.id})`);
+  if (found.length !== 1)
+    throw new Error(`A mention row's record carries exactly one mention — the one on its line; it carries ${found.length}`);
   return parsed;
 }
 
@@ -351,18 +386,67 @@ export function issueParts(ticket) {
     repository: field('repo'), branch: field('branch'),
     goal: section(['GOAL', 'WHAT']),
     acceptance: bullets(section(['ACCEPTANCE'])),
+    traps: bullets(section(['TRAPS'])),
     non_goals: bullets(section(['NON-GOALS'])),
   };
 }
 
-/** The record's placement: the comment it replies under, or `null` for a top-level comment. A
- *  blank declaration is refused, because a blank one is the top-level comment it was meant to
- *  replace — and a run a comment started cannot post that. */
-function declaredParent(parent) {
-  if (parent === undefined || parent === null) return null;
-  const comment = String(parent).trim();
-  if (!comment) throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
-  return comment;
+/** The writer's own rules, applied to a live body: the same headings, the same parser and the same
+ *  budgets the creator enforces. Returns the fact a body fails on, or `null` when it is the shape
+ *  `routes/issue.md` renders — so the writer and the audit cannot disagree about a valid body. */
+export function lintIssue(ticket, root = ROOT) {
+  try {
+    assertHeadings(String(ticket.description ?? ''), ISSUE_HEADINGS);
+    const parts = issueParts(ticket);
+    if (!parts.repository) throw new Error('Repo: is absent');
+    if (!parts.branch) throw new Error('Branch: is absent');
+    renderIssue(parts, { root });
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+}
+
+/** The run's own record, when the platform can name it: `kind: comment` means the run was started
+ *  by a comment, and `trigger_comment_id` is the only comment it may reply under. A run the list
+ *  does not carry — an operator's shell, a ticket another run is working — is no placement input
+ *  at all, and the platform's own refusal stays the wall. */
+export function startedBy({ runner = run, workspace, ticket, task = process.env[TASK] }) {
+  if (!task) return null;
+  const mine = (unpack(runner(workspace, 'issue', 'runs', ticket.id), 'runs') ?? []).find(item => item.id === task);
+  if (!mine) return null;
+  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null };
+}
+
+/** The record's placement: the comment it replies under, or `null` for a top-level comment. An
+ *  explicit declaration is never overridden and a blank one is still refused — a blank value is
+ *  the top-level comment it was meant to replace. A comment-started run places the record under
+ *  the comment that started it, and refuses before the first write when it cannot name it, because
+ *  the platform refuses that run a top-level comment (#5383). */
+function declaredParent(parent, run) {
+  const declared = parent === undefined || parent === null ? null : String(parent).trim();
+  if (declared) return declared;
+  if (parent !== undefined && parent !== null)
+    throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
+  if (run?.kind !== 'comment') return null;
+  if (!run.trigger)
+    throw new Error('This run was started by a comment, and a comment-started run cannot post a top-level comment; the record replies under the comment that started it — pass --parent <trigger comment>');
+  return run.trigger;
+}
+
+/** A row that sends the ticket back to its author carries the finding, so the seat its record wakes
+ *  reads what to fix: `fail` and `changes` are the table's `author` rows, and one of them without
+ *  an evidence bullet is a run with nothing to rework (ADR-0052). Any other row takes none — a
+ *  finding on a hand-off nobody reworks is prose the next seat did not ask for. */
+function evidenceBullets(route, evidence = []) {
+  const bullets = evidence.map(item => String(item ?? '').trim()).filter(Boolean);
+  if (route.role !== 'author') {
+    if (bullets.length) throw new Error(`Route ${route.event} writes ${route.role} and takes no --evidence; a finding belongs on the row that sends the ticket back to its author`);
+    return [];
+  }
+  if (!bullets.length)
+    throw new Error(`Route ${route.event} sends the ticket back to its author; pass --evidence <finding> at least once, so the seat it wakes reads the finding (P2 — file:line: trigger; consequence; fix)`);
+  return bullets;
 }
 
 function propertyWrite(route, hold, options = []) {
@@ -380,7 +464,7 @@ function propertyWrite(route, hold, options = []) {
   return { name: route.property.name, op: 'clear' };
 }
 
-export function planRoute({ table = loadTable(), ticket, event, hold, what, evidence = [], next, instruction = [], parent, context }, settings = {}) {
+export function planRoute({ table = loadTable(), ticket, event, hold, note, evidence, parent, run, context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
   const held = heldSeat(ticket, context);
@@ -392,17 +476,12 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
   const options = settings.propertyOptions
     ?? (route.property?.op === 'set' ? holdReasonOptions(settings.root) : []);
   const property = propertyWrite(route, hold, options);
-  const placement = declaredParent(parent);
+  const finding = evidenceBullets(route, evidence);
+  const placement = declaredParent(parent, run);
   const comment = renderComment({
-    what: what ?? `${event}: ${ticket.status} → ${target}.`,
-    evidence,
-    next: next ?? [`Move to \`${target}\` for \`${seat.role}\`.`, `Reason: \`${event}\`.`],
-    instruction,
+    event, from: origin, to: target,
     mention: route.dispatch === 'mention' ? mentionOf(seat) : '',
-    status: target,
-    role: route.role,
-    reason: event,
-    from: origin.status ? `${origin.status}/${origin.role}` : 'none',
+    note, evidence: finding,
   }, settings);
   assertRecord(comment, { table, route, target, origin, seat });
   const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
@@ -424,18 +503,17 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
       : ['issue', 'property', 'unset', ticket.id, '--name', property.name] });
   }
   return {
-    route, seat, origin, status: target, role: route.role, property, parent: placement,
-    // The body is rendered for review, never written: a legacy ticket's own body is not the
-    // record's budget, so only the shape is checked here.
-    issue: renderIssue(issueParts(ticket), { ...settings, enforce: false }),
+    route, seat, origin, status: target, role: route.role, property, parent: placement, evidence: finding,
+    // The pair the plan was computed against: the write reads it again before it posts.
+    ticket: ticket.id, revision: ticket.revision,
     comment, writes,
   };
 }
 
-/** The stdout of a dry run and of a real one alike: both templates, the record's placement, then
- *  every write in the order it is made. */
+/** The stdout of a dry run and of a real one alike: the record, its placement, then every write in
+ *  the order it is made. */
 export function planText(plan) {
-  const lines = [`template ${ISSUE_TEMPLATE}`, plan.issue.trimEnd(), '', `template ${COMMENT_TEMPLATE}`,
+  const lines = [`template ${COMMENT_TEMPLATE}`,
     `placement: ${plan.parent ? `reply under ${plan.parent}` : 'top-level comment'}`];
   for (const write of plan.writes) {
     const command = write.command.map(argument => argument === RECORD ? '-' : argument);
@@ -445,9 +523,22 @@ export function planText(plan) {
   return lines.join('\n');
 }
 
+/** The row reads the ticket's revision before it posts. A plan whose ticket has moved — the case a
+ *  second run computes from the same snapshot — is refused with nothing written, so no duplicate
+ *  record and no second mention can be fired at a board that already moved. */
+export function assertUnmoved(plan, current) {
+  const seen = plan.revision;
+  const now = current?.revision;
+  if (seen === undefined || seen === null || now === undefined || now === null)
+    throw new Error('The ticket carries no revision; a row reads it before it posts and refuses a board it cannot compare');
+  if (String(seen) !== String(now))
+    throw new Error(`The ticket moved since this row was planned (revision ${seen} → ${now}); nothing was written — plan the row again`);
+}
+
 /** The record's bytes are written beside the checkout, so `--content-file` reads a path inside
  *  the working directory and nothing of the run survives it. */
 export function applyPlan(plan, { runner = run, workspace, root = ROOT } = {}) {
+  assertUnmoved(plan, runner(workspace, 'issue', 'get', plan.ticket));
   const directory = join(root, '.local');
   mkdirSync(directory, { recursive: true });
   const temporary = mkdtempSync(join(directory, 'route-'));
@@ -469,46 +560,42 @@ export function routeContext({ runner = run, workspace, table, ticket }) {
   return { ticket, agents, human: owner.user_id, humanName: owner.name, records: recordHistory(comments, table) };
 }
 
-export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, ...options }) {
+export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, task = process.env[TASK], ...options }) {
   const ticket = runner(workspace, 'issue', 'get', reference);
   const context = routeContext({ runner, workspace, table, ticket });
-  const plan = planRoute({ table, ticket, event, context, ...options }, settings);
+  const started = startedBy({ runner, workspace, ticket, task });
+  const plan = planRoute({ table, ticket, event, context, run: started, ...options }, settings);
   if (!dryRun) applyPlan(plan, { runner, workspace, root });
   return plan;
 }
 
 /* ---------------------------------------------------------------- the recipe */
 
-const USAGE = `route <ticket> <event> [--parent <comment-id>] [--what <text>] [--evidence <text>] [--next <text>]
-      [--instruction <file>] [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
+const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [--evidence <finding>]...
+      [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
 
-Resolves (live status, event) in routes/table.json, renders routes/issue.md and routes/comment.md,
-posts the record under --parent (or as a top-level comment when it is absent), then writes the
-position and the role with --no-start (an unassign takes none: the CLI refuses --unassign --no-start).
-The record goes first, so a placement the platform refuses leaves the position and the role exactly
-where the row found them. The record's one mention of the resolved seat is the only starter;
---dry-run prints the placement, the writes and the bytes.`;
-
-const bullets = values => (values ?? []).filter(value => value.trim());
+Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
+line under --parent — or under the comment that started this run, when the run is one a comment
+started — then writes the position and the role with --no-start (an unassign takes none: the CLI
+refuses --unassign --no-start). The record goes first, and the ticket's revision is read again
+before it is posted, so a placement the platform refuses or a board that already moved leaves the
+position and the role exactly where the row found them. The record's one mention of the resolved
+seat is the only starter; --note is the only prose and says only what the line does not; the rows
+that send the ticket back to its author refuse without at least one --evidence finding, which is
+posted below the line; --dry-run prints the placement, the writes and the bytes.`;
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
-    what: { type: 'string' }, evidence: { type: 'string', multiple: true }, next: { type: 'string', multiple: true },
-    instruction: { type: 'string' }, hold: { type: 'string' }, parent: { type: 'string' },
+    note: { type: 'string' }, evidence: { type: 'string', multiple: true }, hold: { type: 'string' }, parent: { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
   const [ticket, event] = parsed.positionals;
   if (!ticket || !event || parsed.positionals.length > 2) throw new Error(USAGE);
-  const evidence = bullets(parsed.values.evidence);
-  const next = parsed.values.next ? bullets(parsed.values.next) : undefined;
-  const instruction = parsed.values.instruction
-    ? readFileSync(parsed.values.instruction, 'utf8').split('\n').filter(line => line.trim())
-    : [];
   const workspace = run('', 'workspace', 'get').id;
   const plan = executeRoute({
     workspace, ticket, event, dryRun: parsed.values['dry-run'],
-    what: parsed.values.what, evidence, next, instruction, hold: parsed.values.hold, parent: parsed.values.parent,
+    note: parsed.values.note, evidence: parsed.values.evidence, hold: parsed.values.hold, parent: parsed.values.parent,
   });
   console.log(planText(plan));
 }

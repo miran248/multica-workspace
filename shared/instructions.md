@@ -9,6 +9,7 @@
 - Link issues as `[MIR-123]({{workspace_url}}/issues/MIR-123)`; bare keys only in a commit subject, PR title or branch. PR bodies, proposed breakdowns, spec comments link every ticket; catalog: anonymous, bare keys, no workspace URL.
 - Every ticket has its planned owner. Create with `--project` and the planned owner's `--assignee`; the planned owner holds the ticket until a route moves it. Planner is the fallback; a ticket whose acceptance needs the host is planned to the live `general` seat; the human lane's planned owner is the live `human` seat; none unassigned.
 - Approval, secrets and account-level steps stay with the human lane, and a step a run may not take is never a sandboxed seat's.
+- Owner/admin-only workspace operations are the human lane's alone: `property create` and `property update` answer exit 3 to every agent seat, and no seat holds that credential — the host lane's privilege is the machine, never the workspace (ADR-0053).
 
 ## Delivery
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
@@ -16,18 +17,23 @@
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: the ticket's `Branch:`, absent means `main`; merge the base in before review.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
-- A transition is one route row: `just route <ticket> <event>` writes the position and the role with
-  `--no-start`, then posts the record — and the record's one mention is what starts the run, or, for
-  the member seat, what notifies without starting one. Every write is suppressed; the mention is the
-  only starter. Never write a position, an assignee or a mention for a transition by hand.
+- A transition is one route row: `just route <ticket> <event>` posts the record first — under `--parent`, or under the comment that started the run when the run is one a comment started — then writes the position and the role with `--no-start`; the record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Every write is suppressed; the mention is the only starter. Never write a position, an assignee or a mention for a transition by hand.
+- A seat applies the row it computes: a position, a role and a record are writable by a seat from any run, the record replies to its trigger, and a seat that declines a row it already holds is a defect, not a safeguard (ADR-0052).
+- A seat routes only a row the ticket assigns to it; a seat that finds another assignee reports and stops, because a mention is not an ownership transfer (ADR-0052).
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.
 - Conflict: merge the base, resolve inside `## NON-GOALS`, rerun the check. Lockfile/disjoint hunks: Implementer; changed meaning: stop for the human lane. Behind-but-clean never fires.
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
-- Verdict, finding: one comment, `## WHAT`/`## EVIDENCE`/`## NEXT`, carrying the record fence
-  `status:`/`role:`/`reason:`/`from:` exactly as `routes/comment.md` renders it; the rows it records
-  are `routes/table.json`; one-line findings `P2 — file:line: trigger; consequence; fix`.
+- A wakeup is only what wires tickets together, and three members are declared:
+  cross-ticket conditions (a condition that names another ticket or a pull request),
+  the loop epic's two (its park release and its heartbeat), and the reviewer's conflicts watch
+  (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with its
+  mention, or routed again — never re-armed.
+- Verdict, finding: one comment whose first line is the record — `**event**` · `from` → `to` · the
+  resolved seat's one mention, exactly as `routes/comment.md` renders it — with the prose below it;
+  the rows it records are `routes/table.json`; one-line findings `P2 — file:line: trigger;
+  consequence; fix`.
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
