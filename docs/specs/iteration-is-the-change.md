@@ -166,15 +166,15 @@ is refused can route `stuck`, whose mention starts the Planner's run, so no seat
 
 | Retired | Carrier today | Replaced by |
 | --- | --- | --- |
-| The reslice window, the freeze latch, the revision pull request, the superseded criterion | `docs/adr/0019-…md:20-42` (the Decision), `docs/factory.md:393-419`, `roles/planner.md:10-12` | D1, D2: a change is a ticket in the epic's open iteration or the next iteration, approved by that iteration's spec merge |
+| The reslice window, the freeze latch, the revision pull request, the superseded criterion | `docs/adr/0019-the-slice-freezes-at-the-first-started-child.md:20-42` (the Decision), `docs/factory.md:393-419`, `roles/planner.md:10-12` | D1, D2: a change is a ticket in the epic's open iteration or the next iteration, approved by that iteration's spec merge |
 | `Base: the ticket's Branch:, absent means main` | `shared/instructions.md:17` | D5: the base is the parent epic's key; `main` only for the release |
 | The per-ticket `Branch:` field | `scripts/file.js:24,30,34,79` (`--branch`), `routes/issue.md:2` (`Branch: {{branch}}`) | D5: `Kind:` in the body and the derived base |
 | The ordinal read of the pair and of an iteration | `skills/to-tickets/SKILL.md:69`, `GLOSSARY.md:253-257` (`ticket kind` is "a stage read"), `docs/factory.md:210`, `:261` | D3: the pair is a published kind, and promotion reads it |
 | The loop epic's private copy of the staging rule | `docs/factory.md:343` | D1: the guide states the unit once and the loop cites it; the loop's dispatch, park, count, heartbeat and journal rules stand |
-| ADR-0040's fix cycle with no spec child | `docs/adr/0040-…md:25-49`, `docs/factory.md` § The verification lane | D4: a failing verification files the next iteration, spec first |
-| ADR-0019 itself | `docs/adr/0019-…md` | ADR-0054, which supersedes it by name; the merged record is not edited |
-| ADR-0041's stage-ordinal reading | `docs/adr/0041-…md:27-43` | ADR-0055, which keeps the pair rule and supersedes the numbering |
-| ADR-0052's `a second sea` typo | `docs/adr/0052-…md:30` | ADR-0055 carries the correction; the merged record is not edited |
+| ADR-0040's fix cycle with no spec child | `docs/adr/0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md:25-49`, `docs/factory.md` § The verification lane | D4: a failing verification files the next iteration, spec first |
+| ADR-0019 itself | `docs/adr/0019-the-slice-freezes-at-the-first-started-child.md` | ADR-0054, which supersedes it by name; the merged record is not edited |
+| ADR-0041's stage-ordinal reading | `docs/adr/0041-every-release-is-followed-by-a-verification.md:27-43` | ADR-0055, which keeps the pair rule and supersedes the numbering |
+| ADR-0052's `a second sea` typo | `docs/adr/0052-a-seat-applies-the-row-it-computes.md:30` | ADR-0055 carries the correction; the merged record is not edited |
 | The `Factory N` shorthand | the guide, the glossary, `to-tickets`, the loop spec | D8: the epic is named by what it changes |
 
 ## Testing Decisions
