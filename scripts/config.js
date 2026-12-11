@@ -296,10 +296,12 @@ function resolveChecked(catalog, binding, root) {
   const labelNames = Object.values(labels).map(label => label.name);
   if (new Set(labelNames).size !== labelNames.length) throw new Error('Duplicate label name');
   // The triage skill defers the canonical-role-to-label mapping to the workspace contract.
-  // Rendering it from the catalog keeps that mapping and the live label set in one place.
+  // Rendering it from the catalog keeps that mapping and the live label set in one place. The
+  // map is the category half only: whose turn it is and where the ticket sits are the assignee
+  // and the position, and a blocked ticket's reason is the `hold-reason` property.
   const triageLabels = `Triage labels (canonical role → workspace issue label): ${Object.entries(labels)
-    .filter(([, label]) => label.triage !== false)
-    .sort(([a], [b]) => a.localeCompare(b)).map(([key, label]) => `${key}→${label.name}`).join(', ')}. Every triaged issue carries exactly one category and one state label.`;
+    .filter(([, label]) => label.triage === true)
+    .sort(([a], [b]) => a.localeCompare(b)).map(([key, label]) => `${key}→${label.name}`).join(', ')}. Every triaged issue carries exactly one category label; a blocked ticket carries its \`hold-reason\` property instead.`;
 
   const definitions = Object.fromEntries(Object.entries(catalog.autopilots).map(([key, path]) => {
     const definition = parseJSON(asset(path));

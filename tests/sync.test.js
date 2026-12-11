@@ -66,7 +66,7 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
     ['release_progress', 'half', '#f97316'], ['host_progress', 'half', '#64748b'], ['agent_review', 'three_quarters', '#10b981'], ['human_review', 'three_quarters', '#8b5cf6'],
     ['release_review', 'three_quarters', '#f97316'], ['host_review', 'three_quarters', '#64748b'], ['awaiting_merge', 'three_quarters', '#8b5cf6'],
     ['verify_progress', 'half', '#14b8a6'], ['verify_review', 'three_quarters', '#14b8a6']]);
-  assert.equal(f.state.labels.length, 15);
+  assert.equal(f.state.labels.length, 10);
   assert.equal(journal(f).status, 'verified');
   f.state.calls = [];
   apply(f);

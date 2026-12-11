@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROOT, ROLES, loadTemplate, readAsset } from '../scripts/config.js';
+import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
+import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
@@ -12,8 +13,8 @@ import { id } from './support/platform.js';
 import { agentId, fence, platformDouble, record, seats, ticket } from './support/routes.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
-// here. P1a, P2, P6, P7 and P8 are the machinery stage's own half; P1b, P3, P4 and P5 read a graph,
-// a brief, a label set and a property that later stages write.
+// here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
+// read a graph, a brief and a property that later stages write.
 const table = loadTable(ROOT);
 const budgets = loadBudgets(ROOT);
 const catalogue = loadTemplate('default', ROOT);
@@ -21,6 +22,44 @@ const { agents, human } = seats();
 const contextFor = (issue, records = []) => ({ ticket: issue, agents, human, records });
 const parsed = (...rows) => rows.map(row => parseRecord(fence(row), table));
 const mentionLine = seat => mentionOf(seat);
+
+// P4's five names: the labels D9 retires, in the order their events were written. The names are
+// the ticket's subject, so they are the one list this assertion states; the set that remains is
+// read from the catalogue by predicate.
+const RETIRED = ['ready-for-agent', 'ready-for-human', 'needs-triage', 'needs-info', 'wontfix'];
+const MAP_PREFIX = 'Triage labels (canonical role → workspace issue label): ';
+const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a blocked ticket carries its `hold-reason` property instead.';
+const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
+
+/** The label half of the contract, as one check so a mutation can drive it: the catalogue's ten
+ *  names partition into two category labels and eight flags, every retired name is gone with
+ *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
+ *  plus the replacement sentence. */
+function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
+  const entries = Object.entries(subject.labels);
+  for (const name of RETIRED) {
+    assert.ok(!Object.hasOwn(subject.labels, name), `${name} is still declared`);
+    assert.ok(!entries.some(([, label]) => label.name === name), `${name} is still a declared name`);
+    assert.equal(ledger.filter(event => event.kind === 'retire' && event.entity === 'label' && event.name === name).length,
+      1, `${name}: exactly one retire event`);
+  }
+  const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
+  const wayfinder = entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key);
+  const flags = entries.filter(([key]) => !category.includes(key) && !key.startsWith('wayfinder-'))
+    .map(([, label]) => label.triage);
+  assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
+  assert.deepEqual(flags, [false, false, false], 'the three epic flags');
+  assert.equal(wayfinder.length, 5, 'the five wayfinder labels');
+  assert.equal(entries.length, 10, 'the catalogue label set');
+  const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
+  const retired = new RegExp(RETIRED.join('|'));
+  for (const [role, agent] of Object.entries(briefs)) {
+    const line = mapLine(agent.instructions);
+    assert.ok(line, `${role}: no injected triage map`);
+    assert.doesNotMatch(line, retired, `${role}: the map names a retired label`);
+    assert.equal(line, expected, `${role}: the map drifted from the catalogue`);
+  }
+}
 
 test('P1a the table closes on the seven positions, the twelve events and the ten role keys', () => {
   assert.deepEqual(table.statuses, ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled']);
@@ -85,6 +124,31 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   const unknown = structuredClone(table);
   unknown.roles.archivist = { assignee: 'agent:archivist' };
   assert.throws(() => validateTable(unknown), /Invalid route table/);
+});
+
+test('P4 the catalogue holds ten labels, the five retirements resolve, and every brief carries the category half', () => {
+  const resolved = resolve(syntheticBinding());
+  const ledger = loadLedger(ROOT);
+  checkLabelParity({ catalogue, ledger, agents: resolved.agents });
+  // Resolution carries the five events in the order the file writes them: the ledger is the half
+  // of the pair the catalogue cannot state, and the catalogue is the half the ledger cannot.
+  assert.deepEqual(resolved.migrations.filter(event => event.kind === 'retire' && event.entity === 'label').map(event => event.name), RETIRED);
+
+  // A retired name returning to the catalogue fails the assertion, whichever half keeps it.
+  const returned = structuredClone(catalogue);
+  returned.labels['ready-for-agent'] = { name: 'ready-for-agent', color: '#10b981', description: 'back again', resource_type: 'issue', triage: false };
+  assert.throws(() => checkLabelParity({ catalogue: returned, ledger, agents: resolved.agents }), /ready-for-agent is still declared/);
+  // A missing event fails it too, as does a map that drifts from the catalogue — one name shorter,
+  // or one name longer that a retired label wrote.
+  assert.throws(() => checkLabelParity({ catalogue, ledger: ledger.filter(event => event.name !== 'needs-info'), agents: resolved.agents }),
+    /needs-info: exactly one retire event/);
+  const drifted = structuredClone(resolved.agents);
+  drifted.reviewer.instructions = drifted.reviewer.instructions.replace('bug→bug, enhancement→enhancement', 'bug→bug');
+  assert.throws(() => checkLabelParity({ catalogue, ledger, agents: drifted }), /reviewer: the map drifted from the catalogue/);
+  const named = structuredClone(resolved.agents);
+  named.general.instructions = named.general.instructions
+    .replace('enhancement→enhancement', 'enhancement→enhancement, ready-for-agent→ready-for-agent');
+  assert.throws(() => checkLabelParity({ catalogue, ledger, agents: named }), /general: the map names a retired label/);
 });
 
 test('P6 both templates render byte for byte, and the fence refuses every shape it does not declare', () => {

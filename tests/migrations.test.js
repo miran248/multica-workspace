@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadLedger } from '../scripts/migrations.js';
-import { resolve } from '../scripts/config.js';
+import { ROOT, resolve } from '../scripts/config.js';
 import { sync } from '../scripts/sync.js';
 import { fixture, writes } from './support/helpers.js';
 import { id } from './support/platform.js';
@@ -71,15 +71,15 @@ test('two chained renames apply in order and keep the object identity', t => {
   const f = fixture(t);
   f.state.labels.push({ id: id(820), name: 'ancient-label', color: '#111111', description: 'x', resource_type: 'issue' });
   const path = join(f.root, 'templates/default.json'), catalog = JSON.parse(readFileSync(path, 'utf8'));
-  catalog.labels['ready-for-agent'].name = 'agent-ready';
+  catalog.labels['has-loop'].name = 'loop-flag';
   writeFileSync(path, JSON.stringify(catalog));
   writeLedger(f, [
     { kind: 'rename', entity: 'label', from: 'ancient-label', to: 'middle-label' },
-    { kind: 'rename', entity: 'label', from: 'middle-label', to: 'agent-ready' },
+    { kind: 'rename', entity: 'label', from: 'middle-label', to: 'loop-flag' },
   ]);
   sync({ ...options(f), repository: f.binding.repository });
   assert.ok(!f.state.labels.some(label => label.name === 'ancient-label' || label.name === 'middle-label'));
-  assert.equal(f.state.labels.find(label => label.name === 'agent-ready').id, id(820));
+  assert.equal(f.state.labels.find(label => label.name === 'loop-flag').id, id(820));
 });
 
 test('the two epic-label renames keep the live identity and their issues', t => {
@@ -99,16 +99,40 @@ test('the two epic-label renames keep the live identity and their issues', t => 
   assert.equal(releases.name, 'has-human-release');
   assert.equal(releases.usage_count, 2);
   assert.ok(!f.state.labels.some(label => ['human-assigned', 'manual-merge'].includes(label.name)));
-  assert.equal(f.state.labels.length, 15);
+  assert.equal(f.state.labels.length, 10);
   assert.deepEqual(result.result.migrations, ['human-assigned→has-human-implementer', 'manual-merge→has-human-release']);
+});
+
+test('the five label retire events load in order and resolve the catalogue', t => {
+  const f = fixture(t);
+  writeFileSync(ledgerPath(f.root), readFileSync(ledgerPath(ROOT)));
+  const events = resolve(f.binding, f.root).migrations.filter(event => event.kind === 'retire' && event.entity === 'label');
+  assert.deepEqual(events.map(event => event.name),
+    ['ready-for-agent', 'ready-for-human', 'needs-triage', 'needs-info', 'wontfix']);
+  assert.equal(new Set(events.map(event => event.name)).size, 5);
+  for (const event of events) assert.ok(event.note.length > 0, `${event.name}: no note`);
+});
+
+test('a retired label still in use is refused until its own event is present', t => {
+  const f = fixture(t);
+  writeFileSync(ledgerPath(f.root), readFileSync(ledgerPath(ROOT)));
+  f.state.labels.push({ id: id(840), name: 'needs-triage', color: '#123456', description: 'x', resource_type: 'issue', usage_count: 1 });
+  // The line is load-bearing per name, not per file: drop this label's event and the same run
+  // refuses the detach with the usage count it would orphan.
+  const complete = readFileSync(ledgerPath(f.root), 'utf8');
+  writeFileSync(ledgerPath(f.root), complete.split('\n').filter(line => !line.includes('"needs-triage"')).join('\n'));
+  assert.throws(() => sync({ ...options(f), repository: f.binding.repository }), /needs-triage is used by 1 issue/);
+  writeFileSync(ledgerPath(f.root), complete);
+  const result = sync({ ...options(f), repository: f.binding.repository });
+  assert.deepEqual(result.result.retired, [{ entity: 'label', key: 'needs-triage' }]);
 });
 
 test('purging a consumed rename leaves the catalog as the only declaration', t => {
   const f = fixture(t);
   const path = join(f.root, 'templates/default.json'), catalog = JSON.parse(readFileSync(path, 'utf8'));
-  catalog.labels['ready-for-agent'].name = 'agent-ready';
+  catalog.labels['has-loop'].name = 'loop-flag';
   writeFileSync(path, JSON.stringify(catalog));
-  writeLedger(f, [{ kind: 'rename', entity: 'label', from: 'ready-for-agent', to: 'agent-ready' }]);
+  writeLedger(f, [{ kind: 'rename', entity: 'label', from: 'has-loop', to: 'loop-flag' }]);
   sync({ ...options(f), repository: f.binding.repository });
   writeFileSync(ledgerPath(f.root), '');
   f.state.calls = [];
