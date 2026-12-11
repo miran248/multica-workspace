@@ -161,7 +161,7 @@ test('the ticket template writes acceptance criteria, not an unticked checklist'
 test('duplicate label names and duplicate workflow names refuse offline', t => {
   const f = fixture(t);
   const path = join(f.root, 'templates/default.json'), catalog = readJSON(path);
-  catalog.labels.wontfix.name = 'bug';
+  catalog.labels['has-loop'].name = 'bug';
   writeFileSync(path, JSON.stringify(catalog));
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
