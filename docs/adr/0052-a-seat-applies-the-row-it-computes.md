@@ -62,10 +62,16 @@ leaves the position and the role exactly where the row found them.
 
 **No run is status-locked.** The catalogue adds no lock of its own, and no rule may say a seat "may
 not change the status again in this run": a row a run computed is a row it applies. The platform's
-stale-snapshot guard is a different fact and is answered where it belongs — the row reads the
-ticket's revision before it posts and refuses a board that has moved with nothing written (MIR-603),
-so a stale plan is re-planned from a fresh read instead of half-applied and re-posted. A refusal on a
-stale snapshot is a reason to plan again, never a reason to hand the row to another seat.
+stale-snapshot guard is a different fact, and it has two shapes. A board that moved since the row's
+own read is refused before the record is posted, because the row re-reads the ticket's revision
+(MIR-603) — the refusal costs nothing. A run whose **dispatch** snapshot predates the position write
+is the other shape, and the recipe cannot read it: `just promote` posts a child's `promoted` record
+first, the record's mention dispatches the child's run, and a run claimed before the status write
+lands carries the pre-promotion position. Measured on MIR-607 itself at 22:00Z: the ticket read
+`todo`, the `claimed` record posted under its trigger, and the position write was refused —
+`MIR-607 is no longer at "backlog": planner moved it to "todo" while this run was working`. That row
+is re-routed from a fresh run of the **same** seat, whose snapshot is the live position; it is never
+carried by another seat, and never written by hand.
 
 **A row that sends the ticket back to its author carries the finding.** `fail` and `changes` are the
 table's two `author` rows, and the row refuses without at least one evidence bullet, which is posted
@@ -86,9 +92,12 @@ children by design, and the human lane routes nothing itself.
   a second seat, and no seat spends a run discovering that another one has to write it.
 - The placement is read from the run, so a seat cannot forget it: a comment-started run's record
   replies under its trigger without a flag, and an explicit placement is still the caller's.
-- The stale-snapshot refusal becomes an ordinary re-plan. The revision read makes the refusal cost
-  nothing, and the record that would have been posted is not posted, so the duplicate-record loop
-  MIR-602 measured cannot restart from a refused move.
+- The stale-snapshot refusal becomes an ordinary re-plan. The revision read catches a board that
+  moved since the row's own read and refuses it before the record, so that refusal costs nothing. The
+  dispatch snapshot is the platform's and is not readable from the recipe: a row refused there leaves
+  one record whose transition did not land and no mention fired (`claimed` carries none), and the
+  same seat applies the row again from a fresh run. That duplicate record is the measured cost, and
+  it is smaller than a hand-off owed to another seat.
 - A review's finding arrives with the run it wakes. The evidence bullet is the row's own prose below
   the record line, in the same one-line form a finding already takes.
 - The platform gap is recorded, not requested. #5383 is open and #5627 is closed unmerged; the
@@ -112,6 +121,7 @@ children by design, and the human lane routes nothing itself.
   request explicitly. The catalogue records the wall; it does not negotiate it.
 - **A status lock, or a "one write per run" rule.** It is what the seats invented to explain the
   refusals, and it turned a stale read into a hand-off owed to another seat. The revision read makes
-  the same guard honest without forbidding the write.
+  the same guard honest without forbidding the write; a dispatch snapshot the recipe cannot read is
+  answered by the same seat's next run, not by a prohibition.
 - **Writing the position or the assignee by hand when the recipe is refused.** A manual write is not
   a route: it has no record, no `from`, and no row that a later event can read.
