@@ -26,8 +26,8 @@ test('the shared contract reaches every role and the linked PR owns the handoff'
   assert.match(render('reviewer', f.binding, f.root), /exit rule/);
   assert.doesNotMatch(render('reviewer', f.binding, f.root), /awaiting_merge/);
   assert.match(render('planner', f.binding, f.root), /Own the epic/);
-  assert.match(render('planner', f.binding, f.root), /child to `spec_progress`/);
-  assert.match(render('planner', f.binding, f.root), /\| any \| spec child \| `spec_progress` \|/);
+  assert.match(render('planner', f.binding, f.root), /routes\/table\.json/);
+  assert.match(render('planner', f.binding, f.root), /just promote/);
   assert.match(render('implementer', f.binding, f.root), /reviewable PR/);
   for (const role of ROLES) assert.doesNotMatch(readFileSync(join(ROOT, `roles/${role}.md`), 'utf8'), /Coordinator|squad/, role);
   assert.deepEqual(Object.keys(resolved.shared.workflows), ['factory']);

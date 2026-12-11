@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
 import { loadLedger } from '../scripts/migrations.js';
 import {
@@ -345,9 +348,11 @@ test('the recipe resolves the row from the live status and applies it with suppr
   const cleared = planRoute({ table, ticket: blocked, event: 'cleared', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) });
   assert.deepEqual(cleared.property, { name: 'hold-reason', op: 'clear' });
   assert.equal(cleared.status, 'todo');
-  // The options are the catalogue's declaration: empty until the seats stage declares the
-  // property, and then a value it does not list is refused before the status is written.
-  assert.deepEqual(holdReasonOptions(), []);
+  // The options are the catalogue's declaration: the four the property declares, and a value it
+  // does not list is refused before the status is written.
+  assert.deepEqual(holdReasonOptions(), ['needs-info', 'needs-decision', 'external', 'host-unreachable']);
+  assert.throws(() => executeRoute({ runner: platformDouble({ issue: stuck }).runner, workspace: 'w', ticket: stuck.id, event: 'stuck', hold: 'bogus' }),
+    /bogus is not one of its options/);
   const declared = { propertyOptions: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] };
   assert.doesNotThrow(() => planRoute({ table, ticket: stuck, event: 'stuck', hold: 'external', context: contextFor(stuck) }, declared));
   const late = platformDouble({ issue: stuck });
@@ -422,4 +427,111 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
     ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),
   })) };
   assert.deepEqual(planPromotion({ table, children: after, context }).plans, []);
+});
+
+// P3's brief half. The five briefs are the roles and the shared contract; the four skills that
+// routed cite the table where they routed. The guide's half is the graph stage's, because the
+// guide renders the workflow's columns.
+const BRIEFS = ['roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md',
+  'roles/reviewer.md', 'shared/instructions.md'];
+const ROUTING_SKILLS = ['skills/code-review/SKILL.md', 'skills/to-spec/SKILL.md',
+  'skills/to-tickets/SKILL.md', 'skills/wayfinder/SKILL.md'];
+// A route is an arrow into a position or a base. The skills' prose arrows — "what it is → how to
+// fix" — are not routes, so the check names the vocabulary an arrow must point at.
+const ROUTE_ARROW = /→\s*`?(?:backlog|todo|in_progress|in_review|blocked|done|cancelled|epic_progress|spec_progress|spec_review|agent_progress|agent_review|human_progress|human_review|release_progress|release_review|host_progress|host_review|verify_progress|verify_review|awaiting_merge|main)`?/;
+const HAND_WRITTEN = /multica issue (?:status|assign)\b/;
+
+/** A brief states no transition: it cites the table, carries no arrow route, no next/back status,
+ *  no retired label, and no hand-written position or assignee. */
+function briefViolations(files) {
+  const violations = [];
+  for (const [path, text] of Object.entries(files)) {
+    if (!text.includes('routes/table.json')) violations.push(`${path}: does not cite routes/table.json`);
+    if (ROUTE_ARROW.test(text)) violations.push(`${path}: states a route arrow`);
+    if (/\bnext_status\b|\bback_status\b/.test(text)) violations.push(`${path}: names a next/back status`);
+    if (/\bready-for-agent\b/.test(text)) violations.push(`${path}: names the retired label`);
+    if (HAND_WRITTEN.test(text)) violations.push(`${path}: writes a position or an assignee by hand`);
+  }
+  return violations;
+}
+
+test('P3 the briefs cue the table and state no transition of their own', () => {
+  const files = Object.fromEntries([...BRIEFS, ...ROUTING_SKILLS].map(path => [path, readAsset(path)]));
+  assert.deepEqual(briefViolations(files), []);
+  // A reintroduced route sentence is the prose this assertion exists to fail.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/reviewer.md': `${files['roles/reviewer.md']}\n- FAIL: \`in_progress\` → \`in_review\`.\n` }), []);
+  // A hand-written position or assignee is the write the recipe owns.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/implementer.md': `${files['roles/implementer.md']}\nmultica issue assign <ticket> --to-id <reviewer>\n` }), []);
+  // A brief that stopped citing the table has nothing left to route by.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/general.md': files['roles/general.md'].replace('routes/table.json', 'the board') }), []);
+  // The arrow check reads a route, not a prose arrow: code-review's smell line stays legal.
+  assert.deepEqual(briefViolations({ 'skills/code-review/SKILL.md': `${files['skills/code-review/SKILL.md']}\n→ rename it; \`routes/table.json\`` }), []);
+});
+
+// P5's declaration is the spec's exact text, so a drifted option, order, type or sentence fails.
+const DECLARED_PROPERTY = {
+  name: 'hold-reason',
+  type: 'select',
+  description: 'Why a ticket is blocked. Written only by the stuck route.',
+  options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'],
+};
+const SAME = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+/** The catalogue declares exactly one property, the two triage rows declare its operations, and
+ *  the string `hold-reason` appears as a value writer only in the route tool. */
+function propertyViolations({ catalogue: subject, table: subjectTable, scripts }) {
+  const violations = [];
+  const declared = subject.properties ?? {};
+  if (Object.keys(declared).join() !== 'hold-reason') violations.push(`catalogue: properties are ${Object.keys(declared).join(', ') || 'none'}`);
+  if (!SAME(declared['hold-reason'], DECLARED_PROPERTY)) violations.push('catalogue: the hold-reason declaration drifted');
+  const stuck = subjectTable.routes.find(route => route.event === 'stuck');
+  const cleared = subjectTable.routes.find(route => route.event === 'cleared');
+  if (!SAME(stuck?.property, { name: 'hold-reason', op: 'set' })) violations.push('table: stuck does not set hold-reason');
+  if (!SAME(cleared?.property, { name: 'hold-reason', op: 'clear' })) violations.push('table: cleared does not clear hold-reason');
+  const writers = Object.entries(scripts)
+    .filter(([, text]) => text.includes('hold-reason') && /(['"]property['"],\s*['"](?:set|unset)['"]|issue property (?:set|unset))/.test(text))
+    .map(([path]) => path);
+  if (writers.join() !== 'scripts/route.js') violations.push(`hold-reason is written by ${writers.join(', ') || 'nothing'}`);
+  return violations;
+}
+
+test('P5 the catalogue declares the blocked reason, and only the route writes it', () => {
+  const scripts = Object.fromEntries(readdirSync(join(ROOT, 'scripts')).filter(name => name.endsWith('.js'))
+    .map(name => [`scripts/${name}`, readAsset(`scripts/${name}`)]));
+  const files = { catalogue, table, scripts };
+  assert.deepEqual(propertyViolations(files), []);
+  // A second property is the second carrier of a blocked reason.
+  const second = structuredClone(catalogue);
+  second.properties['blocked-reason'] = { ...DECLARED_PROPERTY, name: 'blocked-reason' };
+  assert.notDeepEqual(propertyViolations({ ...files, catalogue: second }), []);
+  // A value write outside the route tool is the hand-written reason the property exists to stop.
+  assert.notDeepEqual(propertyViolations({ ...files, scripts: { ...scripts,
+    'scripts/deploy.js': `${scripts['scripts/deploy.js']}\ncall('issue', 'property', 'set', ticket, '--name', 'hold-reason', '--value', 'external');\n` } }), []);
+  // The four options in the spec's order, and no other.
+  const reordered = structuredClone(catalogue);
+  reordered.properties['hold-reason'].options.reverse();
+  assert.notDeepEqual(propertyViolations({ ...files, catalogue: reordered }), []);
+  // The operation is the row's, so a table without its `clear` leaves the reason behind.
+  const stale = structuredClone(table);
+  delete stale.routes.find(route => route.event === 'cleared').property;
+  assert.notDeepEqual(propertyViolations({ ...files, table: stale }), []);
+  // The route reads the declaration rather than a second copy of the four options.
+  assert.deepEqual(holdReasonOptions(), DECLARED_PROPERTY.options);
+
+  // The schema is this stage's carrier too: the block is closed, and `triage` is required on every
+  // label so the injected map's `triage === true` predicate cannot drop one whose flag is absent.
+  const validate = new Ajv2020({ strict: false }).compile(JSON.parse(readAsset('schemas/catalog.schema.json')));
+  assert.equal(validate(catalogue), true, JSON.stringify(validate.errors));
+  const unknown = structuredClone(catalogue);
+  unknown.properties['hold-reason'].colour = '#000000';
+  assert.equal(validate(unknown), false, 'an unknown property key is accepted');
+  const missing = structuredClone(catalogue);
+  delete missing.properties['hold-reason'].options;
+  assert.equal(validate(missing), false, 'a property without options is accepted');
+  const unflagged = structuredClone(catalogue);
+  delete unflagged.labels.bug.triage;
+  assert.equal(validate(unflagged), false, 'a label without triage is accepted');
 });
