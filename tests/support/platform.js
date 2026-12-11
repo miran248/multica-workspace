@@ -63,14 +63,16 @@ export function command(state, workspace, ...args) {
   }
   if (entity === 'workflow' && action === 'list') return state.workflows;
   // `--option` is repeatable, and the platform stores each option as a record whose name an
-  // update matches so the ids (and the values already set) survive.
+  // update matches so the ids (and the values already set) survive. The records live under
+  // `config.options`, which is where 0.14.3 returns them; a top-level `options` is not emitted.
   const options = args.flatMap((arg, index) => arg === '--option' ? [args[index + 1]] : []);
+  const optionRecords = names => names.map((name, index) => ({ id: id(state.next++), name, color: '#6b7280', position: index }));
   if (entity === 'property') {
     const visible = state.properties.filter(property => !property.archived_at);
     if (action === 'list') return visible;
     if (action === 'create') {
       const record = { id: id(state.next++), name: flags.name, type: flags.type, description: flags.description ?? '',
-        options: options.map((name, index) => ({ id: id(state.next++), name, position: index })), archived_at: null };
+        config: { options: optionRecords(options) }, archived: false, usage_count: 0, archived_at: null };
       state.properties.push(record); return record;
     }
     const record = visible.find(property => property.id === third || property.name === third) ??
@@ -82,9 +84,9 @@ export function command(state, workspace, ...args) {
     if (action === 'update') {
       if (flags.name) record.name = flags.name;
       if (flags.description !== undefined) record.description = flags.description;
-      if (args.includes('--option')) record.options = options.map((name, index) => {
-        const existing = record.options.find(option => option.name === name);
-        return existing ?? { id: id(state.next++), name, position: index };
+      if (args.includes('--option')) record.config.options = options.map((name, index) => {
+        const existing = record.config.options.find(option => option.name === name);
+        return existing ?? { id: id(state.next++), name, color: '#6b7280', position: index };
       });
       return record;
     }

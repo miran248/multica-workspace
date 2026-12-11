@@ -369,7 +369,10 @@ test('the audit reports one line per drift and writes nothing', () => {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
     labels: Object.values(catalogue.labels).map(label => label.name),
-    properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] }],
+    properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: [
+      { id: 'option-1', name: 'needs-info', color: '#6b7280' }, { id: 'option-2', name: 'needs-decision', color: '#6b7280' },
+      { id: 'option-3', name: 'external', color: '#6b7280' }, { id: 'option-4', name: 'host-unreachable', color: '#6b7280' },
+    ] } }],
     issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {} }],
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
@@ -392,8 +395,13 @@ test('the audit reports one line per drift and writes nothing', () => {
   const declared = { ...catalogue, properties: { 'hold-reason': { options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] } } };
   assert.deepEqual(drift({ table, catalog: declared, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, properties: [{ ...converged.properties[0], options: ['needs-info'] }],
+    ...converged, properties: [{ ...converged.properties[0], config: { options: [{ id: 'option-1', name: 'needs-info', color: '#6b7280' }] } }],
   } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ needs-info']);
+  // A definition whose `config.options` is missing reads as no options — the drift the platform's
+  // real shape made invisible — rather than as a converged property.
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select' }],
+  } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ ']);
   const blocked = status => ({ identifier: 'MIR-2', status, properties: {} });
   assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
     ['MIR-2: hold-reason set ≠ unset']);

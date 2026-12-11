@@ -21,9 +21,12 @@ const tuple = ['model', 'thinking_level', 'runtime_id'];
 const agentFields = ['name', 'description', 'max_concurrent_tasks', 'instructions', ...tuple];
 const labelFields = ['name', 'color', 'description', 'resource_type'];
 // A property is reconciled by name; its options are compared as names, because the platform
-// stores them as option records whose ids must survive an update.
+// stores them as option records whose ids must survive an update. 0.14.3 returns a definition's
+// option records under `config.options` and prints no top-level `options`; the flat form is the
+// catalog's own declaration, so both are read here and nowhere else.
 const propertyFields = ['name', 'type', 'description'];
-const optionNames = record => (record?.options ?? []).map(option => typeof option === 'string' ? option : option.name);
+export const optionNames = record => (record?.config?.options ?? record?.options ?? [])
+  .map(option => typeof option === 'string' ? option : option?.name);
 const propertyShape = record => record ? { ...pick(record, propertyFields), options: optionNames(record) } : null;
 const pilotFields = ['title', 'description', 'execution_mode', 'issue_title_template', 'subscribers'];
 const CLOSED = new Set(['done', 'cancelled']);
