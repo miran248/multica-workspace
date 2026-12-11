@@ -266,8 +266,12 @@ function resolveChecked(catalog, binding, root) {
   // The catalog commits no origin or slug: issue references are rendered from the live
   // binding's app_url and workspace slug when the contract is rendered.
   const workspaceUrl = `${binding.app_url ?? DEFAULT_APP_URL}/${binding.identity.workspace_slug}`;
+  // The rendered contract names the repository's owner/name, not only its URL, so a bare path in a
+  // brief is a path a run can read without deriving the slug by hand.
+  const repositorySlug = new URL(binding.repository).pathname.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
   const instructions = substitute(asset(catalog.shared_instructions),
-    { repository: binding.repository, workspace_url: workspaceUrl }, ['repository', 'workspace_url']).content;
+    { repository: binding.repository, repository_slug: repositorySlug, workspace_url: workspaceUrl },
+    ['repository', 'repository_slug', 'workspace_url']).content;
   const rolePrompts = Object.fromEntries(ROLES.map(role => [role, asset(`roles/${role}.md`)]));
   const skillManifest = parseJSON(asset(catalog.skill_manifest));
   validateSchema(skillManifest, 'skills', root);

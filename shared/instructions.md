@@ -31,6 +31,11 @@
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
+- A bare path in this brief is a path in `{{repository_slug}}` — the repository the closing
+  `Configuration source:` line names — at its default branch: read it with
+  `gh api -H 'Accept: application/vnd.github.raw' repos/{{repository_slug}}/contents/<path>`, append
+  `?ref=<branch>` for another revision, never its `blob/` page (HTML, not the file), and never assume
+  the seat's own checkout holds it.
 
 ## Launching
 - Run GUIs, long-lived processes detached, logged PID, stop command, never foreground; windows non-activating and unfocused.
