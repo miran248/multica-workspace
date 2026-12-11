@@ -18,19 +18,22 @@ export function seats() {
 export function ticket(overrides = {}) {
   return {
     id: id(500), identifier: 'MIR-1', status: 'in_progress', title: 'A fixture ticket',
-    assignee_type: 'agent', assignee_id: agentId('implementer'), description: '', ...overrides,
+    assignee_type: 'agent', assignee_id: agentId('implementer'), description: '', revision: 7, ...overrides,
   };
 }
 
-/** One record as the template posts it: a four-line fence inside a comment. */
-export const fence = ({ status, role, reason, from }) =>
-  ['```route', `status:${status}`, `role:${role}`, `reason:${reason}`, `from:${from}`, '```'].join('\n');
+/** One record as the template posts it: the line, on the comment's first line, and no note. */
+export const line = ({ event, from, to, mention }) => {
+  const pair = from?.status ? `${from.status}/${from.role}` : 'none';
+  const head = `**${event}** · \`${pair}\` → \`${to}\``;
+  return mention ? `${head} · ${mention}` : head;
+};
 
 let sequence = 0;
 export const comment = (content, created_at = '2026-12-10T00:00:00Z') =>
   ({ id: id(900 + (sequence++)), content, created_at });
 
-export const record = (status, role, reason, from) => comment(`## WHAT\n\nfixture\n\n${fence({ status, role, reason, from })}\n`);
+export const record = row => comment(`${line(row)}\n`);
 
 const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 
@@ -39,6 +42,9 @@ const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
+  // Every write moves the ticket, as the platform's does: the row reads the revision before it
+  // posts, so a stale plan is refused rather than half-applied.
+  const moved = () => { state.issue.revision = Number(state.issue.revision ?? 0) + 1; };
   const runner = (workspace, ...args) => {
     calls.push(args);
     const [entity, action, sub] = args;
@@ -51,10 +57,12 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
       const content = readFileSync(flag('content-file'), 'utf8');
       const posted = { ...comment(content), parent_id: flag('parent') };
       state.comments.push(posted);
+      moved();
       return { id: posted.id };
     }
     if (entity === 'issue' && action === 'status') {
       state.issue.status = args[3];
+      moved();
       return { ...state.issue };
     }
     if (entity === 'issue' && action === 'assign') {
@@ -63,11 +71,13 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
         state.issue.assignee_id = flag('to-id');
         state.issue.assignee_type = agents.some(agent => agent.id === flag('to-id')) ? 'agent' : 'member';
       }
+      moved();
       return { ...state.issue };
     }
     if (entity === 'issue' && action === 'property') {
       if (sub === 'set') state.properties[flag('name')] = flag('value');
       if (sub === 'unset') delete state.properties[flag('name')];
+      moved();
       return {};
     }
     if (entity === 'agent' && action === 'list') return { agents };

@@ -22,11 +22,17 @@ test('a ticket body is Repo: over Branch: plus Goal, Acceptance and Non-goals', 
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
 });
 
-test('a comment is the three headings, authored once in the shared contract', () => {
+test('a comment is the record line, authored once in the shared contract', () => {
   const shared = read('shared/instructions.md');
   assert.match(shared, /^## Handoffs$/m);
-  for (const heading of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(shared.includes(`\`${heading}\``), heading);
-  assert.match(shared, /P2 — file:line: trigger; consequence; fix/);
+  // The line is the comment's shape: one record on the first line, the prose below it, and the
+  // fence it replaced named nowhere.
+  assert.match(flat(shared), /one comment whose first line is the record/);
+  assert.match(shared, /`\*\*event\*\*` · `from` → `to`/);
+  assert.match(shared, /exactly as `routes\/comment\.md` renders it/);
+  assert.match(flat(shared), /P2 — file:line: trigger; consequence; fix/);
+  for (const retired of ['status:', 'role:', 'reason:', '```route', '## WHAT'])
+    assert.ok(!shared.includes(retired), `shared still names ${retired}`);
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
 });
 
