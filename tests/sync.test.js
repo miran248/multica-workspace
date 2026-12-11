@@ -40,11 +40,11 @@ test('apply creates the five-role roster and the seven-position workflow, binds 
   const workflow = f.state.workflows[0];
   assert.deepEqual(workflow.steps.map(step => step.status_key),
     ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled']);
-  // No step hands off: the position is the whole declaration, and the one instruction line is
-  // written through the steps file rather than through a handoff.
+  // No step hands off: the position is the whole declaration, and the platform keeps no
+  // instruction on a handler-less step, so the field reads back empty.
   for (const step of workflow.steps) {
     assert.equal(step.handler.type, 'none', `${step.status_key}: a handler was written`);
-    assert.equal(step.instructions, 'Route: see routes/table.json.', `${step.status_key}: no instruction line`);
+    assert.ok(!step.instructions, `${step.status_key}: a handler-less step carries an instruction`);
     assert.equal(step.next_status_key, undefined, `${step.status_key}: a next edge was written`);
     assert.equal(step.back_status_key, undefined, `${step.status_key}: a back edge was written`);
   }
@@ -101,7 +101,7 @@ test('a step that gains a handoff later is written, and a handler-less step neve
   assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'todo').next_status_key, 'in_progress');
   assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'todo').handler.type, 'agent');
   // Every other position keeps its one instruction line and no handler.
-  assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'in_review').instructions, 'Route: see routes/table.json.');
+  assert.ok(!f.state.workflows[0].steps.find(step => step.status_key === 'in_review').instructions);
   assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'in_review').handler.type, 'none');
 });
 

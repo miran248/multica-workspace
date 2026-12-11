@@ -409,7 +409,7 @@ the platform stores or acts on, **data** is read by a recipe, **guard** is a pin
 | `scripts/config.js` | native | The `properties` block resolves and validates; the injected triage map renders the two category labels only; a workflow whose steps are all `handler: none` is accepted instead of refused as having no handoff step. |
 | `scripts/deployment.js` | native | Property declarations are planned, created, updated and read back like labels; the step write no longer emits a handoff for a step that has none. |
 | `scripts/render-factory.js` | native | Renders seven nodes with no edges and no handler names; the columns table reads presentation only where a step declares it. |
-| `templates/workflows/factory.json` | native | Seven built-in steps, `handler: none`, no edges, one instruction line citing the table. |
+| `templates/workflows/factory.json` | native | Seven built-in steps, `handler: none`, no edges and no `instructions`: 0.14.3 discards the field on a handler-less step, so the citation lives in the workflow's `description`. |
 | `roles/planner.md` | rule | The promotion table and the freeze/reslice prose become citations of the table and the promote recipe; the loop section's route nouns follow. The `ready-for-agent` application is not here — it is in `skills/to-tickets/SKILL.md` — so this file loses a table, not a label. |
 | `roles/implementer.md`, `roles/general.md`, `roles/release.md`, `roles/reviewer.md` | rule | Per-column prose becomes the row it obeys plus the citation; the `blocked` and back-status sentences become event names. |
 | `shared/instructions.md` | rule | `## Delivery`'s "a status move hands the ticket to its handler" becomes the record-then-dispatch order and the citation; `## Handoffs` names the record fence, and its `## What`/`## Evidence`/`## Next` heading names flip to the all-caps spellings. |
@@ -606,19 +606,23 @@ set, the property definitions and every open ticket, and reports each drift as o
 
 ```json
 [
-  { "status_key": "backlog",     "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "todo",        "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "in_progress", "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "in_review",   "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "blocked",     "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "done",        "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." },
-  { "status_key": "cancelled",   "handler": { "type": "none" }, "instructions": "Route: see routes/table.json." }
+  { "status_key": "backlog",     "handler": { "type": "none" } },
+  { "status_key": "todo",        "handler": { "type": "none" } },
+  { "status_key": "in_progress", "handler": { "type": "none" } },
+  { "status_key": "in_review",   "handler": { "type": "none" } },
+  { "status_key": "blocked",     "handler": { "type": "none" } },
+  { "status_key": "done",        "handler": { "type": "none" } },
+  { "status_key": "cancelled",   "handler": { "type": "none" } }
 ]
 ```
 
-Every step's instructions are one line, identical for all seven: `Route: see routes/table.json.` The
-step carries no `next`, no `back`, no presentation and no handler, so the platform's own column text
-is the only description it has.
+No step carries `instructions`. On 0.14.3 the platform discards a step's `instructions` whenever its
+handler is `none` — measured on throwaway workflows across all three write paths, while the same
+field persists on a step with a real handler — so a declared line would be a fact the workspace
+cannot hold, and the release's readback would fail after the one-way write. The citation is not
+lost: the workflow's own `description` names `routes/table.json`, every brief cites it, and the
+guide renders it. The step carries no `next`, no `back`, no presentation and no handler, so the
+platform's own column text is the only description it has.
 
 ### The map event for the fourteen custom keys
 

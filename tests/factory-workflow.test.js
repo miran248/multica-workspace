@@ -41,7 +41,9 @@ function section(text, heading) {
 const guideSection = heading => section(guide, heading);
 
 // The graph's own shape. A position is the whole declaration: no handler, no edge, no
-// presentation, and one instruction line that cites the table rather than restating it.
+// presentation and no instruction. On 0.14.3 the platform discards a step's `instructions`
+// whenever its handler is `none`, so the citation lives in the workflow's `description`, in every
+// brief and in the guide rather than in a field the workspace cannot hold (MIR-586's halt).
 test('the graph resolves the seven positions, each with no handler and no edge', () => {
   assert.deepEqual([...steps.keys()], POSITIONS);
   for (const step of workflow.steps) {
@@ -49,7 +51,7 @@ test('the graph resolves the seven positions, each with no handler and no edge',
     assert.equal(step.next_status_key ?? null, null, `${step.status_key}: a next remains`);
     assert.equal(step.back_status_key ?? null, null, `${step.status_key}: a back remains`);
     assert.equal(step.new_status ?? null, null, `${step.status_key}: a presentation remains`);
-    assert.equal(step.instructions, 'Route: see routes/table.json.', `${step.status_key}: the instruction is not the one line`);
+    assert.ok(!step.instructions, `${step.status_key}: a handler-less step cannot carry an instruction`);
   }
   // A presentation or an edge on any position is the graph routing again.
   for (const key of steps.keys()) assert.doesNotMatch(key, /_gate$/, `${key}: a gate lane is not a position`);
