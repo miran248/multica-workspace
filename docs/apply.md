@@ -3,6 +3,16 @@
 Run everything from the workspace's own runtime. The `multica` CLI uses that runtime's
 credentials; the catalog itself holds none.
 
+That holds for the operations an agent runtime may perform. It does not hold for the operations the
+platform reserves to a workspace owner or admin — `property create` and `property update` — which
+refuse an agent runtime with `You do not have permission to access this resource`, exit 3, before
+writing anything. A plan that carries one of them — a property the catalog declares and the
+workspace has not created yet — runs under the owner's own credentials instead; the release lane's
+rule is the same one, act only under recorded authority, access included
+([`roles/release.md`](../roles/release.md)). The read that settles which side an operation falls on
+is the operation itself: `multica property create --help`, then its answer or its refusal. A
+workspace may carry no admin at all, so the owner is its only guaranteed actor.
+
 ## First install
 
 ```sh

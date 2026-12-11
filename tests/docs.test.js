@@ -95,6 +95,24 @@ test('the guide states the operator read record, its rules and its delta', () =>
   assert.doesNotMatch(body, /repos\/[^\s{]+\/[^\s{]+\/(?:branches|rules)/, 'docs/apply.md pins a live repository path');
 });
 
+test('the guide splits the sync by the actor each operation needs', () => {
+  // The guide promised one actor for a whole plan, and the plan's first write is owner/admin-only:
+  // two release runs halted there. The split is the claim, so the split is pinned — the old
+  // paragraph passes only the first assertion below.
+  const prose = read('docs/apply.md').replace(/\s+/g, ' ');
+  const violations = [];
+  for (const [term, pattern] of [
+    ['the runtime rule kept as the default', /Run everything from the workspace's own runtime/],
+    ['the reserved operations', /reserves to a workspace owner or admin/],
+    ['the two property writes', /`property create` and `property update`/],
+    ['the platform refusal as the reader sees it', /You do not have permission to access this resource/],
+    ['the owner as the split\'s actor', /under the owner's own credentials/],
+    ['the read that distinguishes the two', /`multica property create --help`, then its answer or its refusal/],
+    ['the owner as the only guaranteed actor', /may carry no admin at all, so the owner is its only guaranteed actor/],
+  ]) if (!pattern.test(prose)) violations.push(`docs/apply.md: no ${term}`);
+  assert.deepEqual(violations, []);
+});
+
 test('the catalog still asserts repository state and reads none of it', () => {
   const prose = read('docs/apply.md').replace(/\s+/g, ' ');
   assert.match(prose, /cannot set repository settings/);
