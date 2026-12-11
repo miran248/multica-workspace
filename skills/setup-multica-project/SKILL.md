@@ -96,7 +96,7 @@ Routing only — agent behavior comes from the workspace agent contract.
 
 Add a local convention line only when the repository enforces it and the routing
 file cannot carry it (for example, `Blocked by:` names hard dependencies and
-`Touch:` names the paths a ticket may write).
+`## NON-GOALS` names what a ticket may not do, so the diff stays inside it).
 
 ## 4. Done
 

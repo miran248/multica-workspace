@@ -247,6 +247,36 @@ test('retiring a used label refuses unless a ledger retire event authorizes it',
   assert.ok(!f.state.labels.some(label => label.id === id(885)));
 });
 
+// The blocked reason is the catalogue's one property: the sync creates it with its four options,
+// updates it in place when the options move (an existing option keeps its id, so a blocked
+// ticket's value survives), and archives it when the catalogue no longer declares it.
+test('the catalogue declares the blocked reason, and the sync creates, updates and retires it', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/default.json');
+  const edit = mutate => { const catalog = readJSON(path); mutate(catalog); writeFileSync(path, JSON.stringify(catalog)); };
+  const options = ['needs-info', 'needs-decision', 'external', 'host-unreachable'];
+  const liveProperty = () => f.state.properties.find(property => property.name === 'hold-reason');
+
+  const created = deploy(f.binding, false, f).operations.find(op => op.entity === 'property');
+  assert.equal(created.action, 'create');
+  assert.deepEqual(created.after, { name: 'hold-reason', type: 'select',
+    description: 'Why a ticket is blocked. Written only by the stuck route.', options });
+  apply(f);
+  assert.deepEqual(liveProperty().options.map(option => option.name), options);
+  assert.equal(buildPlan(f.binding, f).operations.filter(op => op.entity === 'property').length, 0);
+
+  const kept = liveProperty().options[0].id;
+  edit(catalog => { catalog.properties['hold-reason'].options = [...options, 'never-started']; });
+  apply(f);
+  assert.deepEqual(liveProperty().options.map(option => option.name), [...options, 'never-started']);
+  assert.equal(liveProperty().options[0].id, kept, 'an existing option lost its id');
+
+  edit(catalog => { delete catalog.properties; });
+  apply(f);
+  assert.ok(liveProperty().archived_at, 'the undeclared property was not archived');
+  assert.equal(buildPlan(f.binding, f).operations.filter(op => op.entity === 'property').length, 0);
+});
+
 test('--keep-unmanaged leaves undeclared live objects untouched', t => {
   const f = fixture(t); apply(f);
   f.state.agents.push({ id: id(886), name: 'keep-me' });

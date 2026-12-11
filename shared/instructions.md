@@ -1,27 +1,33 @@
 ## Goal
 - The fewest steps that still meet the done line. The goal binds the work, never the workflow: no
   seat saves a step by skipping a gate, a check or a required section. Scope is declared before the
-  diff — `## Touch` on the ticket, `## Non-goals` in its spec — a breach is a finding rather than a
+  diff — `## NON-GOALS` on the ticket, `## Non-goals` in its spec — a breach is a finding rather than a
   block, and a re-forecast before the diff is always allowed.
 
 ## Ownership
 - Multica owns tickets, specs, PRs; link, never duplicate; record outcome, checks, risks, owner.
 - Link issues as `[MIR-123]({{workspace_url}}/issues/MIR-123)`; bare keys only in a commit subject, PR title or branch. PR bodies, proposed breakdowns, spec comments link every ticket; catalog: anonymous, bare keys, no workspace URL.
-- Every ticket has its planned owner. Create with `--project` and the planned owner's `--assignee`; status entry reassigns natively. Planner is the fallback; a ticket whose acceptance needs the host is planned to the live `general` seat; the human lane's planned owner is the live `human` seat; none unassigned.
+- Every ticket has its planned owner. Create with `--project` and the planned owner's `--assignee`; the planned owner holds the ticket until a route moves it. Planner is the fallback; a ticket whose acceptance needs the host is planned to the live `general` seat; the human lane's planned owner is the live `human` seat; none unassigned.
 - Approval, secrets and account-level steps stay with the human lane, and a step a run may not take is never a sandboxed seat's.
 
 ## Delivery
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
 - The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: the ticket's `Branch:`, absent means `main`; merge the base in before review.
-- Diff in `## Touch`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
+- Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
+- A transition is one route row: `just route <ticket> <event>` writes the position and the role with
+  `--no-start`, then posts the record — and the record's one mention is what starts the run, or, for
+  the member seat, what notifies without starting one. Every write is suppressed; the mention is the
+  only starter. Never write a position, an assignee or a mention for a transition by hand.
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.
-- Conflict: merge the base, resolve inside `## Touch`, rerun the check. Lockfile/disjoint hunks: Implementer; changed meaning: stop for the human lane. Behind-but-clean never fires.
+- Conflict: merge the base, resolve inside `## NON-GOALS`, rerun the check. Lockfile/disjoint hunks: Implementer; changed meaning: stop for the human lane. Behind-but-clean never fires.
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
-- Verdict, finding: one comment, `## What`/`## Evidence`/`## Next`; one-line findings `P2 — file:line: trigger; consequence; fix`.
+- Verdict, finding: one comment, `## WHAT`/`## EVIDENCE`/`## NEXT`, carrying the record fence
+  `status:`/`role:`/`reason:`/`from:` exactly as `routes/comment.md` renders it; the rows it records
+  are `routes/table.json`; one-line findings `P2 — file:line: trigger; consequence; fix`.
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.

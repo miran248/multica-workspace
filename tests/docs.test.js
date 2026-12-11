@@ -40,7 +40,7 @@ test('the review keeps its three headings and one-line findings, and no cap retu
     for (const [path, text] of [['README.md', readme], ['shared/instructions.md', shared]])
       assert.ok(!text.includes(cap), `${path} restates the ${cap} cap`);
   // The review keeps its three headings and one-line findings, with no line or byte cap.
-  for (const heading of ['## What', '## Evidence', '## Next']) assert.ok(shared.includes(heading), `shared omits ${heading}`);
+  for (const heading of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(shared.includes(heading), `shared omits ${heading}`);
   assert.match(shared, /one-line findings/);
   assert.doesNotMatch(shared, /10 rendered lines/);
   assert.doesNotMatch(shared, /findings list|evidence table/i);

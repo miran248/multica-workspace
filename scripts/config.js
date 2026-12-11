@@ -295,6 +295,15 @@ function resolveChecked(catalog, binding, root) {
   const labels = Object.fromEntries(Object.entries(catalog.labels).map(([key, label]) => [key, structuredClone(label)]));
   const labelNames = Object.values(labels).map(label => label.name);
   if (new Set(labelNames).size !== labelNames.length) throw new Error('Duplicate label name');
+  // A property is addressed by name: `route` writes `hold-reason` and the sync reconciles the same
+  // name, so a declaration keyed under one name and declaring another would create a property
+  // nothing writes to. The key is the name.
+  const properties = Object.fromEntries(Object.entries(catalog.properties ?? {}).map(([key, property]) => {
+    if (property.name !== key) throw new Error(`Property ${key}: the declared name must be its key`);
+    return [key, structuredClone(property)];
+  }));
+  const propertyNames = Object.values(properties).map(property => property.name);
+  if (new Set(propertyNames).size !== propertyNames.length) throw new Error('Duplicate property name');
   // The triage skill defers the canonical-role-to-label mapping to the workspace contract.
   // Rendering it from the catalog keeps that mapping and the live label set in one place. The
   // map is the category half only: whose turn it is and where the ticket sits are the assignee

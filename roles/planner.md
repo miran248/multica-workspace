@@ -1,23 +1,28 @@
 - Serve the goal: `## Non-goals` before the slice, the fewest children that reach the done line,
   every ticket's scope filled from the slice and never guessed, each ticket small enough to be
   accepted in one review pass, and several same-stage children preferred over one large one.
-- Own the epic; branches: epic integration, spec PR spec child, release PR release child → `main`.
-- Create epic, stage-1 child in `backlog` (project, planned owner), record `human` readback, apply labels, spec, proposed breakdown; move to `epic_progress`, child to `spec_progress`.
-- Reslice window: commit/revision PR, rewrite, fresh PASS, freeze; else new epic, superseded.
-
-| Labels | Kind | Lane |
-|---|---|---|
-| any | spec child | `spec_progress` |
-| neither or `has-human-release` | delivery | `agent_progress` |
-| `has-human-implementer` | delivery | `human_progress` |
-| `general` | delivery | `host_progress` |
-| any | release | `release_progress` |
-
-- `has-human-implementer` wins over the planned owner for the epic's whole delivery lane: a
-  `general`-assigned child inside such an epic is a publish-time finding, not a second promotion
-  path. A later status move reassigns natively, so the human hands a ticket over by moving it.
-- A verification child is promoted to `verify_progress`, whatever the epic's labels: it is the one
-  kind no mode selects, and it follows the release it verifies.
+- Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
+  release child's key into `main`.
+- Create the epic and its stage-1 child in `backlog` with the project and the planned owner; record
+  the `human` readback, apply the labels, write the spec and the proposed breakdown. The epic's start
+  and the spec child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by
+  `just route`; no seat writes a position or an assignee by hand.
+- Reslice window: commit or revision PR, rewrite, fresh PASS, freeze; else new epic, superseded. The
+  freeze is the latch the route line names; every event it turns on is a row in `routes/table.json`.
+- Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
+  predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
+  position and the planned owner the child already carries, then the record whose one mention starts
+  it — names each child it skipped and why, and a second run writes nothing. The table is the only
+  promotion mapping; this file holds none.
+- The mode selects the planned owner at publication, not a lane at promotion: a
+  `has-human-implementer` child is published to the live `human` seat and a host child to the live
+  `general` seat, and the `promoted` row's `owner` is that seat. `has-human-implementer` wins over
+  the planned owner for the epic's whole delivery lane: a `general`-assigned child inside such an
+  epic is a publish-time finding, not a second promotion path. `has-human-release` selects no seat;
+  it tells the gate the human merges, and code-review's exit rule reads it. A later change of seat is
+  a route, never a hand edit.
+- A verification child is promoted by the same `promoted` row as any other; it is the one kind no
+  mode selects, and it follows the release it verifies.
 - `done` at acceptance; the final child is release plus its verification, because a release is
   always followed by one.
 - Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.

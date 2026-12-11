@@ -104,9 +104,12 @@ test('the promotion table and the exit rule agree with the workflow', () => {
   assert.match(section, /^\| any \| release \| `release_progress` \|$/m);
   for (const key of REVIEWS) assert.ok(section.includes(`\`${key}\``), `the exit rule omits ${key}`);
   assert.ok(!/_gate\b|gate lane/i.test(document), 'the guide names a gate lane');
-  // The guide's five rows and `roles/planner.md`'s are one table, so neither can drift alone.
-  const rows = text => text.split('\n').filter(line => /^\|/.test(line) && !/^\|[- |]+$/.test(line)).slice(1);
-  assert.deepEqual(rows(section), rows(readFileSync(join(ROOT, 'roles/planner.md'), 'utf8')));
+  // The seats stage removed the Planner's copy of this table: the planner cites the rows and
+  // `just promote`, and the guide is the last carrier of the pre-flip mapping until the graph stage
+  // renders it. So the planner can hold no row, and the two can no longer drift together.
+  const planner = readFileSync(join(ROOT, 'roles/planner.md'), 'utf8');
+  assert.deepEqual(planner.split('\n').filter(line => /^\|/.test(line)), []);
+  assert.match(planner, /routes\/table\.json/);
 });
 
 test('the renderer checks the guide offline', () => {
