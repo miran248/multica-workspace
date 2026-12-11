@@ -69,7 +69,8 @@ request at all takes `pass-nopr`.
 
 A merge completes the ticket. The gate — `in_review` on the member seat — when the human must
 merge: every spec approval, and a `main`-based pull request under `has-human-release`; `done` when
-the row completes a ticket with no pull request to merge. A review column cites this rule and restates none of it.
+the row completes a ticket with no pull request to merge. A review cites this rule and restates
+none of it.
 
 ## The conflicts condition
 

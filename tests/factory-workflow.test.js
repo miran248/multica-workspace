@@ -149,7 +149,7 @@ const COMPLETION_CLAUSES = [
   ['the merge', /A merge completes the ticket\./],
   ['the gate', /The gate — `in_review` on the member seat — when the human must/],
   ['the no-PR class', /`done` when\s+the row completes a ticket with no pull request to merge/],
-  ['the citation duty', /A review column cites this rule and restates none of it\./],
+  ['the citation duty', /A review cites this rule and restates none of it\./],
 ];
 const RESTATED = [/merge completes (this|the) ticket/i, /there is no pull request to merge/, /when the human must merge/];
 
@@ -184,6 +184,11 @@ test('one completion rule, cited by the guide and the glossary and restated by n
   // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: contract.codeReview.replace(/`done` when\s+the row completes a ticket with no pull request to merge/, 'closing it by hand') }), []);
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: `${contract.codeReview}\n## The completion rule\n\nA merge completes the ticket.\n` }), []);
+  // The citation duty is stated in the post-flip noun; the retired `column` sentence is the drift.
+  assert.notDeepEqual(completionViolations({
+    ...contract,
+    codeReview: contract.codeReview.replace('A review cites this rule', 'A review column cites this rule'),
+  }), []);
   // The guide and the glossary cite; a merge sentence put back in either is the copy this removes.
   assert.notDeepEqual(completionViolations({ ...contract, guide: contract.guide.replace("`code-review`'s completion rule makes the", 'the merge is the') }), []);
   assert.notDeepEqual(completionViolations({ ...contract, glossary: contract.glossary.replace('is the **gate**', 'is the human column') }), []);
