@@ -5,11 +5,11 @@ import { parseArgs } from 'node:util';
 import { ROOT, canonical, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
+import { optionNames } from './deployment.js';
 import { loadTable } from './route.js';
 
 const HOLD = 'hold-reason';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
-const optionName = option => (typeof option === 'string' ? option : option?.name ?? option?.id);
 
 /** The property names an issue carries. Its `properties` field is the raw id-keyed map unless
  *  `--resolve-properties` is passed, and this read never passes it, so the definitions are what
@@ -53,7 +53,7 @@ export function drift({ table, catalog, live }) {
   const property = properties.find(entry => entry.name === HOLD);
   if (declaration?.options && property) {
     const expected = declaration.options.map(String);
-    const observed = (property.options ?? []).map(optionName);
+    const observed = optionNames(property);
     if (canonical(expected) !== canonical(observed)) lines.push(line(`property ${HOLD}`, expected.join(', '), observed.join(', ')));
   }
   // A blocked ticket carries its reason, and no ticket outside `blocked` carries one.

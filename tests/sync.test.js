@@ -245,20 +245,34 @@ test('the catalogue declares the blocked reason, and the sync creates, updates a
   const edit = mutate => { const catalog = readJSON(path); mutate(catalog); writeFileSync(path, JSON.stringify(catalog)); };
   const options = ['needs-info', 'needs-decision', 'external', 'host-unreachable'];
   const liveProperty = () => f.state.properties.find(property => property.name === 'hold-reason');
+  // The platform returns a definition's options under `config.options` as `{id, name, color}`
+  // records; reading them from anywhere else is the defect this block pins.
+  const liveOptions = () => liveProperty().config.options;
 
   const created = deploy(f.binding, false, f).operations.find(op => op.entity === 'property');
   assert.equal(created.action, 'create');
   assert.deepEqual(created.after, { name: 'hold-reason', type: 'select',
     description: 'Why a ticket is blocked. Written only by the stuck route.', options });
   apply(f);
-  assert.deepEqual(liveProperty().options.map(option => option.name), options);
+  assert.equal('options' in liveProperty(), false, 'the double emitted a top-level options field the platform never sends');
+  assert.deepEqual(liveOptions().map(option => option.name), options);
   assert.equal(buildPlan(f.binding, f).operations.filter(op => op.entity === 'property').length, 0);
 
-  const kept = liveProperty().options[0].id;
+  const kept = liveOptions()[0].id;
   edit(catalog => { catalog.properties['hold-reason'].options = [...options, 'never-started']; });
   apply(f);
-  assert.deepEqual(liveProperty().options.map(option => option.name), [...options, 'never-started']);
-  assert.equal(liveProperty().options[0].id, kept, 'an existing option lost its id');
+  assert.deepEqual(liveOptions().map(option => option.name), [...options, 'never-started']);
+  assert.equal(liveOptions()[0].id, kept, 'an existing option lost its id');
+
+  // A live record whose `config.options` is dropped reads as no options, so the sync plans the
+  // update and the readback compares names: the drift is visible instead of silently converged.
+  const shape = liveProperty().config;
+  delete liveProperty().config;
+  const drifted = buildPlan(f.binding, f).operations.filter(op => op.entity === 'property');
+  assert.equal(drifted.length, 1);
+  assert.deepEqual(drifted[0].before.options, []);
+  assert.deepEqual(drifted[0].after.options, [...options, 'never-started']);
+  liveProperty().config = shape;
 
   edit(catalog => { delete catalog.properties; });
   apply(f);
