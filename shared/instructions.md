@@ -25,9 +25,10 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
-- Verdict, finding: one comment, `## WHAT`/`## EVIDENCE`/`## NEXT`, carrying the record fence
-  `status:`/`role:`/`reason:`/`from:` exactly as `routes/comment.md` renders it; the rows it records
-  are `routes/table.json`; one-line findings `P2 — file:line: trigger; consequence; fix`.
+- Verdict, finding: one comment whose first line is the record — `**event**` · `from` → `to` · the
+  resolved seat's one mention, exactly as `routes/comment.md` renders it — with the prose below it;
+  the rows it records are `routes/table.json`; one-line findings `P2 — file:line: trigger;
+  consequence; fix`.
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.

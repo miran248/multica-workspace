@@ -151,11 +151,12 @@ else — not a role file, not a skill, not the guide — may decide a transition
 `delivered`, `pass`, `pass-nopr`, `merged`, `fail`, `changes`, `stuck`, `cleared`, `accepted`,
 `abandoned`. An event is chosen, never invented: a pair the table does not declare has no row.
 
-**record** — the comment `just route` posts for a row: `## WHAT` / `## EVIDENCE` / `## NEXT`, then
-the four-line fence `status:`, `role:`, `reason:` and `from:`, then the row's one mention. It is
-both the route's history and the dispatch: with every status write suppressed, the mention is what
-starts the run, and it is the evidence that run reads. The `from` field is the pair the ticket held
-before the row, which is what `author` and `previous` read.
+**record** — the comment a route row posts: its first line states the event, the pair the ticket held
+before the row and the pair the row writes, then the resolved seat's mention, and a note of at most 25
+words below it says only what the line does not. It is both the row's
+history and its dispatch: with every status write suppressed, the mention is what starts the run,
+and it is the evidence that run reads. `from` is the pair the ticket held before the row, which is
+what `author` and `previous` read.
 
 **hold-reason** — the one workspace custom property, `select`, with `needs-info`,
 `needs-decision`, `external` and `host-unreachable`. A `blocked` ticket carries exactly one and no

@@ -33,7 +33,7 @@ export function planFile(parts, { root = ROOT, template } = {}) {
   const body = renderIssue({
     repository, branch,
     goal: parts.goal, acceptance: parts.acceptance ?? [], traps: parts.traps ?? [], non_goals: parts.non_goals ?? [],
-  }, { root, template, enforce: true });
+  }, { root, template });
   return { title, parent, owner, repository, branch, stage, body };
 }
 
