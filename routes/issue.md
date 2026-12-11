@@ -1,5 +1,5 @@
-repo: {{repository}}
-branch: {{branch}}
+Repo: {{repository}}
+Branch: {{branch}}
 
 ## GOAL
 
@@ -8,6 +8,10 @@ branch: {{branch}}
 ## ACCEPTANCE
 
 {{acceptance}}
+
+## TRAPS
+
+{{traps}}
 
 ## NON-GOALS
 

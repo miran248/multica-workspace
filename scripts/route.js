@@ -23,7 +23,7 @@ export const RECORD = '<record>';
 
 /** The five agent seats are the catalogue's own bindings; `human` is the approval owner. */
 export const SEATS = [...ROLES, 'human'];
-export const ISSUE_HEADINGS = ['## GOAL', '## ACCEPTANCE', '## NON-GOALS'];
+export const ISSUE_HEADINGS = ['## GOAL', '## ACCEPTANCE', '## TRAPS', '## NON-GOALS'];
 export const COMMENT_HEADINGS = ['## WHAT', '## EVIDENCE', '## NEXT', '## INSTRUCTION'];
 const FENCE_KEYS = ['status', 'role', 'reason', 'from'];
 
@@ -33,6 +33,12 @@ export const MENTION = /\[@[^\]\n]*\]\(mention:\/\/(?:agent|member)\/[^)\s]+\)/g
 
 export const words = text => (String(text ?? '').trim() ? String(text).trim().split(/\s+/).length : 0);
 export const bulletText = items => items.map(item => `- ${item}`).join('\n');
+
+/** ACCEPTANCE is numbered so a verdict can cite a criterion instead of quoting it. A criterion that
+ *  already carries its own number is not numbered twice: the body lint re-renders live bodies, which
+ *  carry the `A1.` prefix the last render wrote. */
+const numbered = items => items.map((item, index) =>
+  `A${index + 1}. ${String(item).replace(/^(?:A?\d+[.)])\s*/i, '')}`).join('\n');
 
 /* ---------------------------------------------------------------- the table */
 
@@ -228,19 +234,22 @@ export function renderTemplate(template, values) {
   return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-/** The titles are all caps; a template that spells one in another case is refused. */
-function assertHeadings(template, headings, path) {
+/** The titles are all caps; a template that spells one in another case is refused. The path is
+ *  optional because the body lint applies this same reader to a live body, where the reader is the
+ *  whole report (the audit prefixes the ticket key) and the failure is the fact it returns. */
+function assertHeadings(template, headings, path = '') {
+  const where = path ? `${path}: ` : '';
   const found = [...template.matchAll(/^## (.+)$/gm)].map(([, title]) => `## ${title}`);
   for (const heading of found) {
     if (!headings.includes(heading))
-      throw new Error(`${path}: the section title ${heading} is not one of ${headings.join(', ')}; a title is all caps`);
+      throw new Error(`${where}the section title ${heading} is not one of ${headings.join(', ')}; a title is all caps`);
   }
   const required = headings.filter(heading => heading !== '## INSTRUCTION');
   let position = 0;
   for (const heading of found) {
     if (heading === required[position]) position += 1;
   }
-  if (position !== required.length) throw new Error(`${path}: the section titles are out of order or missing (${required.join(', ')})`);
+  if (position !== required.length) throw new Error(`${where}the section titles are out of order or missing (${required.join(', ')})`);
 }
 
 export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root), enforce = true } = {}) {
@@ -248,16 +257,22 @@ export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEM
   const budgets = loadBudgets(root);
   const goal = String(parts.goal ?? '').trim();
   const acceptance = parts.acceptance ?? [];
+  const traps = parts.traps ?? [];
   const nonGoals = parts.non_goals ?? [];
   if (enforce) {
     if (words(goal) > budgets.goal_words) throw new Error(`GOAL is ${words(goal)} words; the budget is ${budgets.goal_words}`);
-    if (acceptance.length > budgets.acceptance_bullets) throw new Error(`ACCEPTANCE has ${acceptance.length} bullets; the budget is ${budgets.acceptance_bullets}`);
-    for (const bullet of acceptance) if (words(bullet) > budgets.bullet_words) throw new Error(`An ACCEPTANCE bullet is ${words(bullet)} words; the budget is ${budgets.bullet_words}`);
+    if (acceptance.length > budgets.acceptance_bullets) throw new Error(`ACCEPTANCE has ${acceptance.length} criteria; the budget is ${budgets.acceptance_bullets}`);
+    if (traps.length > budgets.trap_bullets) throw new Error(`TRAPS has ${traps.length} bullets; the budget is ${budgets.trap_bullets}`);
+    for (const trap of traps) if (words(trap) > budgets.trap_words) throw new Error(`A TRAP is ${words(trap)} words; the budget is ${budgets.trap_words}`);
     if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
   }
   return renderTemplate(template, {
     repository: String(parts.repository ?? ''), branch: String(parts.branch ?? ''),
-    goal, acceptance: bulletText(acceptance), non_goals: bulletText(nonGoals),
+    goal, acceptance: numbered(acceptance),
+    // A whole-line empty value is dropped by the renderer, so a section with no trap would vanish
+    // and take its heading with it: no trap renders as the one bullet that says so.
+    traps: bulletText(traps.length ? traps : ['none known']),
+    non_goals: bulletText(nonGoals),
   });
 }
 
@@ -345,8 +360,25 @@ export function issueParts(ticket) {
     repository: field('repo'), branch: field('branch'),
     goal: section(['GOAL', 'WHAT']),
     acceptance: bullets(section(['ACCEPTANCE'])),
+    traps: bullets(section(['TRAPS'])),
     non_goals: bullets(section(['NON-GOALS'])),
   };
+}
+
+/** The writer's own rules, applied to a live body: the same headings, the same parser and the same
+ *  budgets the creator enforces. Returns the fact a body fails on, or `null` when it is the shape
+ *  `routes/issue.md` renders — so the writer and the audit cannot disagree about a valid body. */
+export function lintIssue(ticket, root = ROOT) {
+  try {
+    assertHeadings(String(ticket.description ?? ''), ISSUE_HEADINGS);
+    const parts = issueParts(ticket);
+    if (!parts.repository) throw new Error('Repo: is absent');
+    if (!parts.branch) throw new Error('Branch: is absent');
+    renderIssue(parts, { root, enforce: true });
+  } catch (error) {
+    return error.message;
+  }
+  return null;
 }
 
 function propertyWrite(route, hold, options = []) {

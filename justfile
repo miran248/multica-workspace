@@ -24,6 +24,10 @@ route *args:
 promote *args:
     node scripts/promote.js "$@"
 
+# Create a ticket: the only creator, with a required parent and stage and the budgets enforced.
+file *args:
+    node scripts/file.js "$@"
+
 # Report live drift against the route table, the catalog and the open tickets; writes nothing.
 audit *args:
     node scripts/audit.js "$@"

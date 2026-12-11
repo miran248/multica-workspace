@@ -1,9 +1,12 @@
 {
   "goal_words": 120,
+  "acceptance_bullets": 8,
+  "trap_bullets": 3,
+  "trap_words": 25,
+  "non_goals_bullets": 6,
+  "note_words": 25,
   "what_words": 120,
   "bullet_words": 40,
-  "acceptance_bullets": 12,
-  "non_goals_bullets": 8,
   "next_bullets": 5,
   "instruction_words": 200,
   "comment_words": 300
