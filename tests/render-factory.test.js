@@ -6,23 +6,20 @@ import { join } from 'node:path';
 import { ROOT, readJSON } from '../scripts/config.js';
 import { GUIDE, MARKERS, WORKFLOW, renderDocument } from '../scripts/render-factory.js';
 
-// The guide's column table and status graph are a projection of the workflow file: the suite
+// The guide's position graph and position table are a projection of the workflow file: the suite
 // renders them into memory and compares, so a hand edit inside either block is a failure and
-// not a review finding. The promotion table and the exit rule around the blocks stay authored,
-// and both must name only status keys the workflow resolves.
+// not a review finding. Both blocks are the whole rendering now — a step declares no handler, no
+// edge and no presentation, so the table has nothing but the seven names — and the prose around
+// them is pinned by tests/factory-workflow.test.js and tests/parity.test.js.
 const workflow = readJSON(join(ROOT, WORKFLOW));
 const document = readFileSync(join(ROOT, GUIDE), 'utf8');
 const steps = new Map(workflow.steps.map(step => [step.status_key, step]));
-const REVIEWS = ['spec_review', 'agent_review', 'human_review', 'release_review'];
+const POSITIONS = ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled'];
 function block(text, name) {
   const [start, end] = MARKERS[name];
   const from = text.indexOf(start);
   const to = text.indexOf(end, from);
   return from < 0 || to < from ? '' : text.slice(from, to + end.length);
-}
-
-function promotionSection(text) {
-  return /## Promotion and the exit rule\n\n([\s\S]*?)\n\n## /.exec(text)?.[1] ?? '';
 }
 
 function guideViolations(text) {
@@ -36,44 +33,31 @@ function guideViolations(text) {
     const [start, end] = MARKERS[name];
     if (text.split(start).length !== 2 || text.split(end).length !== 2) violations.push(`expected one ${name} marker block`);
   }
-  // The generated graph is the only drawing and the generated table the only column list.
+  // The generated graph is the only drawing and the generated table the only position list.
   const prose = text.replace(block(text, 'graph'), '').replace(block(text, 'columns'), '');
   if ((text.match(/```mermaid/g) ?? []).length !== 1) violations.push('there is not exactly one generated graph');
   if (/```mermaid/.test(prose)) violations.push('a hand-written graph remains');
-  if (/^\|\s*Column\s*\|\s*Handler\s*\|/m.test(prose)) violations.push('a hand-written column table remains');
+  if (/^\|\s*(?:Column|Position)\s*\|/m.test(prose)) violations.push('a hand-written position table remains');
   if (/^\|\s*Status\s*\|\s*Icon\s*\|\s*Colour\s*\|/m.test(prose)) violations.push('a hand-written presentation table remains');
 
-  const graph = block(text, 'graph');
-  const columns = block(text, 'columns');
+  // The marker comments end with `-->`, so the blocks are read from the first line after the
+  // start marker to the line before the end marker, where only the rendering lives.
+  const body = name => block(text, name).split('\n').slice(1, -1).join('\n');
+  const graph = body('graph');
+  const columns = body('columns');
   for (const name of ['graph', 'columns'])
     if (/has-human-release|has-human-implementer/.test(block(text, name)))
       violations.push(`the generated ${name} restates a label`);
+  // The graph is seven bare nodes: a `-->` or a `-.->` is an edge the workflow does not declare.
+  if (/-->|-.->/.test(graph)) violations.push('the generated graph declares an edge');
   for (const key of steps.keys()) {
     if (!graph.includes(`  ${key}`)) violations.push(`the graph omits ${key}`);
-    if (!columns.includes(`| \`${key}\` |`)) violations.push(`the column table omits ${key}`);
+    if (!columns.includes(`| \`${key}\` |`)) violations.push(`the position table omits ${key}`);
   }
-
-  // The authored promotion table is five rows and every lane it names resolves.
-  const section = promotionSection(text);
-  const rows = section.split('\n').filter(line => /^\|/.test(line) && !/^\| ---/.test(line)).slice(1);
-  if (rows.length !== 5) violations.push(`the promotion table has ${rows.length} rows, not five`);
-  for (const row of rows) {
-    const cells = row.split('|').map(cell => cell.trim()).filter(Boolean);
-    if (cells.length !== 3) { violations.push(`the promotion row is not three cells: ${row}`); continue; }
-    const lane = cells[2].replaceAll('`', '');
-    if (!steps.has(lane)) violations.push(`the promotion lane ${lane} does not resolve`);
-  }
-  // The authored exit rule names the four review columns and the spec-approval exception.
-  const bullets = section.split('\n').filter(line => line.startsWith('- '));
-  if (bullets.length !== 2) violations.push(`the exit rule has ${bullets.length} bullets, not two`);
-  if (!bullets[0]?.includes('spec_review')) violations.push('the exit rule does not name spec_review');
-  if (!/spec-approval exception/.test(bullets[0] ?? '')) violations.push('the exit rule omits the spec-approval exception');
-  for (const key of REVIEWS.slice(1)) if (!bullets[1]?.includes(`\`${key}\``)) violations.push(`the exit rule does not name ${key}`);
-  for (const key of REVIEWS) if (!section.includes(`\`${key}\``)) violations.push(`the promotion section omits ${key}`);
-  // Every status-shaped token in the authored section must resolve; a gate lane never does.
-  for (const token of new Set(section.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []))
-    if (!steps.has(token)) violations.push(`${token} does not resolve`);
-  if (/_gate\b|gate lane/i.test(text)) violations.push('the guide names a gate lane');
+  // No handler and no presentation is rendered: the step carries neither, so a seat name, an icon
+  // or a colour in the block would be a value the workflow does not declare.
+  for (const banned of ['Planner', 'Reviewer', 'Implementer', 'Release', 'General', 'human', '`half`', '`three_quarters`', '#0ea5e9', '#10b981'])
+    if (columns.includes(banned) || graph.includes(banned)) violations.push(`the generated blocks render ${banned}`);
   return violations;
 }
 
@@ -86,30 +70,24 @@ test('the renderer is idempotent', () => {
   assert.equal(renderDocument(once, workflow), once);
 });
 
-test('a hand edit inside the column table or the graph is a failure', () => {
-  const columnEdit = document.replace('| `backlog` | none |', '| `backlog` | Planner |');
-  assert.notEqual(columnEdit, document);
-  assert.notDeepEqual(guideViolations(columnEdit), []);
-  const graphEdit = document.replace('  spec_progress --> spec_review', '  spec_progress --> agent_review');
-  assert.notEqual(graphEdit, document);
-  assert.notDeepEqual(guideViolations(graphEdit), []);
+test('the graph is the seven positions and no edge, and the table carries no handler or presentation', () => {
+  assert.deepEqual([...steps.keys()], POSITIONS);
+  const graph = block(document, 'graph').split('\n').slice(1, -1).join('\n');
+  const nodes = graph.split('\n').filter(line => /^ {2}\S+$/.test(line)).map(line => line.trim());
+  assert.deepEqual(nodes, POSITIONS);
+  assert.doesNotMatch(graph, /-->|-\.->/);
+  assert.deepEqual(block(document, 'columns').split('\n').filter(line => line.startsWith('|')),
+    ['| Position |', '| --- |', ...POSITIONS.map(key => `| \`${key}\` |`)]);
+  assert.match(document, /routes\/table\.json/);
 });
 
-test('the promotion table and the exit rule agree with the workflow', () => {
-  const section = promotionSection(document);
-  assert.match(section, /^\| any \| spec child \| `spec_progress` \|$/m);
-  assert.match(section, /^\| neither or `has-human-release` \| delivery \| `agent_progress` \|$/m);
-  assert.match(section, /^\| `has-human-implementer` \| delivery \| `human_progress` \|$/m);
-  assert.match(section, /^\| `general` \| delivery \| `host_progress` \|$/m);
-  assert.match(section, /^\| any \| release \| `release_progress` \|$/m);
-  for (const key of REVIEWS) assert.ok(section.includes(`\`${key}\``), `the exit rule omits ${key}`);
-  assert.ok(!/_gate\b|gate lane/i.test(document), 'the guide names a gate lane');
-  // The seats stage removed the Planner's copy of this table: the planner cites the rows and
-  // `just promote`, and the guide is the last carrier of the pre-flip mapping until the graph stage
-  // renders it. So the planner can hold no row, and the two can no longer drift together.
-  const planner = readFileSync(join(ROOT, 'roles/planner.md'), 'utf8');
-  assert.deepEqual(planner.split('\n').filter(line => /^\|/.test(line)), []);
-  assert.match(planner, /routes\/table\.json/);
+test('a hand edit inside the position table or the graph is a failure', () => {
+  const columnEdit = document.replace('| `backlog` |', '| `backlog` | Planner |');
+  assert.notEqual(columnEdit, document);
+  assert.notDeepEqual(guideViolations(columnEdit), []);
+  const graphEdit = document.replace('  in_progress\n', '  in_progress --> done\n');
+  assert.notEqual(graphEdit, document);
+  assert.notDeepEqual(guideViolations(graphEdit), []);
 });
 
 test('the renderer checks the guide offline', () => {

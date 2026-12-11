@@ -354,7 +354,9 @@ function resolveChecked(catalog, binding, root) {
         next_status_key: step.next_status_key ?? null, back_status_key: step.back_status_key ?? null,
         ...(step.new_status ? { new_status: step.new_status } : {}) };
     });
-    if (!steps.some(step => step.handler.type !== 'none')) throw new Error(`Project workflow ${key}: no handoff step`);
+    // A handoff-less workflow is legal: the Factory's steps carry position only, and a route is a
+    // row of `routes/table.json` rather than a column's handler. What stays refused is the shape:
+    // an unknown target, an unknown handler role and a duplicate status are checked above.
     return [key, { key, name: definition.name, description: definition.description, steps }];
   }));
   sameKeys(Object.keys(binding.agent_runtimes), ROLES, 'agent_runtimes');

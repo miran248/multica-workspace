@@ -150,8 +150,8 @@ function keyViolations({ shared, guide, catalog }) {
   const commits = /^## Commits\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
   if (!/delivering ticket/.test(commits)) violations.push('docs/factory.md: the commits prose does not name the delivering ticket');
   if (!/never the epic/.test(commits)) violations.push('docs/factory.md: the commits prose allows the epic key');
-  // The workflow's spec_progress instruction carries its instance, not the base and the lease;
-  // shared Delivery is the one contract copy, and no other carrier restates the rule.
+  // The steps' one instruction line carries the table pointer, not the base or the lease; shared
+  // Delivery is the one contract copy, and no other carrier restates the rule.
   for (const [path, text] of Object.entries(catalog))
     if (path !== 'shared/instructions.md')
       for (const phrase of RULE)
@@ -221,8 +221,8 @@ function gateViolations(grilling) {
   if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(grilling))
     violations.push('grilling: the packet does not end on one close-and-start question');
   if (!/labels stay the last field/.test(grilling)) violations.push('grilling: the labels field is not last');
-  if (!/human seat[^.]*`human` role[^.]*handler/.test(grilling))
-    violations.push('grilling: a human mode does not name the seat read from the handler');
+  if (!/seat — the table's `human` role[^.]*approval owner/.test(grilling))
+    violations.push('grilling: a human mode does not name the seat the table resolves');
   if (!/readback/.test(grilling)) violations.push('grilling: the seat is not a readback');
   if (/per-epic choice/.test(grilling) && !/never a per-epic choice/.test(grilling))
     violations.push('grilling: the seat is a per-epic choice');
@@ -480,7 +480,7 @@ test('the conflicts rule is found and updated in place, never re-created', () =>
 // gate: the epic opens in `backlog`, the seat is a readback, and the release is a merge on main.
 function glossaryViolations(glossary) {
   const violations = [];
-  for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'epic_progress', 'rewrite/lease'])
+  for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'backlog', 'rewrite/lease'])
     if (!glossary.includes(`**${term}**`)) violations.push(`GLOSSARY.md: no ${term} term`);
   if (!/epic's key, forked from `main`/.test(glossary)) violations.push('GLOSSARY.md: the integration branch is not the epic key');
   if (!/release child's key, forked from the integration branch/.test(glossary)) violations.push('GLOSSARY.md: the release branch is not the release child key');
@@ -495,7 +495,7 @@ test('the glossary carries the changed terms and the corrected handoff gate', ()
   const glossary = read('GLOSSARY.md');
   assert.deepEqual(glossaryViolations(glossary), []);
   // An old epic-`todo` entry is the stale handoff gate.
-  assert.notDeepEqual(glossaryViolations(glossary.replace('created in `backlog`', 'created in `todo`')), []);
+  assert.notDeepEqual(glossaryViolations(glossary.replace('created in\n`backlog`', 'created in `todo`')), []);
   // A missing rewrite/lease entry leaves the rewrite rule unnamed.
   assert.notDeepEqual(glossaryViolations(glossary.replace('**rewrite/lease**', '**rewrite**')), []);
 });
@@ -569,7 +569,7 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
-  for (const term of ['`has-loop`', '`human_progress`', '`wayfinder:map`'])
+  for (const term of ['`has-loop`', '`in_progress`', '`wayfinder:map`'])
     if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
   return violations;
 }

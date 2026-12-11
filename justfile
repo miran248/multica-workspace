@@ -9,9 +9,9 @@ setup:
 validate:
     node scripts/config.js
 
-# Render docs/factory.md's graph and column table from the workflow file.
-render-factory:
-    node scripts/render-factory.js
+# Render docs/factory.md's graph and position table from the workflow file; --check writes nothing.
+render-factory *args:
+    node scripts/render-factory.js "$@"
 
 test:
     node --test

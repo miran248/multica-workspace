@@ -23,7 +23,7 @@ test('read-only plan enumerates the operation set without platform writes or a c
   assert.ok(!readdirSync(f.root).includes('workspaces'));
 });
 
-test('apply creates the five-role roster and the factory workflow, binds the project and plans a no-op', t => {
+test('apply creates the five-role roster and the seven-position workflow, binds the project and plans a no-op', t => {
   const f = fixture(t); withProject(f); apply(f);
   assert.equal(f.state.agents.length, 5);
   assert.equal(f.state.workflows.length, 1);
@@ -38,34 +38,18 @@ test('apply creates the five-role roster and the factory workflow, binds the pro
     assert.match(agent.instructions, /github\.com\/example\/multica-workspace/);
   }
   const workflow = f.state.workflows[0];
-  assert.deepEqual(workflow.steps.map(step => step.status_key), ['backlog', 'todo', 'epic_progress', 'spec_progress', 'spec_review', 'agent_progress', 'human_progress', 'release_progress', 'host_progress', 'agent_review', 'human_review', 'release_review', 'host_review', 'awaiting_merge', 'verify_progress', 'verify_review', 'blocked', 'done', 'cancelled']);
-  const planner = f.state.agents.find(agent => agent.name === 'planner').id;
-  const reviewer = f.state.agents.find(agent => agent.name === 'reviewer').id;
-  assert.equal(workflow.steps.find(step => step.status_key === 'spec_progress').handler.id, planner);
-  assert.equal(workflow.steps.find(step => step.status_key === 'spec_review').handler.id, reviewer);
-  assert.equal(workflow.steps.find(step => step.status_key === 'spec_review').back_status_key, 'spec_progress');
-  assert.equal(workflow.steps.find(step => step.status_key === 'agent_progress').handler.id, f.state.agents.find(agent => agent.name === 'implementer').id);
-  assert.equal(workflow.steps.find(step => step.status_key === 'human_progress').handler.id, f.state.human);
-  assert.equal(workflow.steps.find(step => step.status_key === 'epic_progress').handler.type, 'none');
-  assert.equal(workflow.steps.find(step => step.status_key === 'release_progress').handler.id, f.state.agents.find(agent => agent.name === 'release').id);
-  assert.equal(workflow.steps.find(step => step.status_key === 'release_review').handler.id, reviewer);
-  assert.equal(workflow.steps.find(step => step.status_key === 'release_review').back_status_key, 'release_progress');
-  assert.equal(workflow.steps.find(step => step.status_key === 'host_progress').handler.id, f.state.agents.find(agent => agent.name === 'general').id);
-  assert.equal(workflow.steps.find(step => step.status_key === 'host_progress').next_status_key, 'host_review');
-  assert.equal(workflow.steps.find(step => step.status_key === 'host_review').handler.id, reviewer);
-  assert.equal(workflow.steps.find(step => step.status_key === 'host_review').back_status_key, 'host_progress');
-  assert.equal(workflow.steps.find(step => step.status_key === 'agent_review').handler.id, reviewer);
-  assert.equal(workflow.steps.find(step => step.status_key === 'human_review').handler.id, reviewer);
-  assert.equal(workflow.steps.find(step => step.status_key === 'human_review').back_status_key, 'human_progress');
-  assert.equal(workflow.steps.find(step => step.status_key === 'awaiting_merge').handler.id, f.state.human);
-  assert.equal(workflow.steps.find(step => step.status_key === 'awaiting_merge').next_status_key, undefined);
-  assert.equal(workflow.steps.find(step => step.status_key === 'blocked').handler.id, planner);
-  assert.deepEqual(f.state.statuses.map(status => [status.key, status.icon, status.color]), [
-    ['epic_progress', 'half', '#0ea5e9'], ['spec_progress', 'half', '#3b82f6'],
-    ['spec_review', 'three_quarters', '#3b82f6'], ['agent_progress', 'half', '#10b981'], ['human_progress', 'half', '#8b5cf6'],
-    ['release_progress', 'half', '#f97316'], ['host_progress', 'half', '#64748b'], ['agent_review', 'three_quarters', '#10b981'], ['human_review', 'three_quarters', '#8b5cf6'],
-    ['release_review', 'three_quarters', '#f97316'], ['host_review', 'three_quarters', '#64748b'], ['awaiting_merge', 'three_quarters', '#8b5cf6'],
-    ['verify_progress', 'half', '#14b8a6'], ['verify_review', 'three_quarters', '#14b8a6']]);
+  assert.deepEqual(workflow.steps.map(step => step.status_key),
+    ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled']);
+  // No step hands off: the position is the whole declaration, and the one instruction line is
+  // written through the steps file rather than through a handoff.
+  for (const step of workflow.steps) {
+    assert.equal(step.handler.type, 'none', `${step.status_key}: a handler was written`);
+    assert.equal(step.instructions, 'Route: see routes/table.json.', `${step.status_key}: no instruction line`);
+    assert.equal(step.next_status_key, undefined, `${step.status_key}: a next edge was written`);
+    assert.equal(step.back_status_key, undefined, `${step.status_key}: a back edge was written`);
+  }
+  assert.deepEqual(f.state.statuses, [], 'a custom status was declared');
+  assert.ok(!f.state.calls.some(call => call[1] === 'workflow' && call[2] === 'handoff'), 'a handoff was written for a handler-less step');
   assert.equal(f.state.labels.length, 10);
   assert.equal(journal(f).status, 'verified');
   f.state.calls = [];
@@ -98,22 +82,27 @@ test('the journal records every role with its runtime id and cli_version', t => 
   assert.deepEqual(journal(f).runtimes.planner, { id: PI_RUNTIME, cli_version: floor });
 });
 
-test('a declared status icon or colour that drifts is repaired and read back', t => {
+test('a step that gains a handoff later is written, and a handler-less step never is', t => {
   const f = fixture(t); apply(f);
-  const awaiting = f.state.statuses.find(status => status.key === 'awaiting_merge');
-  awaiting.icon = 'half';
-  awaiting.color = '#3b82f6';
-  awaiting.description = 'operator note';
+  assert.ok(!f.state.calls.some(call => call[1] === 'workflow' && call[2] === 'handoff'));
+  // The workflow file gains a handoff on one position: the steps-file write carries the
+  // instruction line, and the handoff is the one write that can express a handler and an edge.
+  const path = join(f.root, 'templates/workflows/factory.json');
+  const workflow = readJSON(path);
+  const todo = workflow.steps.find(step => step.status_key === 'todo');
+  todo.handler = { type: 'agent', role: 'planner' };
+  todo.next_status_key = 'in_progress';
+  writeFileSync(path, JSON.stringify(workflow));
   f.state.calls = [];
-  const plan = buildPlan(f.binding, f);
-  assert.deepEqual(plan.operations.filter(op => op.entity === 'status').map(op => op.key), ['awaiting_merge']);
   apply(f);
-  assert.equal(awaiting.icon, 'three_quarters');
-  assert.equal(awaiting.color, '#8b5cf6');
-  assert.equal(awaiting.description, 'operator note');
-  assert.equal(journal(f).status, 'verified');
-  assert.ok(f.state.calls.some(call => call[1] === 'issue-status' && call[2] === 'update'));
-  assert.equal(buildPlan(f.binding, f).operations.length, 0);
+  const handoffs = f.state.calls.filter(call => call[1] === 'workflow' && call[2] === 'handoff');
+  assert.equal(handoffs.length, 1, 'exactly one handoff is written');
+  assert.equal(handoffs[0][5], 'todo');
+  assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'todo').next_status_key, 'in_progress');
+  assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'todo').handler.type, 'agent');
+  // Every other position keeps its one instruction line and no handler.
+  assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'in_review').instructions, 'Route: see routes/table.json.');
+  assert.equal(f.state.workflows[0].steps.find(step => step.status_key === 'in_review').handler.type, 'none');
 });
 
 test('a same-name live agent is updated in place, never duplicated', t => {
@@ -325,67 +314,60 @@ test('an absent sync control is reported, never created by a sync', t => {
   assert.equal(f.state.autopilots.length, 0);
 });
 
-/** The rename the map makes legal: the live workflow still carries the built-in work columns the
- *  catalogue has replaced with its declared twins, including the route `agent_review` takes back
- *  to `agent_progress`. The catalogue already declares the new keys, so the next write drops the
- *  old ones. */
-const renameWorkColumns = (f, pairs = { in_progress: 'agent_progress' }) => {
+/** The pre-flip workspace: its live Factory still carries a custom position the catalogue no
+ *  longer declares, which is exactly the drop a `map` event authorizes. Renaming a step to the
+ *  old key is how a fixture stands on a retired position. */
+const renameSteps = (f, pairs) => {
   const steps = f.state.workflows[0].steps;
-  for (const [from, to] of Object.entries(pairs)) {
-    steps.find(step => step.status_key === to).status_key = from;
-    for (const step of steps) {
-      if (step.next_status_key === to) step.next_status_key = from;
-      if (step.back_status_key === to) step.back_status_key = from;
-    }
-  }
+  for (const [from, to] of Object.entries(pairs)) steps.find(step => step.status_key === from).status_key = to;
 };
 
 test('a step drop without a live map event is refused with a plan and writes nothing', t => {
   const f = fixture(t); apply(f);
-  renameWorkColumns(f);
-  f.state.issues.push({ id: id(940), identifier: 'MIR-940', status: 'in_progress', assignee_id: f.state.agents.find(agent => agent.name === 'implementer').id });
+  renameSteps(f, { in_progress: 'epic_progress' });
+  f.state.issues.push({ id: id(940), identifier: 'MIR-940', status: 'epic_progress', assignee_id: f.state.agents.find(agent => agent.name === 'implementer').id });
   f.state.calls = [];
-  assert.throws(() => buildPlan(f.binding, f), /drops status in_progress with no live map event/);
+  assert.throws(() => buildPlan(f.binding, f), /drops status epic_progress with no live map event/);
   assert.equal(writes(f.state).length, 0);
 });
 
 test('a live map event threads the pairs, moves the issues and reads back clean', t => {
   const f = fixture(t); apply(f);
-  const pairs = { in_progress: 'agent_progress', in_review: 'agent_review' };
-  renameWorkColumns(f, pairs);
+  const pairs = { epic_progress: 'in_progress', spec_review: 'in_review' };
+  renameSteps(f, { in_progress: 'epic_progress', in_review: 'spec_review' });
   const seat = name => f.state.agents.find(agent => agent.name === name).id;
-  f.state.issues.push({ id: id(941), identifier: 'MIR-941', status: 'in_progress', assignee_id: seat('implementer') });
-  f.state.issues.push({ id: id(943), identifier: 'MIR-943', status: 'in_review', assignee_id: seat('reviewer') });
+  f.state.issues.push({ id: id(941), identifier: 'MIR-941', status: 'epic_progress', assignee_id: seat('implementer') });
+  f.state.issues.push({ id: id(943), identifier: 'MIR-943', status: 'spec_review', assignee_id: seat('reviewer') });
   writeFileSync(join(f.root, 'migrations/changelog.jsonl'),
-    `${JSON.stringify({ kind: 'map', entity: 'workflow', name: 'Factory', map: pairs, note: 'the work columns carry their own name' })}\n`);
+    `${JSON.stringify({ kind: 'map', entity: 'workflow', name: 'Factory', map: pairs, note: 'the positions replace the route columns' })}\n`);
   // The plan carries the pairs, so `sync --dry-run` shows the move before anything is written.
   const plan = buildPlan(f.binding, f);
   assert.deepEqual(plan.operations.find(op => op.entity === 'workflow').map, pairs);
   const result = apply(f);
   assert.equal(result.status, 'verified');
-  for (const pair of ['in_progress=agent_progress', 'in_review=agent_review'])
+  for (const pair of ['epic_progress=in_progress', 'spec_review=in_review'])
     assert.ok(f.state.calls.some(call => call.includes('--map') && call.includes(pair)), `the write never passed ${pair}`);
-  assert.equal(f.state.issues.find(issue => issue.identifier === 'MIR-941').status, 'agent_progress');
-  assert.equal(f.state.issues.find(issue => issue.identifier === 'MIR-943').status, 'agent_review');
-  for (const key of ['agent_progress', 'agent_review'])
+  assert.equal(f.state.issues.find(issue => issue.identifier === 'MIR-941').status, 'in_progress');
+  assert.equal(f.state.issues.find(issue => issue.identifier === 'MIR-943').status, 'in_review');
+  for (const key of ['in_progress', 'in_review'])
     assert.equal(f.state.workflows[0].steps.filter(step => step.status_key === key).length, 1);
   // The applied run records the move the way it records a rename, so an operator reads it back.
-  assert.deepEqual(result.migrations, ['in_progress→agent_progress', 'in_review→agent_review']);
+  assert.deepEqual(result.migrations, ['epic_progress→in_progress', 'spec_review→in_review']);
   assert.equal(buildPlan(f.binding, f).operations.length, 0);
 });
 
 test('a map the platform did not apply fails the read-back', t => {
-  const readback = (...args) => ({ issues: args.includes('in_progress') ? [{ identifier: 'MIR-942', status: 'in_progress' }] : [] });
-  assert.throws(() => assertMapped(readback, { in_progress: 'agent_progress' }), /Map did not apply: MIR-942 still holds in_progress/);
-  assert.doesNotThrow(() => assertMapped(() => ({ issues: [] }), { in_progress: 'agent_progress' }));
+  const readback = (...args) => ({ issues: args.includes('epic_progress') ? [{ identifier: 'MIR-942', status: 'epic_progress' }] : [] });
+  assert.throws(() => assertMapped(readback, { epic_progress: 'in_progress' }), /Map did not apply: MIR-942 still holds epic_progress/);
+  assert.doesNotThrow(() => assertMapped(() => ({ issues: [] }), { epic_progress: 'in_progress' }));
 });
 
 test('a chained map collapses to the step the workflow declares', t => {
   const f = fixture(t); apply(f);
-  renameWorkColumns(f);
+  renameSteps(f, { in_progress: 'epic_progress' });
   writeFileSync(join(f.root, 'migrations/changelog.jsonl'), [
-    { kind: 'map', entity: 'workflow', name: 'Factory', map: { in_progress: 'middle' }, note: 'first' },
-    { kind: 'map', entity: 'workflow', name: 'Factory', map: { middle: 'agent_progress' }, note: 'second' },
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { epic_progress: 'middle' }, note: 'first' },
+    { kind: 'map', entity: 'workflow', name: 'Factory', map: { middle: 'in_progress' }, note: 'second' },
   ].map(event => JSON.stringify(event)).join('\n') + '\n');
-  assert.deepEqual(buildPlan(f.binding, f).operations.find(op => op.entity === 'workflow').map, { in_progress: 'agent_progress' });
+  assert.deepEqual(buildPlan(f.binding, f).operations.find(op => op.entity === 'workflow').map, { epic_progress: 'in_progress' });
 });
