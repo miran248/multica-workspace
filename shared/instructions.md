@@ -25,6 +25,11 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
+- A wakeup is only what wires tickets together, and three members are declared:
+  cross-ticket conditions (a condition that names another ticket or a pull request),
+  the loop epic's two (its park release and its heartbeat), and the reviewer's conflicts watch
+  (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with its
+  mention, or routed again — never re-armed.
 - Verdict, finding: one comment whose first line is the record — `**event**` · `from` → `to` · the
   resolved seat's one mention, exactly as `routes/comment.md` renders it — with the prose below it;
   the rows it records are `routes/table.json`; one-line findings `P2 — file:line: trigger;
