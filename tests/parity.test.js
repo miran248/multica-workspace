@@ -375,9 +375,9 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
     { event: 'pass', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member },
     // The two derived rows read the line: `author` is the seat the latest `delivered` line names,
     // and `previous` is the pair the latest `stuck` line names.
-    { event: 'fail', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member, status: 'in_progress',
+    { event: 'fail', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member, status: 'in_progress', evidence: ['P2 — a finding.'],
       records: recordHistory([record(recordLine('delivered', { status: 'in_progress', role: 'human' }, 'in_review', reviewer))], table) },
-    { event: 'changes', issue: ticket({ status: 'in_review', assignee_id: human, assignee_type: 'member' }), seat: implementer, status: 'in_progress',
+    { event: 'changes', issue: ticket({ status: 'in_review', assignee_id: human, assignee_type: 'member' }), seat: implementer, status: 'in_progress', evidence: ['P2 — a finding.'],
       records: recordHistory([record(recordLine('delivered', { status: 'in_progress', role: 'implementer' }, 'in_review', reviewer))], table) },
     { event: 'stuck', issue: ticket({ status: 'todo' }), seat: planner, hold: 'external' },
     { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member, status: 'in_review',
@@ -389,7 +389,7 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
     { event: 'abandoned', issue: ticket({ status: 'backlog' }), seat: null },
   ];
   for (const item of cases) {
-    const plan = planRoute({ table, ticket: item.issue, event: item.event, hold: item.hold, context: contextFor(item.issue, item.records) });
+    const plan = planRoute({ table, ticket: item.issue, event: item.event, hold: item.hold, evidence: item.evidence, context: contextFor(item.issue, item.records) });
     const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
     if (item.status) assert.equal(plan.status, item.status, `${item.event}: the target`);
     if (item.seat) {
@@ -542,6 +542,83 @@ test('a row posts its record under the declared comment before it moves anything
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
   assert.equal(parseRecord(applied.state.comments.at(-1).content, table).to, 'in_review');
+});
+
+// The run itself is a read: a comment-started run cannot post a top-level comment (#5383, open; PR
+// #5627 closed unmerged on 0.14.3), so the comment that started the run is the placement when none
+// is declared, an explicit one is never overridden, and a run that cannot name its trigger is
+// refused before a single write. The placement is the only wall: the position and the role land.
+test('a comment-started run replies under its trigger and writes the row it computed', () => {
+  const trigger = id(904);
+  const task = id(950);
+  const started = [{ id: task, kind: 'comment', trigger_comment_id: trigger }];
+  const issue = ticket({ status: 'in_progress' });
+
+  // No placement declared: the run's own trigger is where the record goes, and the row completes in
+  // one call — the record, then the position and the role, both of which land.
+  const applied = platformDouble({ issue, commentTriggered: true, runs: started });
+  const plan = executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', task });
+  assert.equal(plan.parent, trigger);
+  assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'assign']);
+  assert.equal(applied.state.comments.at(-1).parent_id, trigger);
+  assert.equal(applied.state.issue.status, 'in_review');
+  assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
+
+  // An explicit placement is never overridden by the run's trigger, and a blank one stays refused.
+  assert.equal(planRoute({ table, ticket: issue, event: 'delivered', parent: id(905), run: { kind: 'comment', trigger }, context: contextFor(issue) }).parent, id(905));
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'delivered', parent: ' ', run: { kind: 'comment', trigger }, context: contextFor(issue) }),
+    /--parent names no comment/);
+
+  // A comment-started run whose trigger the platform does not name is refused before any write: the
+  // refusal names the placement rather than half-applying the row.
+  const unnamed = platformDouble({ issue, commentTriggered: true, runs: [{ id: task, kind: 'comment', trigger_comment_id: null }] });
+  assert.throws(() => executeRoute({ runner: unnamed.runner, workspace: 'w', ticket: unnamed.state.issue.id, event: 'delivered', task }),
+    /comment-started run cannot post a top-level comment/);
+  assert.deepEqual(unnamed.writes(), [], 'the refusal wrote before it refused');
+
+  // A run a mention or an assignment started is not comment-started: its record is top-level.
+  const assigned = platformDouble({ issue, runs: [{ id: task, kind: 'assignment', trigger_comment_id: null }] });
+  executeRoute({ runner: assigned.runner, workspace: 'w', ticket: assigned.state.issue.id, event: 'delivered', task });
+  assert.equal(assigned.state.comments.at(-1).parent_id, null);
+});
+
+// A row that sends the ticket back to its author carries the finding it wakes that seat with: `fail`
+// and `changes` are the table's `author` rows, and the evidence is posted below the line so the run
+// the mention starts reads it. A hand-off nobody reworks takes no finding.
+test('a row that sends the ticket back to its author carries the finding', () => {
+  const delivered = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const finding = 'P2 — scripts/route.js:44: the number is stripped; a version loses its digit; require the separator.';
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+
+  // Both send-back rows refuse an empty finding, before any write.
+  for (const event of ['fail', 'changes']) {
+    assert.throws(() => planRoute({ table, ticket: issue, event, context: contextFor(issue, parsed(delivered)) }), /pass --evidence/);
+    const empty = platformDouble({ issue, comments: [record(delivered)] });
+    assert.throws(() => executeRoute({ runner: empty.runner, workspace: 'w', ticket: empty.state.issue.id, event }), /pass --evidence/);
+    assert.deepEqual(empty.writes(), [], `${event} wrote before it refused`);
+  }
+  // The finding is the prose below the line, and the row then writes the pair it computed.
+  const withFinding = platformDouble({ issue, comments: [record(delivered)] });
+  const plan = executeRoute({ runner: withFinding.runner, workspace: 'w', ticket: withFinding.state.issue.id, event: 'fail', evidence: [finding] });
+  assert.deepEqual(plan.evidence, [finding]);
+  const [first, , bullet] = plan.comment.split('\n');
+  assert.match(first, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · /);
+  assert.equal(bullet, `- ${finding}`);
+  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'assign']);
+  assert.equal(withFinding.state.issue.status, 'in_progress');
+  assert.equal(withFinding.state.issue.assignee_id, agentId('implementer'));
+  // A hand-off nobody reworks takes no finding, and the evidence is refused before any write.
+  const handoff = platformDouble({ issue });
+  assert.throws(() => executeRoute({ runner: handoff.runner, workspace: 'w', ticket: handoff.state.issue.id, event: 'pass', evidence: [finding] }),
+    /takes no --evidence/);
+  assert.deepEqual(handoff.writes(), []);
+  // The evidence obeys the record's one prose budget.
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'fail', evidence: [many(budgets.note_words + 1)], context: contextFor(issue, parsed(delivered)) }),
+    /evidence bullet/);
 });
 
 // The row reads the ticket's revision before it posts: a plan a second run computed from the same

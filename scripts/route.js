@@ -10,7 +10,14 @@
  *  when the comment is written. Writing the record first makes the refusal cost nothing — the
  *  position and the role are still where the row found them — while the reverse order half-applies
  *  a row whose record, and therefore whose hand-off, was lost. The ticket's revision is read again
- *  before that write, so a plan the board has moved past is refused with nothing written. */
+ *  before that write, so a plan the board has moved past is refused with nothing written.
+ *
+ *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
+ *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
+ *  row uses when none is declared — and a comment-started run whose trigger cannot be named is
+ *  refused before the first write rather than half-applied (ADR-0052). The row that sends the
+ *  ticket back to its author carries the finding it wakes that seat with, and is refused without
+ *  one: a `fail` whose verdict is prose elsewhere is a run with nothing to rework. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,6 +25,9 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { ROOT, ROLES, canonical, loadTemplate, parseJSON, readAsset } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
+
+/** The run this process is executing, named by the daemon's own `MULTICA_TASK_ID`. */
+export const TASK = 'MULTICA_TASK_ID';
 import { resolveOwners } from './workspace.js';
 
 export const TABLE = 'routes/table.json';
@@ -308,15 +318,21 @@ export function renderComment(parts, { root = ROOT, template = readAsset(COMMENT
   const event = String(parts.event ?? '').trim();
   const to = String(parts.to ?? '').trim();
   const note = String(parts.note ?? '').trim();
+  const evidence = (parts.evidence ?? []).map(item => String(item ?? '').trim()).filter(Boolean);
   if (words(note) > budgets.note_words) throw new Error(`The note is ${words(note)} words; the budget is ${budgets.note_words}`);
+  for (const bullet of evidence)
+    if (words(bullet) > budgets.note_words) throw new Error(`An evidence bullet is ${words(bullet)} words; the budget is ${budgets.note_words}`);
   if (note) {
     const repeated = [event, to].find(token => token && new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`, 'i').test(note));
     if (repeated) throw new Error(`The note repeats \`${repeated}\`, which the line already states; a note says only what the line does not`);
   }
-  return renderTemplate(template, {
+  const rendered = renderTemplate(template, {
     record: recordLine({ event, from: parts.from, to, mention: parts.mention ?? '' }),
     note,
   });
+  // The finding sits below the line the way the note does: the record stays the comment's first
+  // line, so a quoted record under it is still not a record.
+  return evidence.length ? `${rendered.trimEnd()}\n\n${bulletText(evidence)}\n` : rendered;
 }
 
 /** The record is self-checking: the line is the row it was planned for, the mention on it is the
@@ -391,14 +407,46 @@ export function lintIssue(ticket, root = ROOT) {
   return null;
 }
 
-/** The record's placement: the comment it replies under, or `null` for a top-level comment. A
- *  blank declaration is refused, because a blank one is the top-level comment it was meant to
- *  replace — and a run a comment started cannot post that. */
-function declaredParent(parent) {
-  if (parent === undefined || parent === null) return null;
-  const comment = String(parent).trim();
-  if (!comment) throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
-  return comment;
+/** The run's own record, when the platform can name it: `kind: comment` means the run was started
+ *  by a comment, and `trigger_comment_id` is the only comment it may reply under. A run the list
+ *  does not carry — an operator's shell, a ticket another run is working — is no placement input
+ *  at all, and the platform's own refusal stays the wall. */
+export function startedBy({ runner = run, workspace, ticket, task = process.env[TASK] }) {
+  if (!task) return null;
+  const mine = (unpack(runner(workspace, 'issue', 'runs', ticket.id), 'runs') ?? []).find(item => item.id === task);
+  if (!mine) return null;
+  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null };
+}
+
+/** The record's placement: the comment it replies under, or `null` for a top-level comment. An
+ *  explicit declaration is never overridden and a blank one is still refused — a blank value is
+ *  the top-level comment it was meant to replace. A comment-started run places the record under
+ *  the comment that started it, and refuses before the first write when it cannot name it, because
+ *  the platform refuses that run a top-level comment (#5383). */
+function declaredParent(parent, run) {
+  const declared = parent === undefined || parent === null ? null : String(parent).trim();
+  if (declared) return declared;
+  if (parent !== undefined && parent !== null)
+    throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
+  if (run?.kind !== 'comment') return null;
+  if (!run.trigger)
+    throw new Error('This run was started by a comment, and a comment-started run cannot post a top-level comment; the record replies under the comment that started it — pass --parent <trigger comment>');
+  return run.trigger;
+}
+
+/** A row that sends the ticket back to its author carries the finding, so the seat its record wakes
+ *  reads what to fix: `fail` and `changes` are the table's `author` rows, and one of them without
+ *  an evidence bullet is a run with nothing to rework (ADR-0052). Any other row takes none — a
+ *  finding on a hand-off nobody reworks is prose the next seat did not ask for. */
+function evidenceBullets(route, evidence = []) {
+  const bullets = evidence.map(item => String(item ?? '').trim()).filter(Boolean);
+  if (route.role !== 'author') {
+    if (bullets.length) throw new Error(`Route ${route.event} writes ${route.role} and takes no --evidence; a finding belongs on the row that sends the ticket back to its author`);
+    return [];
+  }
+  if (!bullets.length)
+    throw new Error(`Route ${route.event} sends the ticket back to its author; pass --evidence <finding> at least once, so the seat it wakes reads the finding (P2 — file:line: trigger; consequence; fix)`);
+  return bullets;
 }
 
 function propertyWrite(route, hold, options = []) {
@@ -416,7 +464,7 @@ function propertyWrite(route, hold, options = []) {
   return { name: route.property.name, op: 'clear' };
 }
 
-export function planRoute({ table = loadTable(), ticket, event, hold, note, parent, context }, settings = {}) {
+export function planRoute({ table = loadTable(), ticket, event, hold, note, evidence, parent, run, context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
   const held = heldSeat(ticket, context);
@@ -428,11 +476,12 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, pare
   const options = settings.propertyOptions
     ?? (route.property?.op === 'set' ? holdReasonOptions(settings.root) : []);
   const property = propertyWrite(route, hold, options);
-  const placement = declaredParent(parent);
+  const finding = evidenceBullets(route, evidence);
+  const placement = declaredParent(parent, run);
   const comment = renderComment({
     event, from: origin, to: target,
     mention: route.dispatch === 'mention' ? mentionOf(seat) : '',
-    note,
+    note, evidence: finding,
   }, settings);
   assertRecord(comment, { table, route, target, origin, seat });
   const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
@@ -454,7 +503,7 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, pare
       : ['issue', 'property', 'unset', ticket.id, '--name', property.name] });
   }
   return {
-    route, seat, origin, status: target, role: route.role, property, parent: placement,
+    route, seat, origin, status: target, role: route.role, property, parent: placement, evidence: finding,
     // The pair the plan was computed against: the write reads it again before it posts.
     ticket: ticket.id, revision: ticket.revision,
     comment, writes,
@@ -511,30 +560,33 @@ export function routeContext({ runner = run, workspace, table, ticket }) {
   return { ticket, agents, human: owner.user_id, humanName: owner.name, records: recordHistory(comments, table) };
 }
 
-export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, ...options }) {
+export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, task = process.env[TASK], ...options }) {
   const ticket = runner(workspace, 'issue', 'get', reference);
   const context = routeContext({ runner, workspace, table, ticket });
-  const plan = planRoute({ table, ticket, event, context, ...options }, settings);
+  const started = startedBy({ runner, workspace, ticket, task });
+  const plan = planRoute({ table, ticket, event, context, run: started, ...options }, settings);
   if (!dryRun) applyPlan(plan, { runner, workspace, root });
   return plan;
 }
 
 /* ---------------------------------------------------------------- the recipe */
 
-const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>]
+const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [--evidence <finding>]...
       [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
 
 Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
-line under --parent (or as a top-level comment when it is absent), then writes the position and the
-role with --no-start (an unassign takes none: the CLI refuses --unassign --no-start). The record
-goes first, and the ticket's revision is read again before it is posted, so a placement the platform
-refuses or a board that already moved leaves the position and the role exactly where the row found
-them. The record's one mention of the resolved seat is the only starter; --note is the only prose
-and says only what the line does not; --dry-run prints the placement, the writes and the bytes.`;
+line under --parent — or under the comment that started this run, when the run is one a comment
+started — then writes the position and the role with --no-start (an unassign takes none: the CLI
+refuses --unassign --no-start). The record goes first, and the ticket's revision is read again
+before it is posted, so a placement the platform refuses or a board that already moved leaves the
+position and the role exactly where the row found them. The record's one mention of the resolved
+seat is the only starter; --note is the only prose and says only what the line does not; the rows
+that send the ticket back to its author refuse without at least one --evidence finding, which is
+posted below the line; --dry-run prints the placement, the writes and the bytes.`;
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
-    note: { type: 'string' }, hold: { type: 'string' }, parent: { type: 'string' },
+    note: { type: 'string' }, evidence: { type: 'string', multiple: true }, hold: { type: 'string' }, parent: { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
@@ -543,7 +595,7 @@ export function main(args = process.argv.slice(2)) {
   const workspace = run('', 'workspace', 'get').id;
   const plan = executeRoute({
     workspace, ticket, event, dryRun: parsed.values['dry-run'],
-    note: parsed.values.note, hold: parsed.values.hold, parent: parsed.values.parent,
+    note: parsed.values.note, evidence: parsed.values.evidence, hold: parsed.values.hold, parent: parsed.values.parent,
   });
   console.log(planText(plan));
 }

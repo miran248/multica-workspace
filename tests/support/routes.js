@@ -38,8 +38,10 @@ export const record = row => comment(`${line(row)}\n`);
 const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 
 /** A run a comment started may reply under its trigger and may not post a top-level comment;
- *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. */
-export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false } = {}) {
+ *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. The
+ *  run list is the reader's own input: `runs` is what `issue runs` answers, and `task` names the one
+ *  run this process is executing. */
+export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [] } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
   // Every write moves the ticket, as the platform's does: the row reads the revision before it
@@ -50,6 +52,7 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
     const [entity, action, sub] = args;
     const flag = name => { const index = args.indexOf(`--${name}`); return index < 0 ? null : args[index + 1]; };
     if (entity === 'issue' && action === 'get') return { ...state.issue };
+    if (entity === 'issue' && action === 'runs') return runs;
     if (entity === 'issue' && action === 'comment' && sub === 'list') return state.comments;
     if (entity === 'issue' && action === 'comment' && sub === 'add') {
       if (commentTriggered && !flag('parent'))

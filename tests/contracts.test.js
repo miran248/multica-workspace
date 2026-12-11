@@ -36,6 +36,42 @@ test('a comment is the record line, authored once in the shared contract', () =>
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
 });
 
+// The write rights are authored once, in shared `## Ownership` and `## Delivery`, and the five
+// briefs render them from there: a role that states one again is the second copy ADR-0010 names
+// (ADR-0052, ADR-0053). The order is the recipe's, so a reversed clause is the failure this pin
+// also holds — `just sync` would otherwise deploy it into every brief.
+const WRITE_RIGHTS = [
+  'A seat applies the row it computes',
+  "Owner/admin-only workspace operations are the human lane's alone",
+  'A seat routes only a row the ticket assigns to it',
+];
+
+function writeRightViolations({ shared, catalog }) {
+  const violations = [];
+  for (const phrase of WRITE_RIGHTS) if (!shared.includes(phrase)) violations.push(`shared: no ${phrase}`);
+  const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
+  if (!/posts the record first/.test(delivery)) violations.push('shared Delivery: the record is not posted first');
+  if (/then posts the record/.test(delivery)) violations.push('shared Delivery: the reversed order is back');
+  for (const [path, text] of Object.entries(catalog))
+    if (path !== 'shared/instructions.md')
+      for (const phrase of WRITE_RIGHTS) if (text.includes(phrase)) violations.push(`${path}: second copy of ${phrase}`);
+  return violations;
+}
+
+test("the write rights live once in shared, and their order is the recipe's", () => {
+  const contract = { shared: read('shared/instructions.md'), catalog: catalogText() };
+  assert.deepEqual(writeRightViolations(contract), []);
+  // A role that restates a write right is the second copy the contract removes.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} A seat applies the row it computes.` } }), []);
+  // A contract that loses the owner/admin rule leaves the human lane's operation with no carrier.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    shared: contract.shared.replace(WRITE_RIGHTS[1], 'Owner/admin operations are somebody\'s') }), []);
+  // The reversed order is what the recipe shipped before MIR-598 and what `just sync` must not deploy.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    shared: contract.shared.replace('posts the record first', 'writes the position and the role with `--no-start`, then posts the record') }), []);
+});
+
 test('shared instructions keep only generic rules; operational gates live in roles', () => {
   const shared = readFileSync(join(ROOT, 'shared/instructions.md'), 'utf8');
   for (const heading of ['One gate', 'Production authority', 'Stage advance']) assert.ok(!shared.includes(heading), heading);
