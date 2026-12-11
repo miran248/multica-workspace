@@ -34,7 +34,9 @@ export const record = (status, role, reason, from) => comment(`## WHAT\n\nfixtur
 
 const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 
-export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members } = {}) {
+/** A run a comment started may reply under its trigger and may not post a top-level comment;
+ *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. */
+export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
   const runner = (workspace, ...args) => {
@@ -44,8 +46,10 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
     if (entity === 'issue' && action === 'get') return { ...state.issue };
     if (entity === 'issue' && action === 'comment' && sub === 'list') return state.comments;
     if (entity === 'issue' && action === 'comment' && sub === 'add') {
+      if (commentTriggered && !flag('parent'))
+        throw new Error('Request conflict: comment-triggered tasks cannot create top-level comments; set parent_id (--parent) to the trigger comment');
       const content = readFileSync(flag('content-file'), 'utf8');
-      const posted = comment(content);
+      const posted = { ...comment(content), parent_id: flag('parent') };
       state.comments.push(posted);
       return { id: posted.id };
     }

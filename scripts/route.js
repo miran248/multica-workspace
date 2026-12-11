@@ -3,7 +3,13 @@
  *  run: every status write and every seat write carries `--no-start`, so a stray mention is the one
  *  way a route can start a run nobody asked for — which is why it is refused before anything is
  *  written. The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start
- *  cannot be used with --unassign") and an unassign starts nothing either way. */
+ *  cannot be used with --unassign") and an unassign starts nothing either way.
+ *
+ *  The record is posted first, and where it goes is a declared input (`--parent`), never an
+ *  inference: a run a comment started may not create a top-level comment, and that refusal arrives
+ *  when the comment is written. Writing the record first makes the refusal cost nothing — the
+ *  position and the role are still where the row found them — while the reverse order half-applies
+ *  a row whose record, and therefore whose hand-off, was lost. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -383,6 +389,16 @@ export function lintIssue(ticket, root = ROOT) {
   return null;
 }
 
+/** The record's placement: the comment it replies under, or `null` for a top-level comment. A
+ *  blank declaration is refused, because a blank one is the top-level comment it was meant to
+ *  replace — and a run a comment started cannot post that. */
+function declaredParent(parent) {
+  if (parent === undefined || parent === null) return null;
+  const comment = String(parent).trim();
+  if (!comment) throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
+  return comment;
+}
+
 function propertyWrite(route, hold, options = []) {
   if (!route.property) {
     if (hold) throw new Error(`Route ${route.event} declares no property operation and takes no --hold`);
@@ -398,7 +414,7 @@ function propertyWrite(route, hold, options = []) {
   return { name: route.property.name, op: 'clear' };
 }
 
-export function planRoute({ table = loadTable(), ticket, event, hold, what, evidence = [], next, instruction = [], context }, settings = {}) {
+export function planRoute({ table = loadTable(), ticket, event, hold, what, evidence = [], next, instruction = [], parent, context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
   const held = heldSeat(ticket, context);
@@ -410,6 +426,7 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
   const options = settings.propertyOptions
     ?? (route.property?.op === 'set' ? holdReasonOptions(settings.root) : []);
   const property = propertyWrite(route, hold, options);
+  const placement = declaredParent(parent);
   const comment = renderComment({
     what: what ?? `${event}: ${ticket.status} → ${target}.`,
     evidence,
@@ -422,7 +439,11 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
     from: origin.status ? `${origin.status}/${origin.role}` : 'none',
   }, settings);
   assertRecord(comment, { table, route, target, origin, seat });
+  const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
   const writes = [
+    // First, because this is the write the platform can refuse: the record is the row's starter,
+    // and a refusal here leaves the ticket exactly where the row found it.
+    { command: record, content: comment },
     { command: ['issue', 'status', ticket.id, target, '--no-start'] },
     // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
     // before any write, which would leave the position moved and the record unposted. An unassign
@@ -436,9 +457,8 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
       ? ['issue', 'property', 'set', ticket.id, '--name', property.name, '--value', property.value]
       : ['issue', 'property', 'unset', ticket.id, '--name', property.name] });
   }
-  writes.push({ command: ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD], content: comment });
   return {
-    route, seat, origin, status: target, role: route.role, property,
+    route, seat, origin, status: target, role: route.role, property, parent: placement,
     // The body is rendered for review, never written: a legacy ticket's own body is not the
     // record's budget, so only the shape is checked here.
     issue: renderIssue(issueParts(ticket), { ...settings, enforce: false }),
@@ -446,9 +466,11 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
   };
 }
 
-/** The stdout of a dry run and of a real one alike: both templates, then every write. */
+/** The stdout of a dry run and of a real one alike: both templates, the record's placement, then
+ *  every write in the order it is made. */
 export function planText(plan) {
-  const lines = [`template ${ISSUE_TEMPLATE}`, plan.issue.trimEnd(), '', `template ${COMMENT_TEMPLATE}`];
+  const lines = [`template ${ISSUE_TEMPLATE}`, plan.issue.trimEnd(), '', `template ${COMMENT_TEMPLATE}`,
+    `placement: ${plan.parent ? `reply under ${plan.parent}` : 'top-level comment'}`];
   for (const write of plan.writes) {
     const command = write.command.map(argument => argument === RECORD ? '-' : argument);
     lines.push(`write: multica ${command.join(' ')}`);
@@ -491,20 +513,22 @@ export function executeRoute({ runner = run, workspace, ticket: reference, event
 
 /* ---------------------------------------------------------------- the recipe */
 
-const USAGE = `route <ticket> <event> [--what <text>] [--evidence <text>] [--next <text>]
+const USAGE = `route <ticket> <event> [--parent <comment-id>] [--what <text>] [--evidence <text>] [--next <text>]
       [--instruction <file>] [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
 
 Resolves (live status, event) in routes/table.json, renders routes/issue.md and routes/comment.md,
-then writes the position and the role with --no-start (an unassign takes none: the CLI refuses
---unassign --no-start) and posts the record. The record's one mention of the resolved seat is the
-only starter; --dry-run prints the writes and the bytes.`;
+posts the record under --parent (or as a top-level comment when it is absent), then writes the
+position and the role with --no-start (an unassign takes none: the CLI refuses --unassign --no-start).
+The record goes first, so a placement the platform refuses leaves the position and the role exactly
+where the row found them. The record's one mention of the resolved seat is the only starter;
+--dry-run prints the placement, the writes and the bytes.`;
 
 const bullets = values => (values ?? []).filter(value => value.trim());
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     what: { type: 'string' }, evidence: { type: 'string', multiple: true }, next: { type: 'string', multiple: true },
-    instruction: { type: 'string' }, hold: { type: 'string' },
+    instruction: { type: 'string' }, hold: { type: 'string' }, parent: { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
@@ -518,7 +542,7 @@ export function main(args = process.argv.slice(2)) {
   const workspace = run('', 'workspace', 'get').id;
   const plan = executeRoute({
     workspace, ticket, event, dryRun: parsed.values['dry-run'],
-    what: parsed.values.what, evidence, next, instruction, hold: parsed.values.hold,
+    what: parsed.values.what, evidence, next, instruction, hold: parsed.values.hold, parent: parsed.values.parent,
   });
   console.log(planText(plan));
 }

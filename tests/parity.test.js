@@ -8,7 +8,7 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue,
+  holdReasonOptions, issueParts, lintIssue, RECORD,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion } from '../scripts/promote.js';
@@ -433,7 +433,7 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.equal(double.state.issue.status, 'in_review');
   assert.equal(double.state.issue.assignee_id, agentId('reviewer'));
   assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['status', 'assign', 'comment add']);
+    ['comment add', 'status', 'assign']);
   for (const write of double.writes().filter(([, action]) => ['status', 'assign'].includes(action)))
     assert.ok(write.includes('--no-start'), write.join(' '));
   const posted = double.state.comments.at(-1).content;
@@ -483,6 +483,51 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.throws(() => executeRoute({ runner: late.runner, workspace: 'w', ticket: stuck.id, event: 'stuck', hold: 'bogus', settings: declared }),
     /bogus is not one of its options/);
   assert.deepEqual(late.writes(), []);
+});
+
+// The record is the starter, so a row that cannot post it has handed off nothing: the placement is
+// the row's declared input, and the record is written first, so the platform's refusal of a
+// top-level comment from a comment-triggered run leaves the position and the role untouched.
+test('a row posts its record under the declared comment before it moves anything', () => {
+  const trigger = id(904);
+  const issue = ticket({ status: 'in_progress' });
+  const plan = planRoute({ table, ticket: issue, event: 'delivered', parent: trigger, context: contextFor(issue) });
+  assert.equal(plan.parent, trigger);
+  assert.deepEqual(plan.writes[0].command,
+    ['issue', 'comment', 'add', issue.id, '--content-file', RECORD, '--parent', trigger]);
+  assert.deepEqual(plan.writes.map(write => write.command[1]), ['comment', 'status', 'assign']);
+  // The reply is the same record: one mention of the row's own seat, in the NEXT slot.
+  assert.deepEqual([...plan.comment.matchAll(MENTION)].map(([link]) => link),
+    [mentionLine({ kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') })]);
+  // The dry run states the placement it would use, and a row with no declared parent states the
+  // top-level one it would otherwise make.
+  assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
+  const topLevel = planRoute({ table, ticket: ticket({ status: 'in_progress' }), event: 'delivered', context: contextFor(ticket({ status: 'in_progress' })) });
+  assert.equal(topLevel.parent, null);
+  assert.match(planText(topLevel), /^placement: top-level comment$/m);
+  // A declared parent that names nothing is refused before any write: a blank placement is the
+  // top-level comment the declaration exists to replace.
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'delivered', parent: '  ', context: contextFor(issue) }),
+    /--parent names no comment/);
+
+  // The platform's own refusal, driven by the double: a comment-triggered run that declares no
+  // parent makes no write at all, and the same row with the placement declared completes in one
+  // call — the record, then the position and the role.
+  const refused = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
+  assert.throws(() => executeRoute({ runner: refused.runner, workspace: 'w', ticket: refused.state.issue.id, event: 'delivered' }),
+    /comment-triggered tasks cannot create top-level comments/);
+  assert.deepEqual(refused.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add'],
+    'the refused record moved the position or the role');
+  assert.equal(refused.state.issue.status, 'in_progress');
+  assert.equal(refused.state.issue.assignee_id, agentId('implementer'));
+
+  const applied = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
+  executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', parent: trigger });
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'assign']);
+  assert.equal(applied.state.issue.status, 'in_review');
+  assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
+  assert.equal(parseRecord(applied.state.comments.at(-1).content, table).status, 'in_review');
 });
 
 test('the audit reports one line per drift and writes nothing', () => {
