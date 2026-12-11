@@ -36,9 +36,11 @@ export const bulletText = items => items.map(item => `- ${item}`).join('\n');
 
 /** ACCEPTANCE is numbered so a verdict can cite a criterion instead of quoting it. A criterion that
  *  already carries its own number is not numbered twice: the body lint re-renders live bodies, which
- *  carry the `A1.` prefix the last render wrote. */
+ *  carry the `A1.` prefix the last render wrote. The number is only a prefix when its separator
+ *  follows, so a criterion that begins with a version keeps it — `0.14.3 refuses …` is not a list
+ *  item, and stripping its `0.` would rewrite what the author wrote. */
 const numbered = items => items.map((item, index) =>
-  `A${index + 1}. ${String(item).replace(/^(?:A?\d+[.)])\s*/i, '')}`).join('\n');
+  `A${index + 1}. ${String(item).replace(/^A?\d+[.)]\s+/i, '')}`).join('\n');
 
 /* ---------------------------------------------------------------- the table */
 

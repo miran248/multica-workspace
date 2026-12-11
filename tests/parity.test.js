@@ -319,6 +319,10 @@ test('P7 the budgets hold, and each fails one word or one bullet over the number
   assert.match(renderIssue(issue()), /^A1\. The table closes\.$/m);
   assert.match(renderIssue(issue()), /^A2\. Both templates render\.$/m);
   assert.ok(!renderIssue(issue({ acceptance: ['A1. The table closes.'] })).includes('A1. A1.'), 'a numbered criterion is numbered twice');
+  // A number is only a prefix when its separator follows: a criterion that opens with a version is
+  // the author's text, not a list marker, and the renderer must not rewrite it.
+  assert.match(renderIssue(issue({ acceptance: ['0.14.3 refuses a top-level comment.'] })), /^A1\. 0\.14\.3 refuses a top-level comment\.$/m);
+  assert.match(renderIssue(issue({ acceptance: ['2.0 ships one recipe.'] })), /^A1\. 2\.0 ships one recipe\.$/m);
   assert.throws(() => renderIssue(issue({ traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') })), /TRAPS has/);
   assert.throws(() => renderIssue(issue({ traps: [many(budgets.trap_words + 1)] })), /A TRAP is/);
   assert.throws(() => renderIssue(issue({ non_goals: Array.from({ length: budgets.non_goals_bullets + 1 }, () => 'a non-goal') })), /NON-GOALS has/);
