@@ -19,8 +19,10 @@ specs, [docs/factory.md](docs/factory.md) the Factory workflow guide, and
 ## The Factory workflow
 
 The workflow turns an epic into merged code. A stage-1 spec child is approved by merging its
-PR, then agent and human lanes deliver, each with its own review column and send-back.
-`blocked` is triage for any column, and `done`/`cancelled` are terminal. The status graph,
+PR, then agent and human lanes deliver between the seven positions — `backlog`, `todo`,
+`in_progress`, `in_review`, `blocked`, `done`, `cancelled` — and `routes/table.json` owns every
+transition between them. A ticket's position says where it sits and its assignee says whose turn
+it is; `blocked` carries a `hold-reason`, and `done`/`cancelled` are terminal. The graph,
 the modes, the edge cases and the live acceptance checklist are in
 [docs/factory.md](docs/factory.md).
 
