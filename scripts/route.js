@@ -1,7 +1,9 @@
 /** One route row is data and one recipe call. The table is the only route vocabulary, the two
  *  templates are its only writers, and the record's one mention is the only thing that starts a
- *  run: every status and assign write carries `--no-start`, so a stray mention is the one way a
- *  route can start a run nobody asked for — which is why it is refused before anything is written. */
+ *  run: every status write and every seat write carries `--no-start`, so a stray mention is the one
+ *  way a route can start a run nobody asked for — which is why it is refused before anything is
+ *  written. The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start
+ *  cannot be used with --unassign") and an unassign starts nothing either way. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -388,8 +390,11 @@ export function planRoute({ table = loadTable(), ticket, event, hold, what, evid
   assertRecord(comment, { table, route, target, origin, seat });
   const writes = [
     { command: ['issue', 'status', ticket.id, target, '--no-start'] },
+    // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
+    // before any write, which would leave the position moved and the record unposted. An unassign
+    // starts no run on its own, so the suppression it would buy is already its behaviour.
     { command: seat.kind === 'none'
-      ? ['issue', 'assign', ticket.id, '--unassign', '--no-start']
+      ? ['issue', 'assign', ticket.id, '--unassign']
       : ['issue', 'assign', ticket.id, '--to-id', seat.id, '--no-start'] },
   ];
   if (property) {
@@ -456,8 +461,9 @@ const USAGE = `route <ticket> <event> [--what <text>] [--evidence <text>] [--nex
       [--instruction <file>] [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
 
 Resolves (live status, event) in routes/table.json, renders routes/issue.md and routes/comment.md,
-then writes the position and the role with --no-start and posts the record. The record's one
-mention of the resolved seat is the only starter; --dry-run prints the writes and the bytes.`;
+then writes the position and the role with --no-start (an unassign takes none: the CLI refuses
+--unassign --no-start) and posts the record. The record's one mention of the resolved seat is the
+only starter; --dry-run prints the writes and the bytes.`;
 
 const bullets = values => (values ?? []).filter(value => value.trim());
 

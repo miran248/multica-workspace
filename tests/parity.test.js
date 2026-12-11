@@ -269,8 +269,14 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
     } else {
       assert.deepEqual(mentions, [], `${item.event}: a none row renders no mention`);
     }
-    for (const write of plan.writes.filter(entry => ['status', 'assign'].includes(entry.command[1])))
+    // The exact command shape, because the CLI refuses the pair: every position write is
+    // suppressed, a seat row's assign is suppressed, and a `none` row's assign is a bare
+    // `--unassign` — never that flag with `--no-start`, which exits 1 before anything is written.
+    for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
       assert.ok(write.command.includes('--no-start'), `${item.event}: ${write.command.join(' ')}`);
+    const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
+    if (plan.seat.kind === 'none') assert.deepEqual(assign, ['issue', 'assign', item.issue.id, '--unassign'], `${item.event}: ${assign.join(' ')}`);
+    else assert.ok(assign.includes('--no-start'), `${item.event}: ${assign.join(' ')}`);
     for (const write of plan.writes.filter(entry => entry.content)) assert.equal(write.command[1], 'comment');
   }
 
