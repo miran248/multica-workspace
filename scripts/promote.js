@@ -51,9 +51,11 @@ export function main(args = process.argv.slice(2)) {
   const workspace = run('', 'workspace', 'get').id;
   const children = run(workspace, 'issue', 'children', epic);
   const table = loadTable(ROOT);
+  const owner = resolveOwners(unpack(run(workspace, 'workspace', 'member', 'list'), 'members'))[0];
   const context = {
     agents: unpack(run(workspace, 'agent', 'list'), 'agents'),
-    human: resolveOwners(unpack(run(workspace, 'workspace', 'member', 'list'), 'members'))[0].user_id,
+    human: owner.user_id,
+    humanName: owner.name,
     records: [],
   };
   const { stage, plans, skipped } = planPromotion({ table, children, context });

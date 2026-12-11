@@ -97,26 +97,34 @@ export const latestRecord = (records, event) => records.filter(record => record.
 
 /* ---------------------------------------------------------------- the seats */
 
-const noneSeat = () => ({ kind: 'none', role: 'none', id: null });
+const noneSeat = () => ({ kind: 'none', role: 'none', label: null, id: null });
 
 function agentSeat(name, context) {
   if (!ROLES.includes(name)) throw new Error(`Role ${name} is not one of the catalogue's five agent bindings`);
   const agent = (context.agents ?? []).find(item => item.name === name);
   if (!agent) throw new Error(`No live agent is bound to ${name}; the catalogue's bindings are not deployed`);
-  return { kind: 'agent', role: name, id: agent.id };
+  return { kind: 'agent', role: name, label: agent.name, id: agent.id };
+}
+
+/** The member seat is the approval owner, and a mention of it displays their roster name: the
+ *  seat role `human` is a word in the table, not a name in the roster, so a context that carries
+ *  no name is refused rather than rendered as `@human`. */
+function memberSeat(context) {
+  if (!context.humanName) throw new Error('The approval owner has no roster name in this context; a member mention displays the name, never the `human` seat role');
+  return { kind: 'member', role: 'human', label: context.humanName, id: context.human };
 }
 
 /** A pair as the record writes it: a status and the seat that held it, or `none`. */
 export function seatOfPair(pair, context) {
   if (!pair || pair.role === 'none') return noneSeat();
-  if (pair.role === 'human') return { kind: 'member', role: 'human', id: context.human };
+  if (pair.role === 'human') return memberSeat(context);
   return agentSeat(pair.role, context);
 }
 
 /** The seat the ticket holds now, which is what `owner` and the record's `from:` read. */
 export function heldSeat(ticket, context) {
   if (!ticket.assignee_id) return noneSeat();
-  if (ticket.assignee_id === context.human) return { kind: 'member', role: 'human', id: context.human };
+  if (ticket.assignee_id === context.human) return memberSeat(context);
   const agent = (context.agents ?? []).find(item => item.id === ticket.assignee_id);
   if (agent) return agentSeat(agent.name, context);
   throw new Error(`Cannot resolve the seat holding ${ticket.identifier ?? ticket.id}: ${ticket.assignee_id} is not a catalogue agent or the approval owner`);
@@ -136,16 +144,18 @@ export function resolveSeat(table, roleKey, context) {
   const assignee = declaration.assignee;
   if (assignee === null) return noneSeat();
   if (assignee === 'ticket') return heldSeat(context.ticket, context);
-  if (assignee === 'member:human') return { kind: 'member', role: 'human', id: context.human };
+  if (assignee === 'member:human') return memberSeat(context);
   if (assignee === 'record') return seatOfPair(readPair(table, roleKey, context), context);
   if (assignee.startsWith('agent:')) return agentSeat(assignee.slice('agent:'.length), context);
   throw new Error(`Unknown assignee form ${assignee} on role ${roleKey}`);
 }
 
-/** The mention line, outside the fence: the agent link starts a run, the member link notifies. */
+/** The mention line, outside the fence: the agent link starts a run, the member link notifies.
+ *  The label is the seat's roster name; the id alone keeps the notification path alive, so a
+ *  wrong label looks like a working mention and reaches nobody it names. */
 export function mentionOf(seat) {
-  if (seat.kind === 'agent') return `[@${seat.role}](mention://agent/${seat.id})`;
-  if (seat.kind === 'member') return `[@${seat.role}](mention://member/${seat.id})`;
+  if (seat.kind === 'agent') return `[@${seat.label}](mention://agent/${seat.id})`;
+  if (seat.kind === 'member') return `[@${seat.label}](mention://member/${seat.id})`;
   return '';
 }
 
@@ -427,9 +437,9 @@ export function applyPlan(plan, { runner = run, workspace, root = ROOT } = {}) {
 export function routeContext({ runner = run, workspace, table, ticket }) {
   const agents = unpack(runner(workspace, 'agent', 'list'), 'agents');
   const members = unpack(runner(workspace, 'workspace', 'member', 'list'), 'members');
-  const human = resolveOwners(members)[0].user_id;
+  const owner = resolveOwners(members)[0];
   const comments = unpack(runner(workspace, 'issue', 'comment', 'list', ticket.id), 'comments');
-  return { ticket, agents, human, records: recordHistory(comments, table) };
+  return { ticket, agents, human: owner.user_id, humanName: owner.name, records: recordHistory(comments, table) };
 }
 
 export function executeRoute({ runner = run, workspace, ticket: reference, event, root = ROOT, table = loadTable(root), dryRun = false, settings = {}, ...options }) {

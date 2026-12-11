@@ -21,8 +21,11 @@ import { agentId, fence, platformDouble, record, seats, ticket } from './support
 const table = loadTable(ROOT);
 const budgets = loadBudgets(ROOT);
 const catalogue = loadTemplate('default', ROOT);
-const { agents, human } = seats();
-const contextFor = (issue, records = []) => ({ ticket: issue, agents, human, records });
+const fixtures = seats();
+const { agents, human } = fixtures;
+// The roster name the member mention displays, read from the fixture's own member list.
+const humanName = fixtures.members[0].name;
+const contextFor = (issue, records = []) => ({ ticket: issue, agents, human, humanName, records });
 const parsed = (...rows) => rows.map(row => parseRecord(fence(row), table));
 const mentionLine = seat => mentionOf(seat);
 
@@ -103,20 +106,20 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
 
   const issue = ticket();
   const seatOf = (role, records = []) => resolveSeat(table, role, contextFor(issue, records));
-  for (const name of ROLES) assert.deepEqual(seatOf(name), { kind: 'agent', role: name, id: agentId(name) });
-  assert.deepEqual(seatOf('human'), { kind: 'member', role: 'human', id: human });
-  assert.deepEqual(seatOf('owner'), { kind: 'agent', role: 'implementer', id: agentId('implementer') });
-  assert.deepEqual(seatOf('none'), { kind: 'none', role: 'none', id: null });
+  for (const name of ROLES) assert.deepEqual(seatOf(name), { kind: 'agent', role: name, label: name, id: agentId(name) });
+  assert.deepEqual(seatOf('human'), { kind: 'member', role: 'human', label: humanName, id: human });
+  assert.deepEqual(seatOf('owner'), { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') });
+  assert.deepEqual(seatOf('none'), { kind: 'none', role: 'none', label: null, id: null });
   const records = parsed(
     { status: 'in_progress', role: 'implementer', reason: 'delivered', from: 'todo/general' },
     { status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' },
   );
-  assert.deepEqual(seatOf('author', records), { kind: 'agent', role: 'general', id: agentId('general') });
-  assert.deepEqual(seatOf('previous', records), { kind: 'member', role: 'human', id: human });
+  assert.deepEqual(seatOf('author', records), { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
+  assert.deepEqual(seatOf('previous', records), { kind: 'member', role: 'human', label: humanName, id: human });
   // The record read is the latest of its kind, and a ticket with no such record refuses rather
   // than falling back to the timeline or to the live assignee.
   assert.deepEqual(seatOf('author', parsed({ status: 'todo', role: 'implementer', reason: 'delivered', from: 'todo/general' })),
-    { kind: 'agent', role: 'general', id: agentId('general') });
+    { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
   assert.throws(() => seatOf('author'), /No delivered record/);
   // An unbound role: the catalogue binds no agent for it, so resolution refuses.
   assert.throws(() => resolveSeat(table, 'reviewer', { ...contextFor(issue), agents: agents.filter(item => item.name !== 'reviewer') }),
@@ -232,10 +235,10 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
   assert.deepEqual(mentionRows, ['changes', 'cleared', 'delivered', 'fail', 'pass', 'promoted', 'stuck']);
   for (const route of table.routes) assert.ok(['mention', 'none'].includes(route.dispatch), route.event);
 
-  const implementer = { kind: 'agent', role: 'implementer', id: agentId('implementer') };
-  const reviewer = { kind: 'agent', role: 'reviewer', id: agentId('reviewer') };
-  const planner = { kind: 'agent', role: 'planner', id: agentId('planner') };
-  const member = { kind: 'member', role: 'human', id: human };
+  const implementer = { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') };
+  const reviewer = { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') };
+  const planner = { kind: 'agent', role: 'planner', label: 'planner', id: agentId('planner') };
+  const member = { kind: 'member', role: 'human', label: humanName, id: human };
   const cases = [
     { event: 'promoted', issue: ticket({ status: 'backlog' }), seat: implementer },
     { event: 'delivered', issue: ticket({ status: 'in_progress' }), seat: reviewer },
@@ -281,13 +284,13 @@ test('P8 a mention row carries exactly one mention of its own seat in NEXT, and 
   assert.deepEqual(double.writes(), [], 'a refused record made a write');
 
   // A mention moved out of NEXT is refused for where it sits, not for how many there are.
-  const line = mentionLine({ kind: 'agent', role: 'reviewer', id: agentId('reviewer') });
+  const line = mentionLine({ kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') });
   const good = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: line, next: ['The reviewer reads it.'] });
   const moved = good.replace(`${line}\n`, '').replace('## EVIDENCE\n\n', `## EVIDENCE\n\n${line} `);
   assert.throws(() => assertRecord(moved, {
     table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
     origin: { status: 'in_progress', role: 'implementer' },
-    seat: { kind: 'agent', role: 'reviewer', id: agentId('reviewer') },
+    seat: { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') },
   }), /NEXT slot/);
   // A record with exactly one mention, of a seat the row did not resolve to, is refused for the
   // seat and not for the count.
@@ -403,6 +406,19 @@ test('the audit reports one line per drift and writes nothing', () => {
   } }), []);
 });
 
+test('P8 a member mention displays the approval owner\'s roster name, never the seat role', () => {
+  // The role is the table's word for the seat and the label is the roster's word for the person.
+  // A member link notifies by id, so `@human` reads as a working mention and names nobody.
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const member = resolveSeat(table, 'human', contextFor(issue));
+  assert.equal(mentionOf(member), `[@${humanName}](mention://member/${human})`);
+  assert.ok(!mentionOf(member).includes('[@human]'), 'the seat role reached the mention label');
+  const planned = planRoute({ table, ticket: issue, event: 'pass', context: contextFor(issue) });
+  assert.deepEqual([...planned.comment.matchAll(MENTION)].map(([link]) => link), [mentionOf(member)], 'the record the row posts');
+  // A context carrying no roster name is refused rather than falling back to the seat role.
+  assert.throws(() => resolveSeat(table, 'human', { ...contextFor(issue), humanName: undefined }), /roster name/);
+});
+
 test('promote takes the frontier stage, its backlog children only, and a rerun makes no write', () => {
   const stage = (number, issues) => ({ stage: number, issues });
   const child = (overrides) => ({ ...ticket(overrides), identifier: overrides.identifier });
@@ -413,7 +429,7 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
       child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer') }),
     ]),
   ] };
-  const context = { agents, human, records: [] };
+  const context = { agents, human, humanName, records: [] };
   const { stage: frontier, plans, skipped } = planPromotion({ table, children, context });
   assert.equal(frontier, 2);
   assert.deepEqual(plans.map(plan => [plan.status, plan.seat.role]), [['todo', 'implementer']]);
