@@ -176,8 +176,9 @@ is optional, and an empty body is not a finding.
 **handoff gate** — the one question that ends grilling and starts the factory. The Planner
 presents the destination and the proposed slice outline, and ends on one question: apply the
 chosen mode labels and start stage 1. The labels are `has-human-implementer`,
-`has-human-release`, or neither, and they stay the last field; a human mode reads the one human
-seat from the workflow's member handler and records it on the epic as a readback. Every grilling
+`has-human-release`, or neither, and they stay the last field; a human mode reads the one `human`
+seat — the table's `human` role, which is the workspace's approval owner — and records it on the
+epic as a readback. Every grilling
 produces an epic, so there is no shape field: a single ticket is the smallest epic. Wayfinder is
 invoked explicitly and never tied to grilling; grilling may answer a decision inside a wayfinder
 ticket, and that answer starts nothing. The epic is created in
@@ -189,8 +190,8 @@ One prose copy in `skills/grilling`; the Planner contract names the route.
 `owner` resolves to, paired with `--project` at create time, so a child published to the `general`
 seat starts on `general` and one published to the human seat starts on the member. Every
 agent-created issue carries one, and the Planner is the fallback when the catalog cannot name the
-seat. The human lane's planned owner is the live human seat — the member the workflow's member
-handler binds — read at create time; no ticket is unassigned. The mode labels select the planned
+seat. The human lane's planned owner is the `human` seat — the table's `human` role, the
+workspace's approval owner — read at create time; no ticket is unassigned. The mode labels select the planned
 owner at publication: `has-human-implementer` makes a delivery child the human's, and
 `has-human-release` selects no seat and tells the gate the human merges.
 

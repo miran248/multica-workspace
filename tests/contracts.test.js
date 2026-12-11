@@ -150,8 +150,8 @@ function keyViolations({ shared, guide, catalog }) {
   const commits = /^## Commits\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
   if (!/delivering ticket/.test(commits)) violations.push('docs/factory.md: the commits prose does not name the delivering ticket');
   if (!/never the epic/.test(commits)) violations.push('docs/factory.md: the commits prose allows the epic key');
-  // The workflow's spec_progress instruction carries its instance, not the base and the lease;
-  // shared Delivery is the one contract copy, and no other carrier restates the rule.
+  // The steps' one instruction line carries the table pointer, not the base or the lease; shared
+  // Delivery is the one contract copy, and no other carrier restates the rule.
   for (const [path, text] of Object.entries(catalog))
     if (path !== 'shared/instructions.md')
       for (const phrase of RULE)
@@ -221,8 +221,8 @@ function gateViolations(grilling) {
   if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(grilling))
     violations.push('grilling: the packet does not end on one close-and-start question');
   if (!/labels stay the last field/.test(grilling)) violations.push('grilling: the labels field is not last');
-  if (!/human seat[^.]*`human` role[^.]*handler/.test(grilling))
-    violations.push('grilling: a human mode does not name the seat read from the handler');
+  if (!/seat — the table's `human` role[^.]*approval owner/.test(grilling))
+    violations.push('grilling: a human mode does not name the seat the table resolves');
   if (!/readback/.test(grilling)) violations.push('grilling: the seat is not a readback');
   if (/per-epic choice/.test(grilling) && !/never a per-epic choice/.test(grilling))
     violations.push('grilling: the seat is a per-epic choice');

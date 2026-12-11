@@ -126,8 +126,8 @@ never grills stays a regular ticket, the only PR into `main` with no slice behin
 
 The grilling packet ends on one close-and-start question: apply the chosen mode labels and start
 stage 1. The labels are `has-human-implementer`, `has-human-release`, or neither, and they stay
-the last field; a human mode reads the one human seat the project's workflow binds to the
-`human` role from the live handler. The Planner applies the answer at the kickoff: it creates
+the last field; a human mode reads the one `human` seat — the table's `human` role, which is the
+workspace's approval owner. The Planner applies the answer at the kickoff: it creates
 the epic in `backlog` and the stage-1 spec child with the project and the planned owner, applies
 the labels to the epic, records the `human` seat on the epic as a readback, then moves the epic
 with the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed` into
@@ -442,8 +442,8 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child; at the kickoff apply the
-  chosen labels to the epic, record the one `human` seat from the live handler on the epic as a
-  readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
+  chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the
+  epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
   branch — the epic's key — from `main` at the spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its
   `Repo: <owner/name>` and its `Branch:` base, then the release child, and the verification child
@@ -586,7 +586,7 @@ verdict is the epic's acceptance, and a PASS on the review of it is what closes 
 | no epic link | a spec merge and a release merge with the epic still open | the epic holds no linked PR; the release child holds its release PR; the epic's state moves only by the Planner's hand |
 | native wake | a stage whose children all close while a later stage waits | one Planner run starts from the platform's parent wake and promotes the frontier; no children-done condition exists |
 | one conflicts rule | a reviewed PR revisited twice | `wakeup list` shows one conflicts rule; `wakeup update` replaces it in place; a second rule is never created |
-| no unassigned | a published set with a human-lane child | every child carries a planned owner, the human lane's being the live `human` handler's member; the spec PASS finds no ownerless child |
+| no unassigned | a published set with a human-lane child | every child carries a planned owner, the human lane's being the workspace's approval owner; the spec PASS finds no ownerless child |
 | no serialization | two slices with a release each | no open-head query runs; the second release waits on the Reviewer's `mergeStateStatus` read, with the up-to-date requirement where the repository carries it; a missing requirement is reported as an operator delta, not filled by a park |
 | release readback | the release merge completes the release child | the Planner's acceptance run reads the squash on `main`, the checks and the applied catalog back; no wakeup on the release child is registered |
 | cancelled sweep | an epic cancelled before its release merges | the run that cancels the epic closes its open PRs, deletes the integration branch, cancels the remaining children and records what merged and what is abandoned |

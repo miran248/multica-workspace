@@ -556,7 +556,7 @@ function kickoffViolations({ grilling, planner, step, guide: text }) {
   const kickoff = /^## The kickoff labels step\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
   if (!/one close-and-start question: apply the chosen mode labels and start\s+stage 1/.test(kickoff))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
-  if (!/human seat the project's workflow binds to the\s+`human`\s+role from the live handler/.test(kickoff))
+  if (!/`human` seat — the table's `human` role, which is the\s+workspace's approval owner/.test(kickoff))
     violations.push('docs/factory.md: the kickoff names no human seat');
   if (!/creates\s+the epic in `backlog` and the stage-1 spec child with the project\s+and the planned owner/.test(kickoff))
     violations.push('docs/factory.md: the kickoff creates without an owner');
@@ -564,7 +564,7 @@ function kickoffViolations({ grilling, planner, step, guide: text }) {
   const mover = /^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   if (!/Create the epic in `backlog` and the stage-1 spec child/.test(mover))
     violations.push('docs/factory.md: the Planner section creates nothing');
-  if (!/record the one `human` seat from the live handler on the epic as a\s+readback/.test(mover))
+  if (!/record the one `human` seat — the workspace's approval owner — on the\s+epic as a readback/.test(mover))
     violations.push('docs/factory.md: the Planner section records no seat readback');
   return violations;
 }
@@ -803,7 +803,7 @@ function guideViolations({ guide: text, apply }) {
     ['the floor refusal', /refuses a lower version before any plan or write/],
     ['the one topology', /Every grilling produces an epic/],
     ['the one closing question', /one close-and-start question: apply the chosen mode labels and start\s+stage 1/],
-    ['the human seat', /human seat the project's workflow binds to the\s+`human`\s+role from the live handler/],
+    ['the human seat', /`human` seat — the table's `human` role, which is the\s+workspace's approval owner/],
     ['the kickoff record', /records the `human` seat on the epic as a readback/],
     ['the link read-back', /linked pull requests[^.]*moves?\s+only when the PR is listed/],
     ['the kickoff labels step', /kickoff[^.]*labels|labels[^.]*kickoff/i],

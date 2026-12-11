@@ -1,7 +1,8 @@
 /** Render the Factory guide's projection of the workflow: the status graph and the column
  *  table, written between markers in docs/factory.md. The workflow file is the source; the
- *  renderer is offline, deterministic and idempotent. The promotion table and the exit rule
- *  stay authored in the guide because they are rules, not projections of the graph. */
+ *  renderer is offline, deterministic and idempotent. The guide states the route rules and the gate
+ *  as prose citing `routes/table.json`; only these two projections are rendered, because a rule is
+ *  not a projection of the graph. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

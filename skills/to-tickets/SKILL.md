@@ -52,7 +52,7 @@ The spec you are writing carries the proposed breakdown, and its PR merge will a
 
 ### 5. Publish the children to Multica
 
-**Pre-flight the whole set against shared `## Ownership` before publishing.** Every child carries its project and its planned owner, the human lane's being the live `human` handler's member; no child is unassigned. The dependency edge is part of the set too: only a delivery child may carry `--blocked-by`, and it must name the dependency's epic. A child that misses any of these fails the publish: fix the set, never publish part of it.
+**Pre-flight the whole set against shared `## Ownership` before publishing.** Every child carries its project and its planned owner, the human lane's being the workspace's approval owner; no child is unassigned. The dependency edge is part of the set too: only a delivery child may carry `--blocked-by`, and it must name the dependency's epic. A child that misses any of these fails the publish: fix the set, never publish part of it.
 
 Publish one Multica child issue per ticket in stage order. Create every child `--status backlog` with `--project`, `--parent` the **epic** (the spec child's parent, never the spec child), `--stage` and `--assignee` the planned owner. The stage is the internal dependency edge and the body carries no blocker list. A cross-slice dependency is part of the set the pre-flight checks: the edge waits on the dependency's epic, because that is the group whose `done` lands after its release merge, never on its release child. List the parent's children first and reconcile by title: a rerun creates only what is missing and updates the rest, never duplicates.
 
