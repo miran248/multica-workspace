@@ -3,3 +3,25 @@
 Approved specs, one file per result, cited from the Multica issue at a commit. The header
 records the approval date and the issue it was approved in; the body is the decision record
 and is not edited after acceptance — a changed decision is a new spec.
+
+| Spec | Decision |
+| --- | --- |
+| [reachable-ticket.md](reachable-ticket.md) | The reachable ticket, the record line and the drift list |
+| [host-lane-and-agent-columns.md](host-lane-and-agent-columns.md) | The host lane, the agent columns and one completion rule |
+| [platform-floor-and-leaner-contract.md](platform-floor-and-leaner-contract.md) | The platform floor and a leaner always-on contract |
+| [factory-goal-and-verification-lane.md](factory-goal-and-verification-lane.md) | The goal and the verification lane |
+| [route-table-and-seven-positions.md](route-table-and-seven-positions.md) | One route table, seven positions and two templates |
+| [loop-charter-correction.md](loop-charter-correction.md) | The loop charter's four false sites |
+| [loop-epic.md](loop-epic.md) | The loop epic |
+| [deploy-chain.md](deploy-chain.md) | The deploy chain reference |
+| [up-to-date-head-on-main.md](up-to-date-head-on-main.md) | The up-to-date head on `main` |
+| [native-dependencies.md](native-dependencies.md) | Native dependencies |
+| [platform-realignment.md](platform-realignment.md) | Platform realignment |
+| [creation-contract-and-handoff-close.md](creation-contract-and-handoff-close.md) | Creation contract and handoff close |
+| [factory-native-carriers.md](factory-native-carriers.md) | Factory native carriers: one copy per rule |
+| [issue-links.md](issue-links.md) | Issue references as workspace links |
+| [integration-branch-per-spec.md](integration-branch-per-spec.md) | One integration branch per spec, released as one squash |
+| [slice-freeze-and-one-pr.md](slice-freeze-and-one-pr.md) | Slice freeze and one-PR links |
+| [catalog-rollout.md](catalog-rollout.md) | Catalog rollout: finish the migration, then gate it in CI |
+| [catalog-skill-cleanup.md](catalog-skill-cleanup.md) | Catalog skill cleanup: retire the last three local contracts |
+| [planner-skill-dedupe.md](planner-skill-dedupe.md) | Planner skill dedupe: retain, merge or retire |
