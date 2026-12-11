@@ -4,9 +4,9 @@
 spec child, and the merge of its pull request into the integration branch approves this document
 and the set it publishes. The set, each child by key and stage: MIR-601 and MIR-598 in stage 1,
 MIR-592 and MIR-593 in stage 2, MIR-602 in stage 3, MIR-603 in stage 4, MIR-604 in stage 5, MIR-605
-in stage 6, MIR-606 in stage 7. Every later stage was `backlog` at this head; the stage-1 pair
-reads `todo`, because the promotion that started this run has already applied the `promoted` row to
-it.
+in stage 6, MIR-606 in stage 7. Every later stage was `backlog` when this pull request opened; the
+stage-1 pair had already taken the `promoted` row, and that promotion is the one that started this
+run.
 
 `deployed-surface: none`: this is a catalogue of prose, route data, recipes and the pins that read
 them, so the artefact is consumable on `main` at the release merge sha, and the verification reads
@@ -30,9 +30,10 @@ door left for those tickets is a human who already knows they exist.
 
 **Nothing writes the issue template, so its budgets are decoration.** `renderIssue` has exactly one
 live call and it carries `enforce: false` under a comment saying the body is rendered for review and
-never written (`scripts/route.js:410`). Every real body is freehand prose: this epic's own children
-carry no `## TRAPS`, and three of them predate even that. A template no writer emits is a
-suggestion, and a budget nothing enforces is a number.
+never written (`scripts/route.js:410`). Every real body is freehand prose: the six children this
+epic filed carry `## TRAPS` only because the heading was typed into each of them by hand, and the
+three tickets it adopted carry no such heading at all. A template no writer emits is a suggestion,
+and a budget nothing enforces is a number.
 
 **The record states its transition up to four times.** `just route` defaults `--what` to the
 transition, defaults `--next` to two bullets restating the transition and its reason, and renders a
@@ -229,7 +230,8 @@ built. A finding keeps its one-line form, `P2 — file:line: trigger; consequenc
 **D4 — The issue template widens by exactly two things.** `## TRAPS` sits between `## ACCEPTANCE`
 and `## NON-GOALS` (at most three bullets of at most 25 words, and `- none known` when there is
 none), and acceptance is numbered `A1..An` with at most eight criteria, so a verdict can cite a
-criterion instead of quoting prose. `Branch:` stays and is always written. The budgets are kept in
+criterion instead of quoting prose. `Repo:` and `Branch:` stay, are always written, and are spelled
+with the capital every live body carries them with. The budgets are kept in
 `routes/budgets.json` — GOAL 120 words, ACCEPTANCE 8 criteria, TRAPS 3 bullets of 25 words,
 NON-GOALS 6 bullets, note 25 words — and enforced by `renderIssue`. The per-bullet cap on
 acceptance is not carried: a criterion is a check, and the only per-line number this slice adds is
@@ -311,7 +313,7 @@ two stages, both children are named and each owns a different sentence of it.
 
 | Carrier | Kind | What changes | Child |
 | --- | --- | --- | --- |
-| `routes/issue.md` | rule | `## TRAPS` between `## ACCEPTANCE` and `## NON-GOALS`; `Repo:`/`Branch:` always written. | MIR-602 |
+| `routes/issue.md` | rule | `## TRAPS` between `## ACCEPTANCE` and `## NON-GOALS`; `Repo:`/`Branch:` always written, and the two field lines capitalised from the carrier's `repo:`/`branch:`. | MIR-602 |
 | `routes/budgets.json` | data | The four section budgets and the note's 25 words; the restating budgets go. | MIR-602 |
 | `scripts/file.js` | native | The creator: required parent and stage, `renderIssue` with enforcement, one create. | MIR-602 |
 | `justfile` | native | The `file` recipe. | MIR-602 |
@@ -363,6 +365,12 @@ Branch: {{branch}}
 `ISSUE_HEADINGS` in `scripts/route.js` becomes `['## GOAL', '## ACCEPTANCE', '## TRAPS',
 '## NON-GOALS']`, in that order, and `assertHeadings` refuses a template that carries one in another
 case or out of order.
+
+The two field lines are capitalised in the template: the carrier at this head spells them `repo:`
+and `branch:`, while every live body spells them `Repo:` and `Branch:`, and MIR-602's acceptance
+names the capital. The reader is case-insensitive either way, so this is a spelling of the carrier
+rather than a new behaviour — named here because an unnamed change of the carrier is a finding by
+this section's own rule.
 
 ### `routes/budgets.json`
 
