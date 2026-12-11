@@ -6,7 +6,7 @@ import { ROOT, canonical, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
-import { loadTable } from './route.js';
+import { loadTable, lintIssue } from './route.js';
 
 const HOLD = 'hold-reason';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
@@ -59,6 +59,8 @@ export function drift({ table, catalog, live }) {
   // A blocked ticket carries its reason, and no ticket outside `blocked` carries one.
   for (const issue of live.issues ?? []) {
     const carrier = issue.identifier ?? issue.id;
+    const lint = lintIssue(issue);
+    if (lint) lines.push(line(carrier, 'body lint', lint));
     const carries = heldProperties(issue, names).includes(HOLD);
     if (issue.status === 'blocked' && !carries) lines.push(line(carrier, `${HOLD} set`, 'unset'));
     if (issue.status !== 'blocked' && carries) lines.push(line(carrier, `${HOLD} unset`, 'set'));
@@ -74,7 +76,7 @@ export function collect(workspace, runner = run) {
   const properties = unpack(runner(workspace, 'property', 'list'), 'properties') ?? [];
   const issues = [];
   for (let offset = 0; ;) {
-    const page = runner(workspace, 'issue', 'list', '--limit', '100', '--offset', String(offset), '--fields', 'identifier,status,properties');
+    const page = runner(workspace, 'issue', 'list', '--limit', '100', '--offset', String(offset), '--fields', 'identifier,status,properties,description');
     const items = unpack(page, 'issues');
     issues.push(...items);
     if (!page.has_more) break;

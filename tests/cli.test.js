@@ -74,6 +74,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'npm ci',
     'node scripts/config.js',
     'node --test',
+    'node scripts/file.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
   ]) assert.ok(justfile.includes(command), `justfile lost: ${command}`);

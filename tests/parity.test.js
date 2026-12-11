@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
@@ -8,8 +8,9 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions,
+  holdReasonOptions, issueParts, lintIssue,
 } from '../scripts/route.js';
+import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
@@ -164,7 +165,7 @@ test('P6 both templates render byte for byte, and the fence refuses every shape 
     assert.equal(renderTemplate(text, values), text, `${path} is not the bytes the renderer emits`);
   }
   const headings = text => [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
-  assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
+  assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'TRAPS', 'NON-GOALS']);
   // The instruction's heading is rendered with its section, so the file carries the three static
   // titles and the placeholder for the fourth.
   assert.deepEqual(headings(readAsset('routes/comment.md')), ['WHAT', 'EVIDENCE', 'NEXT']);
@@ -199,21 +200,135 @@ test('P6 both templates render byte for byte, and the fence refuses every shape 
   // A title in any case but the all-caps one is refused, in both templates.
   assert.throws(() => renderComment({ what: 'x', status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'none', next: ['y'] },
     { template: readAsset('routes/comment.md').replace('## WHAT', '## What') }), /all caps/);
-  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], non_goals: ['b'] },
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
     { template: readAsset('routes/issue.md').replace('## GOAL', '## Goal') }), /all caps/);
+  // A body that loses `## TRAPS` does not render: the heading is required by the reader, so the
+  // section cannot be deleted from the template and the renderer still emit a ticket.
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+    { template: readAsset('routes/issue.md').replace('## TRAPS', '## Trapz') }), /all caps/);
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+    { template: readAsset('routes/issue.md').replace('## TRAPS\n\n{{traps}}\n\n', '') }), /out of order or missing/);
+});
+
+test('the creator refuses a loose ticket before any read, and one call creates the child', () => {
+  const parts = {
+    title: 'A child of the epic', parent: 'MIR-600', stage: '3', owner: 'implementer',
+    repository: 'miran248/multica-workspace', branch: 'MIR-600',
+    goal: 'The child is reachable.', acceptance: ['The child is a stage-3 child.'],
+    traps: ['A trap the implementer would walk into.'], non_goals: ['No second creator.'],
+  };
+  const plan = planFile(parts);
+  // The body is the template's bytes: the two field lines above the four sections.
+  assert.match(plan.body, /^Repo: miran248\/multica-workspace\nBranch: MIR-600$/m);
+  assert.match(plan.body, /^## TRAPS\n\n- A trap/m);
+  assert.match(plan.body, /^A1\. The child is a stage-3 child\.$/m);
+
+  // Every missing input is refused offline, and the parent and the stage are the two the door rests
+  // on: `executeFile` is never reached, so the runner below would fail the test if it were called.
+  const runner = () => { throw new Error('the creator read the platform before it refused the body'); };
+  for (const [patch, expected] of [
+    [{ parent: undefined }, /--parent is required/],
+    [{ parent: '  ' }, /--parent is required/],
+    [{ stage: undefined }, /--stage is required/],
+    [{ stage: '0' }, /--stage is required/],
+    [{ stage: 'three' }, /--stage is required/],
+    [{ title: '' }, /--title is required/],
+    [{ owner: '' }, /--owner is required/],
+    [{ repository: '' }, /--repo is required/],
+    [{ branch: '' }, /--branch is required/],
+  ]) {
+    assert.throws(() => planFile({ ...parts, ...patch }), expected, JSON.stringify(patch));
+    assert.throws(() => executeFile(planFile({ ...parts, ...patch }), { runner, workspace: 'w' }), expected, JSON.stringify(patch));
+  }
+  // A body over budget is refused before any write too, from the same file the route reads.
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+  assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
+  assert.throws(() => planFile({ ...parts, goal: many(budgets.goal_words + 1) }), /GOAL is/);
+
+  // One create, carrying the project of the parent the ticket is a child of, the stage and the
+  // planned owner; the body it hands over is the rendered one.
+  const calls = [];
+  const double = (workspace, ...args) => {
+    calls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get')
+      return { id: id(600), identifier: 'MIR-600', project_id: id(9), description: 'the parent body' };
+    if (args[0] === 'issue' && args[1] === 'create') {
+      const body = readFileSync(args[args.indexOf('--description-file') + 1], 'utf8');
+      return { id: id(601), identifier: 'MIR-601', title: parts.title, description: body };
+    }
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const created = executeFile(plan, { runner: double, workspace: 'w' });
+  assert.equal(created.created.identifier, 'MIR-601');
+  assert.equal(created.created.description, plan.body, 'the created body is not the rendered one');
+  const creates = calls.filter(([entity, action]) => entity === 'issue' && action === 'create');
+  assert.equal(creates.length, 1, 'a creation is one call');
+  const create = creates[0];
+  assert.equal(create[create.indexOf('--project') + 1], id(9), 'the project is the parent\'s');
+  assert.equal(create[create.indexOf('--parent') + 1], id(600), 'the parent is the resolved ticket');
+  assert.equal(create[create.indexOf('--stage') + 1], '3');
+  assert.equal(create[create.indexOf('--assignee') + 1], 'implementer');
+  assert.equal(create[create.indexOf('--title') + 1], parts.title);
+
+  // --dry-run prints the bytes and the one call it would make, and writes nothing.
+  const dry = [];
+  const dryRunner = (workspace, ...args) => {
+    dry.push(args);
+    if (args[0] === 'issue' && args[1] === 'get') return { id: id(600), identifier: 'MIR-600', project_id: id(9) };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const dryRun = executeFile(plan, { runner: dryRunner, workspace: 'w', dryRun: true });
+  assert.equal(dryRun.created, null);
+  assert.ok(!dry.some(([entity, action]) => entity === 'issue' && action === 'create'), 'the dry run created a ticket');
+  const printed = fileText(dryRun);
+  assert.match(printed, /^template routes\/issue\.md$/m);
+  assert.ok(printed.includes(plan.body.trimEnd()));
+  assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --description-file -/);
+});
+
+test('the body lint reads a live body with the writer\'s own parser', () => {
+  const body = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'The child is reachable.',
+    acceptance: ['The child is a stage-3 child.'], traps: ['A trap.'], non_goals: ['No second creator.'] });
+  // The shape the creator writes is the shape the lint accepts, prefix and all.
+  assert.equal(lintIssue({ identifier: 'MIR-1', description: body }), null);
+  assert.deepEqual(issueParts({ description: body }).traps, ['A trap.']);
+  // A body that predates the writer is named by the fact that fails, never by a boolean.
+  const legacy = body.replace('## TRAPS\n\n- A trap.\n\n', '');
+  assert.match(lintIssue({ identifier: 'MIR-2', description: legacy }), /out of order or missing/);
+  assert.match(lintIssue({ identifier: 'MIR-3', description: body.replace('## GOAL', '## Goal') }), /not one of .*; a title is all caps/);
+  assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Branch: .*$/m, '') }), /Branch: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-5', description: body.replace(/^Repo: .*$/m, '') }), /Repo: is absent/);
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+  const heavy = body.replace('The child is reachable.', many(budgets.goal_words + 1));
+  assert.match(lintIssue({ identifier: 'MIR-6', description: heavy }), /GOAL is/);
+  assert.match(lintIssue({ identifier: 'MIR-7', description: '' }), /out of order or missing/);
 });
 
 test('P7 the budgets hold, and each fails one word or one bullet over the number it declares', () => {
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const issue = (overrides = {}) => ({
     repository: 'miran248/multica-workspace', branch: 'MIR-573', goal: 'Land the route table.',
-    acceptance: ['The table closes.', 'Both templates render.'], non_goals: ['No orchestrator.'], ...overrides,
+    acceptance: ['The table closes.', 'Both templates render.'], traps: ['The heading is a constant in code.'],
+    non_goals: ['No orchestrator.'], ...overrides,
   });
   assert.doesNotThrow(() => renderIssue(issue()));
   assert.throws(() => renderIssue(issue({ goal: many(budgets.goal_words + 1) })), /GOAL is/);
-  assert.throws(() => renderIssue(issue({ acceptance: [many(budgets.bullet_words + 1)] })), /ACCEPTANCE bullet is/);
+  // ACCEPTANCE is capped by criterion and numbered A1..An so a verdict can cite one; the per-line
+  // cap is the trap bullets and the note's, never a criterion's.
   assert.throws(() => renderIssue(issue({ acceptance: Array.from({ length: budgets.acceptance_bullets + 1 }, () => 'a claim') })), /ACCEPTANCE has/);
+  assert.match(renderIssue(issue()), /^A1\. The table closes\.$/m);
+  assert.match(renderIssue(issue()), /^A2\. Both templates render\.$/m);
+  assert.ok(!renderIssue(issue({ acceptance: ['A1. The table closes.'] })).includes('A1. A1.'), 'a numbered criterion is numbered twice');
+  // A number is only a prefix when its separator follows: a criterion that opens with a version is
+  // the author's text, not a list marker, and the renderer must not rewrite it.
+  assert.match(renderIssue(issue({ acceptance: ['0.14.3 refuses a top-level comment.'] })), /^A1\. 0\.14\.3 refuses a top-level comment\.$/m);
+  assert.match(renderIssue(issue({ acceptance: ['2.0 ships one recipe.'] })), /^A1\. 2\.0 ships one recipe\.$/m);
+  assert.throws(() => renderIssue(issue({ traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') })), /TRAPS has/);
+  assert.throws(() => renderIssue(issue({ traps: [many(budgets.trap_words + 1)] })), /A TRAP is/);
   assert.throws(() => renderIssue(issue({ non_goals: Array.from({ length: budgets.non_goals_bullets + 1 }, () => 'a non-goal') })), /NON-GOALS has/);
+  // No trap renders as the one bullet that says so: a whole-line empty value is dropped, and the
+  // section would go with the heading the body lint requires.
+  assert.match(renderIssue(issue({ traps: [] })), /^## TRAPS\n\n- none known$/m);
 
   const note = (overrides = {}) => ({
     what: 'Delivered the slice.', status: 'in_review', role: 'reviewer', reason: 'delivered',
@@ -371,6 +486,9 @@ test('the recipe resolves the row from the live status and applies it with suppr
 });
 
 test('the audit reports one line per drift and writes nothing', () => {
+  // A live body is the writer's shape: the four sections, their budgets and the two field lines.
+  const valid = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+    acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
   const converged = {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
@@ -379,7 +497,7 @@ test('the audit reports one line per drift and writes nothing', () => {
       { id: 'option-1', name: 'needs-info', color: '#6b7280' }, { id: 'option-2', name: 'needs-decision', color: '#6b7280' },
       { id: 'option-3', name: 'external', color: '#6b7280' }, { id: 'option-4', name: 'host-unreachable', color: '#6b7280' },
     ] } }],
-    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {} }],
+    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
@@ -392,8 +510,12 @@ test('the audit reports one line per drift and writes nothing', () => {
     ...converged, properties: [],
   } }), ['property hold-reason: declared ≠ absent']);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress' }],
+    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress', description: valid }],
   } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
+  // The body lint is the creator's own parser, so a live body that predates it is a line by key.
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, issues: [{ identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }],
+  } }).map(line => line.replace(/ ≠ .*/, ' ≠ <fact>')), ['MIR-8: body lint ≠ <fact>']);
 
   // The blocked reason: once the catalogue declares the property, its options must match the live
   // declaration, a blocked ticket must carry it and no other ticket may. The property is the seats
@@ -408,15 +530,15 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select' }],
   } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ ']);
-  const blocked = status => ({ identifier: 'MIR-2', status, properties: {} });
+  const blocked = status => ({ identifier: 'MIR-2', status, properties: {}, description: valid });
   assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
     ['MIR-2: hold-reason set ≠ unset']);
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' } }],
+    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }],
   } }), ['MIR-3: hold-reason unset ≠ set']);
   // A blocked ticket that carries the reason, named through the definition's id, is clean.
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' } }],
+    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }],
   } }), []);
 });
 
