@@ -88,101 +88,123 @@ covers the same bytes, so the hash names exactly what was deployed.
 sync refreshes its title, prompt and assignee only; `just schedule` creates it when missing
 and ensures exactly one enabled schedule trigger.
 
-**project workflow** — the `Factory` workflow bound to every live project: an ordered set of
-statuses where entering a column hands the issue to that column's handler. Catalog issues
-outside a project fall back to the workspace default workflow, whose columns hand off to
-nobody.
+**project workflow** — the `Factory` workflow bound to every live project: the seven built-in
+positions, each with no handler, no `next` and no `back`. Entering a position routes nothing and
+assigns nobody; the route table decides what may happen next, and the Default workflow — the
+platform's, with no step of its own — keeps accepting every status.
 
 ## Factory
 
-**delivering ticket** — the ticket whose pull request carries the work: the spec child for the
-spec PR, the ticket itself for a delivery PR, the release child for the release PR. Its key is
-the only key in the PR title and head branch; the epic's key never appears there, and the spec
-child's title does not repeat the epic key.
+**position** — where a ticket sits, and the only thing a status says. The seven positions are
+`backlog`, `todo`, `in_progress`, `in_review`, `blocked`, `done` and `cancelled`; the Factory
+declares exactly these and no custom status. Whose turn it is, is the assignee; what may happen
+next is a `route table` row.
+
+**backlog** — the position of a published but unstarted ticket. Nothing dispatches from here; the
+`promoted` row moves a ticket to `todo` and assigns the seat its planned owner already names.
+
+**todo** — the promoted frontier, waiting for its owner to start. `claimed` moves it to
+`in_progress` and dispatches nothing, because the run that applies it is the one the `promoted`
+record's mention started.
+
+**in_progress** — a run is live on the assigned seat. The seat is the role the row wrote: one of
+the five agents, or the member for human work.
+
+**in_review** — a verdict is pending. With the Reviewer assigned it is a review; with the member
+seat assigned it is the **gate**. A review that returns the ticket writes `in_progress` on the
+author of its `delivered` record. What closes a ticket at this position is `code-review`'s
+completion rule, which the gate's sentence and the exit rule cite and never copy.
+
+**blocked** — the triage status: missing information or an external condition. It never carries a
+wait on another issue; that is a **blocker**, and the platform starts the ticket when the last one
+ends. The `stuck` row writes it, assigns the Planner and sets `hold-reason`; the `cleared` row
+returns the ticket to the pair its `stuck` record names and unsets the reason, and `abandoned`
+cancels it. Nothing else stays parked.
+
+**done** — a terminal position. A child's `done` is branch-scoped — delivered and reviewed on the
+integration branch; the epic's `done` is `main`-scoped, granted only by the Planner's acceptance
+after the release merge.
+
+**cancelled** — a terminal position, written by `abandoned`, with `--duplicate-of` when the ticket
+is a duplicate. No row leaves it.
 
 **blocker** — a `--blocked-by` relation on the ticket that waits, and the only carrier for a wait
-on another issue. A promoted ticket with an open blocker starts nothing; it stays in its lane, or
+on another issue. A promoted ticket with an open blocker starts nothing; it stays where it is, or
 in `backlog` until promoted, and the platform starts its assignee when the last blocker ends. A
 cross-slice dependency names the dependency's epic and sits on every delivery child that needs
 it, set at publish — never on the spec child, the release child or the epic. The woken run
 verifies the dependency's release squash on `main` and syncs the base; a cancelled or deleted
-blocker is not a delivery, so the run records the finding and parks the ticket in `blocked` for
-the Planner.
+blocker is not a delivery, so the run records the finding and applies `stuck` with a reason.
 
 **stage wait** — the blocker the platform materialises on every later-stage child of a parent,
 against every earlier-stage sibling, with `via: stage`. It is the stage barrier inside an epic:
 the catalog adds no manual intra-epic edge, and a same-stage dependency is a slicing defect —
 distinct stages, never a relation.
 
-**blocked** — the triage status: missing information or an external condition. It never carries a
-wait on another issue; that is a **blocker**, and the platform starts the ticket when the last one
-ends. A ticket moved here for triage returns to the lane its timeline records, or is cancelled;
-nothing else stays parked.
+**route table** — `routes/table.json`: the whole route vocabulary, as rows of
+`(status, event)` → `(status, role)`. Each row also declares `dispatch` (`mention` or `none`) and,
+on the two triage rows, the `hold-reason` operation. A pair with no row is refused, and nothing
+else — not a role file, not a skill, not the guide — may decide a transition. `just route`,
+`just promote` and `just audit` are its only executors. ADR-0048.
 
-**handoff** — the linked pull request that records the work, followed by the status move that
-assigns the issue to the new column's handler and starts that handler's run. The PR's title and
-head branch carry the delivering ticket's key, never the epic's; the link is read back
-(`multica issue pull-requests`) and the move waits until the PR is listed. The link goes first
-and the move last, so the next run can read the work; the move is what dispatches it. An empty
-read is the operator's fix and a `blocked` move, never a started lane. The PR body is optional,
-and an empty body is not a finding. Nothing advances a ticket when a run ends; the handler makes
-the next move. A member handler is assigned and runs nothing.
+**event** — the name of what happened, and the second half of a row's key: `promoted`, `claimed`,
+`delivered`, `pass`, `pass-nopr`, `merged`, `fail`, `changes`, `stuck`, `cleared`, `accepted`,
+`abandoned`. An event is chosen, never invented: a pair the table does not declare has no row.
+
+**record** — the comment `just route` posts for a row: `## WHAT` / `## EVIDENCE` / `## NEXT`, then
+the four-line fence `status:`, `role:`, `reason:` and `from:`, then the row's one mention. It is
+both the route's history and the dispatch: with every status write suppressed, the mention is what
+starts the run, and it is the evidence that run reads. The `from` field is the pair the ticket held
+before the row, which is what `author` and `previous` read.
+
+**hold-reason** — the one workspace custom property, `select`, with `needs-info`,
+`needs-decision`, `external` and `host-unreachable`. A `blocked` ticket carries exactly one and no
+ticket outside `blocked` carries any; the `stuck` row sets it and `cleared` unsets it. A property
+is exclusive and filterable where a label is additive, so the retired `needs-info` label's
+vocabulary lives here instead.
+
+**handoff** — the record and its one mention, after the linked pull request exists. The record is
+posted first, and the mention of the resolved seat is the only starter: an agent mention starts
+that agent's run, and the member mention notifies and starts nothing. A status write alone
+dispatches nothing, which is why every write the recipe makes is suppressed and no seat writes a
+position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,
+never the epic's; the link is read back (`multica issue pull-requests`) and the move waits until
+the PR is listed. The link goes first and the record last, so the run the mention starts reads the
+record. An empty read is the operator's fix and a `blocked` move, never a started lane. The PR body
+is optional, and an empty body is not a finding.
 
 **handoff gate** — the one question that ends grilling and starts the factory. The Planner
 presents the destination and the proposed slice outline, and ends on one question: apply the
 chosen mode labels and start stage 1. The labels are `has-human-implementer`,
-`has-human-release`, or neither, and they stay the last field; a human mode reads the one human
-seat from the workflow's `human` handler and records it on the epic as a readback. Every grilling
+`has-human-release`, or neither, and they stay the last field; a human mode reads the one `human`
+seat — the table's `human` role, which is the workspace's approval owner — and records it on the
+epic as a readback. Every grilling
 produces an epic, so there is no shape field: a single ticket is the smallest epic. Wayfinder is
 invoked explicitly and never tied to grilling; grilling may answer a decision inside a wayfinder
-ticket, and that answer starts nothing. The epic is created in `backlog` with its stage-1 spec
-child inert in `backlog`; the answer is the yes that starts the spec run, and the kickoff moves
-the epic to `epic_progress` and the child to `spec_progress`. The change window is the reslice
-window, and the slice freezes at the first started child. One prose copy in `skills/grilling`; the
-Planner contract names the route.
+ticket, and that answer starts nothing. The epic is created in
+`backlog` with its stage-1 spec child inert in `backlog`; the answer is the yes that starts the spec run, through the `promoted`
+and `claimed` rows. The change window is the reslice window, and the slice freezes at the first started child.
+One prose copy in `skills/grilling`; the Planner contract names the route.
 
-**planned owner** — the assignee an issue carries from creation: the lane promotion will pick,
-paired with `--project` at create time, so a child published to the `general` seat starts in
-`host_progress` and one published to the human seat starts in `human_progress`. Status entry still
-reassigns natively, so the planned owner only has to be right until the first move. Every
+**planned owner** — the assignee an issue carries from creation: the seat the `promoted` row's
+`owner` resolves to, paired with `--project` at create time, so a child published to the `general`
+seat starts on `general` and one published to the human seat starts on the member. Every
 agent-created issue carries one, and the Planner is the fallback when the catalog cannot name the
-seat. The human lane's planned owner is the live human seat — the member the workflow's `human`
-handler binds — read at create time; no ticket is unassigned, and the `human_progress` member
-handler still binds the member at promotion. One rule in shared `## Ownership`, read by the
-publisher's pre-flight and the `spec_review` PASS, with no human-lane exemption.
-
-**factory mode** — the epic-level choice of who implements, encoded by the
-`has-human-implementer` label before the spec run. With neither label the epic is autonomous;
-`has-human-implementer` selects the human lane at promotion. The mode selects the lane where it
-speaks, and the planned owner selects among the lanes it leaves open. `has-human-release` is not a
-mode or a promotion input: it is the merge gate the one exit rule in `code-review` reads at each
-PASS, from the PR's base and the epic's label. The release child is always the release seat's. Both
-labels are the renamed `human-assigned` and `manual-merge`; both are migration-ledger events, so
-existing epics keep their labels and their history.
+seat. The human lane's planned owner is the `human` seat — the table's `human` role, the
+workspace's approval owner — read at create time; no ticket is unassigned. The mode labels select the planned
+owner at publication: `has-human-implementer` makes a delivery child the human's, and
+`has-human-release` selects no seat and tells the gate the human merges.
 
 **carrier** — the one home of a rule: a **native carrier** the platform stores or acts on (a
-status, a handler, a stage, an issue link, a wakeup, an autopilot or a label), or exactly one
-prose copy in the seat that reads the rule. A second copy is a defect; a declared document that
-no sync deploys is not a carrier. The rule inventory in the accepted spec is the measured form.
+position, an assignee, a stage, an issue link, a wakeup, an autopilot, a label or the property), a
+**data** file a recipe reads (`routes/table.json`), or exactly one prose copy in the seat that
+reads the rule. A second copy is a defect; a declared document that no sync deploys is not a
+carrier. The rule inventory in the accepted spec is the measured form.
 
-**release lane** — the `release` seat's columns: `release_progress` for the release PR and
-`release_review` for the Reviewer's verdict on it. A FAIL returns to `release_progress`; a PASS
-applies the exit rule in `code-review`, merging at the reviewed head or landing at
-`awaiting_merge` when the base is `main` and the epic carries `has-human-release`. The procedure
-lives once in `roles/release.md`; the release ticket carries only its instance.
-
-**agent lane** — the columns for a ticket an agent implements: `agent_progress` on the
-Implementer and `agent_review` on the Reviewer, emerald, and a FAIL in `agent_review` returns the
-ticket to `agent_progress`. The Factory declares the pair itself, because the platform's own work
-columns cannot be renamed, recoloured or re-described and one of their descriptions is false here;
-the built-ins stay in the Default workflow, which must keep accepting every status (ADR-0017,
-ADR-0045).
-
-**host lane** — the columns for work a sandboxed seat cannot do: `host_progress` on `general`, the
-only unsandboxed seat, and `host_review` on the Reviewer. The deliverable is an applied host state
-and its evidence, and the lane opens no pull request: the evidence comment is the handoff. Three
-verdicts, three routes — `pass` completes, `fail` returns to `host_progress`, and `unreachable`
-parks the ticket for the Planner. Slate, so machine work reads as machine work. ADR-0044.
+**release child** — the child of a published slice's release stage, handed to the release seat at
+`in_progress` and reviewed on the Reviewer at `in_review`. Its pull request is the release branch
+into `main` and merges as one squash commit on `main`; its `done` is the only proof the spec is
+released. It is linked to itself only, never to the epic.
 
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
@@ -195,7 +217,7 @@ side.
 **drill** — a throwaway project and disposable repositories bound to the live Factory workflow, or
 to a copy of the workflow a graph change would alter, used to prove a graph change, or a change to
 how a wake, a park or an iteration behaves, on the platform before the catalog reaches a live
-project. A graph-change drill runs one epic per mode, one ticket in each lane, both release exits,
+project. A graph-change drill runs one epic per mode, one ticket on each seat, both release exits,
 the epic state and an in-flight move; a loop drill runs one iteration filing one child epic per
 repository and proves the park release, the heartbeat's silence, the stage close, the crossroads,
 the park and the cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
@@ -227,21 +249,12 @@ the commits themselves must not remain, on your own PR head, after a fetch, with
 `--mirror`, a `+` refspec, `main` or the integration branch. The lease, not a review, is what
 stops a rewrite from replacing a head another run pushed in between.
 
-**ticket kind** — delivery, release or verification, the Planner's second promotion input beside
-the epic's labels. It is a stage read, not a body marker: the release ticket is the child of the
+**ticket kind** — delivery, release or verification, the Planner's second read beside the epic's
+labels. It is a stage read, not a body marker: the release ticket is the child of the
 stage before the final one, the verification ticket is the final-stage child, and every other
 child is delivery; a drill epic's kinds are its own table's, since its diagnostic stage sits above
-the release. ADR-0039, ADR-0041.
-
-**release child** — the child of a published slice's release stage, handled by the release seat in
-`release_progress` and reviewed at `release_review`. Its pull request is the release branch →
-`main` and merges as one squash commit on `main`; its `done` is the only proof the spec is
-released. It is linked to itself only, never to the epic.
-
-**epic_progress** — the epic's state from the kickoff: slice under way. The epic is created in
-`backlog` and moved here when the kickoff starts the stage-1 spec child; it stays here until the
-Planner's acceptance moves it to `done` on the release evidence. It has no handler, so neither
-move dispatches a run.
+the release. ADR-0039, ADR-0041. Whose turn each kind belongs to is the `promoted` row's `owner`,
+not the kind itself.
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
 branch; the epic's `done` means the release squash is on `main`, and only the Planner's acceptance
@@ -253,18 +266,18 @@ spec run publishes the children in `backlog` before the merge that approves them
 final when that merge is reviewed; the merge is what starts them. A revision PR carries a
 revised set, and its own merge approves that set.
 
-**started child** — a child in any status but `backlog`, `todo`, `done` or `cancelled`. The first
+**started child** — a child in any position but `backlog`, `todo`, `done` or `cancelled`. The first
 started child after the spec merge closes the reslice window and latches the freeze. `done` is
-not a started status, but a done child proves the freeze had already started; `blocked` is
+not a started position, but a done child proves the freeze had already started; `blocked` is
 started, because the child was promoted and the set was committed to execution.
 
 **reslice window** — the one period a change is made in place: while the spec pull request is
-unmerged, or after its approval merge while no child has started. The Planner adds a commit to
-the open pull request's head — its number, link and body survive — or, only when the commits
+unmerged, or after its approval merge while no child has started. The Planner adds a commit to the
+open pull request's head — its number, link and body survive — or, only when the commits
 themselves must not remain, leases a rewrite of that head; once the merge has landed the Planner
 opens one revision PR on the same spec child, rewrites the child set and bodies, and returns the
-child to `spec_review` for a fresh PASS. No second spec PR is open at once, and the window closes
-at the first started child.
+child for a fresh PASS. No second spec PR is open at once, and the window closes at the first
+started child.
 
 **frozen slice** — a slice whose spec has merged and whose first child has started. The freeze is
 a latch: once true it holds for the rest of the slice's life. A real change is a new epic; the
@@ -272,7 +285,7 @@ old epic runs to its release, the new epic owns the change, and the affected acc
 recorded as superseded and cited.
 
 **revision PR** — the spec pull request that carries a reslice after the approval merge while the
-slice is idle. It targets the integration branch, is reviewed at `spec_review`, and its merge
+slice is idle. It targets the integration branch, is reviewed on the Reviewer, and its merge
 re-approves the revised spec and set; it reopens the same spec child and is not a second epic.
 
 **superseded** — an acceptance criterion the old epic no longer carries because a later epic owns
@@ -287,16 +300,29 @@ read time.
 reported on the ticket with the commit SHA and the evidence. The release verifies it against the
 expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
-**human lane** — the human's columns: `human_progress` for implementation and `human_review` for
-the Reviewer's verdict. `awaiting_merge` is not the lane's own column but the human gate: a spec
-approval always lands there, and a `main`-based pull request lands there under
-`has-human-release`. `code-review`'s completion rule decides what closes a ticket — the gate's
-merge, or a verdict review's verdict. Violet; `human_progress` and `awaiting_merge` are
-member-handled, so entering them assigns the human and starts no run.
+**verification** — the lane that closes an epic: the `general` seat at `in_progress` executes the
+acceptance checks against the surface the spec declares and records the command, its output and
+the sha; the Reviewer at `in_review` judges that evidence without re-running the deployment. A
+verification opens no pull request, so its verdict is its deliverable and the no-pull-request row
+is its completion. ADR-0039.
 
-**declared status** — a custom status a workflow step creates through `new_status`, including
-its name, category, icon and colour. Sync creates a missing one with the workflow write,
-repairs a present one through `multica issue-status`, and reads every declared field back.
+**verdict class** — the class every verification verdict names, which decides the row: `defect`
+completes the verification and opens the fix cycle; `deployment` — the release, the host step or
+the artefact did not land the surface — opens no code cycle, and the `fail` row sends the
+verification ticket back to the `general` seat that delivered it, while the deploy is redone;
+`unverifiable` completes the ticket with an `inconclusive` verdict and the epic's acceptance
+records the gap.
+
+**deployed surface** — what the spec declares with `deployed-surface: <url | package | none>`: what
+the verification reads. `none` is a valid and checked surface — the artefact is consumable on
+`main` at the release merge sha — so a catalogue with no deployment still has a last gate, and
+`none` never means "no check".
+
+**fix cycle** — fix → release → verify inside a released epic, with no spec child and uncapped:
+the approved slice is unchanged, so nothing is re-approved, and the fix's acceptance is the failing
+verification's evidence. The fix is released because the integration branch is not the verified
+surface. The same class on two consecutive cycles parks the epic on the member seat at
+`in_progress`, with both verdicts side by side. ADR-0040.
 
 ## The loop
 
@@ -311,20 +337,19 @@ cascade sweep. The flag is the eighth epic flag, declared with `triage: false`.
 
 **iteration** — one stage on a loop epic, and its boundary is the platform's own sub-issue wake:
 the parent is woken when every sub-issue is closed, or when a stage closes while the next stage
-has `backlog` work to promote. The iteration's children are created started — `epic_progress` for
-a child epic, `spec_progress` for its stage-1 spec child — because the loop has no per-iteration
+has `backlog` work to promote. The iteration's children are created started — `in_progress` for
+a child epic and for its stage-1 spec child — because the loop has no per-iteration
 gate and the gate is each child's own spec merge. Nothing is filed ahead: no child of the next
 stage exists while this one is open, so the wake fires once. Stage numbers are per parent and
 never reused; `Highest stage used` in the body is the counter. The catalog arms no condition, no
 timer and no self-armed wake for the boundary.
 
-**park** — a loop epic's stop in `human_progress`: a member handler, so entering it assigns the
-human and starts no agent run, and the human's flip to `epic_progress` starts the next run through
-the `--until-status epic_progress` rule instead of at the heartbeat. `blocked` is not the park —
-its handler triages immediately — so the exception is prose in the Planner's contract and the
-guide, because that column's instruction says *implement this ticket*. Parking is triggered, never
-scheduled: a decision the loop may not take, the same theme failing twice, or a stage open across
-two heartbeats with no child movement.
+**park** — a loop epic's stop on the member seat at `in_progress`: the row starts no agent run, and
+the human's flip back to the programme's row starts the next run through the
+`--until-status in_progress` rule instead of at the heartbeat. `blocked` is not the park —
+its row triages immediately — so the exception is prose in the Planner's contract and the guide.
+Parking is triggered, never scheduled: a decision the loop may not take, the same theme failing
+twice, or a stage open across two heartbeats with no child movement.
 
 **crossroads** — a stage on a loop epic that holds one `wayfinder:*` decision ticket instead of a
 child epic, because the next step is a decision rather than a batch. The epic then carries
@@ -340,10 +365,10 @@ which parks the container with the count and the reason instead of filing again.
 queue is the de facto cap and the Planner's single concurrency slot serializes filing, so a run
 reads the journal first and never assumes it is the only Planner context.
 
-## The goal and the verification lane
+## The goal
 
 **goal** — *the fewest steps that still meet the done line*, stated once in shared `## Goal` and
-carried as one clause by the five seats and as the `awaiting_merge` column text for the human lane.
+carried as one clause by the five seats and as the gate's own sentence for the human lane.
 It binds the work, never the workflow: no seat saves a step by skipping a gate, a check or a
 required section. It is structural, so it is checked by a reader against a diff, never by a count.
 ADR-0038.
@@ -361,27 +386,5 @@ breach is a finding, and a re-forecast before the diff is always allowed.
 **design section** — the spec's `## Design`: required when the slice has more than one delivery
 child or its declared budget spans a module, otherwise the one line
 `## Design: none — single ticket, <n> files`. It states the seam, the deletion test, the existing
-pattern the change follows and what is deliberately not built, and `spec_review` reviews it against
+pattern the change follows and what is deliberately not built, and the spec review reads it against
 those four rather than for its presence.
-
-**verification** — the lane that closes an epic: `verify_progress` on the `general` seat executes
-the acceptance checks against the surface the spec declares and records the command, its output and
-the sha; `verify_review` on the Reviewer judges that evidence without re-running the deployment. A
-verification opens no pull request, so its verdict is its deliverable and its completion. ADR-0039.
-
-**verdict class** — the class every verification verdict names, which decides the route: `defect`
-opens the fix cycle; `deployment` — the release, the host step or the artefact did not land the
-surface — opens no code cycle, and the verification ticket moves to `blocked` for triage while the
-deploy is redone; `unverifiable` completes the ticket with an `inconclusive` verdict and the epic's
-acceptance records the gap.
-
-**deployed surface** — what the spec declares with `deployed-surface: <url | package | none>`: what
-the verification reads. `none` is a valid and checked surface — the artefact is consumable on
-`main` at the release merge sha — so a catalogue with no deployment still has a last gate, and
-`none` never means "no check".
-
-**fix cycle** — fix → release → verify inside a released epic, with no spec child and uncapped:
-the approved slice is unchanged, so nothing is re-approved, and the fix's acceptance is the failing
-verification's evidence. The fix is released because the integration branch is not the verified
-surface. The same class on two consecutive cycles parks the epic in `human_progress` with both
-verdicts side by side. ADR-0040.

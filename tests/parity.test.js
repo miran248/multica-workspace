@@ -1,0 +1,629 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
+import { loadLedger } from '../scripts/migrations.js';
+import {
+  loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
+  planRoute, executeRoute, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
+  holdReasonOptions,
+} from '../scripts/route.js';
+import { planPromotion } from '../scripts/promote.js';
+import { drift } from '../scripts/audit.js';
+import { id } from './support/platform.js';
+import { agentId, fence, platformDouble, record, seats, ticket } from './support/routes.js';
+
+// The table is the fixture and the assertions read it: no row, status, role or budget is restated
+// here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
+// read a graph, a brief and a property that later stages write.
+const table = loadTable(ROOT);
+const budgets = loadBudgets(ROOT);
+const catalogue = loadTemplate('default', ROOT);
+const fixtures = seats();
+const { agents, human } = fixtures;
+// The roster name the member mention displays, read from the fixture's own member list.
+const humanName = fixtures.members[0].name;
+const contextFor = (issue, records = []) => ({ ticket: issue, agents, human, humanName, records });
+const parsed = (...rows) => rows.map(row => parseRecord(fence(row), table));
+const mentionLine = seat => mentionOf(seat);
+
+// P4's five names: the labels D9 retires, in the order their events were written. The names are
+// the ticket's subject, so they are the one list this assertion states; the set that remains is
+// read from the catalogue by predicate.
+const RETIRED = ['ready-for-agent', 'ready-for-human', 'needs-triage', 'needs-info', 'wontfix'];
+const MAP_PREFIX = 'Triage labels (canonical role → workspace issue label): ';
+const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a blocked ticket carries its `hold-reason` property instead.';
+const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
+
+/** The label half of the contract, as one check so a mutation can drive it: the catalogue's ten
+ *  names partition into two category labels and eight flags, every retired name is gone with
+ *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
+ *  plus the replacement sentence. */
+function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
+  const entries = Object.entries(subject.labels);
+  for (const name of RETIRED) {
+    assert.ok(!Object.hasOwn(subject.labels, name), `${name} is still declared`);
+    assert.ok(!entries.some(([, label]) => label.name === name), `${name} is still a declared name`);
+    assert.equal(ledger.filter(event => event.kind === 'retire' && event.entity === 'label' && event.name === name).length,
+      1, `${name}: exactly one retire event`);
+  }
+  const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
+  const wayfinder = entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key);
+  const flags = entries.filter(([key]) => !category.includes(key) && !key.startsWith('wayfinder-'))
+    .map(([, label]) => label.triage);
+  assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
+  assert.deepEqual(flags, [false, false, false], 'the three epic flags');
+  assert.equal(wayfinder.length, 5, 'the five wayfinder labels');
+  assert.equal(entries.length, 10, 'the catalogue label set');
+  const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
+  const retired = new RegExp(RETIRED.join('|'));
+  for (const [role, agent] of Object.entries(briefs)) {
+    const line = mapLine(agent.instructions);
+    assert.ok(line, `${role}: no injected triage map`);
+    assert.doesNotMatch(line, retired, `${role}: the map names a retired label`);
+    assert.equal(line, expected, `${role}: the map drifted from the catalogue`);
+  }
+}
+
+test('P1a the table closes on the seven positions, the twelve events and the ten role keys', () => {
+  assert.deepEqual(table.statuses, ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled']);
+  assert.deepEqual(table.events, ['promoted', 'claimed', 'delivered', 'pass', 'pass-nopr', 'merged',
+    'fail', 'changes', 'stuck', 'cleared', 'accepted', 'abandoned']);
+  assert.deepEqual(Object.keys(table.roles), ['planner', 'implementer', 'reviewer', 'release', 'general',
+    'human', 'owner', 'author', 'previous', 'none']);
+  // No other status name appears anywhere in the table: every `from` and every `to` is one of the
+  // seven, and `previous` is the one derived target.
+  for (const route of table.routes) {
+    for (const from of [route.from].flat()) assert.ok(table.statuses.includes(from), `${from} is outside the seven`);
+    if (route.to !== 'previous') assert.ok(table.statuses.includes(route.to), `${route.to} is outside the seven`);
+    assert.ok(table.events.includes(route.event), route.event);
+    assert.ok(Object.hasOwn(table.roles, route.role), route.role);
+  }
+  // A status name outside the seven, an unknown member of any set, a repeated pair, an unknown
+  // key, and `previous` on any role but `previous` are each refused by the schema.
+  const mutate = change => { const copy = structuredClone(table); change(copy); return copy; };
+  assert.throws(() => validateTable(mutate(value => { value.statuses[0] = 'epic_progress'; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].to = 'epic_progress'; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].dispatch = 'always'; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].note = 'a second key'; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes.push({ ...value.routes[0] }); })), /pair repeats/);
+  assert.throws(() => validateTable(mutate(value => { value.routes.find(row => row.event === 'cleared').role = 'owner'; })),
+    /previous/);
+});
+
+test('P2 every role resolves through the catalogue or the workspace, and the two derived roles read one record', () => {
+  const bindings = Object.entries(table.roles).filter(([, role]) => String(role.assignee).startsWith('agent:'));
+  assert.deepEqual(bindings.map(([key, role]) => [key, role.assignee]).sort(),
+    ROLES.map(role => [role, `agent:${role}`]).sort());
+  for (const [, role] of bindings) assert.ok(ROLES.includes(role.assignee.slice('agent:'.length)), role.assignee);
+  assert.equal(table.roles.human.assignee, 'member:human');
+  assert.deepEqual(Object.entries(table.roles).filter(([, role]) => role.assignee === 'ticket').map(([key]) => key), ['owner']);
+  assert.deepEqual(Object.entries(table.roles).filter(([, role]) => role.assignee === null).map(([key]) => key), ['none']);
+  assert.deepEqual(Object.entries(table.roles).filter(([, role]) => role.assignee === 'record').map(([key, role]) => [key, role.read]),
+    [['author', { event: 'delivered', field: 'from' }], ['previous', { event: 'stuck', field: 'from' }]]);
+
+  const issue = ticket();
+  const seatOf = (role, records = []) => resolveSeat(table, role, contextFor(issue, records));
+  for (const name of ROLES) assert.deepEqual(seatOf(name), { kind: 'agent', role: name, label: name, id: agentId(name) });
+  assert.deepEqual(seatOf('human'), { kind: 'member', role: 'human', label: humanName, id: human });
+  assert.deepEqual(seatOf('owner'), { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') });
+  assert.deepEqual(seatOf('none'), { kind: 'none', role: 'none', label: null, id: null });
+  const records = parsed(
+    { status: 'in_progress', role: 'implementer', reason: 'delivered', from: 'todo/general' },
+    { status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' },
+  );
+  assert.deepEqual(seatOf('author', records), { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
+  assert.deepEqual(seatOf('previous', records), { kind: 'member', role: 'human', label: humanName, id: human });
+  // The record read is the latest of its kind, and a ticket with no such record refuses rather
+  // than falling back to the timeline or to the live assignee.
+  assert.deepEqual(seatOf('author', parsed({ status: 'todo', role: 'implementer', reason: 'delivered', from: 'todo/general' })),
+    { kind: 'agent', role: 'general', label: 'general', id: agentId('general') });
+  assert.throws(() => seatOf('author'), /No delivered record/);
+  // An unbound role: the catalogue binds no agent for it, so resolution refuses.
+  assert.throws(() => resolveSeat(table, 'reviewer', { ...contextFor(issue), agents: agents.filter(item => item.name !== 'reviewer') }),
+    /No live agent is bound to reviewer/);
+  const unbound = structuredClone(table);
+  unbound.roles.reviewer.assignee = 'agent:archivist';
+  assert.throws(() => validateTable(unbound), /Invalid route table/);
+  const unknown = structuredClone(table);
+  unknown.roles.archivist = { assignee: 'agent:archivist' };
+  assert.throws(() => validateTable(unknown), /Invalid route table/);
+});
+
+test('P4 the catalogue holds ten labels, the five retirements resolve, and every brief carries the category half', () => {
+  const resolved = resolve(syntheticBinding());
+  const ledger = loadLedger(ROOT);
+  checkLabelParity({ catalogue, ledger, agents: resolved.agents });
+  // Resolution carries the five events in the order the file writes them: the ledger is the half
+  // of the pair the catalogue cannot state, and the catalogue is the half the ledger cannot.
+  assert.deepEqual(resolved.migrations.filter(event => event.kind === 'retire' && event.entity === 'label').map(event => event.name), RETIRED);
+
+  // A retired name returning to the catalogue fails the assertion, whichever half keeps it.
+  const returned = structuredClone(catalogue);
+  returned.labels['ready-for-agent'] = { name: 'ready-for-agent', color: '#10b981', description: 'back again', resource_type: 'issue', triage: false };
+  assert.throws(() => checkLabelParity({ catalogue: returned, ledger, agents: resolved.agents }), /ready-for-agent is still declared/);
+  // A missing event fails it too, as does a map that drifts from the catalogue — one name shorter,
+  // or one name longer that a retired label wrote.
+  assert.throws(() => checkLabelParity({ catalogue, ledger: ledger.filter(event => event.name !== 'needs-info'), agents: resolved.agents }),
+    /needs-info: exactly one retire event/);
+  const drifted = structuredClone(resolved.agents);
+  drifted.reviewer.instructions = drifted.reviewer.instructions.replace('bug→bug, enhancement→enhancement', 'bug→bug');
+  assert.throws(() => checkLabelParity({ catalogue, ledger, agents: drifted }), /reviewer: the map drifted from the catalogue/);
+  const named = structuredClone(resolved.agents);
+  named.general.instructions = named.general.instructions
+    .replace('enhancement→enhancement', 'enhancement→enhancement, ready-for-agent→ready-for-agent');
+  assert.throws(() => checkLabelParity({ catalogue, ledger, agents: named }), /general: the map names a retired label/);
+});
+
+test('P6 both templates render byte for byte, and the fence refuses every shape it does not declare', () => {
+  for (const path of ['routes/issue.md', 'routes/comment.md']) {
+    const text = readAsset(path);
+    const values = Object.fromEntries([...text.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, key]) => [key, `{{${key}}}`]));
+    assert.equal(renderTemplate(text, values), text, `${path} is not the bytes the renderer emits`);
+  }
+  const headings = text => [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
+  assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
+  // The instruction's heading is rendered with its section, so the file carries the three static
+  // titles and the placeholder for the fourth.
+  assert.deepEqual(headings(readAsset('routes/comment.md')), ['WHAT', 'EVIDENCE', 'NEXT']);
+
+  const issue = ticket();
+  const plan = planRoute({
+    table, ticket: issue, event: 'delivered', context: contextFor(issue),
+    what: 'Delivered the slice.', evidence: ['Both checks are green.'], next: ['The reviewer reads it.'],
+  });
+  assert.deepEqual(parseRecord(plan.comment, table), {
+    status: 'in_review', role: 'reviewer', reason: 'delivered', from: { status: 'in_progress', role: 'implementer' },
+  });
+  for (const title of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(plan.comment.includes(`${title}\n`), title);
+  assert.ok(!plan.comment.includes('## INSTRUCTION'), 'an instruction section is rendered when the step carries none');
+  const withInstruction = renderComment({
+    what: 'Delivered the slice.', status: 'in_review', role: 'reviewer', reason: 'delivered',
+    from: 'in_progress/implementer', mention: '', next: ['The reviewer reads it.'], instruction: ['Read routes/table.json.'],
+  });
+  assert.ok(withInstruction.includes('## INSTRUCTION\n\n- Read routes/table.json.'), 'the instruction section is not rendered');
+
+  const good = fence({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer' });
+  assert.doesNotThrow(() => parseRecord(good, table));
+  assert.throws(() => parseRecord(good.replace('\n```', '\nnote:x\n```'), table), /four lines/);
+  assert.throws(() => parseRecord(good.replace('\nfrom:in_progress/implementer', ''), table), /four lines/);
+  assert.throws(() => parseRecord(good.replace('from:in_progress/implementer', 'from:'), table), /from is empty/);
+  assert.throws(() => parseRecord(good.replace('from:in_progress/implementer', 'from:in_progress'), table), /status>\/<role/);
+  assert.throws(() => parseRecord(good.replace('status:in_review', 'status: in_review'), table), /padded/);
+  assert.throws(() => parseRecord(good.replace('status:in_review', ' status:in_review'), table), /padded/);
+  const lines = good.split('\n');
+  const reordered = [lines[0], lines[2], lines[1], lines[3], lines[4], lines[5]].join('\n');
+  assert.throws(() => parseRecord(reordered, table), /line 1 must be status/);
+  // A title in any case but the all-caps one is refused, in both templates.
+  assert.throws(() => renderComment({ what: 'x', status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'none', next: ['y'] },
+    { template: readAsset('routes/comment.md').replace('## WHAT', '## What') }), /all caps/);
+  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], non_goals: ['b'] },
+    { template: readAsset('routes/issue.md').replace('## GOAL', '## Goal') }), /all caps/);
+});
+
+test('P7 the budgets hold, and each fails one word or one bullet over the number it declares', () => {
+  const many = count => Array.from({ length: count }, () => 'word').join(' ');
+  const issue = (overrides = {}) => ({
+    repository: 'miran248/multica-workspace', branch: 'MIR-573', goal: 'Land the route table.',
+    acceptance: ['The table closes.', 'Both templates render.'], non_goals: ['No orchestrator.'], ...overrides,
+  });
+  assert.doesNotThrow(() => renderIssue(issue()));
+  assert.throws(() => renderIssue(issue({ goal: many(budgets.goal_words + 1) })), /GOAL is/);
+  assert.throws(() => renderIssue(issue({ acceptance: [many(budgets.bullet_words + 1)] })), /ACCEPTANCE bullet is/);
+  assert.throws(() => renderIssue(issue({ acceptance: Array.from({ length: budgets.acceptance_bullets + 1 }, () => 'a claim') })), /ACCEPTANCE has/);
+  assert.throws(() => renderIssue(issue({ non_goals: Array.from({ length: budgets.non_goals_bullets + 1 }, () => 'a non-goal') })), /NON-GOALS has/);
+
+  const note = (overrides = {}) => ({
+    what: 'Delivered the slice.', status: 'in_review', role: 'reviewer', reason: 'delivered',
+    from: 'in_progress/implementer', mention: '', evidence: ['Both checks are green.'], next: ['The reviewer reads it.'],
+    instruction: [], ...overrides,
+  });
+  assert.doesNotThrow(() => renderComment(note()));
+  assert.throws(() => renderComment(note({ what: many(budgets.what_words + 1) })), /WHAT is/);
+  assert.throws(() => renderComment(note({ evidence: [many(budgets.bullet_words + 1)] })), /EVIDENCE bullet is/);
+  assert.throws(() => renderComment(note({ next: Array.from({ length: budgets.next_bullets + 1 }, () => 'a move') })), /NEXT has/);
+  assert.throws(() => renderComment(note({ instruction: [many(budgets.instruction_words + 1)] })), /INSTRUCTION is/);
+  // The whole record, without its instruction, is the eighth number.
+  const heavy = note({ what: many(budgets.what_words), evidence: Array.from({ length: 5 }, () => many(budgets.bullet_words)) });
+  assert.throws(() => renderComment(heavy), /without its instruction/);
+});
+
+test('P8 a mention row carries exactly one mention of its own seat in NEXT, and a none row carries none', () => {
+  const mentionRows = table.routes.filter(route => route.dispatch === 'mention').map(route => route.event).sort();
+  assert.deepEqual(mentionRows, ['changes', 'cleared', 'delivered', 'fail', 'pass', 'promoted', 'stuck']);
+  for (const route of table.routes) assert.ok(['mention', 'none'].includes(route.dispatch), route.event);
+
+  const implementer = { kind: 'agent', role: 'implementer', label: 'implementer', id: agentId('implementer') };
+  const reviewer = { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') };
+  const planner = { kind: 'agent', role: 'planner', label: 'planner', id: agentId('planner') };
+  const member = { kind: 'member', role: 'human', label: humanName, id: human };
+  const cases = [
+    { event: 'promoted', issue: ticket({ status: 'backlog' }), seat: implementer },
+    { event: 'delivered', issue: ticket({ status: 'in_progress' }), seat: reviewer },
+    { event: 'pass', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member },
+    { event: 'fail', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member,
+      records: parsed({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/human' }) },
+    { event: 'changes', issue: ticket({ status: 'in_review', assignee_id: human, assignee_type: 'member' }), seat: implementer,
+      records: parsed({ status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer' }) },
+    { event: 'stuck', issue: ticket({ status: 'todo' }), seat: planner, hold: 'external' },
+    { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member,
+      records: parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'in_review/human' }) },
+    { event: 'claimed', issue: ticket({ status: 'todo' }), seat: null },
+    { event: 'pass-nopr', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
+    { event: 'merged', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
+    { event: 'accepted', issue: ticket({ status: 'in_progress' }), seat: null },
+    { event: 'abandoned', issue: ticket({ status: 'backlog' }), seat: null },
+  ];
+  for (const item of cases) {
+    const plan = planRoute({ table, ticket: item.issue, event: item.event, hold: item.hold, context: contextFor(item.issue, item.records) });
+    const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
+    if (item.seat) {
+      assert.deepEqual(plan.seat, item.seat, `${item.event}: the seat`);
+      assert.deepEqual(mentions, [mentionLine(item.seat)], `${item.event}: one mention of the resolved seat`);
+      const nextStart = plan.comment.indexOf('## NEXT');
+      const fenceStart = plan.comment.indexOf('```route');
+      assert.ok(nextStart < plan.comment.indexOf(mentions[0]) && plan.comment.indexOf(mentions[0]) > plan.comment.indexOf('\n```', fenceStart),
+        `${item.event}: the mention is not in the NEXT slot`);
+    } else {
+      assert.deepEqual(mentions, [], `${item.event}: a none row renders no mention`);
+    }
+    for (const write of plan.writes.filter(entry => ['status', 'assign'].includes(entry.command[1])))
+      assert.ok(write.command.includes('--no-start'), `${item.event}: ${write.command.join(' ')}`);
+    for (const write of plan.writes.filter(entry => entry.content)) assert.equal(write.command[1], 'comment');
+  }
+
+  // Every refusal happens before anything is written.
+  const issue = ticket({ status: 'in_progress' });
+  const double = platformDouble({ issue });
+  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered', what: `Delivered by [@implementer](mention://agent/${agentId('implementer')})` }),
+    /exactly one mention/);
+  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered', next: [`[@implementer](mention://agent/${agentId('implementer')})`] }),
+    /exactly one mention/);
+  assert.deepEqual(double.writes(), [], 'a refused record made a write');
+
+  // A mention moved out of NEXT is refused for where it sits, not for how many there are.
+  const line = mentionLine({ kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') });
+  const good = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: line, next: ['The reviewer reads it.'] });
+  const moved = good.replace(`${line}\n`, '').replace('## EVIDENCE\n\n', `## EVIDENCE\n\n${line} `);
+  assert.throws(() => assertRecord(moved, {
+    table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
+    origin: { status: 'in_progress', role: 'implementer' },
+    seat: { kind: 'agent', role: 'reviewer', label: 'reviewer', id: agentId('reviewer') },
+  }), /NEXT slot/);
+  // A record with exactly one mention, of a seat the row did not resolve to, is refused for the
+  // seat and not for the count.
+  const wrongSeat = renderComment({ what: 'Delivered.', evidence: ['green'], status: 'in_review', role: 'reviewer', reason: 'delivered', from: 'in_progress/implementer', mention: mentionLine(implementer), next: ['The reviewer reads it.'] });
+  assert.throws(() => assertRecord(wrongSeat, {
+    table, route: resolveRow(table, 'in_progress', 'delivered'), target: 'in_review',
+    origin: { status: 'in_progress', role: 'implementer' }, seat: reviewer,
+  }), /exactly one mention of \[@reviewer\].*it carries \[@implementer\]/);
+  // And any mention on a none row is refused.
+  assert.throws(() => planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', what: 'Claimed by [@owner](mention://agent/00000000-0000-4000-8000-000000000100)', context: contextFor(ticket({ status: 'todo' })) }),
+    /no mention/);
+});
+
+test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
+  const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nbranch: MIR-573\n\n## GOAL\n\nLand the table.\n' });
+  const double = platformDouble({ issue });
+  const plan = executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered' });
+  assert.equal(plan.status, 'in_review');
+  assert.equal(double.state.issue.status, 'in_review');
+  assert.equal(double.state.issue.assignee_id, agentId('reviewer'));
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['status', 'assign', 'comment add']);
+  for (const write of double.writes().filter(([, action]) => ['status', 'assign'].includes(action)))
+    assert.ok(write.includes('--no-start'), write.join(' '));
+  const posted = double.state.comments.at(-1).content;
+  assert.deepEqual(parseRecord(posted, table).from, { status: 'in_progress', role: 'implementer' });
+  assert.match(posted, /\[@reviewer\]\(mention:\/\/agent\//);
+
+  // --dry-run prints the writes and the bytes and makes none.
+  const dry = platformDouble({ issue: ticket({ status: 'in_progress' }) });
+  const dryPlan = executeRoute({ runner: dry.runner, workspace: 'w', ticket: ticket({ status: 'in_progress' }).id, event: 'delivered', dryRun: true });
+  assert.deepEqual(dry.writes(), []);
+  assert.equal(dry.state.issue.status, 'in_progress');
+  // The dry run's stdout is both templates and every write it would make.
+  const printed = planText(dryPlan);
+  assert.match(printed, /^template routes\/issue\.md$/m);
+  assert.match(printed, /write: multica issue status .* --no-start/);
+  assert.match(printed, /write: multica issue assign .* --no-start/);
+  assert.match(printed, /write: multica issue comment add .* --content-file -/);
+  assert.ok(printed.includes(dryPlan.comment.trimEnd()));
+  // A pair with no row is refused with the events that status accepts.
+  assert.throws(() => resolveRow(table, 'done', 'delivered'), /done accepts no event/);
+  assert.throws(() => resolveRow(table, 'in_review', 'claimed'), /in_review accepts/);
+
+  // The row's declared property operation: `stuck` refuses without a reason and `cleared`
+  // refuses one, and a row with no operation takes no `--hold`.
+  const blocked = ticket({ status: 'blocked', assignee_id: agentId('planner') });
+  const stuck = ticket({ status: 'todo' });
+  assert.throws(() => planRoute({ table, ticket: stuck, event: 'stuck', context: contextFor(stuck) }), /sets hold-reason; pass --hold/);
+  assert.throws(() => planRoute({ table, ticket: blocked, event: 'cleared', hold: 'external', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) }),
+    /takes no --hold/);
+  assert.throws(() => planRoute({ table, ticket: ticket({ status: 'in_progress' }), event: 'delivered', hold: 'external', context: contextFor(ticket({ status: 'in_progress' })) }),
+    /takes no --hold/);
+  const held = planRoute({ table, ticket: stuck, event: 'stuck', hold: 'external', context: contextFor(stuck) });
+  assert.deepEqual(held.property, { name: 'hold-reason', op: 'set', value: 'external' });
+  assert.deepEqual(held.writes.find(write => write.command[1] === 'property').command,
+    ['issue', 'property', 'set', stuck.id, '--name', 'hold-reason', '--value', 'external']);
+  const cleared = planRoute({ table, ticket: blocked, event: 'cleared', context: contextFor(blocked, parsed({ status: 'blocked', role: 'planner', reason: 'stuck', from: 'todo/implementer' })) });
+  assert.deepEqual(cleared.property, { name: 'hold-reason', op: 'clear' });
+  assert.equal(cleared.status, 'todo');
+  // The options are the catalogue's declaration: the four the property declares, and a value it
+  // does not list is refused before the status is written.
+  assert.deepEqual(holdReasonOptions(), ['needs-info', 'needs-decision', 'external', 'host-unreachable']);
+  assert.throws(() => executeRoute({ runner: platformDouble({ issue: stuck }).runner, workspace: 'w', ticket: stuck.id, event: 'stuck', hold: 'bogus' }),
+    /bogus is not one of its options/);
+  const declared = { propertyOptions: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] };
+  assert.doesNotThrow(() => planRoute({ table, ticket: stuck, event: 'stuck', hold: 'external', context: contextFor(stuck) }, declared));
+  const late = platformDouble({ issue: stuck });
+  assert.throws(() => executeRoute({ runner: late.runner, workspace: 'w', ticket: stuck.id, event: 'stuck', hold: 'bogus', settings: declared }),
+    /bogus is not one of its options/);
+  assert.deepEqual(late.writes(), []);
+});
+
+test('the audit reports one line per drift and writes nothing', () => {
+  const converged = {
+    workflow: 'Factory',
+    steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
+    labels: Object.values(catalogue.labels).map(label => label.name),
+    properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] }],
+    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {} }],
+  };
+  assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, steps: converged.steps.map(step => (step.status_key === 'todo' ? { ...step, handler: { type: 'agent', id: id(7) } } : step)),
+  } }), ['Factory todo: handler none ≠ agent']);
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, labels: converged.labels.filter(name => name !== 'bug'),
+  } }), ['labels: bug ≠ absent']);
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, properties: [],
+  } }), ['property hold-reason: declared ≠ absent']);
+  assert.deepEqual(drift({ table, catalog: catalogue, live: {
+    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress' }],
+  } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
+
+  // The blocked reason: once the catalogue declares the property, its options must match the live
+  // declaration, a blocked ticket must carry it and no other ticket may. The property is the seats
+  // stage's carrier, so that half of the report is driven here by a declaration it will write.
+  const declared = { ...catalogue, properties: { 'hold-reason': { options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'] } } };
+  assert.deepEqual(drift({ table, catalog: declared, live: converged }), []);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, properties: [{ ...converged.properties[0], options: ['needs-info'] }],
+  } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ needs-info']);
+  const blocked = status => ({ identifier: 'MIR-2', status, properties: {} });
+  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
+    ['MIR-2: hold-reason set ≠ unset']);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' } }],
+  } }), ['MIR-3: hold-reason unset ≠ set']);
+  // A blocked ticket that carries the reason, named through the definition's id, is clean.
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' } }],
+  } }), []);
+});
+
+test('P8 a member mention displays the approval owner\'s roster name, never the seat role', () => {
+  // The role is the table's word for the seat and the label is the roster's word for the person.
+  // A member link notifies by id, so `@human` reads as a working mention and names nobody.
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const member = resolveSeat(table, 'human', contextFor(issue));
+  assert.equal(mentionOf(member), `[@${humanName}](mention://member/${human})`);
+  assert.ok(!mentionOf(member).includes('[@human]'), 'the seat role reached the mention label');
+  const planned = planRoute({ table, ticket: issue, event: 'pass', context: contextFor(issue) });
+  assert.deepEqual([...planned.comment.matchAll(MENTION)].map(([link]) => link), [mentionOf(member)], 'the record the row posts');
+  // A context carrying no roster name is refused rather than falling back to the seat role.
+  assert.throws(() => resolveSeat(table, 'human', { ...contextFor(issue), humanName: undefined }), /roster name/);
+});
+
+test('promote takes the frontier stage, its backlog children only, and a rerun makes no write', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = (overrides) => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const children = { stages: [
+    stage(1, [child({ id: id(501), identifier: 'MIR-2', status: 'done' })]),
+    stage(2, [
+      child({ id: id(502), identifier: 'MIR-3', status: 'backlog' }),
+      child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer') }),
+    ]),
+  ] };
+  const context = { agents, human, humanName, records: [] };
+  const { stage: frontier, plans, skipped } = planPromotion({ table, children, context });
+  assert.equal(frontier, 2);
+  assert.deepEqual(plans.map(plan => [plan.status, plan.seat.role]), [['todo', 'implementer']]);
+  assert.deepEqual(skipped, [{ identifier: 'MIR-4', reason: 'already todo' }]);
+  for (const write of plans[0].writes.filter(entry => ['status', 'assign'].includes(entry.command[1])))
+    assert.ok(write.command.includes('--no-start'));
+  assert.match(plans[0].comment, /\[@implementer\]\(mention:\/\/agent\//);
+  assert.equal(recordHistory([record('todo', 'implementer', 'promoted', 'none')], table).length, 1);
+  // The rerun reads the same stage with nothing left in backlog, so it applies nothing.
+  const after = { stages: children.stages.map(item => ({
+    ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),
+  })) };
+  assert.deepEqual(planPromotion({ table, children: after, context }).plans, []);
+});
+
+// P3's brief half. The five briefs are the roles and the shared contract; the four skills that
+// routed cite the table where they routed. The guide's half is the graph stage's, because the
+// guide renders the workflow's columns.
+const BRIEFS = ['roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md',
+  'roles/reviewer.md', 'shared/instructions.md'];
+const ROUTING_SKILLS = ['skills/code-review/SKILL.md', 'skills/to-spec/SKILL.md',
+  'skills/to-tickets/SKILL.md', 'skills/wayfinder/SKILL.md'];
+// A route is an arrow into a position or a base. The skills' prose arrows — "what it is → how to
+// fix" — are not routes, so the check names the vocabulary an arrow must point at.
+const ROUTE_ARROW = /→\s*`?(?:backlog|todo|in_progress|in_review|blocked|done|cancelled|epic_progress|spec_progress|spec_review|agent_progress|agent_review|human_progress|human_review|release_progress|release_review|host_progress|host_review|verify_progress|verify_review|awaiting_merge|main)`?/;
+const HAND_WRITTEN = /multica issue (?:status|assign)\b/;
+
+/** A brief states no transition: it cites the table, carries no arrow route, no next/back status,
+ *  no retired label, and no hand-written position or assignee. */
+function briefViolations(files) {
+  const violations = [];
+  for (const [path, text] of Object.entries(files)) {
+    if (!text.includes('routes/table.json')) violations.push(`${path}: does not cite routes/table.json`);
+    if (ROUTE_ARROW.test(text)) violations.push(`${path}: states a route arrow`);
+    if (/\bnext_status\b|\bback_status\b/.test(text)) violations.push(`${path}: names a next/back status`);
+    if (/\bready-for-agent\b/.test(text)) violations.push(`${path}: names the retired label`);
+    if (HAND_WRITTEN.test(text)) violations.push(`${path}: writes a position or an assignee by hand`);
+  }
+  return violations;
+}
+
+test('P3 the briefs cue the table and state no transition of their own', () => {
+  const files = Object.fromEntries([...BRIEFS, ...ROUTING_SKILLS].map(path => [path, readAsset(path)]));
+  assert.deepEqual(briefViolations(files), []);
+  // A reintroduced route sentence is the prose this assertion exists to fail.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/reviewer.md': `${files['roles/reviewer.md']}\n- FAIL: \`in_progress\` → \`in_review\`.\n` }), []);
+  // A hand-written position or assignee is the write the recipe owns.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/implementer.md': `${files['roles/implementer.md']}\nmultica issue assign <ticket> --to-id <reviewer>\n` }), []);
+  // A brief that stopped citing the table has nothing left to route by.
+  assert.notDeepEqual(briefViolations({ ...files,
+    'roles/general.md': files['roles/general.md'].replace('routes/table.json', 'the board') }), []);
+  // The arrow check reads a route, not a prose arrow: code-review's smell line stays legal.
+  assert.deepEqual(briefViolations({ 'skills/code-review/SKILL.md': `${files['skills/code-review/SKILL.md']}\n→ rename it; \`routes/table.json\`` }), []);
+});
+
+// P5's declaration is the spec's exact text, so a drifted option, order, type or sentence fails.
+const DECLARED_PROPERTY = {
+  name: 'hold-reason',
+  type: 'select',
+  description: 'Why a ticket is blocked. Written only by the stuck route.',
+  options: ['needs-info', 'needs-decision', 'external', 'host-unreachable'],
+};
+const SAME = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+/** The catalogue declares exactly one property, the two triage rows declare its operations, and
+ *  the string `hold-reason` appears as a value writer only in the route tool. */
+function propertyViolations({ catalogue: subject, table: subjectTable, scripts }) {
+  const violations = [];
+  const declared = subject.properties ?? {};
+  if (Object.keys(declared).join() !== 'hold-reason') violations.push(`catalogue: properties are ${Object.keys(declared).join(', ') || 'none'}`);
+  if (!SAME(declared['hold-reason'], DECLARED_PROPERTY)) violations.push('catalogue: the hold-reason declaration drifted');
+  const stuck = subjectTable.routes.find(route => route.event === 'stuck');
+  const cleared = subjectTable.routes.find(route => route.event === 'cleared');
+  if (!SAME(stuck?.property, { name: 'hold-reason', op: 'set' })) violations.push('table: stuck does not set hold-reason');
+  if (!SAME(cleared?.property, { name: 'hold-reason', op: 'clear' })) violations.push('table: cleared does not clear hold-reason');
+  const writers = Object.entries(scripts)
+    .filter(([, text]) => text.includes('hold-reason') && /(['"]property['"],\s*['"](?:set|unset)['"]|issue property (?:set|unset))/.test(text))
+    .map(([path]) => path);
+  if (writers.join() !== 'scripts/route.js') violations.push(`hold-reason is written by ${writers.join(', ') || 'nothing'}`);
+  return violations;
+}
+
+test('P5 the catalogue declares the blocked reason, and only the route writes it', () => {
+  const scripts = Object.fromEntries(readdirSync(join(ROOT, 'scripts')).filter(name => name.endsWith('.js'))
+    .map(name => [`scripts/${name}`, readAsset(`scripts/${name}`)]));
+  const files = { catalogue, table, scripts };
+  assert.deepEqual(propertyViolations(files), []);
+  // A second property is the second carrier of a blocked reason.
+  const second = structuredClone(catalogue);
+  second.properties['blocked-reason'] = { ...DECLARED_PROPERTY, name: 'blocked-reason' };
+  assert.notDeepEqual(propertyViolations({ ...files, catalogue: second }), []);
+  // A value write outside the route tool is the hand-written reason the property exists to stop.
+  assert.notDeepEqual(propertyViolations({ ...files, scripts: { ...scripts,
+    'scripts/deploy.js': `${scripts['scripts/deploy.js']}\ncall('issue', 'property', 'set', ticket, '--name', 'hold-reason', '--value', 'external');\n` } }), []);
+  // The four options in the spec's order, and no other.
+  const reordered = structuredClone(catalogue);
+  reordered.properties['hold-reason'].options.reverse();
+  assert.notDeepEqual(propertyViolations({ ...files, catalogue: reordered }), []);
+  // The operation is the row's, so a table without its `clear` leaves the reason behind.
+  const stale = structuredClone(table);
+  delete stale.routes.find(route => route.event === 'cleared').property;
+  assert.notDeepEqual(propertyViolations({ ...files, table: stale }), []);
+  // The route reads the declaration rather than a second copy of the four options.
+  assert.deepEqual(holdReasonOptions(), DECLARED_PROPERTY.options);
+
+  // The schema is this stage's carrier too: the block is closed, and `triage` is required on every
+  // label so the injected map's `triage === true` predicate cannot drop one whose flag is absent.
+  const validate = new Ajv2020({ strict: false }).compile(JSON.parse(readAsset('schemas/catalog.schema.json')));
+  assert.equal(validate(catalogue), true, JSON.stringify(validate.errors));
+  const unknown = structuredClone(catalogue);
+  unknown.properties['hold-reason'].colour = '#000000';
+  assert.equal(validate(unknown), false, 'an unknown property key is accepted');
+  const missing = structuredClone(catalogue);
+  delete missing.properties['hold-reason'].options;
+  assert.equal(validate(missing), false, 'a property without options is accepted');
+  const unflagged = structuredClone(catalogue);
+  delete unflagged.labels.bug.triage;
+  assert.equal(validate(unflagged), false, 'a label without triage is accepted');
+});
+
+// P1b's carrier is the resolved workflow, so it is green only at the head that replaces the graph:
+// the Factory's steps are exactly the table's seven positions, each handler none with no edge and
+// no presentation, and the catalogue declares no custom status at all.
+test('P1b the resolved Factory is exactly the seven positions, each handler none and no custom status', () => {
+  const resolved = resolve(syntheticBinding());
+  const workflow = resolved.shared.workflows.factory;
+  assert.deepEqual(workflow.steps.map(step => step.status_key), table.statuses);
+  for (const step of workflow.steps) {
+    assert.equal(step.handler.type, 'none', `${step.status_key}: a handler remains`);
+    assert.equal(step.next_status_key ?? null, null, `${step.status_key}: a next remains`);
+    assert.equal(step.back_status_key ?? null, null, `${step.status_key}: a back remains`);
+    assert.equal(step.new_status ?? null, null, `${step.status_key}: a presentation remains`);
+  }
+  // The catalogue binds one workflow and declares no step for Default, which is the platform's and
+  // keeps accepting every status it is handed (ADR-0017). No custom status is declared anywhere.
+  assert.deepEqual(Object.keys(resolved.shared.workflows), ['factory']);
+  for (const [key, item] of Object.entries(resolved.shared.workflows))
+    assert.deepEqual(item.steps.filter(step => step.new_status), [], `${key}: a custom status is declared`);
+
+  // The assertion is driven from the table's carrier, so a workflow that adds a position, a
+  // handler or an edge fails here rather than at review.
+  const mutate = change => { const copy = structuredClone(workflow); change(copy); return copy; };
+  const violations = candidate => {
+    const lines = [];
+    if (JSON.stringify(candidate.steps.map(step => step.status_key)) !== JSON.stringify(table.statuses))
+      lines.push('the steps are not the table statuses');
+    for (const step of candidate.steps) {
+      if (step.handler.type !== 'none') lines.push(`${step.status_key}: handler`);
+      if (step.next_status_key || step.back_status_key) lines.push(`${step.status_key}: edge`);
+      if (step.new_status) lines.push(`${step.status_key}: presentation`);
+    }
+    return lines;
+  };
+  assert.deepEqual(violations(workflow), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[0].handler = { type: 'agent', role: 'planner' }; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[1].next_status_key = 'in_progress'; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps[2].new_status = { name: 'Work', category: 'started' }; })), []);
+  assert.notDeepEqual(violations(mutate(copy => { copy.steps.pop(); })), []);
+});
+
+// P3's guide half. The guide is prose with two generated blocks; a route stated in the prose is the
+// second carrier the table removes, so the authored text carries no arrow route, no next/back and
+// no retired label, cites the table, and keeps no authored promotion table.
+function guideProse(text) {
+  return text
+    .replace(/<!-- factory:graph:start[\s\S]*?<!-- factory:graph:end -->/g, '')
+    .replace(/<!-- factory:columns:start[\s\S]*?<!-- factory:columns:end -->/g, '');
+}
+
+function guideViolations(text) {
+  const violations = [];
+  const prose = guideProse(text);
+  if (!prose.includes('routes/table.json')) violations.push('the guide does not cite routes/table.json');
+  if (ROUTE_ARROW.test(prose)) violations.push('the guide states a route arrow');
+  if (/\bnext_status\b|\bback_status\b/.test(prose)) violations.push('the guide names a next/back status');
+  if (/\bready-for-agent\b/.test(prose)) violations.push('the guide names the retired label');
+  // No authored promotion table: the rows are the table's, and the guide cites it instead.
+  if (/^\|\s*Epic labels\s*\|/m.test(prose)) violations.push('the guide carries an authored promotion table');
+  if (/^\|\s*Epic labels\s*\|\s*Ticket\s*\|\s*Lane\s*\|/m.test(text)) violations.push('the guide carries an authored promotion table');
+  if (/\bthe promotion table in `roles\/planner\.md`\b/.test(prose)) violations.push('the guide points at a promotion table the Planner no longer has');
+  return violations;
+}
+
+test('P3 the guide cites the table and states no transition of its own', () => {
+  const text = readAsset('docs/factory.md');
+  assert.deepEqual(guideViolations(text), []);
+  // The three failures the assertion exists for.
+  assert.notDeepEqual(guideViolations(`${text}\n- FAIL: \`in_progress\` → \`in_review\`.\n`), []);
+  assert.notDeepEqual(guideViolations(`${text}\n## Copy\n\n| Epic labels | Ticket | Lane |\n| --- | --- | --- |\n| any | delivery | \`agent_progress\` |\n`), []);
+  assert.notDeepEqual(guideViolations(`${text}\n- Promote with \`ready-for-agent\`.\n`), []);
+  assert.notDeepEqual(guideViolations(text.replaceAll('routes/table.json', 'the board')), []);
+  // A stripped image of the guide — one that lost its generated blocks — still carries the prose,
+  // so the exception is the rendering and not the rule.
+  assert.deepEqual(guideViolations(text.replace(/<!-- factory:graph:start[\s\S]*?<!-- factory:graph:end -->/, '')), []);
+});

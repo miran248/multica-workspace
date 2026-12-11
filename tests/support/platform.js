@@ -29,7 +29,7 @@ const ensureStatuses = (state, parsed) => {
   }
 };
 export function initialState() {
-  return { workspace: { id: id(1), slug: 'fixture', name: 'Fixture' }, runtime: { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: declaredFloor() } }, human: id(3), humanName: 'miran', agents: [], skills: [], squads: [], labels: [], autopilots: [], workflows: [], statuses: [], projectWorkflows: {}, projects: [], issues: [], calls: [], next: 10 };
+  return { workspace: { id: id(1), slug: 'fixture', name: 'Fixture' }, runtime: { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: declaredFloor() } }, human: id(3), humanName: 'miran', agents: [], skills: [], squads: [], labels: [], properties: [], autopilots: [], workflows: [], statuses: [], projectWorkflows: {}, projects: [], issues: [], calls: [], next: 10 };
 }
 export function command(state, workspace, ...args) {
   state.calls.push([workspace, ...args]);
@@ -62,6 +62,34 @@ export function command(state, workspace, ...args) {
     return { project_id: project, uses_default: true, workflow: { id: id(800), name: 'Default', steps: [] } };
   }
   if (entity === 'workflow' && action === 'list') return state.workflows;
+  // `--option` is repeatable, and the platform stores each option as a record whose name an
+  // update matches so the ids (and the values already set) survive.
+  const options = args.flatMap((arg, index) => arg === '--option' ? [args[index + 1]] : []);
+  if (entity === 'property') {
+    const visible = state.properties.filter(property => !property.archived_at);
+    if (action === 'list') return visible;
+    if (action === 'create') {
+      const record = { id: id(state.next++), name: flags.name, type: flags.type, description: flags.description ?? '',
+        options: options.map((name, index) => ({ id: id(state.next++), name, position: index })), archived_at: null };
+      state.properties.push(record); return record;
+    }
+    const record = visible.find(property => property.id === third || property.name === third) ??
+      state.properties.find(property => property.id === third || property.name === third);
+    if (!record) throw new Error(`Missing property ${third}`);
+    if (action === 'get') return record;
+    if (action === 'archive') { record.archived_at = new Date().toISOString(); return record; }
+    if (action === 'unarchive') { delete record.archived_at; return record; }
+    if (action === 'update') {
+      if (flags.name) record.name = flags.name;
+      if (flags.description !== undefined) record.description = flags.description;
+      if (args.includes('--option')) record.options = options.map((name, index) => {
+        const existing = record.options.find(option => option.name === name);
+        return existing ?? { id: id(state.next++), name, position: index };
+      });
+      return record;
+    }
+    throw new Error(`Unexpected property ${action}`);
+  }
   if (entity === 'issue-status' && action === 'list') return state.statuses;
   if (entity === 'issue-status' && action === 'get') {
     const record = state.statuses.find(status => status.key === third || status.name === third || status.id === third);
@@ -78,7 +106,7 @@ export function command(state, workspace, ...args) {
     const parsed = JSON.parse(readFileSync(flags.steps_file, 'utf8'));
     ensureStatuses(state, parsed);
     const steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key,
-      handler: { type: 'none' }, instructions: '' }));
+      handler: { type: 'none' }, instructions: step.instructions ?? '' }));
     const record = { id: id(state.next++), name: flags.name, description: flags.description ?? '', steps };
     state.workflows.push(record); return record;
   }
@@ -90,7 +118,8 @@ export function command(state, workspace, ...args) {
     if (flags.steps_file) {
       const parsed = JSON.parse(readFileSync(flags.steps_file, 'utf8'));
       ensureStatuses(state, parsed);
-      record.steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key, handler: { type: 'none' }, instructions: '' }));
+      record.steps = parsed.map(step => ({ status_key: step.new_status ? statusKey(step.new_status.name) : step.status_key,
+        handler: { type: 'none' }, instructions: step.instructions ?? '' }));
       // The server moves the issues off each mapped status as part of the same write.
       for (const [from, to] of maps) for (const issue of state.issues) if (issue.status === from) issue.status = to;
     }

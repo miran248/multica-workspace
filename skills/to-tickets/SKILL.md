@@ -42,31 +42,31 @@ Read the spec's `## Design` and `## Non-goals` before slicing. The children's sc
 spec's declared budget — no child inherits the whole slice — and a child whose scope crosses a
 non-goal, or whose stage order contradicts the design's seam, is a slicing defect fixed in the
 breakdown, never a reason to widen one ticket. The ticket body keeps its three sections: the scope
-lives in `## Touch`, and a non-goal a child must respect is read from the spec the ticket names. A
-verification child is published like any other and promoted to `verify_progress`; its budget is
+lives in `## NON-GOALS`, and a non-goal a child must respect is read from the spec the ticket names. A
+verification child is published like any other and promoted by the same `promoted` row; its budget is
 empty, and its `Branch:` line is `main`, the surface it verifies.
 
 ### 4. Read the breakdown to publish
 
-The spec you are writing carries the proposed breakdown, and its PR merge will approve it. Use that list as written: for each ticket, the title, its stage and the behaviour it delivers. For a Factory spec child, publish the set now, in this run and before the spec PR leaves `spec_progress`; otherwise publish once the plan is agreed. A change to the published set is a spec revision, not a promotion decision.
+The spec you are writing carries the proposed breakdown, and its PR merge will approve it. Use that list as written: for each ticket, the title, its stage and the behaviour it delivers. For a Factory spec child, publish the set now, in this run and while the spec child is still at `in_progress`; otherwise publish once the plan is agreed. A change to the published set is a spec revision, not a promotion decision.
 
 ### 5. Publish the children to Multica
 
-**Pre-flight the whole set against shared `## Ownership` before publishing.** Every child carries its project and its planned owner, the human lane's being the live `human` handler's member; no child is unassigned. The dependency edge is part of the set too: only a delivery child may carry `--blocked-by`, and it must name the dependency's epic. A child that misses any of these fails the publish: fix the set, never publish part of it.
+**Pre-flight the whole set against shared `## Ownership` before publishing.** Every child carries its project and its planned owner, the human lane's being the workspace's approval owner; no child is unassigned. The dependency edge is part of the set too: only a delivery child may carry `--blocked-by`, and it must name the dependency's epic. A child that misses any of these fails the publish: fix the set, never publish part of it.
 
 Publish one Multica child issue per ticket in stage order. Create every child `--status backlog` with `--project`, `--parent` the **epic** (the spec child's parent, never the spec child), `--stage` and `--assignee` the planned owner. The stage is the internal dependency edge and the body carries no blocker list. A cross-slice dependency is part of the set the pre-flight checks: the edge waits on the dependency's epic, because that is the group whose `done` lands after its release merge, never on its release child. List the parent's children first and reconcile by title: a rerun creates only what is missing and updates the rest, never duplicates.
 
 **The stage wait is the platform's blocker.** The platform materialises the stage barrier as a blocker with `via: stage` on every later-stage child, against every earlier-stage sibling, so add no manual intra-epic edge — a manual edge on an earlier-stage sibling duplicates the wait and collapses the two relations into one. A same-stage dependency is a slicing defect: the fix is distinct stages, never a relation.
 
-**The merge is the approval, not the publish.** The whole set is visible in `backlog` before the human merges the spec PR. Nothing starts until the merge completes the spec child and the Planner's wake promotes the frontier. Apply `ready-for-agent` in that promotion, not here.
+**The merge is the approval, not the publish.** The whole set is visible in `backlog` before the human merges the spec PR. Nothing starts until the merge completes the spec child and the Planner's wake promotes the frontier. Promotion applies no label: the `promoted` row in `routes/table.json` writes the position and the planned owner the child already carries, and the record's one mention starts it.
 
 **A stage is a parallel barrier group, not a position label.** The platform wakes the parent assignee when a stage closes while a later stage waits; that wake is the promotion trigger, so do not arm a per-ticket "X is done" wake for it. Three rules follow:
 
 - **Serial tickets get distinct stages.** A ticket that must follow another must never share its predecessor's stage: the stage cannot close until both are terminal, the follower is never promoted, and the parent is never woken. A stage may hold several tickets only when they are genuinely parallel.
-- **Every child is created `--status backlog`; the promotion wake starts the frontier by the promotion table in `roles/planner.md`.** The mode's labels select the delivery lane where they speak, and the planned owner selects among the lanes they leave open: a host ticket published to the `general` seat is promoted into `host_progress` by the same table as any other, and only a verification's stage selects its lane. A non-backlog status on an agent-assigned issue enqueues its assignee at create time, so a started child would begin work before the merge approved it. Never create a child `todo`, `agent_progress`, `human_progress` or `release_progress` in the spec run.
+- **Every child is created `--status backlog`; the promotion wake starts the frontier by the `promoted` row in `routes/table.json`, applied by `just promote`.** The planned owner you publish is the seat that row hands the ticket to, so a host ticket published to the `general` seat is promoted like any other; a mode's labels select the planned owner at publish, never a lane at promotion. A non-backlog status on an agent-assigned issue enqueues its assignee at create time, so a started child would begin work before the merge approved it. Never create a child `todo` or in a started position in the spec run.
 - **Publish the whole set before the spec child closes.** The platform re-evaluates the stage barrier when the child set changes; a set that is final before stage 1 closes wakes the Planner once. Creating delivery children after the merge is what produces the duplicate wake.
 
-**Record the repository and the base in every ticket body.** Write `Repo: <owner/name>` above `Branch: <epic-key>` at the top of every published child's body: the repository its pull request opens in, then the branch it targets, so a fresh Implementer run reads both from the body instead of inferring either. The repository is written at publish from the epic's: an epic is single-repo by construction — one integration branch forked from one `main`, one release child landing on one `main` — so the spec child's `Repo:` is the epic's and every later child inherits it, and a child naming a different repository in the same project is a slicing defect, fixed by a second epic, never by a relation. Absent `Repo:`, the project's only resource repository; a project that binds more than one and a child without the line is a finding, not an inference. The release child writes the same `Repo:` with `Branch: main`: its PR is `<release-key>` → `main`, so its body writes `Branch: main`. A branch name, never a sha: the tip moves as tickets merge, and the body is what a fresh Implementer run opens. Every published slice takes the one topology: the release child is published in `backlog`, never in a started status, and the verification child that follows it is the final publication — created last, in `backlog`, in the final stage, with an empty budget and `Branch: main`. A single-ticket breakdown is the smallest epic — one delivery child, the release and its verification. The release body carries only its instance — the same `Repo:` with `Branch: main`, the release branch `<release-key>` → `main`, the included children with their keys and merged PRs, and the `Touch:` union; the release procedure lives once in `roles/release.md`. Create no child after the merge that approves its set.
+**Record the repository and the base in every ticket body.** Write `Repo: <owner/name>` above `Branch: <epic-key>` at the top of every published child's body: the repository its pull request opens in, then the branch it targets, so a fresh Implementer run reads both from the body instead of inferring either. The repository is written at publish from the epic's: an epic is single-repo by construction — one integration branch forked from one `main`, one release child landing on one `main` — so the spec child's `Repo:` is the epic's and every later child inherits it, and a child naming a different repository in the same project is a slicing defect, fixed by a second epic, never by a relation. Absent `Repo:`, the project's only resource repository; a project that binds more than one and a child without the line is a finding, not an inference. The release child writes the same `Repo:` with `Branch: main`: its PR is `<release-key>` into `main`, so its body writes `Branch: main`. A branch name, never a sha: the tip moves as tickets merge, and the body is what a fresh Implementer run opens. Every published slice takes the one topology: the release child is published in `backlog`, never in a started status, and the verification child that follows it is the final publication — created last, in `backlog`, in the final stage, with an empty budget and `Branch: main`. A single-ticket breakdown is the smallest epic — one delivery child, the release and its verification. The release body carries only its instance — the same `Repo:` with `Branch: main`, the release branch `<release-key>` into `main`, the included children with their keys and merged PRs, and the `## NON-GOALS` union; the release procedure lives once in `roles/release.md`, and every event in `routes/table.json`. Create no child after the merge that approves its set.
 
 Check the staged layout with `multica issue children <parent-id>` before opening the spec PR: every child must be `backlog`, every later stage must be higher than the stage that precedes it, and a `--blocked-by` edge sits only on a delivery child and only names the dependency's epic.
 
@@ -80,21 +80,23 @@ Branch: <epic-key> — the integration branch a delivery ticket's pull request t
 
 Link every issue this body names as its workspace URL, never a bare key; the review reads the PR body, the proposed breakdown and the comments.
 
-## What
+## GOAL
 
 The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
 
-## Acceptance
+## ACCEPTANCE
 
 - Criterion 1
 - Criterion 2
 
-## Touch
+## NON-GOALS
 
-- The paths this ticket may change; the diff stays inside this list.
+- What this ticket will not do, when that is not already stated by its acceptance; the paths it may change stay in its acceptance and the spec's budget.
 
 </issue-template>
 
-Acceptance criteria are statements, not a checklist: the ticket closes on a merge or a status move, so nobody ticks boxes afterwards. The Reviewer records the evidence per criterion in the PASS verdict; a criterion that cannot be observed there is not acceptance.
+Acceptance criteria are statements, not a checklist: the ticket closes on a merge or the row that
+completes it, so nobody ticks boxes afterwards. The Reviewer records the evidence per criterion in
+the PASS verdict; a criterion that cannot be observed there is not acceptance.
 
 In the issue body, avoid specific file paths or code snippets: they go stale fast. `to-spec` states the one exception — a prototype's snippet that encodes a decision — and it holds here too.

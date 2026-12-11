@@ -20,9 +20,14 @@ const memberRecord = member => ({ member_id: member.member_id, member_type: memb
 const tuple = ['model', 'thinking_level', 'runtime_id'];
 const agentFields = ['name', 'description', 'max_concurrent_tasks', 'instructions', ...tuple];
 const labelFields = ['name', 'color', 'description', 'resource_type'];
+// A property is reconciled by name; its options are compared as names, because the platform
+// stores them as option records whose ids must survive an update.
+const propertyFields = ['name', 'type', 'description'];
+const optionNames = record => (record?.options ?? []).map(option => typeof option === 'string' ? option : option.name);
+const propertyShape = record => record ? { ...pick(record, propertyFields), options: optionNames(record) } : null;
 const pilotFields = ['title', 'description', 'execution_mode', 'issue_title_template', 'subscribers'];
 const CLOSED = new Set(['done', 'cancelled']);
-const GROUPS = { agent: 'agents', label: 'labels', skill: 'skills', squad: 'squads', workflow: 'workflows', autopilot: 'autopilots' };
+const GROUPS = { agent: 'agents', label: 'labels', skill: 'skills', squad: 'squads', workflow: 'workflows', autopilot: 'autopilots', property: 'properties' };
 const group = entity => GROUPS[entity] ?? 'autopilots';
 const nameField = entity => entity === 'autopilot' || entity === 'sync' ? 'title' : 'name';
 const nameOf = (entity, record) => record?.[nameField(entity)] ?? null;
@@ -33,6 +38,7 @@ export function discover(call) {
     agents: unpack(call('agent', 'list', '--include-archived'), 'agents'),
     squads: unpack(call('squad', 'list'), 'squads'),
     labels: unpack(call('label', 'list', '--resource-type', 'issue'), 'labels'),
+    properties: unpack(call('property', 'list'), 'properties'),
     skills: unpack(call('skill', 'list'), 'skills'),
     workflows: unpack(call('workflow', 'list'), 'workflows'),
     statuses: unpack(call('issue-status', 'list'), 'statuses'),
@@ -150,6 +156,8 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
   const required = Object.keys(resolved.agents);
   const skillNames = JSON.parse(resolved.shared.assets['skills/manifest.json'].content).skills.map(skill => skill.logical_id);
   const labelNames = Object.values(resolved.shared.catalog.labels).map(label => label.name);
+  const properties = resolved.shared.catalog.properties ?? {};
+  const propertyNames = Object.values(properties).map(property => property.name);
   const squadNames = Object.values(resolved.squads).map(squad => squad.name);
   const workflowNames = Object.values(resolved.shared.workflows).map(workflow => workflow.name);
   const autopilotNames = [...resolved.autopilots.map(item => item.title), resolved.sync.title];
@@ -165,6 +173,11 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
     if (record && (record.resource_type ?? 'issue') !== definition.resource_type)
       throw new Error(`Label resource type drift: ${key}; recreate it as ${definition.resource_type}`);
     operation('label', key, record?.id, record ? pick(record, labelFields) : null, pick(definition, labelFields), record ? 'update' : 'create');
+  }
+
+  for (const [key, definition] of Object.entries(properties)) {
+    const record = duplicate('property', definition.name);
+    operation('property', key, record?.id, propertyShape(record), propertyShape(definition), record ? 'update' : 'create');
   }
 
   for (const entry of JSON.parse(resolved.shared.assets['skills/manifest.json'].content).skills) {
@@ -300,6 +313,10 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
         throw new Error(`Unmanaged label ${label.name} is used by ${label.usage_count} issue(s); detach it or scope a retire event`);
       operations.push({ entity: 'label', key: label.name, id: label.id, action: 'delete', before: { name: label.name }, after: null });
     }
+    // A catalogue without a property retires it: archiving hides the definition from every picker
+    // and keeps the values already written, so a return is the same sync that removed it.
+    for (const property of live.properties.filter(property => !propertyNames.includes(property.name) && !property.archived_at))
+      operations.push({ entity: 'property', key: property.name, id: property.id, action: 'archive', before: { name: property.name }, after: null });
     for (const skill of live.skills.filter(skill => !skillNames.includes(skill.name)))
       operations.push({ entity: 'skill', key: skill.name, id: skill.id, action: 'delete', before: { name: skill.name }, after: null });
     for (const squad of live.squads.filter(squad => !squadNames.includes(squad.name)))
@@ -356,6 +373,9 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
     const list = live[group(entity)];
     const index = list.findIndex(item => item.id === id);
     if (entity === 'skill') return replacement('skill', call('skill', 'get', id, '--with-content'));
+    // `property get` prints the definition; a wrapper, if the CLI grows one, still resolves to the
+    // definition rather than landing the envelope in the comparison.
+    if (entity === 'property') { const detail = call('property', 'get', id); return replacement('property', detail.property ?? detail); }
     const response = call(entity === 'sync' ? 'autopilot' : entity, 'get', id);
     return replacement(entity, entity === 'autopilot' || entity === 'sync' ? response.autopilot : response);
   };
@@ -407,6 +427,10 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
     if (op.entity === 'status') {
       const record = live.statuses.find(status => status.key === op.key);
       return record ? pick(record, Object.keys(op.after)) : null;
+    }
+    if (op.entity === 'property') {
+      const record = findRecord('property', op);
+      return propertyShape(record);
     }
     if (op.entity === 'schedule') {
       const record = live.autopilots.find(pilot => pilot.title === op.title) ?? null;
@@ -468,6 +492,8 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
         } finally { rmSync(temp, { recursive: true, force: true }); }
       } else if (op.entity === 'label') response = call('label', 'create', '--name', after.name, '--color', after.color,
         '--description', after.description, '--resource-type', after.resource_type);
+      else if (op.entity === 'property') response = call('property', 'create', '--name', after.name, '--type', after.type,
+        '--description', after.description, ...after.options.flatMap(option => ['--option', option]));
       else if (op.entity === 'agent') response = call('agent', 'create', ...flags(after));
       else if (op.entity === 'squad') response = call('squad', 'create', '--name', after.name, '--description', after.description,
         '--leader', idOf(live, 'agent', after.leader));
@@ -486,6 +512,11 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
     if (op.entity === 'label' && op.action === 'update') {
       call('label', 'update', id, '--name', after.name, '--color', after.color, '--description', after.description);
       refresh('label', id);
+    }
+    if (op.entity === 'property' && op.action === 'update') {
+      call('property', 'update', id, '--name', after.name, '--description', after.description,
+        ...after.options.flatMap(option => ['--option', option]));
+      refresh('property', id);
     }
     if (op.entity === 'skill' && op.action === 'update') {
       updateSkill(op, id, call, assets, root);
@@ -524,7 +555,14 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
         const writeSteps = (steps, existing) => {
           const path = join(temp, 'steps.json');
           const newStatuses = op.new_statuses ?? {};
-          writeFileSync(path, JSON.stringify(steps.map(step => newStatuses[step.status_key] && !existing?.has(step.status_key) ? { new_status: newStatuses[step.status_key] } : { status_key: step.status_key })));
+          // The steps file is the API's step shape: position, the one instruction line, and the
+          // declared presentation for a new status. A handoff — a handler, a next, a back — is not
+          // written here; it is set below, and only for a step that has one.
+          writeFileSync(path, JSON.stringify(steps.map(step => ({
+            ...(newStatuses[step.status_key] && !existing?.has(step.status_key)
+              ? { new_status: newStatuses[step.status_key] } : { status_key: step.status_key }),
+            ...(step.instructions ? { instructions: step.instructions } : {}),
+          }))));
           return path;
         };
         if (op.action === 'create') {
@@ -543,8 +581,11 @@ export function executePlan(binding, plan, { root = ROOT, runner, assets = {}, p
           refresh('workflow', id);
           if (op.map) assertMapped(call, op.map);
         }
+        // A step with no handler and no edge has no handoff to set: the position's one instruction
+        // line is already in the steps file, and the platform's own column text describes it. A
+        // step that gains a handler or an edge later is written here.
         for (const [index, step] of concrete.steps.entries()) {
-          if (step.handler.type === 'none' && !step.instructions && !step.next_status_key && !step.back_status_key) continue;
+          if (step.handler.type === 'none' && !step.next_status_key && !step.back_status_key) continue;
           const path = join(temp, `step-${index}.md`);
           writeFileSync(path, step.instructions ?? '');
           call('workflow', 'handoff', 'set', id, step.status_key, '--handler', handlerArg(step.handler),

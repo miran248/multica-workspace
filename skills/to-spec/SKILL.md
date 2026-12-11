@@ -15,7 +15,9 @@ The spec is a Git document; Multica owns the tickets, approval records and publi
 
 Check with the user that these seams match their expectations.
 
-3. Record the integration branch, write the spec to `docs/specs/<change>.md`, using the template below, with its `## Non-goals` and `## Design` sections filled and a `Proposed breakdown` section naming the tickets and their stages, and open the spec pull request. Every spec records `integration: <epic-key>` in the spec, forks that integration branch from `main` at the spec sha before the PR exists — a branch needs a commit — and targets its approval PR at `<epic-key>`, never `main`. A single-ticket breakdown publishes the smallest epic `to-tickets` defines. The review and merge of that PR is the approval of the spec and the breakdown; the skill publishes nothing itself, and no tracker issue holds the spec. A Factory spec child publishes the children with `to-tickets` in the spec run, before the PR leaves `spec_progress`; otherwise hand the spec to `to-tickets` once the plan is agreed. Every published ticket uses `to-tickets`' one template and records no ticket state of its own.
+3. Record the integration branch, write the spec to `docs/specs/<change>.md`, using the template below, with its `## Non-goals` and `## Design` sections filled and a `Proposed breakdown` section naming the tickets and their stages, and open the spec pull request. Every spec records `integration: <epic-key>` in the spec, forks that integration branch from `main` at the spec sha before the PR exists — a branch needs a commit — and targets its approval PR at `<epic-key>`, never `main`. A single-ticket breakdown publishes the smallest epic `to-tickets` defines. The review and merge of that PR is the approval of the spec and the breakdown; the skill publishes nothing itself, and no tracker issue holds the spec. A Factory spec child publishes the children with `to-tickets` in the spec run, before the PR leaves the spec position; otherwise hand the spec to `to-tickets` once the plan is agreed. Every published ticket uses `to-tickets`' one template and records no ticket state of its own.
+
+A change inside the reslice window is an added commit on the same head, or one revision PR on the same spec child after the merge; the row that latches the slice is `promoted` (`backlog` to `todo`), cited by the Planner's route line (`roles/planner.md`), and once the first child has started a real change is a new epic. The freeze and the events that act on it are the Planner's line and the rows in `routes/table.json`; this skill states neither a second time.
 
 <spec-template>
 
@@ -32,7 +34,7 @@ The solution to the problem, from the user's perspective.
 ## Non-goals
 
 What this slice deliberately does not do, each with the reason. Together with the tickets'
-`## Touch` this is the declared budget: a diff that crosses a non-goal is a finding, and a
+`## NON-GOALS` this is the declared budget: a diff that crosses a non-goal is a finding, and a
 non-goal that turns out to be wrong is changed before the diff, never explained after it.
 
 ## Design

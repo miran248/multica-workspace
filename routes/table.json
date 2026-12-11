@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "workflow": "factory",
+  "statuses": ["backlog", "todo", "in_progress", "in_review", "blocked", "done", "cancelled"],
+  "events": ["promoted", "claimed", "delivered", "pass", "pass-nopr", "merged", "fail",
+             "changes", "stuck", "cleared", "accepted", "abandoned"],
+  "roles": {
+    "planner":     { "assignee": "agent:planner" },
+    "implementer": { "assignee": "agent:implementer" },
+    "reviewer":    { "assignee": "agent:reviewer" },
+    "release":     { "assignee": "agent:release" },
+    "general":     { "assignee": "agent:general" },
+    "human":       { "assignee": "member:human" },
+    "owner":       { "assignee": "ticket" },
+    "author":      { "assignee": "record", "read": { "event": "delivered", "field": "from" } },
+    "previous":    { "assignee": "record", "read": { "event": "stuck", "field": "from" } },
+    "none":        { "assignee": null }
+  },
+  "routes": [
+    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "mention" },
+    { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "none" },
+    { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "mention" },
+    { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "mention" },
+    { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none",     "dispatch": "none" },
+    { "from": "in_review", "event": "merged",    "to": "done",        "role": "none",     "dispatch": "none" },
+    { "from": "in_review", "event": "fail",      "to": "in_progress", "role": "author",   "dispatch": "mention" },
+    { "from": "in_review", "event": "changes",   "to": "in_progress", "role": "author",   "dispatch": "mention" },
+    { "from": ["todo", "in_progress", "in_review"], "event": "stuck", "to": "blocked", "role": "planner", "dispatch": "mention", "property": { "name": "hold-reason", "op": "set" } },
+    { "from": "blocked",  "event": "cleared",   "to": "previous",    "role": "previous", "dispatch": "mention", "property": { "name": "hold-reason", "op": "clear" } },
+    { "from": "in_progress", "event": "accepted", "to": "done",      "role": "none",     "dispatch": "none" },
+    { "from": ["backlog", "todo", "in_progress", "in_review", "blocked"], "event": "abandoned", "to": "cancelled", "role": "none", "dispatch": "none" }
+  ]
+}

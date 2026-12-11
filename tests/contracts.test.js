@@ -12,12 +12,12 @@ const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/
 // One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
 const flat = text => text.replace(/\s+/g, ' ');
 
-test('a ticket body is Repo: over Branch: plus What, Acceptance and Touch', () => {
+test('a ticket body is Repo: over Branch: plus Goal, Acceptance and Non-goals', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
   assert.match(ticket, /^Branch: <epic-key>/m);
   // The repository sits above the base: the pair is read as one selector, the repo first.
   assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Branch: '), 'the repository is not above the base');
-  assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['What', 'Acceptance', 'Touch']);
+  assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
   assert.doesNotMatch(ticket, /^## Parent$/m);
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
 });
@@ -25,7 +25,7 @@ test('a ticket body is Repo: over Branch: plus What, Acceptance and Touch', () =
 test('a comment is the three headings, authored once in the shared contract', () => {
   const shared = read('shared/instructions.md');
   assert.match(shared, /^## Handoffs$/m);
-  for (const heading of ['## What', '## Evidence', '## Next']) assert.ok(shared.includes(`\`${heading}\``), heading);
+  for (const heading of ['## WHAT', '## EVIDENCE', '## NEXT']) assert.ok(shared.includes(`\`${heading}\``), heading);
   assert.match(shared, /P2 — file:line: trigger; consequence; fix/);
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
 });
@@ -66,7 +66,7 @@ test('no role repeats a delivery rule', () => {
 // A create names the project and the role promotion will pick, once, in shared `## Ownership`.
 // The publisher and the spec PASS act on that copy; a role, skill or column carrying the rule
 // again is the third copy the contract removes.
-const CREATION_RULE = ['Every ticket has its planned owner', '`--project`', "the planned owner's `--assignee`", 'status entry reassigns natively', 'Planner is the fallback', 'the human lane\'s planned owner is the live `human` seat', 'none unassigned'];
+const CREATION_RULE = ['Every ticket has its planned owner', '`--project`', "the planned owner's `--assignee`", 'the planned owner holds the ticket until a route moves it', 'Planner is the fallback', 'the human lane\'s planned owner is the live `human` seat', 'none unassigned'];
 // A create command that passes a flag uses the rule; a file carrying two or more of its
 // sentences restates it.
 const ruleCopy = text => CREATION_RULE.filter(phrase => text.includes(phrase));
@@ -89,7 +89,7 @@ test('the creation rule lives once in shared Ownership', () => {
   // A role that restates the create rule is the second copy the contract removes.
   const roleCopy = {
     ...contract,
-    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} Create with \`--project\` and the planned owner's \`--assignee\`; status entry reassigns natively.` },
+    catalog: { ...contract.catalog, 'roles/implementer.md': `${contract.catalog['roles/implementer.md']} Create with \`--project\` and the planned owner's \`--assignee\`; the planned owner holds the ticket until a route moves it.` },
   };
   assert.notDeepEqual(ownershipViolations(roleCopy), []);
   // A shared contract without the create rule is no rule at all.
@@ -150,8 +150,8 @@ function keyViolations({ shared, guide, catalog }) {
   const commits = /^## Commits\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
   if (!/delivering ticket/.test(commits)) violations.push('docs/factory.md: the commits prose does not name the delivering ticket');
   if (!/never the epic/.test(commits)) violations.push('docs/factory.md: the commits prose allows the epic key');
-  // The workflow's spec_progress instruction carries its instance, not the base and the lease;
-  // shared Delivery is the one contract copy, and no other carrier restates the rule.
+  // The steps' one instruction line carries the table pointer, not the base or the lease; shared
+  // Delivery is the one contract copy, and no other carrier restates the rule.
   for (const [path, text] of Object.entries(catalog))
     if (path !== 'shared/instructions.md')
       for (const phrase of RULE)
@@ -221,8 +221,8 @@ function gateViolations(grilling) {
   if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(grilling))
     violations.push('grilling: the packet does not end on one close-and-start question');
   if (!/labels stay the last field/.test(grilling)) violations.push('grilling: the labels field is not last');
-  if (!/human seat[^.]*`human` role[^.]*handler/.test(grilling))
-    violations.push('grilling: a human mode does not name the seat read from the handler');
+  if (!/seat — the table's `human` role[^.]*approval owner/.test(grilling))
+    violations.push('grilling: a human mode does not name the seat the table resolves');
   if (!/readback/.test(grilling)) violations.push('grilling: the seat is not a readback');
   if (/per-epic choice/.test(grilling) && !/never a per-epic choice/.test(grilling))
     violations.push('grilling: the seat is a per-epic choice');
@@ -480,7 +480,7 @@ test('the conflicts rule is found and updated in place, never re-created', () =>
 // gate: the epic opens in `backlog`, the seat is a readback, and the release is a merge on main.
 function glossaryViolations(glossary) {
   const violations = [];
-  for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'epic_progress', 'rewrite/lease'])
+  for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'backlog', 'rewrite/lease'])
     if (!glossary.includes(`**${term}**`)) violations.push(`GLOSSARY.md: no ${term} term`);
   if (!/epic's key, forked from `main`/.test(glossary)) violations.push('GLOSSARY.md: the integration branch is not the epic key');
   if (!/release child's key, forked from the integration branch/.test(glossary)) violations.push('GLOSSARY.md: the release branch is not the release child key');
@@ -495,7 +495,7 @@ test('the glossary carries the changed terms and the corrected handoff gate', ()
   const glossary = read('GLOSSARY.md');
   assert.deepEqual(glossaryViolations(glossary), []);
   // An old epic-`todo` entry is the stale handoff gate.
-  assert.notDeepEqual(glossaryViolations(glossary.replace('created in `backlog`', 'created in `todo`')), []);
+  assert.notDeepEqual(glossaryViolations(glossary.replace('created in\n`backlog`', 'created in `todo`')), []);
   // A missing rewrite/lease entry leaves the rewrite rule unnamed.
   assert.notDeepEqual(glossaryViolations(glossary.replace('**rewrite/lease**', '**rewrite**')), []);
 });
@@ -569,7 +569,7 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
-  for (const term of ['`has-loop`', '`human_progress`', '`wayfinder:map`'])
+  for (const term of ['`has-loop`', '`in_progress`', '`wayfinder:map`'])
     if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
   return violations;
 }
@@ -660,7 +660,7 @@ const GOAL_CLAUSE = [
   'The fewest steps that still meet the done line',
   'The goal binds the work, never the workflow',
   'no seat saves a step by skipping a gate, a check or a required section',
-  '`## Touch` on the ticket',
+  '`## NON-GOALS` on the ticket',
   '`## Non-goals` in its spec',
   // The budget is declared before the diff: the timing is what makes it a declaration
   // rather than an account of what the diff turned out to touch.
@@ -742,12 +742,11 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
 });
 
 // The pair is a Planner reading: a release is followed by its verification, so the epic's last
-// child is a verification — stated beside the promotion table, which keeps its five
-// label-selected rows because no label selects a verification.
+// child is a verification — stated beside the promote recipe, which is the only promotion table.
 const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
-const PLANNER_PROMOTION = ['A verification child is promoted to `verify_progress`', "whatever the epic's labels", 'it is the one kind no mode selects', 'it follows the release it verifies'];
-// The sentence beside the table: the epic-wide label wins, and a move reassigns natively.
-const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion', 'A later status move reassigns natively, so the human hands a ticket over by moving it'];
+const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', 'A verification child is promoted by the same `promoted` row as any other', 'it is the one kind no mode selects', 'it follows the release it verifies'];
+// The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
+const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
 
 function plannerPairViolations(planner) {
   const violations = [];
@@ -756,24 +755,25 @@ function plannerPairViolations(planner) {
   for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PRECEDENCE) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
-  const rows = planner.split('\n').filter(line => /^\|/.test(line)).filter(line => !/^\|[- |]+$/.test(line)).slice(1);
-  if (rows.length !== 5) violations.push(`roles/planner.md: the promotion table has ${rows.length} rows, not five`);
-  if (rows.some(row => /verify_progress/.test(row))) violations.push('roles/planner.md: a verification row replaced the prose');
+  // The promotion table left this file: a row here is the second table the recipe removed.
+  const rows = planner.split('\n').filter(line => /^\|/.test(line));
+  if (rows.length) violations.push(`roles/planner.md: the promotion table is back with ${rows.length} rows`);
+  if (!/routes\/table\.json/.test(planner)) violations.push('roles/planner.md: the table is not cited');
   return violations;
 }
 
-test('the planner reads the release plus its verification beside a five-row table', () => {
+test('the planner reads the release plus its verification beside the promote recipe', () => {
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
   assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
-  // A verification row — in place of any of the five — answers a question no label asks.
-  assert.notDeepEqual(plannerPairViolations(planner.replace('| any | release | `release_progress` |', '| any | verification | `verify_progress` |')), []);
-  // A promotion line that leaves the label selection open lets a mode promote a verification.
-  assert.notDeepEqual(plannerPairViolations(planner.replace("whatever the epic's labels", 'when the epic is labelled')), []);
+  // A promotion table restored beside the recipe is the second mapping the table removed.
+  assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | release | \`release_progress\` |\n`), []);
+  // A verification line that leaves the row open lets a mode promote it differently.
+  assert.notDeepEqual(plannerPairViolations(planner.replace('by the same `promoted` row as any other', 'on its own row')), []);
   // Dropping either half of the precedence leaves the planned owner an unstated selector.
-  assert.notDeepEqual(plannerPairViolations(planner.replace(/wins over the planned owner for the epic's whole delivery lane/, 'is one input among several')), []);
-  assert.notDeepEqual(plannerPairViolations(planner.replace(/A later status move reassigns natively/, 'A status move asks permission')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace('the planned owner for the epic\'s whole delivery lane', 'several inputs')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:
@@ -831,7 +831,7 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
   // A fifth exit bullet is the verification's absent merge asked of every PR.
-  assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one reviewed at `spec_review` — always moves to `awaiting_merge`: the human merge\n  is the approval, in every mode.', '- A spec PR always moves to `awaiting_merge`.\n- A verification completes on its verdict.')), []);
+  assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one whose approval is the human merge — always takes `pass`: the row writes the member\n  seat and notifies without starting one, so the PR stays open, in every mode.', '- A spec PR always moves to the gate.\n- A verification completes on its verdict.')), []);
   // A review that asks the questions after the verdict has already written it.
   assert.notDeepEqual(goalQuestionViolations(review.replace('on the Standards axis and before the verdict is written', 'with the verdict')), []);
 });

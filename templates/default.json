@@ -94,34 +94,6 @@
       "resource_type": "issue",
       "triage": false
     },
-    "needs-info": {
-      "color": "#3b82f6",
-      "description": "Waiting on the reporter for more information",
-      "name": "needs-info",
-      "resource_type": "issue",
-      "triage": true
-    },
-    "needs-triage": {
-      "color": "#f59e0b",
-      "description": "Maintainer needs to evaluate this issue",
-      "name": "needs-triage",
-      "resource_type": "issue",
-      "triage": true
-    },
-    "ready-for-agent": {
-      "color": "#10b981",
-      "description": "Fully specified, ready for an agent to implement",
-      "name": "ready-for-agent",
-      "resource_type": "issue",
-      "triage": true
-    },
-    "ready-for-human": {
-      "color": "#8b5cf6",
-      "description": "Requires human implementation",
-      "name": "ready-for-human",
-      "resource_type": "issue",
-      "triage": true
-    },
     "wayfinder-grilling": {
       "color": "#ec4899",
       "description": "Wayfinder ticket: a live interview that resolves a decision",
@@ -156,13 +128,6 @@
       "name": "wayfinder:task",
       "resource_type": "issue",
       "triage": false
-    },
-    "wontfix": {
-      "color": "#6b7280",
-      "description": "Will not be actioned",
-      "name": "wontfix",
-      "resource_type": "issue",
-      "triage": true
     }
   },
   "model_policy": "flash-first-v1",
@@ -170,6 +135,19 @@
     "floor": "0.14.3"
   },
   "policies": {},
+  "properties": {
+    "hold-reason": {
+      "name": "hold-reason",
+      "type": "select",
+      "description": "Why a ticket is blocked. Written only by the stuck route.",
+      "options": [
+        "needs-info",
+        "needs-decision",
+        "external",
+        "host-unreachable"
+      ]
+    }
+  },
   "schema_version": 2,
   "shared_instructions": "shared/instructions.md",
   "skill_manifest": "skills/manifest.json",

@@ -2,3 +2,9 @@
 {"kind":"rename","entity":"label","from":"manual-merge","to":"has-human-release"}
 {"kind":"retire","entity":"autopilot","name":"Stale sweep","workspaces":["*"],"note":"ADR-0031 retires the stale sweep; the title renders identically in every workspace"}
 {"kind":"map","entity":"workflow","name":"Factory","map":{"in_progress":"agent_progress","in_review":"agent_review"},"note":"the work columns carry their own name"}
+{"kind":"retire","entity":"label","name":"ready-for-agent","note":"the assignee already says it; the label carried no position"}
+{"kind":"retire","entity":"label","name":"ready-for-human","note":"the assignee already says it; the label carried no position"}
+{"kind":"retire","entity":"label","name":"needs-triage","note":"triage is the blocked position and its hold-reason"}
+{"kind":"retire","entity":"label","name":"needs-info","note":"a blocked reason is the hold-reason option"}
+{"kind":"retire","entity":"label","name":"wontfix","note":"cancelled is the status"}
+{"kind":"map","entity":"workflow","name":"Factory","map":{"epic_progress":"in_progress","spec_progress":"in_progress","spec_review":"in_review","agent_progress":"in_progress","agent_review":"in_review","human_progress":"in_progress","human_review":"in_review","release_progress":"in_progress","release_review":"in_review","host_progress":"in_progress","host_review":"in_review","verify_progress":"in_progress","verify_review":"in_review","awaiting_merge":"in_review"},"note":"one table owns every transition; the positions replace the route columns"}

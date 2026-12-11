@@ -54,8 +54,8 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
   if (!/same-stage dependency is a slicing defect/.test(tickets)) violations.push('to-tickets: a same-stage dependency is not a slicing defect');
 
   if (!/`blocked` is triage only/.test(blocked)) violations.push('blocked column: not triage only');
-  if (!/`--blocked-by` blocker/.test(blocked)) violations.push('blocked column: the blocker is not the wait');
-  if (!/timeline records/.test(blocked)) violations.push('blocked column: no triage route');
+  if (!/A dependency wait is\s+a \*\*blocker\*\* on the ticket, not this position/.test(blocked)) violations.push('blocked carrier: the blocker is not the wait');
+  if (!/`stuck` record names/.test(blocked)) violations.push('blocked carrier: no triage route');
   if (/--until-issue/.test(blocked)) violations.push('blocked column: keeps the retired condition');
 
   for (const phrase of ['`--blocked-by <dependency-epic>`', '`via: stage`', 'no manual intra-epic edge', 'release squash is on `main`'])
@@ -87,9 +87,9 @@ const contract = () => ({
   tickets: read('skills/to-tickets/SKILL.md'),
   specSkill: read('skills/to-spec/SKILL.md'),
   review: read('skills/code-review/SKILL.md'),
-  blocked: catalogText()['templates/workflows/factory.json']
-    ? JSON.parse(read('templates/workflows/factory.json')).steps.find(step => step.status_key === 'blocked').instructions
-    : '',
+  // The `blocked` rule left the workflow with the graph: the step is a position and the words
+  // that govern it live in the guide.
+  blocked: read('docs/factory.md'),
   guide: read('docs/factory.md'),
   glossary: read('GLOSSARY.md'),
   catalog: catalogText(),

@@ -266,8 +266,12 @@ function resolveChecked(catalog, binding, root) {
   // The catalog commits no origin or slug: issue references are rendered from the live
   // binding's app_url and workspace slug when the contract is rendered.
   const workspaceUrl = `${binding.app_url ?? DEFAULT_APP_URL}/${binding.identity.workspace_slug}`;
+  // The rendered contract names the repository's owner/name, not only its URL, so a bare path in a
+  // brief is a path a run can read without deriving the slug by hand.
+  const repositorySlug = new URL(binding.repository).pathname.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
   const instructions = substitute(asset(catalog.shared_instructions),
-    { repository: binding.repository, workspace_url: workspaceUrl }, ['repository', 'workspace_url']).content;
+    { repository: binding.repository, repository_slug: repositorySlug, workspace_url: workspaceUrl },
+    ['repository', 'repository_slug', 'workspace_url']).content;
   const rolePrompts = Object.fromEntries(ROLES.map(role => [role, asset(`roles/${role}.md`)]));
   const skillManifest = parseJSON(asset(catalog.skill_manifest));
   validateSchema(skillManifest, 'skills', root);
@@ -295,11 +299,22 @@ function resolveChecked(catalog, binding, root) {
   const labels = Object.fromEntries(Object.entries(catalog.labels).map(([key, label]) => [key, structuredClone(label)]));
   const labelNames = Object.values(labels).map(label => label.name);
   if (new Set(labelNames).size !== labelNames.length) throw new Error('Duplicate label name');
+  // A property is addressed by name: `route` writes `hold-reason` and the sync reconciles the same
+  // name, so a declaration keyed under one name and declaring another would create a property
+  // nothing writes to. The key is the name.
+  const properties = Object.fromEntries(Object.entries(catalog.properties ?? {}).map(([key, property]) => {
+    if (property.name !== key) throw new Error(`Property ${key}: the declared name must be its key`);
+    return [key, structuredClone(property)];
+  }));
+  const propertyNames = Object.values(properties).map(property => property.name);
+  if (new Set(propertyNames).size !== propertyNames.length) throw new Error('Duplicate property name');
   // The triage skill defers the canonical-role-to-label mapping to the workspace contract.
-  // Rendering it from the catalog keeps that mapping and the live label set in one place.
+  // Rendering it from the catalog keeps that mapping and the live label set in one place. The
+  // map is the category half only: whose turn it is and where the ticket sits are the assignee
+  // and the position, and a blocked ticket's reason is the `hold-reason` property.
   const triageLabels = `Triage labels (canonical role → workspace issue label): ${Object.entries(labels)
-    .filter(([, label]) => label.triage !== false)
-    .sort(([a], [b]) => a.localeCompare(b)).map(([key, label]) => `${key}→${label.name}`).join(', ')}. Every triaged issue carries exactly one category and one state label.`;
+    .filter(([, label]) => label.triage === true)
+    .sort(([a], [b]) => a.localeCompare(b)).map(([key, label]) => `${key}→${label.name}`).join(', ')}. Every triaged issue carries exactly one category label; a blocked ticket carries its \`hold-reason\` property instead.`;
 
   const definitions = Object.fromEntries(Object.entries(catalog.autopilots).map(([key, path]) => {
     const definition = parseJSON(asset(path));
@@ -343,7 +358,9 @@ function resolveChecked(catalog, binding, root) {
         next_status_key: step.next_status_key ?? null, back_status_key: step.back_status_key ?? null,
         ...(step.new_status ? { new_status: step.new_status } : {}) };
     });
-    if (!steps.some(step => step.handler.type !== 'none')) throw new Error(`Project workflow ${key}: no handoff step`);
+    // A handoff-less workflow is legal: the Factory's steps carry position only, and a route is a
+    // row of `routes/table.json` rather than a column's handler. What stays refused is the shape:
+    // an unknown target, an unknown handler role and a duplicate status are checked above.
     return [key, { key, name: definition.name, description: definition.description, steps }];
   }));
   sameKeys(Object.keys(binding.agent_runtimes), ROLES, 'agent_runtimes');

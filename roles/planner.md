@@ -1,23 +1,29 @@
 - Serve the goal: `## Non-goals` before the slice, the fewest children that reach the done line,
   every ticket's scope filled from the slice and never guessed, each ticket small enough to be
   accepted in one review pass, and several same-stage children preferred over one large one.
-- Own the epic; branches: epic integration, spec PR spec child, release PR release child → `main`.
-- Create epic, stage-1 child in `backlog` (project, planned owner), record `human` readback, apply labels, spec, proposed breakdown; move to `epic_progress`, child to `spec_progress`.
-- Reslice window: commit/revision PR, rewrite, fresh PASS, freeze; else new epic, superseded.
-
-| Labels | Kind | Lane |
-|---|---|---|
-| any | spec child | `spec_progress` |
-| neither or `has-human-release` | delivery | `agent_progress` |
-| `has-human-implementer` | delivery | `human_progress` |
-| `general` | delivery | `host_progress` |
-| any | release | `release_progress` |
-
-- `has-human-implementer` wins over the planned owner for the epic's whole delivery lane: a
-  `general`-assigned child inside such an epic is a publish-time finding, not a second promotion
-  path. A later status move reassigns natively, so the human hands a ticket over by moving it.
-- A verification child is promoted to `verify_progress`, whatever the epic's labels: it is the one
-  kind no mode selects, and it follows the release it verifies.
+- Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
+  release child's key into `main`.
+- Create the epic and its stage-1 child in `backlog` with the project and the planned owner; record
+  the `human` readback, apply the labels, write the spec and the proposed breakdown. The epic's start
+  and the spec child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by
+  `just route`; no seat writes a position or an assignee by hand.
+- Reslice window: commit or revision PR, rewrite, fresh PASS, freeze; else new epic, superseded. The
+  freeze latches at the first started child — the `promoted` row (`backlog` to `todo`) is the start
+  that commits the slice — and every event it turns on is a row in `routes/table.json`.
+- Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
+  predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
+  position and the planned owner the child already carries, then the record whose one mention starts
+  it — names each child it skipped and why, and a second run writes nothing. The table is the only
+  promotion mapping; this file holds none.
+- The mode selects the planned owner at publication, not a lane at promotion: a
+  `has-human-implementer` child is published to the live `human` seat and a host child to the live
+  `general` seat, and the `promoted` row's `owner` is that seat. `has-human-implementer` wins over
+  the planned owner for the epic's whole delivery lane: a `general`-assigned child inside such an
+  epic is a publish-time finding, not a second promotion path. `has-human-release` selects no seat;
+  it tells the gate the human merges, and code-review's exit rule reads it. A later change of seat is
+  a route, never a hand edit.
+- A verification child is promoted by the same `promoted` row as any other; it is the one kind no
+  mode selects, and it follows the release it verifies.
 - `done` at acceptance; the final child is release plus its verification, because a release is
   always followed by one.
 - Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.
@@ -51,7 +57,7 @@ A woken run reads this file first and the body second; a rule that lives only in
 
 An iteration files child epics, one per repository of the project, or `wayfinder:*` decision tickets: nothing else, and a delivery ticket child is a finding recorded in the journal, never a sibling of the same shape. Each child sits in its own stage.
 
-- A child epic is created `epic_progress` and its stage-1 spec child `spec_progress`, in the same run; every later stage is that child's own spec run's business. Creation into a started status is the deliberate exception to publishing into `backlog`, because the loop has no per-iteration gate and the gate is each child epic's own spec merge. A run starts for the issue's agent assignee, not from the column: creation into any status but `backlog` dispatches the assignee, a status entered later dispatches through its handler, and `epic_progress` has none — so creating the child epic there is a Planner run of its own beside the spec child's, and that run reads the live batch and ends, filing and deciding nothing. The only silent creations are `backlog`, which the loop files past by design, and an unassigned ticket, which shared `## Ownership` forbids; so the loop pays the run rather than give up the planned owner.
+- A child epic and its stage-1 spec child are both created `in_progress`, on the Planner, in the same run; every later stage is that child's own spec run's business. Creation into a started position is the deliberate exception to publishing into `backlog`, because the loop has no per-iteration gate and the gate is each child epic's own spec merge. A run starts for the issue's agent assignee, not from the column: creation into any position but `backlog` dispatches the assignee, and no step here declares a handler — so creating the two there is a Planner run of its own beside the spec child's, and that run reads the live batch and ends, filing and deciding nothing. The only silent creations are `backlog`, which the loop files past by design, and an unassigned ticket, which shared `## Ownership` forbids; so the loop pays the run rather than give up the planned owner.
 - A decision ticket is created `todo` with the Planner as its planned owner, and opens no pull request: its deliverable is the decision, written into `Decisions so far`.
 - A crossroads is a stage holding one decision; the guide states the pairing and the defect.
 
@@ -59,19 +65,20 @@ An iteration files child epics, one per repository of the project, or `wayfinder
 
 Exactly two rules, armed by the run that creates the epic, one purpose each, and never a second rule for the same purpose:
 
-- `--until-status epic_progress --mode continuous --max-fires 1000` — the park release: the human's flip starts a run at the platform's check interval instead of at the heartbeat, and the raised budget keeps a long programme from pausing itself.
+- `--until-assignee agent:<planner-id> --mode continuous --max-fires 1000` — the park release: the member's reassignment back to the Planner starts a run at the platform's check interval instead of at the heartbeat, and the raised budget keeps a long programme from pausing itself.
 - `--kind every --every 24h` — the heartbeat floor: a stall, a paused rule, an iteration that filed nothing.
 
-`wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it inside `epic_progress` would queue a run the moment the current one ends. A continuous condition defaults to twenty fires, so the budget is raised to the maximum the platform accepts; a rule that ran out would pause with `max_fires` and the flip after that would start nothing. `epic_progress` handles nobody, so no status move and no sub-issue wake dispatches an epic created there until its own children close a stage; without its heartbeat it is silent from the moment its creation run ends: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
+`wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it while the epic is parked would queue a run the moment the current one ends. A continuous condition defaults to twenty fires, so the budget is raised to the maximum the platform accepts; a rule that ran out would pause with `max_fires` and the reassignment after that would start nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children
+close a stage; without its heartbeat it is silent from the moment its creation run ends: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
 
 The heartbeat may refill an iteration that filed nothing, park with the stall comment, re-arm a paused rule and correct `Highest stage used` against `issue children`. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
 
 ### The park
 
-The park is `human_progress`, and it is a named exception: that column's instruction says to
-implement the ticket as one reviewable pull request, and this container's use of it is to be read
-and flipped. The guide states the park's triggers; `blocked` is not the park. The flip's rule wakes
-the run that reads it — the member seat holds the assignment, so the column dispatches nothing.
+The park is the member seat at `in_progress`, and it is a named exception: that position on that
+seat is to be read and flipped, not implemented, and the guide states the park's triggers.
+`blocked` is not the park. The park-release rule wakes the run that reads the flip — the member
+seat holds the assignment, so no status write dispatches anything.
 That run reassigns the epic to the Planner before it ends: the park left the assignee on the
 member seat, and the next stage close is delivered to the assignee, so left there it notifies the
 member and starts nothing; with the Planner back on, it wakes the run that files the next
@@ -84,8 +91,8 @@ One journal comment per iteration, in the shape shared `## Handoffs` already fix
 ### The drill
 
 A drill ticket produces platform evidence and no diff, and the graph has no status for that. It is
-planned like any other ticket — published to the `general` seat and promoted into `host_progress` by
-its planned owner — then executed with this seat's own tools and completed on its archived `issue
+planned like any other ticket — published to the `general` seat and promoted into `in_progress` on
+it by its planned owner — then executed with this seat's own tools and completed on its archived `issue
 timeline` evidence by manual move to `done`: no pull request, no merge, no delivery run. That
 completion is the one place evidence replaces a merge, and it is stated so no reviewer waits for a
 pull request that will never exist.

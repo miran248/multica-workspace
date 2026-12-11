@@ -26,13 +26,48 @@ test('the shared contract reaches every role and the linked PR owns the handoff'
   assert.match(render('reviewer', f.binding, f.root), /exit rule/);
   assert.doesNotMatch(render('reviewer', f.binding, f.root), /awaiting_merge/);
   assert.match(render('planner', f.binding, f.root), /Own the epic/);
-  assert.match(render('planner', f.binding, f.root), /child to `spec_progress`/);
-  assert.match(render('planner', f.binding, f.root), /\| any \| spec child \| `spec_progress` \|/);
+  assert.match(render('planner', f.binding, f.root), /routes\/table\.json/);
+  assert.match(render('planner', f.binding, f.root), /just promote/);
   assert.match(render('implementer', f.binding, f.root), /reviewable PR/);
   for (const role of ROLES) assert.doesNotMatch(readFileSync(join(ROOT, `roles/${role}.md`), 'utf8'), /Coordinator|squad/, role);
   assert.deepEqual(Object.keys(resolved.shared.workflows), ['factory']);
   assert.equal(resolved.shared.catalog.timezone, 'UTC');
   assert.equal(resolved.sync.timezone, 'UTC');
+});
+
+// A bare path in a brief is a path in the configuration repository. The seat's checkout is usually
+// another repository — `miner`, `lbb-kubernetes-manifests` — so a brief that names `routes/table.json`
+// and no way to read it leaves the citation dead. One carrier in the shared contract, naming the
+// rendered repository by its owner/name rather than a placeholder, and the command that reads it.
+const CITATION_PINS = [
+  'A bare path in this brief is a path in `{{repository_slug}}`',
+  '`gh api -H \'Accept: application/vnd.github.raw\' repos/{{repository_slug}}/contents/<path>`',
+];
+const citationViolations = briefs => Object.entries(briefs).flatMap(([role, text]) =>
+  CITATION_PINS.filter(pin => !text.includes(pin)).map(pin => `${role}: no ${pin}`));
+
+test('every brief resolves a bare path to the named configuration repository, and reads it', t => {
+  const f = fixture(t), slug = new URL(f.binding.repository).pathname.slice(1);
+  const briefs = Object.fromEntries(ROLES.map(role => [role, render(role, f.binding, f.root)]));
+  // The rendered brief names this catalog's own owner/name: no `<owner>/<repo>` placeholder survives.
+  for (const [role, text] of Object.entries(briefs)) {
+    assert.ok(text.includes(`A bare path in this brief is a path in \`${slug}\``), role);
+    assert.ok(text.includes(`repos/${slug}/contents/<path>`), role);
+    assert.doesNotMatch(text, /repos\/<owner>\/<repo>/, role);
+  }
+  // The rule lives once, in the shared contract, and it is a template: the source names no repo.
+  const shared = readFileSync(join(ROOT, 'shared/instructions.md'), 'utf8');
+  for (const pin of CITATION_PINS) assert.ok(shared.includes(pin), pin);
+  assert.ok(!shared.includes(slug), 'the shared contract bakes one workspace\'s repository');
+  // A brief that lost the line is a citation nobody can resolve.
+  assert.notDeepEqual(citationViolations({ ...briefs,
+    general: briefs.general.replace(`A bare path in this brief is a path in \`${slug}\``, 'A path in this brief is a path') }), []);
+  // The command carries the raw accept header: the contents API's default body is base64 JSON.
+  assert.notDeepEqual(citationViolations({ ...briefs,
+    planner: briefs.planner.replace(`repos/${slug}/contents/<path>`, 'repos/<owner>/<repo>/contents/<path>') }), []);
+  // The slug is derived, so a clone URL and a trailing slash name the same repository.
+  for (const repository of [`${f.binding.repository}.git`, `${f.binding.repository}/`])
+    assert.match(render('general', { ...f.binding, repository }, f.root), new RegExp(`repos/${slug}/contents/<path>`));
 });
 
 test('the catalog declares no document and no contract stores a link', t => {
@@ -161,7 +196,7 @@ test('the ticket template writes acceptance criteria, not an unticked checklist'
 test('duplicate label names and duplicate workflow names refuse offline', t => {
   const f = fixture(t);
   const path = join(f.root, 'templates/default.json'), catalog = readJSON(path);
-  catalog.labels.wontfix.name = 'bug';
+  catalog.labels['has-loop'].name = 'bug';
   writeFileSync(path, JSON.stringify(catalog));
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
