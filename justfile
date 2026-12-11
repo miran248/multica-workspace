@@ -16,6 +16,18 @@ render-factory:
 test:
     node --test
 
+# Resolve one row of routes/table.json from a ticket's live status and apply it.
+route *args:
+    node scripts/route.js "$@"
+
+# Promote a container's frontier stage: the lowest open stage under a terminal predecessor.
+promote *args:
+    node scripts/promote.js "$@"
+
+# Report live drift against the route table, the catalog and the open tickets; writes nothing.
+audit *args:
+    node scripts/audit.js "$@"
+
 # Reconcile this workspace with the catalog by name. Read-only over Git.
 sync *args:
     node scripts/sync.js "$@"

@@ -1,0 +1,10 @@
+{
+  "goal_words": 120,
+  "what_words": 120,
+  "bullet_words": 40,
+  "acceptance_bullets": 12,
+  "non_goals_bullets": 8,
+  "next_bullets": 5,
+  "instruction_words": 200,
+  "comment_words": 300
+}
