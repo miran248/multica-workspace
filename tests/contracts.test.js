@@ -27,17 +27,21 @@ test('every prose pin is one bounded phrase, in its section, and fails when the 
   }
 });
 
-// A rule's clauses include the position it lands in and the event that moves it: `pass` takes the
-// no-pull-request row and `fail` the return row, so a successor that keeps the seat and drops the
-// row lets a whole route be reworded with the matrix green. The scan reads the table's own
-// positions and events, so the class closes for every pin rather than the sentence caught last.
-test('the position and the event in a pinned sentence are held too', () => {
+// `retired` is an assertion, not a caption: the pins on a sentence must name every item its base
+// needle held. Where the needle listed items, the pin kept the first and the rest moved into
+// `retired` with nothing reading them — a whole route (`pass` … `done`), a list (`a check or a
+// required section`), a restraint (`and nothing more`). The scan is over the table and needs no
+// route vocabulary, so the class closes for every pin.
+test('every item a pinned rule replaced is named by a pin', () => {
   assert.deepEqual(unheldTokens(), []);
   const lane = PINS.filter(p => p.file === 'docs/factory.md' && p.section === '## The host lane');
-  const dropped = lane.filter(p => p.key !== 'host-fail-route-position');
-  assert.deepEqual(unheldTokens(dropped), [
-    'host-fail-route: docs/factory.md ## The host lane has no `in_progress`',
-    'host-fail-route-event: docs/factory.md ## The host lane has no `in_progress`',
+  assert.deepEqual(unheldTokens(lane.filter(p => p.key !== 'host-fail-route-position')), [
+    'host-fail-route: docs/factory.md ## The host lane names `in_progress` with no pin',
+    'host-fail-route-event: docs/factory.md ## The host lane names `in_progress` with no pin',
+  ]);
+  assert.deepEqual(unheldTokens(PINS.filter(p => ['smallest-epic', 'smallest-epic-verification'].includes(p.key))), [
+    'smallest-epic: docs/factory.md names `one`, `delivery`, `child` with no pin',
+    'smallest-epic-verification: docs/factory.md names `one`, `delivery`, `child` with no pin',
   ]);
 });
 
