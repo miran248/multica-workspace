@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
-import { CONTAINER, epicText, executeEpic, planEpic } from '../scripts/epic.js';
+import { CONTAINER, epicOutput, epicText, executeEpic, planEpic } from '../scripts/epic.js';
 import { id } from './support/platform.js';
 
 const PARTS = {
@@ -13,8 +13,9 @@ const PARTS = {
   traps: ['A rerun writes nothing.'], non_goals: ['No second door.'],
 };
 
-/** A platform double: the parent read, the live children read, and one create each. The body the
- *  spec child hands over is read back from the path the call carries, as the platform does. */
+/** A platform double: the parent read, the live children read, one create each, and a project's
+ *  issues in pages of two — the shape `issue list` returns, `has_more` and all. The body the spec
+ *  child hands over is read back from the path the call carries, as the platform does. */
 function double({ children = [], root = [] } = {}) {
   const calls = [];
   const runner = (workspace, ...args) => {
@@ -22,7 +23,10 @@ function double({ children = [], root = [] } = {}) {
     if (args[0] === 'issue' && args[1] === 'get')
       return { id: id(600), identifier: 'MIR-600', project_id: id(9), description: 'the container body' };
     if (args[0] === 'issue' && args[1] === 'children') return { stages: children };
-    if (args[0] === 'issue' && args[1] === 'list') return { issues: root, has_more: false };
+    if (args[0] === 'issue' && args[1] === 'list') {
+      const offset = Number(args[args.indexOf('--offset') + 1] || 0), page = root.slice(offset, offset + 2);
+      return { issues: page, has_more: offset + page.length < root.length };
+    }
     if (args[0] === 'issue' && args[1] === 'create') {
       const spec = args[args.indexOf('--title') + 1].startsWith('Spec');
       return { id: id(spec ? 601 : 600), identifier: spec ? 'MIR-601' : 'MIR-600',
@@ -81,6 +85,7 @@ test('one run creates the container and its stage-1 spec child, in backlog, on t
   // The spec child: its parent is the container just created, its stage is 1, and its body is the
   // rendered `Kind: spec` one — the same renderer `just file` uses.
   assert.equal(spec[spec.indexOf('--parent') + 1], id(600), 'the spec child is not a child of the container');
+  assert.equal(spec[spec.indexOf('--project') + 1], id(9), 'the spec child carries no project, and file.js\'s create does');
   assert.equal(spec[spec.indexOf('--stage') + 1], '1');
   assert.equal(spec[spec.indexOf('--status') + 1], 'backlog');
   assert.equal(spec[spec.indexOf('--assignee') + 1], 'planner');
@@ -98,6 +103,19 @@ test('a root epic is created in its own project and names no parent', () => {
   assert.equal(run.created.spec.identifier, 'MIR-601');
   // The rerun read is the project's root tickets, which is how a root epic is found again.
   assert.ok(platform.calls.some(([entity, action, flag]) => entity === 'issue' && action === 'list' && flag === '--project'));
+});
+
+test('a root rerun pages the project until it finds the container, and writes nothing', () => {
+  // Five tickets on the first two pages, the container on the third: a single-page read would miss
+  // it and create a second container, which is the duplicate the rerun exists to refuse.
+  const fillers = [0, 1, 2, 3].map(index => ({ id: id(800 + index), identifier: `MIR-80${index}`, title: `Other ${index}`, parent_issue_id: id(600) }));
+  const existing = { id: id(700), identifier: 'MIR-700', title: PARTS.title, status: 'backlog', parent_issue_id: null };
+  const platform = double({ root: [...fillers, existing] });
+  const run = executeEpic(planEpic({ ...PARTS, parent: '', stage: '', project: id(9) }), { runner: platform.runner, workspace: 'w' });
+  assert.equal(platform.creates().length, 0, 'the rerun created a second container');
+  assert.equal(run.container.identifier, 'MIR-700');
+  const pages = platform.calls.filter(([entity, action]) => entity === 'issue' && action === 'list');
+  assert.deepEqual(pages.map(([, , , , , offset]) => offset), ['0', '2', '4'], 'the read did not page to the end');
 });
 
 test('a rerun names the container it found and writes nothing', () => {
@@ -118,8 +136,22 @@ test('a dry run prints both calls and writes nothing', () => {
   assert.match(printed, /^template routes\/issue\.md$/m);
   assert.ok(printed.includes(planEpic(PARTS).body.trimEnd()));
   assert.match(printed, /write: multica issue create --title Epic: one container --assignee planner --status backlog --project <project> --parent <parent> --stage 2/);
-  assert.match(printed, /write: multica issue create --title Spec: one container --parent <container> --stage 1 --assignee planner --status backlog --description-file -/);
+  assert.match(printed, /write: multica issue create --title Spec: one container --parent <container> --project <project> --stage 1 --assignee planner --status backlog --description-file -/);
   assert.equal(run.container.identifier, CONTAINER);
+});
+
+test('a rerun prints what it found, never bytes it has not written', () => {
+  // The input that breaks without the guard: a rerun under `--dry-run`, which carries no writes and
+  // would otherwise be rendered as a plan.
+  const existing = { id: id(700), identifier: 'MIR-700', title: PARTS.title, status: 'backlog' };
+  const platform = double({ children: [{ stage: 2, issues: [existing] }] });
+  const rerun = executeEpic(planEpic(PARTS), { runner: platform.runner, workspace: 'w', dryRun: true });
+  assert.equal(epicOutput(rerun, true), 'nothing to write: MIR-700 already exists at backlog');
+  // A dry run that would write prints the two calls; a real one prints the two keys it created.
+  const fresh = executeEpic(planEpic(PARTS), { runner: double().runner, workspace: 'w', dryRun: true });
+  assert.match(epicOutput(fresh, true), /^template routes\/issue\.md$/m);
+  const created = executeEpic(planEpic(PARTS), { runner: double().runner, workspace: 'w' });
+  assert.equal(epicOutput(created, false), 'MIR-600 Epic: one container\nMIR-601 Spec: one container');
 });
 
 test('the recipe is registered beside the creator it mirrors', () => {

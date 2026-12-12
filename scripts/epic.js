@@ -55,12 +55,27 @@ export function planEpic(parts, { root = ROOT, template } = {}) {
   // created inside the project that created it.
   const container = { command: ['issue', 'create', '--title', title, '--assignee', owner, '--status', 'backlog',
     '--project', project || PROJECT, ...(parent ? ['--parent', PLACEMENT, '--stage', String(stage)] : [])] };
+  // The spec child carries its project the way `just file`'s create does (`scripts/file.js:59`): a
+  // ticket is created inside the project that created it, and the resolution above already has it.
   const spec = {
-    command: ['issue', 'create', '--title', specTitle, '--parent', CONTAINER, '--stage', '1', '--assignee', owner,
-      '--status', 'backlog', '--description-file', BODY],
+    command: ['issue', 'create', '--title', specTitle, '--parent', CONTAINER, '--project', project || PROJECT,
+      '--stage', '1', '--assignee', owner, '--status', 'backlog', '--description-file', BODY],
     content: body,
   };
   return { title, specTitle, owner, repository, parent, project, stage: parent ? stage : null, body, writes: [container, spec] };
+}
+
+/** Every issue of one project, one page at a time, until the platform says there is no more: a
+ *  single page is fifty tickets, and a container is not guaranteed to be on the first. */
+function paged(workspace, project, runner) {
+  const issues = [];
+  for (let offset = 0; ; ) {
+    const page = runner(workspace, 'issue', 'list', '--project', project, '--offset', String(offset)) ?? {};
+    const batch = page.issues ?? [];
+    issues.push(...batch);
+    if (!page.has_more || !batch.length) return issues;
+    offset += batch.length;
+  }
 }
 
 /** The rerun read and the two creates. A container already titled under its parent — or, for a root
@@ -72,9 +87,12 @@ export function executeEpic(plan, { runner = run, workspace, dryRun = false, roo
   const project = parent?.project_id ?? plan.project;
   if (!project)
     throw new Error('The container names no project; a root epic is created in the project the plan carries');
+  // A root epic is found by paging the project's issues until `has_more` is false: the first page
+  // holds fifty tickets and the container this command wrote last time may be past it, which would
+  // make a rerun create a second one.
   const siblings = plan.parent
     ? (runner(workspace, 'issue', 'children', parent.id)?.stages ?? []).flatMap(entry => entry.issues ?? [])
-    : (runner(workspace, 'issue', 'list', '--project', project)?.issues ?? []).filter(issue => !issue.parent_issue_id);
+    : paged(workspace, project, runner).filter(issue => !issue.parent_issue_id);
   const found = siblings.find(issue => issue.title === plan.title);
   if (found) return { ...plan, project, container: found, spec: null, writes: [], created: null };
   if (dryRun) return { ...plan, project, container: { identifier: CONTAINER }, spec: null, created: null };
@@ -83,7 +101,8 @@ export function executeEpic(plan, { runner = run, workspace, dryRun = false, roo
   // with nothing to hand over, and only the spec child needs `applyFile`'s body file.
   const container = runner(workspace, ...containerWrite.command.map(argument =>
     (argument === PLACEMENT ? parent.id : argument === PROJECT ? project : argument)));
-  const spec = applyFile({ ...specWrite, command: specWrite.command.map(argument => (argument === CONTAINER ? container.id : argument)) },
+  const spec = applyFile({ ...specWrite, command: specWrite.command.map(argument =>
+    (argument === CONTAINER ? container.id : argument === PROJECT ? project : argument)) },
     { runner, workspace, root });
   return { ...plan, project, container, spec, created: { container, spec } };
 }
@@ -94,6 +113,16 @@ export function epicText(plan) {
   const command = write => write.command.map(argument => (argument === BODY ? '-' : argument)).join(' ');
   return [`template ${ISSUE_TEMPLATE}`, plan.body.trimEnd(), '',
     `write: multica ${command(plan.writes[0])}`, `write: multica ${command(plan.writes[1])}`].join('\n');
+}
+
+/** What a run prints: the container it found and wrote nothing for, the two calls a dry run would
+ *  make, or the two keys a real run created. A rerun under `--dry-run` is the first case, not the
+ *  second: it has nothing to print bytes for. */
+export function epicOutput(result, dryRun) {
+  if (!result.writes.length)
+    return `nothing to write: ${result.container.identifier} already exists at ${result.container.status ?? 'its position'}`;
+  if (dryRun) return epicText(result);
+  return `${result.created.container.identifier} ${result.title}\n${result.created.spec.identifier} ${result.specTitle}`;
 }
 
 const USAGE = `epic --title <text> --spec-title <text> --owner <seat> --repo <owner/name>
@@ -123,10 +152,7 @@ export function main(args = process.argv.slice(2)) {
     acceptance: parsed.values.acceptance, traps: parsed.values.trap, non_goals: parsed.values['non-goal'],
   });
   const workspace = run('', 'workspace', 'get').id;
-  const run_ = executeEpic(plan, { workspace, dryRun: parsed.values['dry-run'] });
-  if (parsed.values['dry-run']) console.log(epicText(run_));
-  else if (!run_.created) console.log(`nothing to write: ${run_.container.identifier} already exists at ${run_.container.status ?? 'its position'}`);
-  else console.log(`${run_.created.container.identifier} ${run_.title}\n${run_.created.spec.identifier} ${run_.specTitle}`);
+  console.log(epicOutput(executeEpic(plan, { workspace, dryRun: parsed.values['dry-run'] }), parsed.values['dry-run']));
 }
 
 entrypoint(import.meta.url, main);

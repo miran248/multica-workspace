@@ -331,8 +331,8 @@ is exempt from the epic's shape — no acceptance readback, no integration branc
 spec child, no `Kind:` line — and from nothing else: it enters the workflow, reaches `done` or
 `cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
 Its children are child epics, one per repository of the project; a delivery ticket child is a
-finding. `done` retires the programme; `cancelled` runs the cascade sweep. The flag is one of the
-four epic flags, declared with `triage: false`.
+finding. `done` retires the programme; `cancelled` runs the cascade sweep. The flag is `has-loop`,
+declared with `triage: false`.
 
 **iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
 sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the
