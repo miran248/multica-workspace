@@ -40,8 +40,8 @@ const MAP_PREFIX = 'Triage labels (canonical role → workspace issue label): ';
 const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a blocked ticket carries its `hold-reason` property instead.';
 const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
 
-/** The label half of the contract, as one check so a mutation can drive it: the catalogue's ten
- *  names partition into two category labels and eight flags, every retired name is gone with
+/** The label half of the contract, as one check so a mutation can drive it: the catalogue's five
+ *  names partition into two category labels and three epic flags, every retired name is gone with
  *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
  *  plus the replacement sentence. */
 function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
@@ -53,13 +53,13 @@ function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
       1, `${name}: exactly one retire event`);
   }
   const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
-  const wayfinder = entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key);
-  const flags = entries.filter(([key]) => !category.includes(key) && !key.startsWith('wayfinder-'))
-    .map(([, label]) => label.triage);
+  const flags = entries.filter(([key]) => !category.includes(key)).map(([, label]) => label.triage);
   assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
   assert.deepEqual(flags, [false, false, false], 'the three epic flags');
-  assert.equal(wayfinder.length, 5, 'the five wayfinder labels');
-  assert.equal(entries.length, 10, 'the catalogue label set');
+  // The five wayfinder labels retire with the skill that read them, and a live-but-undeclared name
+  // would be a permanent audit line, so their absence is the assertion.
+  assert.deepEqual(entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key), []);
+  assert.equal(entries.length, 5, 'the catalogue label set');
   const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
   const retired = new RegExp(RETIRED.join('|'));
   for (const [role, agent] of Object.entries(briefs)) {
@@ -135,7 +135,7 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   assert.throws(() => validateTable(unknown), /Invalid route table/);
 });
 
-test('P4 the catalogue holds ten labels, the five retirements resolve, and every brief carries the category half', () => {
+test('P4 the catalogue holds five labels, the five retirements resolve, and every brief carries the category half', () => {
   const resolved = resolve(syntheticBinding());
   const ledger = loadLedger(ROOT);
   checkLabelParity({ catalogue, ledger, agents: resolved.agents });
@@ -825,7 +825,7 @@ test('promote refuses the pair while a work child is open, and writes the positi
 const BRIEFS = ['roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md',
   'roles/reviewer.md', 'shared/instructions.md'];
 const ROUTING_SKILLS = ['skills/code-review/SKILL.md', 'skills/to-spec/SKILL.md',
-  'skills/to-tickets/SKILL.md', 'skills/wayfinder/SKILL.md'];
+  'skills/to-tickets/SKILL.md'];
 // A route is an arrow into a position or a base. The skills' prose arrows — "what it is → how to
 // fix" — are not routes, so the check names the vocabulary an arrow must point at.
 const ROUTE_ARROW = /→\s*`?(?:backlog|todo|in_progress|in_review|blocked|done|cancelled|epic_progress|spec_progress|spec_review|agent_progress|agent_review|human_progress|human_review|release_progress|release_review|host_progress|host_review|verify_progress|verify_review|awaiting_merge|main)`?/;

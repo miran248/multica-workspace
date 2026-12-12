@@ -50,7 +50,7 @@ test('apply creates the five-role roster and the seven-position workflow, binds 
   }
   assert.deepEqual(f.state.statuses, [], 'a custom status was declared');
   assert.ok(!f.state.calls.some(call => call[1] === 'workflow' && call[2] === 'handoff'), 'a handoff was written for a handler-less step');
-  assert.equal(f.state.labels.length, 10);
+  assert.equal(f.state.labels.length, 5);
   assert.equal(journal(f).status, 'verified');
   f.state.calls = [];
   apply(f);
