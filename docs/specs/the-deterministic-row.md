@@ -170,16 +170,20 @@ refuse them.
 
 | `dispatch` | shape | starter |
 | --- | --- | --- |
-| `mention` | `status --no-start` → `assign --no-start` → `property` → **record** | the record's one mention |
-| `none` | **record** → `assign` → `property` → `status` | the position write |
+| `mention` | `status --no-start` → `assign --no-start` → `(property)` → **record** | the record's one mention |
+| `none` | **record** → `role` → `(property)` → `status` | the position write |
 
 Everything except the starter precedes it, so the run a row starts always reads a record and a board
-that exist. Suppression is unchanged in kind and narrower in scope: every write carries `--no-start`
-except the starter, a `role: none` row's `--unassign` stays bare because the CLI refuses
-`--unassign --no-start` and an unassign starts nothing on its own, and `claimed`'s position stays
-suppressed **although it is a `none` row's last write**, because the run applying it is the run the
-`promoted` record's mention already started — a bare status write would start a second run for the
-seat that already holds the ticket (drill case g4, ADR-0048).
+that exist. **The role write is the row's own, and the shape above names it as `role` for that reason:**
+a `role: none` row writes `--unassign` bare, because the CLI refuses `--unassign --no-start` and an
+unassign starts nothing on its own, and every row that resolves a seat writes `assign --to-id …
+--no-start` — `claimed`'s `owner` included, because an unsuppressed assignment starts that seat's run
+and on `claimed` that is the second run the row exists to avoid. So suppression is unchanged in kind
+and narrower in scope: every write carries `--no-start` except the starter, the bare `--unassign` is
+the one exemption, and `claimed`'s position stays suppressed **although it is a `none` row's last
+write**, because the run applying it is the run the `promoted` record's mention already started — a
+bare status write would start a second run for the seat that already holds the ticket (drill case g4,
+ADR-0048).
 
 **Which wake a `none` row's position starts, named once.** The platform's own sub-issue wake
 (ADR-0026): the parent's assignee is woken when a child reaches a terminal position, which is how a
