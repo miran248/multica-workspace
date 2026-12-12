@@ -6,13 +6,54 @@ import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '
 import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
+import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, unheldTokens, without, words } from './support/pins.js';
 
 // Two shapes, each authored once: a ticket body from to-tickets, a comment from the shared
 // contract. Everything else either names the shape or carries its own rule.
 const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/to-tickets/SKILL.md'))[1];
 
-// One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
-const flat = text => text.replace(/\s+/g, ' ');
+// The prose pins are one table, read here first: a rule is held by a bounded phrase in the section
+// that owns it, never by the paragraph it was written in. The budget is the rule and the mutation
+// is its proof — a pin whose carrier can lose the phrase and still pass is a comparison neither
+// side can fail, which is worse than a brittle one. `retired` is the exact text each pin replaced,
+// so no rule is dropped by the conversion.
+test('every prose pin is one bounded phrase, in its section, and fails when the carrier loses it', () => {
+  assert.deepEqual(pinViolations(), []);
+  for (const p of PINS) {
+    assert.ok(words(p.phrase) <= PIN_WORDS, `${p.key}: ${words(p.phrase)} words is not a bounded phrase`);
+    assert.ok(p.retired, `${p.key}: the exact text it replaced is not recorded`);
+    const carriers = { [p.file]: mutated(p.file, p) };
+    assert.equal(pinViolations([p], carriers).length, 1, `${p.key}: the pin holds on a carrier that lost it`);
+  }
+});
+
+// `retired` is an assertion, not a caption: the pins on a sentence must name every item its base
+// needle held. Where the needle listed items, the pin kept the first and the rest moved into
+// `retired` with nothing reading them — a whole route (`pass` … `done`), a list (`a check or a
+// required section`), a restraint (`and nothing more`). The scan is over the table and needs no
+// route vocabulary, so the class closes for every pin.
+test('every item a pinned rule replaced is named by a pin', () => {
+  assert.deepEqual(unheldTokens(), []);
+  const lane = PINS.filter(p => p.file === 'docs/factory.md' && p.section === '## The host lane');
+  assert.deepEqual(unheldTokens(lane.filter(p => p.key !== 'host-fail-route-position')), [
+    'host-fail-route: docs/factory.md ## The host lane names `in_progress` with no pin',
+    'host-fail-route-event: docs/factory.md ## The host lane names `in_progress` with no pin',
+  ]);
+  assert.deepEqual(unheldTokens(PINS.filter(p => ['smallest-epic', 'smallest-epic-verification'].includes(p.key))), [
+    'smallest-epic: docs/factory.md names `one`, `delivery`, `child` with no pin',
+    'smallest-epic-verification: docs/factory.md names `one`, `delivery`, `child` with no pin',
+  ]);
+});
+
+// The other half of the ratio: what stays exact, and why. A quote stays exact when it is not the
+// prose a rule is stated in — a heading the guide is navigated by, the record's first line, a body
+// field the reader parses, a command the seat runs, or the anchor a glossary entry is read by.
+test('the pins that stay exact are named with their reason', () => {
+  for (const quoted of EXACT) {
+    assert.ok(words(quoted.why) >= 5, `${quoted.quote}: no reason`);
+    assert.ok(read(quoted.file).includes(quoted.quote.replace(/\\/g, '')), `${quoted.quote}: not in ${quoted.file}`);
+  }
+});
 
 test('a ticket body is Repo: over Kind: plus Goal, Acceptance and Non-goals', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
@@ -178,7 +219,7 @@ test('the publisher pre-flights the set and the spec PASS reads it', () => {
   const noSetRead = { ...contract, review: contract.review.replace(/^## The spec PASS set read\n\n[\s\S]*?\n\n## /m, '## ') };
   assert.notDeepEqual(readerViolations(noSetRead), []);
   // A set read that exempts the human lane leaves the one ownerless child unchecked.
-  const exception = { ...contract, review: contract.review.replace("the human lane's planned owner is the live\n`human` seat, so any ownerless child", 'the one human-lane child may be unassigned; any other ownerless child') };
+  const exception = { ...contract, review: contract.review.replace("the human lane's planned owner is the live", 'the human lane may be unassigned, so') };
   assert.notDeepEqual(readerViolations(exception), []);
   // A publish instruction without the project creates an issue outside the Factory graph.
   const noProject = { ...contract, tickets: contract.tickets.replace('with `--project`, ', 'with ') };
@@ -398,8 +439,8 @@ test('the one-open-PR rule lives once in shared Delivery and code-review reads t
 
 // The guide is what the human and the seats read: it states the unit at two sizes once, names the
 // iterations ledger, and carries the live-data rule; the retired freeze machinery is named nowhere.
-const LIVE_DATA = ['records the rule, the named exceptions and the expected snapshot', 'acceptance is the\nexecuted set'];
-const UNIT = ['An epic is one or more iterations plus its closing pair',
+const LIVE_DATA = ['records the rule, the named exceptions and the expected snapshot', 'acceptance is the executed set'];
+const UNIT = [pin('unit-two-sizes'),
   'A change** is a spec and the tickets it publishes', 'the epic body\'s `## Iterations` section — the ledger'];
 // A decision is an iteration whose tickets are documentation, not a third size: the two that remain
 // are pinned, the deleted third is pinned absent beside them, and the record it lived in is named as
@@ -408,7 +449,10 @@ const DECISION_IS_AN_ITERATION = ['is stated at two sizes',
   'A decision is an iteration whose delivery tickets are documentation',
   'ADR-0054 keeps its text and is superseded by name by'];
 const SUPERSEDING_SPEC = 'specs/one-container-one-method-one-gate.md';
-const NO_THIRD_SIZE = /at three sizes|A decision\*\* is a spec with no tickets|is the smallest — a spec with no tickets|a spec with no tickets and no pull request/;
+// The deleted third size, in the three spellings it was stated in: each is bounded on its own, so
+// a longer alternation cannot hide a live copy behind a phrase the reader stopped counting.
+const NO_THIRD_SIZE = ['at three sizes', 'a spec with no tickets', 'is the smallest — a spec'];
+const statesThirdSize = text => NO_THIRD_SIZE.some(term => text.includes(term));
 const RETIRED_MACHINERY = /reslice window|frozen slice|revision PR|revision pull request|superseded criterion|freeze latch|first started child/;
 const ORDINAL_PAIR = /the final stage|stage before the final one|final-stage child/;
 // A retirement notice names the machinery in the negative; it is the deleted rule, not the rule.
@@ -417,14 +461,14 @@ const statesRetiredMachinery = text => RETIRED_MACHINERY.test(text.replace(/No a
 
 function guideViolationsForUnit({ guide, glossary }) {
   const violations = [];
-  const flat = guide.replace(/\s+/g, ' ');
-  for (const term of UNIT) if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
-  for (const term of DECISION_IS_AN_ITERATION) if (!flat.includes(term)) violations.push(`docs/factory.md: no ${term}`);
-  if (!flat.includes(`by [the spec that states these two](${SUPERSEDING_SPEC})`))
+  const oneLine = flat(guide);
+  for (const term of UNIT) if (!oneLine.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  for (const term of DECISION_IS_AN_ITERATION) if (!oneLine.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  if (!oneLine.includes(`by [the spec that states these two](${SUPERSEDING_SPEC})`))
     violations.push('docs/factory.md: the supersession is not linked to its spec');
-  if (NO_THIRD_SIZE.test(flat)) violations.push('docs/factory.md: states the deleted third size');
+  if (statesThirdSize(oneLine)) violations.push('docs/factory.md: states the deleted third size');
   if (!/by its `Kind:` and never\s+by a stage number/.test(guide)) violations.push('docs/factory.md: the pair is not read by kind');
-  for (const phrase of LIVE_DATA) if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
+  for (const phrase of LIVE_DATA) if (!oneLine.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
   if (!/multica issue pull-requests\s+unlink/.test(guide)) violations.push('docs/factory.md: no unlink command');
   if (/There is no CLI unlink/.test(guide)) violations.push('docs/factory.md: keeps the stale no-unlink line');
   if (!/actor who closes the PR owns the unlink/.test(guide)) violations.push('docs/factory.md: no owner for the unlink');
@@ -438,7 +482,7 @@ function guideViolationsForUnit({ guide, glossary }) {
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
   if (!/whose delivery tickets are documentation/.test(glossary))
     violations.push('GLOSSARY.md: the decision is not an iteration of documentation');
-  if (NO_THIRD_SIZE.test(glossary.replace(/\s+/g, ' '))) violations.push('GLOSSARY.md: states the deleted third size');
+  if (statesThirdSize(flat(glossary))) violations.push('GLOSSARY.md: states the deleted third size');
   if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
   if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
   for (const term of ['expected snapshot', 'executed set'])
@@ -462,7 +506,7 @@ test('the guide and the glossary state the unit once and name the retired machin
   // A guide that states the decision as a size again re-carries the third the spec deletes.
   assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
-    guide: contract.guide.replace('- **A change** is a spec', '- **A decision** is a spec with no tickets and no pull request; its deliverable is one line in `Decisions so far`.\n- **A change** is a spec'),
+    guide: `${contract.guide}\n- **A decision** is a spec with no tickets and no pull request; its deliverable is one line.`,
   }), []);
   // A guide that drops the supersession leaves the reader on the record this spec replaces.
   assert.notDeepEqual(guideViolationsForUnit({
@@ -654,8 +698,8 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The drill keeps one entry, widened in place: a graph change, or a change to a wake, a park or
   // an iteration, on the live workflow for the second case.
   if (count(glossary, '**drill**') !== 1) violations.push('GLOSSARY.md: drill is not one entry');
-  const drill = /\*\*drill\*\*([\s\S]*?)(?=\n\n\*\*)/.exec(glossary)?.[1] ?? '';
-  if (!/a graph change, or a change to\s+how a wake, a park or an iteration behaves/.test(drill))
+  const drill = entry(glossary, 'drill');
+  if (!flat(drill).includes(pin('drill-widened')))
     violations.push('GLOSSARY.md: drill is not widened to a wake, a park or an iteration');
   if (!/live Factory workflow/.test(drill)) violations.push('GLOSSARY.md: the drill does not name the live workflow');
   if (!/issue timeline/.test(drill)) violations.push('GLOSSARY.md: the drill carries no evidence line');
@@ -663,11 +707,11 @@ function loopContractViolations({ glossary, planner, guide }) {
   for (const phrase of SHARED_LOOP_PHRASES) if (planner.includes(phrase)) violations.push(`roles/planner.md: repeats shared ${phrase}`);
   // The corrected premise is stated once, in the charter: the assignee dispatches, the column
   // does not, and the park's release is a reassignment rather than the flip alone.
-  if (!/A run starts for the issue's agent assignee, not from the column/.test(planner))
+  if (!flat(planner).includes(pin('run-starts-for-assignee')))
     violations.push("roles/planner.md: a run's start is not credited to the assignee");
   if (!/reassigns the epic to the Planner before it ends/.test(planner))
     violations.push("roles/planner.md: the park's release omits the reassignment");
-  if (!/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/.test(planner))
+  if (!flat(planner).includes(pin('cold-start-no-move')) || !flat(planner).includes(pin('cold-start-silent')))
     violations.push("roles/planner.md: the cold start is not dated from the creation run's end");
   if (!/shared `## Handoffs`/.test(planner)) violations.push('roles/planner.md: the journal does not route to shared Handoffs');
   if (!/shared `## Delivery`/.test(planner)) violations.push('roles/planner.md: the charter does not route to shared Delivery');
@@ -687,7 +731,7 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   // A drill that keeps its old single sense leaves a wake, a park and an iteration unproved.
   assert.notDeepEqual(loopContractViolations({
     ...contract,
-    glossary: contract.glossary.replace(/used to prove a graph change, or a change to\s+how a wake, a park or an iteration behaves/, 'used to prove a graph change'),
+    glossary: without(contract.glossary, 'drill-widened'),
   }), []);
   // A second drill entry is the copy the widening exists to avoid.
   assert.notDeepEqual(loopContractViolations({ ...contract, glossary: `${contract.glossary}\n\n**drill** — the copy.` }), []);
@@ -705,7 +749,7 @@ test('the loop terms are defined once, the drill is widened in place and the cha
   assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
   // A cold start measured from creation rather than from the end of the creation run is the
   // sentence site 2 replaced; deleting the clause must lose that assertion and no other.
-  assert.notDeepEqual(loopContractViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);
+  assert.notDeepEqual(loopContractViolations({ ...contract, planner: without(contract.planner, 'cold-start-no-move') }), []);
 });
 
 // Only `general` runs on the host, so shared `## Ownership` plans a ticket that needs the host to
@@ -764,7 +808,7 @@ test('the host lane line is gone and the boundary it carried lives with the huma
 const GOAL_CLAUSE = [
   'The fewest steps that still meet the done line',
   'The goal binds the work, never the workflow',
-  'no seat saves a step by skipping a gate, a check or a required section',
+  pin('goal-gate-qualifier'),
   '`## NON-GOALS` on the ticket',
   '`## Non-goals` in its spec',
   // The budget is declared before the diff: the timing is what makes it a declaration
@@ -780,16 +824,18 @@ const SEAT_CLAUSES = {
     '`## Non-goals` before the slice',
     'the fewest children that reach the done line',
     "every ticket's scope filled from the slice and never guessed",
-    'each ticket small enough to be accepted in one review pass',
+    pin('planner-one-pass'),
     'several same-stage children preferred over one large one',
   ],
   implementer: [
     'Smallest complete diff inside the declared scope',
-    'names the input that breaks without it, or it is removed',
-    'the receipts — the commands run and what each returned — go on the ticket',
+    pin('implementer-removal-test'),
+    pin('implementer-receipts'),
+    pin('implementer-receipts-owner'),
   ],
   reviewer: [
-    'Ask first for the smallest change that meets the done line, then for correctness',
+    pin('reviewer-smallest-first'),
+    pin('reviewer-correctness-second'),
     'offer a deletion instead of a style nit',
     'record in the verdict the commands you ran',
   ],
@@ -799,7 +845,7 @@ const SEAT_CLAUSES = {
     'nothing the approved slice did not name',
   ],
   general: [
-    'Take the host step the ticket asks for and nothing more',
+    pin('general-host-step'),
     'report the evidence you found',
     'never let a claim stand in for a check',
   ],
@@ -831,14 +877,16 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.deepEqual(goalViolations(contract), []);
   // A shared clause without its qualifier lets a seat save steps by skipping a gate.
   assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace('never the workflow', 'often the workflow') }), []);
-  assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace(/no\s+seat saves a step by skipping a gate, a check or a required section\./, '') }), []);
+  assert.notDeepEqual(goalViolations({ ...contract, shared: without(contract.shared, 'goal-gate-qualifier') }), []);
   // A clause that loses its own qualifier is the sentence that can be satisfied by a shortcut.
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: contract.roles.implementer.replace('or it is removed', '') } }), []);
+  // The obligation, not just the object: receipts that "are optional" are receipts no seat owes.
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: substitute(contract.roles.implementer, 'implementer-receipts-owner', 'are optional') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, release: contract.roles.release.replace('no opportunistic fix', 'fix what you find') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, general: contract.roles.general.replace('report the evidence you found', 'note the action') } }), []);
   // The Planner's own qualifier: a ticket that fits one pass by being cut is not a ticket that
   // fits because it was sliced small.
-  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, planner: contract.roles.planner.replace(/each ticket small enough to be\s+accepted in one review pass/, 'each ticket accepted in one review pass') } }), []);
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, planner: without(contract.roles.planner, 'planner-one-pass') } }), []);
   // A budget declared around the diff is an account of the diff, not a budget.
   assert.notDeepEqual(goalViolations({ ...contract, shared: contract.shared.replace('Scope is declared before the', 'Scope is declared around the') }), []);
   // One sentence copied into every seat is the shape the six clauses exist to replace.
@@ -848,10 +896,12 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
 
 // The pair is a Planner reading: a release is followed by its verification, so a pair child closes
 // the epic — stated by kind, read beside the promote recipe, which is the only promotion table.
-const PLANNER_PAIR = ['the closing pair is the release and the verification that follows it', "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
-const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', 'A verification child is promoted by the same `promoted` row as any other', 'it is the one kind no mode selects', 'it follows the release it verifies'];
+const PLANNER_PAIR = [pin('pair-release-then-verification'), "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
+const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', pin('promotion-row-any-other'), 'it is the one kind no mode selects', 'it follows the release it verifies'];
 // The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
-const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
+// The precedence is the operative half — a lane that defers to the planned owner is the label
+// unstated — so it is pinned beside the lane it wins over.
+const PLANNER_PRECEDENCE = [pin('planner-precedence'), "for the epic's whole delivery lane", 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
 
 function plannerPairViolations(planner) {
   const violations = [];
@@ -872,13 +922,16 @@ test('the planner reads the release plus its verification beside the promote rec
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
-  assert.notDeepEqual(plannerPairViolations(planner.replace('the closing pair is the release and the verification that follows it', 'the final child is the release')), []);
+  assert.notDeepEqual(plannerPairViolations(without(planner, 'pair-release-then-verification')), []);
   // A promotion table restored beside the recipe is the second mapping the table removed.
   assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | release | \`release_progress\` |\n`), []);
   // A verification line that leaves the row open lets a mode promote it differently.
   assert.notDeepEqual(plannerPairViolations(planner.replace('by the same `promoted` row as any other', 'on its own row')), []);
   // Dropping either half of the precedence leaves the planned owner an unstated selector.
   assert.notDeepEqual(plannerPairViolations(planner.replace('the planned owner for the epic\'s whole delivery lane', 'several inputs')), []);
+  // A lane that defers to the planned owner is the label unstated, so the precedence itself is
+  // pinned and not only the lane it covers.
+  assert.notDeepEqual(plannerPairViolations(substitute(planner, 'planner-precedence', 'defers to the planned owner')), []);
   assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
@@ -889,9 +942,13 @@ const REVIEW_QUESTIONS = [
   'The smallest change.',
   'The declared scope.',
   'The receipts.',
-  'A diff larger than that names what it adds beyond the done line, and an addition with no reason is a finding.',
-  'A file outside the scope, or a branch no input breaks, is a finding.',
-  'A check you did not run is written as not run, never as passing; a run reported as passing that did not run is a blocking finding.',
+  pin('checks-beyond-done-line'),
+  pin('checks-addition-reason'),
+  pin('checks-file-outside-scope'),
+  pin('checks-branch-no-input'),
+  pin('checks-not-run-written'),
+  pin('checks-claim-is-blocking'),
+  pin('checks-claim-blocking'),
 ];
 // The order is the rule: the smallest change is asked before correctness is defended, so a swap is
 // a different review even though the same three questions are present.
@@ -940,15 +997,25 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   const review = read('skills/code-review/SKILL.md');
   assert.deepEqual(goalQuestionViolations(review), []);
   // A review that drops the receipts lets "passing" be a claim rather than a run.
-  assert.notDeepEqual(goalQuestionViolations(review.replace(/a run reported as passing that\s+did not run is a blocking finding/, 'a run reported as passing is noted')), []);
+  assert.notDeepEqual(goalQuestionViolations(without(review, 'checks-claim-is-blocking')), []);
+  // The consequence is the rule: a claim demoted from blocking to a note is the severity walked
+  // away from, and it fails the pin that holds the severity, not a replace anchor.
+  assert.notDeepEqual(goalQuestionViolations(substitute(review, 'checks-claim-blocking', 'is noted')), []);
+  // The scope rule deleted whole — both its clauses and its consequence, not one phrase — is the
+  // deletion A3 asks for.
+  assert.notDeepEqual(goalQuestionViolations(review.replace(/\s*A file outside the\s+scope, or a branch no input breaks, is a finding\./, '')), []);
   // A review that asks correctness before the smallest change has reordered the rule itself.
   assert.notDeepEqual(goalQuestionViolations(review
     .replace('1. **The smallest change.**', '1. **The declared scope.**')
     .replace('2. **The declared scope.**', '2. **The smallest change.**')), []);
-  // A fourth question is the gate the goal forbids, bolded or not.
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
+  // A fourth question is the gate the goal forbids, bolded or not. The line is appended to the
+  // section's own end, so the fixture anchors on the section and not on a sentence a pin may be
+  // reworded under.
+  const goals = section(review, '## The goal questions');
+  const withFourth = line => review.replace(goals, `${goals}\n${line}`);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. **The licence.** Not asked.')), []);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. Consider the licence before merging.')), []);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. **The licence:** not asked here.')), []);
   // A spec PR that always takes `pass` is the unconditional exit this slice makes conditional.
   assert.notDeepEqual(goalQuestionViolations(review.replace('Under `has-human-spec` the PR\n   takes `pass`', 'The PR\n   takes `pass`')), []);
   // A fourth act, or a bullet beside the three steps, is a menu rather than a rule.
@@ -1009,7 +1076,7 @@ test('the glossary defines the goal once and no cap returns to the carriers', ()
   }), []);
   assert.notDeepEqual(goalGlossaryViolations({
     ...contract,
-    catalog: { ...contract.catalog, 'shared/instructions.md': contract.catalog['shared/instructions.md'].replace('a re-forecast before the diff is always allowed.', 'a re-forecast before the diff is always allowed, and the diff stays within 800 bytes.') },
+    catalog: { ...contract.catalog, 'shared/instructions.md': `${contract.catalog['shared/instructions.md']} The diff stays within 800 bytes.` },
   }), []);
 });
 
