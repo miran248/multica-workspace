@@ -1,24 +1,30 @@
 /** Read-only drift report. The table is the expected value; the live workflow, the label set, the
- *  property definitions and the open tickets are the observed one. Nothing is written, and any
- *  line is a non-zero exit: a divergence is evidence, never a gate that passed by assumption.
+ *  property definitions, the open tickets and their timelines are the observed one. Nothing is
+ *  written, and any line is a non-zero exit: a divergence is evidence, never a gate that passed by
+ *  assumption.
  *
- *  The ticket side is three checks and no oracle. A ticket with no parent whose owner is an agent
+ *  The ticket side is eight checks and no oracle. A ticket with no parent whose owner is an agent
  *  seat cannot be promoted and nothing else watches it, so it is a line; a parentless ticket the
- *  human seat owns is exempt, because that lane is pulled by the person and not by a promotion. A
- *  wakeup rule outside the declared set is a line naming the rule, because a seat invented a second
- *  starter every time a mention did not fire. A live body goes through the writer's own lint, so the
- *  writer and the detector cannot disagree about what a valid body is, and a live body that still
- *  carries the retired `Branch:` line is a line of its own. A pull request is read from the
- *  repository, because the platform links it to a ticket but stores no base: a delivery pull request
- *  based on `main` landed outside the epic's branch, and the audit names it. "Inert" is not a check: a
- *  ticket may sit quietly for a good reason, so the report names the cause a reader can act on. */
+ *  human seat owns is exempt, because that lane is pulled by the person and not by a promotion, and a
+ *  container is exempt because it is a root by construction — the read is closed, so a container
+ *  whose children are all terminal is still read as one. A wakeup rule outside the declared set is a
+ *  line naming the rule, because a seat invented a second starter every time a mention did not fire.
+ *  A live body goes through the writer's own lint, so the writer and the detector cannot disagree
+ *  about what a valid body is, and a live body that still carries the retired `Branch:` line is a
+ *  line of its own. A pull request is read from the repository, because the platform links it to a
+ *  ticket but stores no base: a delivery pull request based on `main` landed outside the epic's
+ *  branch, and the audit names it. A `promoted` record whose position never landed started a child
+ *  from a position the board does not hold, and a child staged outside its iteration — above the
+ *  published pair, or beside open work — was filed into a set that had already moved on. "Inert" is
+ *  not a check: a ticket may sit quietly for a good reason, so the report names the cause a reader
+ *  can act on. */
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { ROOT, canonical, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
-import { ISSUE_HEADINGS, kindOf, loadTable, lintIssue } from './route.js';
+import { ISSUE_HEADINGS, beginsAsRecord, kindOf, loadTable, lintIssue, parseRecord } from './route.js';
 
 const HOLD = 'hold-reason';
 /** The label a loop epic carries; its two wakes are the one container the set declares by name. */
@@ -26,11 +32,11 @@ const LOOP = 'has-loop';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
 
 /** A ticket is open until its status category says otherwise; a fixture carrying no category is
- *  judged by the position's own name. */
-const CLOSED = new Set(['done', 'cancelled']);
-export const open = issue => (issue.status_category
-  ? !['done', 'closed'].includes(issue.status_category)
-  : !CLOSED.has(issue.status));
+ *  judged by the position's own name. The platform's categories are the positions' own names, so
+ *  `cancelled` is a closed category here, not only `closed` — and it is the cancelled ticket the
+ *  closed container set is read for. */
+const CLOSED = new Set(['done', 'cancelled', 'closed']);
+export const open = issue => (issue.status_category ? !CLOSED.has(issue.status_category) : !CLOSED.has(issue.status));
 
 const labelsOf = issue => (issue.labels ?? []).map(label => label?.name ?? label);
 
@@ -113,6 +119,79 @@ export function openPulls(root = ROOT) {
   return text.trim() ? JSON.parse(text) : [];
 }
 
+/** The pair is a kind, not an ordinal: the release and the verification are the two children that
+ *  close an epic, and every other child is work. */
+const PAIR = new Set(['release', 'verification']);
+
+/** A ticket's records, read by the writer's own parser so the report and the writer cannot disagree
+ *  about what a record is: a comment whose first line is prose is not one, even when a `**promoted**`
+ *  line sits below it, and a malformed line is skipped rather than fatal, because a report that dies
+ *  on one comment names no drift at all. */
+export function recordEvents(timeline, table) {
+  const records = [];
+  for (const entry of timeline ?? []) {
+    if (entry?.type !== 'comment' || !beginsAsRecord(entry.content)) continue;
+    try { records.push({ ...parseRecord(entry.content, table), created_at: entry.created_at ?? '' }); } catch { /* skipped */ }
+  }
+  return records.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+}
+
+/** A `promoted` record whose announced move never appears in the ticket's activity is a promotion
+ *  that never landed: the record's mention dispatched the child against a position the board does
+ *  not hold, and the child sits where the record found it. The shipped recipe writes the position
+ *  before the record, so the move is read on either side of it — "a move after the record" is the
+ *  order the fix removed, and reading it that way would name every promotion the recipe makes
+ *  correctly. */
+export function stalledPromotion(issue, timeline, table) {
+  const record = recordEvents(timeline, table).filter(entry => entry.event === 'promoted').at(-1);
+  if (!record) return null;
+  const landed = (timeline ?? []).some(entry => entry?.type === 'activity' && entry.action === 'status_changed'
+    && (entry.details?.from ?? null) === record.from.status && (entry.details?.to ?? null) === record.to);
+  return landed ? null : `none (record ${record.created_at}, still ${issue.status})`;
+}
+
+/** An iteration is a spec child and its tickets in consecutive stages, and the closing pair is last.
+ *  A delivery child staged above a published pair was filed into a set the pair had already closed,
+ *  and a pair child sharing its stage with an open work child was published beside work that is
+ *  still running: both are a child outside the iteration it belongs to, named by ticket and by both
+ *  stages. A closed epic's staging is history, so the container is read as open or the report is
+ *  silent. The result is keyed by ticket id, because the report's order is the ticket key's. */
+export function slicingDrift(issues) {
+  const found = new Map();
+  const note = (issue, expected, observed) => {
+    if (!found.has(issue.id)) found.set(issue.id, []);
+    found.get(issue.id).push([expected, observed]);
+  };
+  const kind = new Map(issues.map(issue => [issue.id, readKind(issue)]));
+  // A stage is an integer or it is absent: `Number(null)` is 0, and a zero would read as the first
+  // stage of every epic that carries one malformed child.
+  const stageOf = issue => ([null, undefined, ''].includes(issue.stage) ? null : Number(issue.stage));
+  const children = new Map();
+  for (const issue of issues.filter(issue => issue.parent_issue_id)) {
+    if (!children.has(issue.parent_issue_id)) children.set(issue.parent_issue_id, []);
+    children.get(issue.parent_issue_id).push(issue);
+  }
+  const isPair = issue => PAIR.has(kind.get(issue.id));
+  const isOpenWork = issue => kind.get(issue.id) === 'delivery' && open(issue) && Number.isFinite(stageOf(issue));
+  for (const [parent, kids] of children) {
+    const container = issues.find(issue => issue.id === parent);
+    if (!container || !open(container)) continue;
+    const stages = kids.filter(isPair).map(stageOf).filter(Number.isFinite);
+    if (!stages.length) continue;
+    const firstPair = Math.min(...stages);
+    for (const kid of kids) {
+      const at = stageOf(kid);
+      if (!Number.isFinite(at)) continue;
+      if (isOpenWork(kid) && at > firstPair) note(kid, 'staged below the pair', `stage ${at}, pair at ${firstPair}`);
+      // "Beside" is the stage the pair shares with running work: a pair above every open work stage
+      // is the rule working, and a pair below one is that work child's own line.
+      if (isPair(kid) && kids.some(other => isOpenWork(other) && stageOf(other) === at))
+        note(kid, 'staged above the open work', `stage ${at}, work at ${at}`);
+    }
+  }
+  return found;
+}
+
 /** The body's `Branch:` line is the field ADR-0055 retires: `Kind:` is the base's carrier, and a
  *  live body that still names a base is read as the drift it is. */
 export const carriesBranch = issue => /^Branch:\s*\S/m.test(String(issue?.description ?? ''));
@@ -159,9 +238,12 @@ export function drift({ table, catalog, live }) {
   }
 
   // The ticket lines come last, in ticket-key order: two runs over the same live state print the
-  // same report, whatever order the platform paged the tickets in.
+  // same report, whatever order the platform paged the tickets in. The container set is the parents
+  // of every ticket read, closed children included: a container whose children are all terminal is
+  // a container, and the read that finds them is what keeps its epic off this report.
   const issues = live.issues ?? [];
   const containers = new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
+  const slicing = slicingDrift(issues);
   const tickets = [];
   for (const issue of issues) {
     const carrier = issue.identifier ?? issue.id;
@@ -178,6 +260,16 @@ export function drift({ table, catalog, live }) {
     // the head is the delivering ticket's key, so the ticket's kind names the base it must carry.
     const onMain = (live.pulls ?? []).filter(pull => pull.headRefName === carrier && pull.baseRefName === 'main');
     if (onMain.length && readKind(issue) === 'delivery') add(line(carrier, 'base the epic branch', 'main'));
+    // A promotion's record is the starter, so a record whose position never landed dispatches a run
+    // the board does not agree with: the ticket is named with the record's timestamp and the
+    // position it still holds.
+    if (open(issue)) {
+      const stalled = stalledPromotion(issue, (live.timelines ?? {})[issue.id], table);
+      if (stalled) add(line(carrier, 'a position behind the promoted record', stalled));
+    }
+    // A child filed outside its iteration is a slicing drift: the stage it sits in is not the one
+    // the pair's own kind allows.
+    for (const [expected, observed] of slicing.get(issue.id) ?? []) add(line(carrier, expected, observed));
     // A parentless ticket an agent seat owns has no parent and no promotion: nothing reaches it.
     // A container is exempt, because a container is a root by construction — `just file` requires a
     // parent and a stage, so it can only emit a child, and every epic therefore has no parent. The
@@ -197,38 +289,51 @@ export function drift({ table, catalog, live }) {
     if (!statuses.has(issue.status)) add(line(carrier, 'one of the seven positions', issue.status));
   }
   tickets.sort((a, b) => (a.order - b.order) || (a.text < b.text ? -1 : 1));
-  for (const ticket of tickets) lines.push(ticket.text);
+  // The read is paged, so a page that repeats an issue would otherwise repeat its line: the report
+  // is a set of facts, and the same fact twice is a report that answers differently on a rerun.
+  const seen = new Set();
+  for (const ticket of tickets) {
+    if (seen.has(ticket.text)) continue;
+    seen.add(ticket.text);
+    lines.push(ticket.text);
+  }
   return lines;
 }
 
 /** The live reads the audit compares. Each is one call, and no write is in it: the per-ticket
- *  wakeup read is the only one the platform offers, so it runs once per open ticket, and the open
- *  pull requests are the repository's. */
+ *  wakeup and timeline reads are the only ones the platform offers, so they run once per open
+ *  ticket, and the open pull requests are the repository's. `--include-closed` closes the container
+ *  set: `issue list` hides cancelled tickets, and a container whose children are all terminal would
+ *  otherwise vanish and print its epic as a ticket nothing reaches. */
 export function collect(workspace, runner = run, { pulls = openPulls() } = {}) {
   const workflow = runner(workspace, 'workflow', 'get', 'factory');
   const labels = unpack(runner(workspace, 'label', 'list', '--resource-type', 'issue'), 'labels').map(label => label.name);
   const properties = unpack(runner(workspace, 'property', 'list'), 'properties') ?? [];
   const issues = [];
   for (let offset = 0; ;) {
-    const page = runner(workspace, 'issue', 'list', '--limit', '100', '--offset', String(offset),
-      '--fields', 'id,identifier,number,status,status_category,parent_issue_id,assignee_type,labels,properties,description');
+    const page = runner(workspace, 'issue', 'list', '--limit', '100', '--offset', String(offset), '--include-closed',
+      '--fields', 'id,identifier,number,status,status_category,parent_issue_id,assignee_type,stage,labels,properties,description');
     const items = unpack(page, 'issues');
     issues.push(...items);
     if (!page.has_more) break;
     offset += items.length;
   }
-  const wakes = {};
-  for (const issue of issues.filter(open)) wakes[issue.id] = runner(workspace, 'issue', 'wakeup', 'list', issue.id) ?? [];
-  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes, pulls };
+  const wakes = {}, timelines = {};
+  for (const issue of issues.filter(open)) {
+    wakes[issue.id] = runner(workspace, 'issue', 'wakeup', 'list', issue.id) ?? [];
+    timelines[issue.id] = runner(workspace, 'issue', 'timeline', issue.id) ?? [];
+  }
+  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes, timelines, pulls };
 }
 
 const USAGE = `audit [--dry-run]
 
 Reads the live workflow, the label set, the property definitions, the open tickets, their wakeup
-rules and the repository's open pull requests, and prints one
+rules and timelines, and the repository's open pull requests, and prints one
 \`<carrier or ticket>: <expected> ≠ <observed>\` line per drift. The ticket checks are parentless,
-undeclared wakeup, body lint, a live body still carrying \`Branch:\` and a delivery pull request
-based on \`main\`. It writes nothing and exits non-zero on any line; --dry-run is the same report.`;
+undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery pull request based on
+\`main\`, a \`promoted\` record whose position never landed, and a child staged outside its iteration.
+It writes nothing and exits non-zero on any line; --dry-run is the same report.`;
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
