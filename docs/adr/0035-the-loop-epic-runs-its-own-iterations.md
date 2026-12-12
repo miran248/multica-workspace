@@ -5,6 +5,9 @@
   line, bullet 5's body noun, the drill bullet's behaviour list, and the Consequences paragraph on
   the terms: they now read the charter and child epics only, five drill behaviours and four terms.
   Approved by the merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-12, MIR-627 — Decision bullet 1's flag ordinal: `has-human-spec` joins the
+  epic flags, so `has-loop` is one of four and the sentence no longer counts past seven.
+  Approved by the merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: nothing. ADR-0026's platform wake is the boundary this decision rides, not a decision
   it amends, and ADR-0019's freeze, ADR-0020's one-ticket link and ADR-0021's live-data rule stand.
 
@@ -31,7 +34,7 @@ platform already owns, and stops where a person is the answer.
 
 ## Decision
 
-A **loop epic** is a container in the existing Factory workflow, carrying the eighth epic flag
+A **loop epic** is a container in the existing Factory workflow, carrying the epic flag
 `has-loop` with `triage: false`, and it runs its own iterations:
 
 - **The container is exempt from the epic's shape and from nothing else.** It has no acceptance

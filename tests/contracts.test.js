@@ -255,57 +255,56 @@ test('code-review names the five delivery checks', () => {
   assert.equal([...section.matchAll(/^\d+\. /gm)].length, 5);
 });
 
-// The gate closes on one question: the labels and the start are one yes, the labels stay the
-// last field, a human mode names the live `human` seat, and wayfinder is a separate explicit
-// method. A packet that only asks the labels never starts the factory.
-const PACKET = ['Destination', 'Slice outline', 'Mode labels'];
+// The container's ceremony is one question: the packet's three fields, the acts the human owns as
+// the last of them, and one close-and-start answer. The interview is `grilling`'s alone, so it
+// carries the rounds, the ledger and the synchronous-only rule and the ceremony is not in it.
+const PACKET = ['Destination', 'Slice outline', 'The acts the human owns'];
 
-function gateViolations(grilling) {
+function ceremonyViolations(epic) {
   const violations = [];
-  const fields = [...grilling.matchAll(/^- \*\*(.+?)\*\*/gm)].map(([, field]) => field);
-  if (fields.join() !== PACKET.join()) violations.push('grilling: the packet fields are not Destination, Slice outline, Mode labels');
-  if (!/which of `has-human-implementer` and `has-human-release` to apply to the epic before the kickoff, or neither/.test(grilling))
-    violations.push('grilling: the labels field does not name the modes');
-  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(grilling))
-    violations.push('grilling: the packet does not end on one close-and-start question');
-  if (!/labels stay the last field/.test(grilling)) violations.push('grilling: the labels field is not last');
-  if (!/seat — the table's `human` role[^.]*approval owner/.test(grilling))
-    violations.push('grilling: a human mode does not name the seat the table resolves');
-  if (!/readback/.test(grilling)) violations.push('grilling: the seat is not a readback');
-  if (/per-epic choice/.test(grilling) && !/never a per-epic choice/.test(grilling))
-    violations.push('grilling: the seat is a per-epic choice');
-  if (!/opens in `backlog`/.test(grilling)) violations.push('grilling: the epic does not open in backlog');
-  if (/opens in `todo`/.test(grilling)) violations.push('grilling: the epic opens in todo');
-  if (!/invoked explicitly and never tied to grilling/.test(grilling))
-    violations.push('grilling: wayfinder is not the explicit-invocation method');
-  if (!/answer starts nothing/.test(grilling)) violations.push('grilling: an answer inside a wayfinder ticket starts something');
-  if (/wayfinder map, not a factory shape/.test(grilling)) violations.push('grilling: a non-empty frontier selects a wayfinder map');
-  if (/\*\*Shape\*\*/.test(grilling)) violations.push('grilling: the packet carries a shape field');
-  if (!/a change found after that merge is the next iteration's spec/.test(grilling))
-    violations.push('grilling: a change after the merge is not the next iteration');
-  if (!/never an edit to an approved set/.test(grilling)) violations.push('grilling: an approved set may be edited in place');
-  if (/reslice window|freeze|frozen slice|revision PR/.test(grilling)) violations.push('grilling: keeps the retired freeze machinery');
+  const ceremony = /^## The root ceremony\n\n([\s\S]*?)\n\n## /m.exec(epic)?.[1] ?? '';
+  if (!ceremony) violations.push('epic: no root ceremony section');
+  const fields = [...ceremony.matchAll(/^- \*\*(.+?)\*\*/gm)].map(([, field]) => field);
+  if (fields.join() !== PACKET.join()) violations.push('epic: the packet fields are not Destination, Slice outline, The acts the human owns');
+  for (const act of ['`has-human-implementer`', '`has-human-spec`', '`has-human-release`'])
+    if (!ceremony.includes(act)) violations.push(`epic: the acts field does not name ${act}`);
+  if (!/an absent label means the agent acts/.test(ceremony)) violations.push('epic: an absent label does not mean the agent acts');
+  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(ceremony))
+    violations.push('epic: the packet does not end on one close-and-start question');
+  if (!/labels are the last of them, always/.test(ceremony)) violations.push('epic: the labels field is not last');
+  if (!/seat — the table's `human` role[^.]*approval owner/.test(epic))
+    violations.push('epic: a human act does not name the seat the table resolves');
+  if (!/readback/.test(epic)) violations.push('epic: the seat is not a readback');
+  if (/per-epic choice/.test(epic) && !/never a per-epic choice/.test(epic))
+    violations.push('epic: the seat is a per-epic choice');
+  if (!/in `backlog`/.test(epic)) violations.push('epic: the container does not open in backlog');
+  if (/\*\*Shape\*\*/.test(epic)) violations.push('epic: the packet carries a shape field');
+  if (/mode labels/i.test(epic)) violations.push('epic: the packet offers a menu of modes');
+  if (!/iff every child names its gate/.test(epic)) violations.push('epic: the gate predicate is not one sentence');
+  if (!/routes\/table\.json/.test(epic)) violations.push('epic: the ceremony does not route by the table');
   return violations;
 }
 
-test('grilling ends on one close-and-start question and creates nothing first', () => {
-  const grilling = read('skills/grilling/SKILL.md');
-  assert.deepEqual(gateViolations(grilling), []);
+test('the container ceremony is one question and grilling creates nothing', () => {
+  const epic = read('skills/epic/SKILL.md'), grilling = read('skills/grilling/SKILL.md');
+  assert.deepEqual(ceremonyViolations(epic), []);
   // A packet that only asks the labels never starts the factory.
-  const labelsOnly = grilling.replace('one close-and-start question: apply the chosen labels and start stage 1', 'the labels question');
-  assert.notDeepEqual(gateViolations(labelsOnly), []);
-  // The sentence that let a frontier select a container the user never asked for.
-  assert.notDeepEqual(gateViolations(`${grilling} A non-empty frontier is a wayfinder map, not a factory shape.`), []);
-  // A wayfinder tied back to every grilling is the defect the sentence corrects.
-  assert.notDeepEqual(gateViolations(grilling.replace('invoked explicitly and never tied to grilling', 'invoked whenever the frontier is non-empty')), []);
+  assert.notDeepEqual(ceremonyViolations(epic.replace('one close-and-start question: apply the chosen labels and start stage 1', 'the labels question')), []);
+  // A menu of modes is the drift the acts question replaces.
+  assert.notDeepEqual(ceremonyViolations(epic.replace('The acts the human owns', 'Mode labels')), []);
+  // A label set without the spec merge cannot let an iteration run unattended.
+  assert.notDeepEqual(ceremonyViolations(epic.replace('`has-human-spec` (merge the spec), ', '')), []);
+  // The predicate is what stops a later session re-litigating the ban from git.
+  assert.notDeepEqual(ceremonyViolations(epic.replace('iff every child names its gate', 'unless the container is nested')), []);
+  // The interview stays grilling's: the rounds, the ledger, and the synchronous-only rule.
+  for (const phrase of [/\*\*frontier\*\*/, /\*\*rounds\*\*/, /\*\*decision ledger\*\*/,
+    /synchronously only where a human is present/, /creates nothing/])
+    assert.match(grilling, phrase, `grilling: ${phrase}`);
+  // The ceremony leaving grilling is the point: a packet there is the second copy this slice removes.
+  for (const phrase of ['Destination', 'close-and-start question', 'readback', 'Mode labels'])
+    assert.ok(!grilling.includes(phrase), `grilling: still carries ${phrase}`);
   assert.match(grilling, /no epic, spec or ticket is a side effect/);
-  assert.match(grilling, /No spec run starts and no slice is written before the user answers/);
-  assert.match(grilling, /The slice stays changeable while its spec pull request is unmerged/);
-  assert.match(grilling, /a change found after that merge is the next iteration's spec/);
   assert.doesNotMatch(grilling, /reslice window|freezes at the first started child/);
-  // The old sentence is the one failure the corrected pin exists for: a slice that freezes at the
-  // first started child rejects the next iteration the unit exists for.
-  assert.notDeepEqual(gateViolations(grilling.replace('is the next iteration\'s spec', 'freezes at the first started child')), []);
 });
 
 // The link is proved, not assumed: shared `## Handoffs` states the read-back after the PR opens,
@@ -608,8 +607,8 @@ test('the release contract names the release branch, the up-to-date order gate a
 // The loop's vocabulary is defined once in the glossary and the charter carries the rule without
 // becoming a second copy of shared `## Delivery` or `## Handoffs`. A second definition, a drill
 // that still means only a graph change, or a charter that restates a shared rule is the failure.
-const LOOP_TERMS = ['loop epic', 'iteration', 'park', 'crossroads', "count, don't cap"];
-const LOOP_VOCABULARY = ['map', 'journal', 'iteration', 'park', 'count', 'dispatch', 'cascade sweep', 'standing constraint'];
+const LOOP_TERMS = ['loop epic', 'iteration', 'park', 'charter', "count, don't cap"];
+const LOOP_VOCABULARY = ['charter', 'journal', 'iteration', 'park', 'count', 'dispatch', 'cascade sweep', 'standing constraint'];
 const SHARED_LOOP_PHRASES = ['One open PR per delivering ticket', 'A rework commits to the same head', 'Linked PR is the handoff', 'multica issue pull-requests', 'Every ticket has its planned owner'];
 
 function loopContractViolations({ glossary, planner, guide }) {
@@ -640,7 +639,7 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
-  for (const term of ['`has-loop`', '`in_progress`', '`wayfinder:map`'])
+  for (const term of ['`has-loop`', '`in_progress`', 'charter'])
     if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
   return violations;
 }
@@ -881,9 +880,22 @@ function goalQuestionViolations(review) {
   const order = ['## Delivery checks', '## The goal questions', '## The spec PASS set read'].map(heading => review.indexOf(heading));
   if (order.some(index => index < 0) || order.join() !== [...order].sort((a, b) => a - b).join())
     violations.push('code-review: the goal questions are not between the delivery checks and the set read');
-  // The exit rule keeps its four bullets and its two commands.
+  // The exit rule is one ordered rule at three acts: three numbered steps, no bullet list, the
+  // kind read that tells a spec PR from a delivery PR, and the three label reads.
   const rule = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(review)?.[1] ?? '';
-  if ([...rule.matchAll(/^- /gm)].length !== 4) violations.push('code-review: the exit rule is not four bullets');
+  const acts = [...rule.matchAll(/^\d+\. \*\*(.+?)\*\*/gm)].map(([, act]) => act);
+  if (acts.length !== 3) violations.push(`code-review: the exit rule is ${acts.length} acts, not three`);
+  if (/^- /m.test(rule)) violations.push('code-review: the exit rule is a bullet list');
+  if (!/first match wins/.test(rule)) violations.push('code-review: the rule is not ordered');
+  if (!/an absent label means the agent acts/.test(rule)) violations.push('code-review: the rule does not state the absent-label read');
+  for (const act of ['`Kind: spec`', 'integration branch', 'base is `main`'])
+    if (!rule.includes(act)) violations.push(`code-review: the exit rule has no ${act} act`);
+  // The spec act is conditional, which is what lets an iteration run unattended; the release act
+  // and the implement act read the same way, absent meaning the agent.
+  const oneLine = rule.replace(/\s+/g, ' ');
+  if (!/Under `has-human-spec` the PR takes `pass`/.test(oneLine)) violations.push('code-review: a spec PR takes pass without the label');
+  if (!/without the label it takes `merged` at the reviewed head/.test(oneLine)) violations.push('code-review: an absent spec label does not merge');
+  if (!/under `has-human-release` it takes `pass`/.test(oneLine)) violations.push('code-review: the release act is unconditional');
   if (!/gh pr view [^\n]*--json baseRefName/.test(rule)) violations.push('code-review: the exit rule lost the base read');
   if (!/multica issue get [^\n]*--output json/.test(rule)) violations.push('code-review: the exit rule lost the label read');
   return violations;
@@ -902,8 +914,10 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
-  // A fifth exit bullet is the verification's absent merge asked of every PR.
-  assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one whose approval is the human merge — always takes `pass`: the row writes the member\n  seat and notifies without starting one, so the PR stays open, in every mode.', '- A spec PR always moves to the gate.\n- A verification completes on its verdict.')), []);
+  // A spec PR that always takes `pass` is the unconditional exit this slice makes conditional.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('Under `has-human-spec` the PR\n   takes `pass`', 'The PR\n   takes `pass`')), []);
+  // A fourth act, or a bullet beside the three steps, is a menu rather than a rule.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('The kind is what tells', '- A verification completes on its verdict.\n- The kind is what tells')), []);
   // A review that asks the questions after the verdict has already written it.
   assert.notDeepEqual(goalQuestionViolations(review.replace('on the Standards axis and before the verdict is written', 'with the verdict')), []);
 });

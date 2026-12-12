@@ -51,26 +51,34 @@ finding.
 
 ## The exit rule
 
-Apply at every PASS, after the verdict and before the move or merge. Read the base with
-`gh pr view <pr> --json baseRefName`; read the epic's labels with
-`multica issue get <parent> --output json`. Do not rely on a remembered decision.
+Apply at every PASS, after the verdict and before the move or merge.
 
-- A spec PR — one whose approval is the human merge — always takes `pass`: the row writes the member
-  seat and notifies without starting one, so the PR stays open, in every mode.
-- A PR whose base is the integration branch — the epic's key — takes `merged`, at the reviewed head.
-- A PR whose base is `main` and whose epic carries `has-human-release` takes `pass`.
-- A PR whose base is `main` and whose epic carries no `has-human-release` takes `merged`.
+**One rule at three acts.** A label names the human's act, never a seat other than the `human` one,
+and **an absent label means the agent acts**. Read the acts once: the ticket's `Kind:` with
+`multica issue get <ticket> --output json`, the base with `gh pr view <pr> --json baseRefName`, and
+the epic's labels with `multica issue get <parent> --output json`. Do not rely on a remembered
+decision. One ordered rule, first match wins, so one pull request never has two exits:
 
-Post the PASS at the exact head before the move or the merge. Never enable auto-merge. The event the
-rule chooses is the row `routes/table.json` declares for it; a delivery ticket that opens no pull
+1. **The ticket carries `Kind: spec`** — the act is the spec merge. Under `has-human-spec` the PR
+   takes `pass`, and the row writes the member seat and notifies without starting a run, so the PR
+   stays open at the gate; without the label it takes `merged` at the reviewed head.
+2. **Its base is the integration branch** — the epic's key — so the act is implementation, and no
+   merge is the human's: it takes `merged` at the reviewed head. `has-human-implementer` has already
+   chosen who implemented it.
+3. **Its base is `main`** — the act is the release: under `has-human-release` it takes `pass` and
+   waits at the gate, and without the label it takes `merged`.
+
+The kind is what tells a spec PR from a delivery PR, never the base: every delivery PR bases there
+too. Post the PASS at the exact head before the move or the merge. Never enable auto-merge. The event
+the rule chooses is the row `routes/table.json` declares for it; a delivery ticket that opens no pull
 request at all takes `pass-nopr`.
 
 ## The completion rule
 
 A merge completes the ticket. The gate — `in_review` on the member seat — when the human must
-merge: every spec approval, and a `main`-based pull request under `has-human-release`; `done` when
-the row completes a ticket with no pull request to merge. A review cites this rule and restates
-none of it.
+merge: a spec PR under `has-human-spec`, and a `main`-based pull request under `has-human-release`;
+`done` when the row completes a ticket with no pull request to merge. A review cites this rule and
+restates none of it.
 
 ## The conflicts condition
 
