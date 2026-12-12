@@ -60,7 +60,8 @@ Three sentences, and no fourth.
 
 A row writes in the order its dispatch requires — the position first when the record's mention is the
 starter, the record first when the position is — so the run a row starts always reads a row that
-already exists. A run posts one comment per transition and nothing else, and a closing narrative is an
+already exists, and a row that is never written is a line `just audit` prints rather than a silence. A
+run posts one comment per transition and nothing else, and a closing narrative is an
 edit of the epic body's `## Iterations`. A run learns one ticket's state in one call and opens its pull
 request in one call, so a hand-off costs a read rather than a ritual.
 
@@ -305,7 +306,7 @@ this is a recipe and not four reads in a brief.
 
 `just pr` never merges and never arms anything: the exit rule stays `code-review`'s.
 
-### D6 — The residual is one state, read in both directions
+### D6 — The residual is one state, read in three directions
 
 A row that stops between its writes never dispatches, because the starter is its last write: on a
 `mention` row a failure after the position write leaves a position with no record and starts nothing;
@@ -314,11 +315,23 @@ The repair is ADR-0006's one answer, unchanged: the human lane completes the row
 re-posted, or the position written — and there is no compensating revert, no `--record-only` or
 position-only mode, and no seat self-starts.
 
+**A run that writes no row at all leaves neither state.** On 2026-12-12 at 20:55 this epic's own
+stage-1 spec run ended with its pull request open, its set published and the `delivered` row it held
+never applied: it recorded the omission as a constraint — "the run is bound to `in_progress` and may
+not move the issue" — that no carrier states, and the ticket then sat in `in_progress` with no record
+to read and nothing armed to notice. It is the same defect one step earlier: the row is the unit, and
+a row that never happens leaves neither direction anything to read.
+
 What this page adds is the reading. `just audit` already names the promoted direction
 (`stalledPromotion`: a `promoted` record whose position never landed). It gains the mirror in the same
 check: a ticket whose latest record states a `to` its live position does not hold is one line naming
-the record, its timestamp and the position the ticket still has. One reader, both directions, and the
-open-ticket scope the report already has.
+the record, its timestamp and the position the ticket still has. And it gains the third state, whose
+fact is the run rather than a record: a ticket carrying a `Kind:` whose latest comment-started run is
+terminal and wrote no record inside its own window is one line naming the ticket, the position it
+still holds and the run. The run list is one call the report adds to the two it already makes per
+open ticket, and comment-started is the only run kind read, so a wake that legitimately writes nothing
+— the reviewer's conflicts watch, the iteration close — is not a line. One reader, three states, and
+the open-ticket scope the report already has.
 
 ### D7 — Carriers, and what stays prose
 
@@ -371,7 +384,7 @@ unconditional sentence standing in each of their readings.
 | --- | --- | --- | --- |
 | the one-order rule (`[status, assign, (property), comment]` for every row) | `scripts/route.js`'s `writes`, its docstring and its usage; ADR-0006 bullet 1; the table-driven pin | the dispatch-conditional order, D1 | 2 |
 | the "every status write suppressed, the mention is the only starter" reading | `GLOSSARY.md`'s `record` and `handoff` entries, `docs/factory.md`'s route-table section | the starter is the last write; a `none` row's position is the platform's wake, D1 | 2 |
-| the promoted-only residual read | `scripts/audit.js`'s `stalledPromotion` | one check, both directions, D6 | 2 |
+| the promoted-only residual read | `scripts/audit.js`'s `stalledPromotion` | one check, three states, D6 | 2 |
 | a run's placement read from its trigger alone | `scripts/route.js`'s `declaredParent` | the plan's ticket's fact, D3 | 3 |
 | the "Stage N closed" narrative | `roles/planner.md`, the guide's iteration passage, the ten comments MIR-624 measured | `just promote` plus the ledger edit, D2 | 3 |
 | the second comment on a transition | no carrier — a run's habit, measured in MIR-624's prose count | one comment per event, with a fixture on the rendered comment, D2 | 3 |
@@ -393,7 +406,7 @@ verification child is the only place it is read live.
 - **The new seams are two fixtures and no more**: the table-driven order pin (stage 2) and the
   maximal-line `just ticket` fixture (stage 4). The rendered-comment fixture and the close-contract pin
   extend pins that exist.
-- **Which modules are tested:** `route` (plan, order, placement), `audit` (the two-direction residual),
+- **Which modules are tested:** `route` (plan, order, placement), `audit` (the three-state residual),
   the new `ticket` and `pr`, `promote` (unchanged, re-read for the two-order world), and the prose pins
   over `docs/factory.md`, `GLOSSARY.md`, `roles/planner.md` and `routes/comment.md`.
 - **Prior art:** `tests/parity.test.js`'s plan and write assertions plus its fixture-epic promotion
@@ -415,6 +428,7 @@ the evidence belongs on the ticket, never in this repository.
 | the refusal | a title carrying `(#N)`, a second open link, a verification ticket | each is refused with nothing created |
 | the placement | a comment-started epic run promoting a child | the child's record is top-level on the child; the run's own row still replies under its trigger |
 | the residual | a row whose position write is refused after its record landed | `just audit` names the record, its timestamp and the position the ticket still holds |
+| the missing row | a comment-started run that ends without applying the row it holds | `just audit` names the ticket, the position it still holds and the run, after the run's terminal state |
 | the measurement | MIR-624's four numbers on this epic's runs | the per-act delta is in the `## Iterations` row and on the verification's evidence |
 
 ## Out of Scope
@@ -441,7 +455,7 @@ the stage barrier is the only wait.
 | stage | ticket | owner | delivers | check |
 | --- | --- | --- | --- | --- |
 | 1 | MIR-641 — Spec: the deterministic row | planner | this page, the ADR-0006 amendment and the published set | this pull request merged on `MIR-640` |
-| 2 | MIR-642 — Route: the starter is the row's last write | implementer | `planRoute`'s order derived from `dispatch`, `claimed`'s record kept and its position suppressed, the table-driven pin with its two negatives, the audit's two-direction residual read, ADR-0006 amended in place, the guide and glossary carriers | `just test`; a dry run of every row in `routes/table.json`; a reversed and a position-first plan that must fail |
+| 2 | MIR-642 — Route: the starter is the row's last write | implementer | `planRoute`'s order derived from `dispatch`, `claimed`'s record kept and its position suppressed, the table-driven pin with its two negatives, the audit's three-state residual read, ADR-0006 amended in place, the guide and glossary carriers | `just test`; a dry run of every row in `routes/table.json`; a reversed and a position-first plan that must fail |
 | 3 | MIR-643 — Close: one comment per event, and the run is one promotion | implementer | the epic-level run's contract (`just promote` plus the ledger edit, no narrative) in `roles/planner.md` and the guide, the placement read from the plan's ticket, the rendered-comment fixture and the close-contract pin | `just test`; a comment-started run promoting a child places its record top-level |
 | 4 | MIR-644 — Recipe: just ticket answers in one call | implementer | `scripts/ticket.js`, the `ticket` recipe, `routes/budgets.json`'s line budget, the maximal fixture, the seat briefs citing it | `just test`; the maximal fixture inside the budget; the read set asserted against the double |
 | 5 | MIR-645 — Recipe: just pr opens the pull request and reads the link back | implementer | `scripts/pr.js`, `routes/pr.md`, the `pr` recipe, the title, base, one-link and read-back rules, the guide and brief carriers | `just test`; a dry run printing the create; a refused title, a refused second link and a refused verification |
