@@ -9,6 +9,8 @@
   the Consequences bullet on the offline matrix, which now state the dispatch-conditional order, the
   platform wake a `none` row's position starts and the residual read in both directions, approved by
   the merge of [the spec](../specs/the-deterministic-row.md) into `MIR-640`.
+- Amended: 2026-12-12, MIR-642 — the Consequences bullet on stalling, which now names the third
+  residual state `just audit` reads, approved by the same spec's merge into `MIR-640`.
 - Refines: ADR-0004 (the merge is the transition)
 
 ## Context
@@ -70,9 +72,10 @@ second merge authority that bypasses the human gate.
   write when it can name no placement or the board moved (`declaredParent`, `assertUnmoved`), so
   what remains is a platform refusal mid-row, and **the repair is the human lane completing the row
   once** — the record re-posted, or the position written: no compensating revert, no
-  `--record-only` or position-only mode, and no seat self-starts to fix it. `just audit` names
-  either state: a `promoted` record whose position never landed, and a ticket whose latest record
-  states a `to` its live position does not hold.
+  `--record-only` or position-only mode, and no seat self-starts to fix it. `just audit` reads the
+  residual in three states: a `promoted` record whose position never landed, a ticket whose latest
+  record states a `to` its live position does not hold, and a ticket carrying a `Kind:` whose latest
+  comment-started run ended without writing a record — the run that never applied its row at all.
 - Ordering cannot be atomic: there is no single call that writes a position and posts a record.
   One table-driven pin asserts the order `dispatch` derives over every row of `routes/table.json` —
   `[status, assign, (property), comment]` on a `mention` row and `[comment, assign, (property),

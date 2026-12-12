@@ -1181,7 +1181,7 @@ test('a delivery pull request on `main` and a live `Branch:` line each print one
 // hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
 // any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
 // are injected, so the read never reaches GitHub.
-const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
+const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...args) => {
   const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
   const [entity, action, third] = args;
   if (entity === 'workflow' && action === 'get')
@@ -1197,6 +1197,7 @@ const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
   }
   if (entity === 'issue' && action === 'wakeup') return [];
   if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
+  if (entity === 'issue' && action === 'runs') return runs[args[2]] ?? [];
   throw new Error(`the audit reached for ${args.join(' ')}`);
 };
 const fixtureLines = (state) => {
@@ -1215,6 +1216,10 @@ const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'd
 const promotedRecord = (created_at, from = 'backlog/implementer', to = 'todo') => ({ type: 'comment', created_at,
   content: `**promoted** · \`${from}\` → \`${to}\` · [@implementer](mention://agent/00000000-0000-4000-8000-000000000010)` });
 const positionMove = (from, to, created_at) => ({ type: 'activity', action: 'status_changed', created_at, details: { from, to } });
+const mergedRecord = (created_at) => ({ type: 'comment', created_at, content: '**merged** · `in_review/reviewer` → `done`' });
+const claimedRecord = (created_at) => ({ type: 'comment', created_at, content: '**claimed** · `todo/implementer` → `in_progress`' });
+const run = (overrides = {}) => ({ id: 'run-1', kind: 'comment', status: 'completed',
+  created_at: '2026-12-12T20:55:10Z', started_at: '2026-12-12T20:55:10Z', completed_at: '2026-12-12T20:56:40Z', ...overrides });
 
 test('a fixture read prints the closed container, the stalled promotion and the unfiled child', () => {
   const state = { issues: [
@@ -1303,6 +1308,62 @@ test('a work child is measured against the pair in play, not one that has alread
     fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
     fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
   ] }), []);
+});
+
+// The residual is one state read in three directions, and each direction has a fixture: the
+// `promoted` record above, the record written before a position that never followed it, and a run
+// that ended without writing a record at all.
+test('the residual reads in three directions, and each has its fixture', () => {
+  // A `none` row writes its record before its position, so a position that never followed the record
+  // leaves the board at the position the record named as its `from`: the mirror of the stalled
+  // promotion, named with the record's timestamp and the target it announced.
+  const mirror = { issues: [
+    fixtureEpic('MIR-90'),
+    fixtureChild('MIR-90', 'MIR-91', 1, { status: 'in_review' }),
+    fixtureChild('MIR-90', 'MIR-92', 1, { status: 'in_progress' }),
+  ], timelines: {
+    'MIR-91-id': [mergedRecord('2026-12-12T20:58:02Z')],
+    // The third state's fact is the run: the ticket's last comment-started run ended inside this
+    // window and posted no record, so the row it held was never applied.
+    'MIR-92-id': [],
+  }, runs: { 'MIR-92-id': [run()] } };
+  assert.deepEqual(fixtureLines(mirror), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+    'MIR-92: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still in_progress)',
+  ]);
+  // A record written inside the run's own window is the row landing: no line.
+  assert.deepEqual(fixtureLines({ ...mirror, timelines: {
+    'MIR-91-id': [mergedRecord('2026-12-12T20:58:02Z')],
+    'MIR-92-id': [claimedRecord('2026-12-12T20:55:20Z')],
+  } }), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+  ]);
+  // A record behind the position is the row landed: the record's `to` is the position the board
+  // holds, so the mirror is silent.
+  assert.deepEqual(fixtureLines({ ...mirror, issues: [
+    fixtureEpic('MIR-90'),
+    fixtureChild('MIR-90', 'MIR-91', 1, { status: 'done' }),
+    fixtureChild('MIR-90', 'MIR-92', 1, { status: 'in_progress' }),
+  ] }), ['MIR-92: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still in_progress)']);
+  // A run still in flight has not ended, so it owes no record yet; a run of another kind is not one
+  // a row started; and a run the platform cannot place in a window is not read at all.
+  for (const silence of [
+    { runs: { 'MIR-92-id': [run({ status: 'running', completed_at: null })] } },
+    { runs: { 'MIR-92-id': [run({ kind: 'assignment' })] } },
+    { runs: { 'MIR-92-id': [run({ started_at: null, created_at: null })] } },
+  ]) assert.deepEqual(fixtureLines({ ...mirror, ...silence }), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+  ], JSON.stringify(silence.runs));
+  // The `Kind:` is the row editor's ticket shape: a container's body carries none, so its runs are
+  // not read as rows that went missing.
+  assert.deepEqual(fixtureLines({ issues: [{ ...fixtureEpic('MIR-93', 'in_progress'), assignee_type: 'member' }],
+    runs: { 'MIR-93-id': [run()] } }), []);
+  // The latest comment-started run is the one read: an older silent run behind a run that recorded
+  // the row is history, not a missing row.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-94'), fixtureChild('MIR-94', 'MIR-95', 1)],
+    timelines: { 'MIR-95-id': [positionMove('backlog', 'todo', '2026-12-12T20:59:00Z'), promotedRecord('2026-12-12T20:59:02Z')] },
+    runs: { 'MIR-95-id': [run(), run({ id: 'run-2', created_at: '2026-12-12T20:58:50Z',
+      started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
 });
 
 test('the declared wake set is the same three names in the contract and in the audit', () => {

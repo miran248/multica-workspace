@@ -129,8 +129,8 @@ next is a `route table` row.
 `promoted` row moves a ticket to `todo` and assigns the seat its planned owner already names.
 
 **todo** — the promoted frontier, waiting for its owner to start. `claimed` moves it to
-`in_progress` and dispatches nothing, because the run that applies it is the one the `promoted`
-record's mention started.
+`in_progress` and starts nothing, because the run that applies it is the one the `promoted`
+record's mention already started; its position stays suppressed for that reason (ADR-0006).
 
 **in_progress** — a run is live on the assigned seat. The seat is the role the row wrote: one of
 the five agents, or the member for human work.
@@ -180,8 +180,9 @@ else — not a role file, not a skill, not the guide — may decide a transition
 **record** — the comment a route row posts: its first line states the event, the pair the ticket held
 before the row and the pair the row writes, then the resolved seat's mention, and a note of at most 25
 words below it says only what the line does not. It is both the row's
-history and its dispatch: with every status write suppressed, the mention is what starts the run,
-and it is the evidence that run reads. `from` is the pair the ticket held before the row, which is
+history and its dispatch: the row's starter is its last write, and which write that is — the
+record's one mention, or a `none` row's position — is ADR-0006's, as is the residual a row that
+stops short leaves. `from` is the pair the ticket held before the row, which is
 what `author` and `previous` read.
 
 **hold-reason** — the one workspace custom property, `select`, with `needs-info`,
@@ -191,10 +192,9 @@ is exclusive and filterable where a label is additive, so the retired `needs-inf
 vocabulary lives here instead.
 
 **handoff** — the record and its one mention, after the linked pull request exists. Its write order,
-its `--no-start` suppression and its one residual are ADR-0006's, and the mention of the resolved
-seat is the only starter: an agent mention starts
-that agent's run, and the member mention notifies and starts nothing. A status write alone
-dispatches nothing, which is why every write the recipe makes is suppressed and no seat writes a
+its `--no-start` suppression and the residual it can leave are ADR-0006's, and the mention of the
+resolved seat is the starter of a `mention` row: an agent mention starts
+that agent's run, and the member mention notifies and starts nothing. No seat writes a
 position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,
 never the epic's; the link is read back (`multica issue pull-requests`) and the move waits until
 the PR is listed. The link goes first and the record last, so the run the mention starts reads the
