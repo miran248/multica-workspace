@@ -11,6 +11,9 @@ import { read } from './helpers.js';
 // stops at the subject keeps the rule half-held, and the half it drops is the operative one. So a
 // sentence that states a rule contributes a pin per clause — the subject in one, the condition or
 // the consequence in another — and `retired` is what proves the pair covers what the sentence said.
+// A clause also carries the position it lands in and the event that moves it: `pass` takes one row
+// and `fail` another, so a successor that keeps the seat and drops the row lets a whole route be
+// reworded with the matrix green. `unheldTokens` reads the table for exactly that, mechanically.
 
 // One whitespace reader: a rule is pinned by its phrase, never by where the line wrapped.
 export const flat = text => text.replace(/\s+/g, ' ');
@@ -67,6 +70,9 @@ export const PINS = [
   { key: 'planner-kickoff-create', file: 'roles/planner.md',
     phrase: 'Create the epic and its stage-1 spec child',
     retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
+  { key: 'planner-kickoff-backlog', file: 'roles/planner.md',
+    phrase: 'its stage-1 spec child in `backlog`',
+    retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
   { key: 'planner-planned-owner', file: 'roles/planner.md',
     phrase: 'with the project and the planned owner',
     retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
@@ -122,6 +128,9 @@ export const PINS = [
     retired: 'The gate — `in_review` on the member seat — when the human must merge' },
   { key: 'completion-no-pr', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
     phrase: 'completes a ticket with no pull request',
+    retired: '`done` when the row completes a ticket with no pull request to merge' },
+  { key: 'completion-no-pr-position', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
+    phrase: '`done` when the row completes',
     retired: '`done` when the row completes a ticket with no pull request to merge' },
   { key: 'gate-returns-in-progress', file: 'GLOSSARY.md', section: '**in_review**',
     phrase: 'A review that returns the ticket',
@@ -252,11 +261,20 @@ export const PINS = [
   { key: 'verification-highest-stage', file: 'docs/factory.md', section: '## The verification lane',
     phrase: "the epic's highest stage",
     retired: 'last, in `backlog`, as the epic\'s highest stage, after the release it verifies' },
+  { key: 'verification-in-backlog', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'last, in `backlog`',
+    retired: 'last, in `backlog`, as the epic\'s highest stage, after the release it verifies' },
   { key: 'verification-no-pr', file: 'docs/factory.md', section: '## The verification lane',
     phrase: 'A verification opens no pull request',
     retired: '**The no-pull-request exception.** A verification opens no pull request' },
   { key: 'fail-row-returns-author', file: 'docs/factory.md', section: '## The verification lane',
     phrase: 'sends the ticket back to the author',
+    retired: 'the `fail` row sends the ticket back to the author of its `delivered` record' },
+  { key: 'fail-row-returns-author-row', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'the `fail` row sends the ticket back',
+    retired: 'the `fail` row sends the ticket back to the author of its `delivered` record' },
+  { key: 'fail-row-returns-author-record', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'of its `delivered` record',
     retired: 'the `fail` row sends the ticket back to the author of its `delivered` record' },
   { key: 'human-lane-goal-question', file: 'docs/factory.md', section: '## Who moves what',
     phrase: 'a breach of the goal is a question to answer',
@@ -279,11 +297,26 @@ export const PINS = [
   { key: 'host-judges-block', file: 'docs/factory.md', section: '## The host lane',
     phrase: 'never re-runs the act',
     retired: 'judges that block where it was recorded and never re-runs the act' },
+  { key: 'host-judges-block-subject', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'judges that block where it was recorded',
+    retired: 'judges that block where it was recorded and never re-runs the act' },
   { key: 'host-pass-route', file: 'docs/factory.md', section: '## The host lane',
     phrase: 'takes the no-pull-request row and completes the ticket',
     retired: '`pass` takes the no-pull-request row and completes the ticket at `done`' },
+  { key: 'host-pass-route-event', file: 'docs/factory.md', section: '## The host lane',
+    phrase: '`pass` takes the no-pull-request row',
+    retired: '`pass` takes the no-pull-request row and completes the ticket at `done`' },
+  { key: 'host-pass-route-done', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'completes the ticket at `done`',
+    retired: '`pass` takes the no-pull-request row and completes the ticket at `done`' },
   { key: 'host-fail-route', file: 'docs/factory.md', section: '## The host lane',
     phrase: 'back to the `general` seat',
+    retired: '`fail` takes the return row, back to the `general` seat at `in_progress`' },
+  { key: 'host-fail-route-event', file: 'docs/factory.md', section: '## The host lane',
+    phrase: '`fail` takes the return row',
+    retired: '`fail` takes the return row, back to the `general` seat at `in_progress`' },
+  { key: 'host-fail-route-position', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'at `in_progress`, because the act was wrong',
     retired: '`fail` takes the return row, back to the `general` seat at `in_progress`' },
   { key: 'loop-one-container', file: 'docs/factory.md', section: '## The loop epic',
     phrase: 'files its own child epics',
@@ -311,6 +344,27 @@ export function pinViolations(pins = PINS, carriers = {}) {
     const within = flat(scope(textOf(entry.file, carriers), entry.section));
     if (!within.includes(flat(entry.phrase)))
       violations.push(`${entry.key}: ${entry.file}${entry.section ? ` ${entry.section}` : ''} has no ${entry.phrase}`);
+  }
+  return violations;
+}
+
+/** The vocabulary a route is stated in: the positions and the events the table owns. */
+export const routeTokens = (table = JSON.parse(read('routes/table.json'))) => new Set([...table.statuses, ...table.events]);
+
+/**
+ * Every position and every event a pin's `retired` names, held by that pin or by a sibling on the
+ * same section. A successor that keeps the seat and drops the row is the half-rule a subject-only
+ * pin was; this reads the whole table rather than the sentence that was caught last.
+ */
+export function unheldTokens(pins = PINS, vocabulary = routeTokens()) {
+  const violations = [];
+  for (const entry of pins) {
+    const siblings = pins.filter(sibling => sibling.file === entry.file && sibling.section === entry.section);
+    const named = [...new Set([...String(entry.retired).matchAll(/`([^`]+)`/g)].map(match => match[1]))]
+      .filter(token => vocabulary.has(token));
+    for (const token of named)
+      if (!siblings.some(sibling => flat(sibling.phrase).includes(`\`${token}\``)))
+        violations.push(`${entry.key}: ${entry.file}${entry.section ? ` ${entry.section}` : ''} has no \`${token}\``);
   }
   return violations;
 }

@@ -6,7 +6,7 @@ import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '
 import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
-import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, without, words } from './support/pins.js';
+import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, unheldTokens, without, words } from './support/pins.js';
 
 // Two shapes, each authored once: a ticket body from to-tickets, a comment from the shared
 // contract. Everything else either names the shape or carries its own rule.
@@ -25,6 +25,20 @@ test('every prose pin is one bounded phrase, in its section, and fails when the 
     const carriers = { [p.file]: mutated(p.file, p) };
     assert.equal(pinViolations([p], carriers).length, 1, `${p.key}: the pin holds on a carrier that lost it`);
   }
+});
+
+// A rule's clauses include the position it lands in and the event that moves it: `pass` takes the
+// no-pull-request row and `fail` the return row, so a successor that keeps the seat and drops the
+// row lets a whole route be reworded with the matrix green. The scan reads the table's own
+// positions and events, so the class closes for every pin rather than the sentence caught last.
+test('the position and the event in a pinned sentence are held too', () => {
+  assert.deepEqual(unheldTokens(), []);
+  const lane = PINS.filter(p => p.file === 'docs/factory.md' && p.section === '## The host lane');
+  const dropped = lane.filter(p => p.key !== 'host-fail-route-position');
+  assert.deepEqual(unheldTokens(dropped), [
+    'host-fail-route: docs/factory.md ## The host lane has no `in_progress`',
+    'host-fail-route-event: docs/factory.md ## The host lane has no `in_progress`',
+  ]);
 });
 
 // The other half of the ratio: what stays exact, and why. A quote stays exact when it is not the
