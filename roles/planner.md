@@ -26,10 +26,11 @@
   epic is a publish-time finding, not a second promotion path. `has-human-release` selects no seat;
   it tells the gate the human merges, and code-review's exit rule reads it. A later change of seat is
   a route, never a hand edit.
-- A child publishes its kind — `Kind: delivery`, `Kind: release` or `Kind: verification` — and the
-  base is read from it: a delivery child's pull request targets the epic's key, the release is the
-  only child whose base is `main`, and the verification opens no pull request. No body names a base,
-  nothing falls back to `main`, and `just file` writes the kind and creates the child in `backlog`.
+- A child publishes its kind — `Kind: spec`, `Kind: delivery`, `Kind: release` or
+  `Kind: verification` — and the base is read from it: a spec or delivery child's pull request
+  targets the epic's key, the release is the only child whose base is `main`, and the verification
+  opens no pull request. No body names a base, nothing falls back to `main`, and `just file` writes
+  the kind and creates the child in `backlog`.
 - A verification child is promoted by the same `promoted` row as any other; it is the one kind no
   mode selects, and it follows the release it verifies.
 - `done` at acceptance; the closing pair is the release and the verification that follows it, read by

@@ -250,21 +250,26 @@ test('the creator refuses a loose ticket before any read, and one call creates t
     // The base is derived, so the flag that named it per ticket is refused, blank or not.
     [{ branch: 'MIR-600' }, /--branch is retired/],
     [{ branch: '' }, /--branch is retired/],
-    [{ kind: 'releas' }, /--kind is one of delivery, release, verification/],
-    [{ kind: '' }, /--kind is one of delivery, release, verification/],
+    [{ kind: 'releas' }, /--kind is one of spec, delivery, release, verification/],
+    [{ kind: '' }, /--kind is required/],
+    [{ kind: undefined }, /--kind is required/],
   ]) {
     assert.throws(() => planFile({ ...parts, ...patch }), expected, JSON.stringify(patch));
     assert.throws(() => executeFile(planFile({ ...parts, ...patch }), { runner, workspace: 'w' }), expected, JSON.stringify(patch));
   }
-  // The kind defaults to delivery, the kind the recipe publishes when the flag is absent.
-  assert.equal(planFile({ ...parts, kind: undefined }).kind, 'delivery');
+  // The kind is required, never defaulted: the body is the base's only carrier, so an absent flag is
+  // the refusal rather than the delivery child the creator used to publish.
+  const spec = planFile({ ...parts, kind: 'spec' });
+  assert.equal(spec.kind, 'spec');
+  assert.match(spec.body, /^Kind: spec$/m);
   assert.equal(plan.kind, 'delivery');
   // The base is a fact of the graph: a delivery child targets the epic's key, and only the release
   // crosses into `main`; the verification opens no pull request and its surface is `main`.
   assert.equal(baseOf('delivery', 'MIR-600'), 'MIR-600');
+  assert.equal(baseOf('spec', 'MIR-600'), 'MIR-600');
   assert.equal(baseOf('release', 'MIR-600'), 'main');
   assert.equal(baseOf('verification', 'MIR-600'), 'main');
-  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of delivery, release, verification/);
+  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of spec, delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
@@ -329,7 +334,11 @@ test('the body lint reads a live body with the writer\'s own parser', () => {
   assert.match(lintIssue({ identifier: 'MIR-2', description: legacy }), /out of order or missing/);
   assert.match(lintIssue({ identifier: 'MIR-3', description: body.replace('## GOAL', '## Goal') }), /not one of .*; a title is all caps/);
   assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Kind: .*$/m, '') }), /Kind: is absent/);
-  assert.match(lintIssue({ identifier: 'MIR-9', description: body.replace(/^Kind: .*$/m, 'Kind: releas') }), /not one of delivery, release, verification/);
+  // The renderer refuses an absent kind as well: a writer that emitted a bare `Kind: ` would be the
+  // fallback the reader's refusal exists to end.
+  assert.throws(() => renderIssue({ repository: 'miran248/multica-workspace', goal: 'A goal.',
+    acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] }), /Kind: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-9', description: body.replace(/^Kind: .*$/m, 'Kind: releas') }), /not one of spec, delivery, release, verification/);
   assert.match(lintIssue({ identifier: 'MIR-5', description: body.replace(/^Repo: .*$/m, '') }), /Repo: is absent/);
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const heavy = body.replace('The child is reachable.', many(budgets.goal_words + 1));
@@ -738,10 +747,10 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
   const stage = (number, issues) => ({ stage: number, issues });
   const child = (overrides) => ({ ...ticket(overrides), identifier: overrides.identifier });
   const children = { stages: [
-    stage(1, [child({ id: id(501), identifier: 'MIR-2', status: 'done' })]),
+    stage(1, [child({ id: id(501), identifier: 'MIR-2', status: 'done', description: 'Kind: delivery' })]),
     stage(2, [
-      child({ id: id(502), identifier: 'MIR-3', status: 'backlog' }),
-      child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer') }),
+      child({ id: id(502), identifier: 'MIR-3', status: 'backlog', description: 'Kind: delivery' }),
+      child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer'), description: 'Kind: delivery' }),
     ]),
   ] };
   const context = { agents, human, humanName, records: [] };
@@ -782,9 +791,10 @@ test('promote refuses the pair while a work child is open, and writes the positi
   assert.ok(waits.startsWith('stage 3\n'), waits);
   assert.ok(waits.indexOf('**promoted**') < waits.indexOf('skipped MIR-8'), waits);
   // The same epic with every delivery child terminal falls through to the pair's own stage and
-  // promotes both pair children. A body with no `Kind:` is the delivery child `just file` publishes
-  // by default; a value outside the three is refused rather than read as work.
-  assert.equal(kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), 'delivery');
+  // promotes both pair children. A body with no `Kind:` is refused, never read as the delivery child
+  // the creator used to publish; a value outside the four is refused too, and `spec` is a kind.
+  assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), /MIR-11: `Kind:` is absent/);
+  assert.equal(kindOf(child({ identifier: 'MIR-12', description: 'Kind: spec' })), 'spec');
   assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Kind: releas' })), /MIR-11: `Kind: releas` is not one of/);
   const terminal = [{ ...work[0], status: 'done' }];
   const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
