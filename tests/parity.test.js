@@ -853,6 +853,43 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const waits = promotionText(waiting);
   assert.ok(waits.startsWith('stage 3\n'), waits);
   assert.ok(waits.indexOf('**promoted**') < waits.indexOf('skipped MIR-8'), waits);
+  // The pair's ordinary shape, inverted: published above the work, both children are outside the
+  // frontier stage, so each is named with the work stage it waits on and neither is promoted early.
+  const normal = planPromotion({ table, children: { stages: [stage(2, work), stage(3, pair)] }, context });
+  assert.equal(normal.stage, 2);
+  assert.deepEqual(normal.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(normal.skipped, [
+    { identifier: 'MIR-8', reason: 'pair waits on work stage 2 (MIR-10)' },
+    { identifier: 'MIR-9', reason: 'pair waits on work stage 2 (MIR-10)' },
+  ]);
+  const named = promotionText(normal);
+  assert.ok(named.startsWith('stage 2\n'), named);
+  assert.ok(named.indexOf('**promoted**') < named.indexOf('skipped MIR-8'), named);
+  // The pair-close shape: every delivery child terminal and the pair in its own two stages, so the
+  // frontier is the release's stage and the verification sits above it with nothing left to wait on.
+  // Nothing is named, and the guard is what keeps the `null` and a pair-waits line off a close.
+  const release = [child({ id: id(604), identifier: 'MIR-13', status: 'backlog', description: 'Kind: release' })];
+  const verification = [child({ id: id(605), identifier: 'MIR-14', status: 'backlog', description: 'Kind: verification' })];
+  const spent = [{ ...work[0], status: 'done' }];
+  const closing = planPromotion({ table, children: {
+    stages: [stage(2, spent), stage(3, release), stage(4, verification)],
+  }, context });
+  assert.equal(closing.stage, 3);
+  assert.deepEqual(closing.plans.map(plan => plan.ticket), [release[0].id]);
+  const close = promotionText(closing);
+  assert.doesNotMatch(close, /null/, close);
+  assert.doesNotMatch(close, /pair waits on/, close);
+  // The frontier reads `delivery` only. A stage holding an open `spec` child is the spec run's own,
+  // so it is stepped over for the work stage above it rather than promoted as work; an epic with no
+  // delivery child at all still falls back to its lowest open stage, which is the one `just epic` opens.
+  const spec = [child({ id: id(606), identifier: 'MIR-15', status: 'backlog', description: 'Kind: spec' })];
+  const behindSpec = planPromotion({ table, children: { stages: [stage(1, spec), stage(2, work)] }, context });
+  assert.equal(behindSpec.stage, 2);
+  assert.deepEqual(behindSpec.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(behindSpec.skipped, []);
+  const opened = planPromotion({ table, children: { stages: [stage(1, spec)] }, context });
+  assert.equal(opened.stage, 1);
+  assert.deepEqual(opened.plans.map(plan => plan.ticket), [spec[0].id]);
   // The same epic with every delivery child terminal falls through to the pair's own stage and
   // promotes both pair children. A body with no `Kind:` is refused, never read as the delivery child
   // the creator used to publish; a value outside the four is refused too, and `spec` is a kind.
