@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, ROOT, resolve, syntheticBinding } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
-import { flat, pin, section, without } from './support/pins.js';
+import { flat, pin, section, substitute, without } from './support/pins.js';
 import { floorSentence } from './support/platform.js';
 
 // The workflow is the contract; the usage guide is what a human and an agent read. These tests pin
@@ -149,6 +149,7 @@ test('the exit rule lives once and the promotion mapping lives in the table', ()
 const COMPLETION_CLAUSES = [
   ['the merge', /A merge completes the ticket\./],
   ['the gate', new RegExp(pin('completion-gate'))],
+  ['the gate condition', new RegExp(pin('completion-gate-condition'))],
   ['the no-PR class', new RegExp(pin('completion-no-pr'))],
   ['the citation duty', /A review cites this rule and restates none of it\./],
 ];
@@ -184,6 +185,9 @@ test('one completion rule, cited by the guide and the glossary and restated by n
   assert.doesNotMatch(exit, /merge completes the ticket/);
   // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: without(contract.codeReview, 'completion-no-pr') }), []);
+  // The gate's condition is half the rule: a gate that holds "when the reviewer chooses" is the
+  // epic's one act inverted, and the condition pin is what fails.
+  assert.notDeepEqual(completionViolations({ ...contract, codeReview: substitute(contract.codeReview, 'completion-gate-condition', 'when the reviewer chooses') }), []);
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: `${contract.codeReview}\n## The completion rule\n\nA merge completes the ticket.\n` }), []);
   // The citation duty is stated in the post-flip noun; the retired `column` sentence is the drift.
   assert.notDeepEqual(completionViolations({

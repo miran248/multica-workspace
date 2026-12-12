@@ -4,8 +4,13 @@ import { read } from './helpers.js';
 // most `PIN_WORDS` words, read inside the section that owns the rule — never by the paragraph it
 // was written in. A rule may then be reworded without a red suite, while a rule that is *missing*
 // still fails: `pinViolations` is proved non-vacuous for every entry by `mutated`, which deletes
-// (or, for an `absent` twin, reinstates) the phrase and requires the pin to report it. `retired`
-// records the exact paragraph the phrase replaced, so no rule is dropped by the conversion.
+// the phrase and requires the pin to report it. `retired` records the exact text the phrase
+// replaced, so no rule is dropped by the conversion.
+//
+// A pin holds a clause, and a rule's clause is its predicate as much as its subject: a phrase that
+// stops at the subject keeps the rule half-held, and the half it drops is the operative one. So a
+// sentence that states a rule contributes a pin per clause — the subject in one, the condition or
+// the consequence in another — and `retired` is what proves the pair covers what the sentence said.
 
 // One whitespace reader: a rule is pinned by its phrase, never by where the line wrapped.
 export const flat = text => text.replace(/\s+/g, ' ');
@@ -29,9 +34,8 @@ export const scope = (text, start) => (!start ? text : start.startsWith('**') ? 
 export const PIN_WORDS = 10;
 export const words = phrase => phrase.replace(/`/g, '').trim().split(/\s+/).filter(word => /[A-Za-z0-9]/.test(word)).length;
 
-// Every assertion that pins English in a carrier reads one of these. `absent` is the retired twin:
-// the wording that must not come back. The order is the carriers' page order, so a reader can walk
-// the table beside the catalogue.
+// Every assertion that pins English in a carrier reads one of these. The order is the carriers'
+// page order, so a reader can walk the table beside the catalogue.
 export const PINS = [
   /* shared/instructions.md — the goal's one clause per seat */
   { key: 'goal-gate-qualifier', file: 'shared/instructions.md', section: '## Goal',
@@ -42,6 +46,9 @@ export const PINS = [
     retired: 'names the input that breaks without it, or it is removed' },
   { key: 'implementer-receipts', file: 'roles/implementer.md',
     phrase: 'the receipts — the commands run and what each returned',
+    retired: 'the receipts — the commands run and what each returned — go on the ticket' },
+  { key: 'implementer-receipts-owner', file: 'roles/implementer.md',
+    phrase: 'go on the ticket',
     retired: 'the receipts — the commands run and what each returned — go on the ticket' },
   { key: 'reviewer-smallest-first', file: 'roles/reviewer.md',
     phrase: 'the smallest change that meets the done line',
@@ -65,7 +72,10 @@ export const PINS = [
     retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
   { key: 'planner-human-readback', file: 'roles/planner.md',
     phrase: 'record the `human` readback',
-    retired: 'record the one `human` seat — the workspace\'s approval owner — on the epic as a readback' },
+    retired: '/record[\\s\\S]{0,20}`human` readback/ — the base assertion, matched anywhere in `roles/planner.md`' },
+  { key: 'planner-precedence', file: 'roles/planner.md',
+    phrase: 'wins over the planned owner',
+    retired: '`has-human-implementer` wins over the planned owner for the epic\'s whole delivery lane' },
   { key: 'promotion-row-any-other', file: 'roles/planner.md',
     phrase: 'by the same `promoted` row as any other',
     retired: 'A verification child is promoted by the same `promoted` row as any other' },
@@ -89,8 +99,11 @@ export const PINS = [
   { key: 'checks-addition-reason', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
     phrase: 'an addition with no reason is a finding',
     retired: 'A diff larger than that names what it adds beyond the done line, and an addition with no reason is a finding.' },
+  { key: 'checks-file-outside-scope', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'A file outside the scope',
+    retired: 'A file outside the scope, or a branch no input breaks, is a finding.' },
   { key: 'checks-branch-no-input', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
-    phrase: 'a branch no input breaks',
+    phrase: 'a branch no input breaks, is a finding',
     retired: 'A file outside the scope, or a branch no input breaks, is a finding.' },
   { key: 'checks-not-run-written', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
     phrase: 'written as not run, never as passing',
@@ -98,14 +111,23 @@ export const PINS = [
   { key: 'checks-claim-is-blocking', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
     phrase: 'a run reported as passing that did not run',
     retired: 'a run reported as passing that did not run is a blocking finding' },
+  { key: 'checks-claim-blocking', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'is a blocking finding',
+    retired: 'a run reported as passing that did not run is a blocking finding' },
   { key: 'completion-gate', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
     phrase: '`in_review` on the member seat',
-    retired: 'The gate — `in_review` on the member seat — when the human must' },
+    retired: 'The gate — `in_review` on the member seat — when the human must merge' },
+  { key: 'completion-gate-condition', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
+    phrase: 'when the human must merge',
+    retired: 'The gate — `in_review` on the member seat — when the human must merge' },
   { key: 'completion-no-pr', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
     phrase: 'completes a ticket with no pull request',
     retired: '`done` when the row completes a ticket with no pull request to merge' },
   { key: 'gate-returns-in-progress', file: 'GLOSSARY.md', section: '**in_review**',
     phrase: 'A review that returns the ticket',
+    retired: 'A review that returns the ticket writes `in_progress` on the author' },
+  { key: 'gate-returns-in-progress-consequence', file: 'GLOSSARY.md', section: '**in_review**',
+    phrase: 'writes `in_progress` on the author',
     retired: 'A review that returns the ticket writes `in_progress` on the author' },
 
   /* skills/to-tickets/SKILL.md and skills/to-spec/SKILL.md — the published set */
@@ -135,11 +157,20 @@ export const PINS = [
   { key: 'kind-two-bases', file: 'GLOSSARY.md', section: '**ticket kind**',
     phrase: 'a spec or a delivery child',
     retired: "a spec or a delivery child's pull request targets its parent epic's key" },
+  { key: 'kind-base', file: 'GLOSSARY.md', section: '**ticket kind**',
+    phrase: "targets its parent epic's key",
+    retired: "a spec or a delivery child's pull request targets its parent epic's key" },
   { key: 'spec-child-kind', file: 'GLOSSARY.md', section: '**spec child**',
     phrase: '`Kind: spec`',
     retired: '**spec child** — the child that carries a spec pull request … `Kind: spec`' },
+  { key: 'spec-child-base', file: 'GLOSSARY.md', section: '**spec child**',
+    phrase: 'whose base is the epic\'s key',
+    retired: "It carries `Kind: spec`, whose base is the epic's key just like a delivery child's" },
   { key: 'release-child-published-slice', file: 'GLOSSARY.md', section: '**release child**',
     phrase: 'the child of a published slice',
+    retired: '**release child** — the child of a published slice whose `Kind:` is `release`' },
+  { key: 'release-child-kind', file: 'GLOSSARY.md', section: '**release child**',
+    phrase: 'whose `Kind:` is `release`',
     retired: '**release child** — the child of a published slice whose `Kind:` is `release`' },
 
   /* docs/factory.md — the guide's unit, the spec run, the verification and the host lane */
@@ -170,6 +201,9 @@ export const PINS = [
   { key: 'spec-child-no-late-create', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
     phrase: 'after the merge that approves its set',
     retired: 'No child is created after the merge that approves its set' },
+  { key: 'spec-child-no-late-create-negation', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'No child is created',
+    retired: 'No child is created after the merge that approves its set' },
   { key: 'kickoff-close-and-start', file: 'docs/factory.md', section: '## The kickoff labels step',
     phrase: 'one close-and-start question',
     retired: 'one close-and-start question: apply the chosen labels and start stage 1' },
@@ -193,6 +227,9 @@ export const PINS = [
     retired: 'creates the epic in `backlog` and the stage-1 spec child with the project and the planned owner' },
   { key: 'kickoff-seat-readback', file: 'docs/factory.md', section: '## The kickoff labels step',
     phrase: 'the `human` seat on the epic as a readback',
+    retired: 'records the `human` seat on the epic as a readback' },
+  { key: 'kickoff-seat-readback-verb', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'records the `human` seat',
     retired: 'records the `human` seat on the epic as a readback' },
   { key: 'handoff-mention-starts', file: 'docs/factory.md', section: '## The handoff is proved',
     phrase: "the mention of the resolved seat starts that seat's run",
@@ -267,30 +304,31 @@ export const pin = key => {
 
 const textOf = (path, carriers) => carriers[path] ?? read(path);
 
-/** Every pin holds: the phrase is stated in its scope, and the twin it forbids is not. */
+/** Every pin holds: the phrase is stated in its scope. */
 export function pinViolations(pins = PINS, carriers = {}) {
   const violations = [];
   for (const entry of pins) {
     const within = flat(scope(textOf(entry.file, carriers), entry.section));
-    if (entry.absent) {
-      if (within.includes(flat(entry.phrase))) violations.push(`${entry.key}: ${entry.file} states ${entry.phrase}`);
-    } else if (!within.includes(flat(entry.phrase))) {
+    if (!within.includes(flat(entry.phrase)))
       violations.push(`${entry.key}: ${entry.file}${entry.section ? ` ${entry.section}` : ''} has no ${entry.phrase}`);
-    }
   }
   return violations;
 }
 
 /** The carrier with one pinned rule removed, by its phrase: a mutation that survives a rewording. */
-export const without = (text, key) => text.replace(new RegExp(pin(key).split(/\s+/).map(escape).join('\\s+'), 'g'), '');
+const wrapped = key => new RegExp(pin(key).split(/\s+/).map(escape).join('\\s+'), 'g');
+export const without = (text, key) => text.replace(wrapped(key), '');
 
-/** The phrase removed (or, for an `absent` twin, reinstated) — the proof that a pin can fail. */
+/** The pinned phrase reworded rather than removed — the mutation a bounded pin must still fail. */
+export const substitute = (text, key, replacement) => text.replace(wrapped(key), replacement);
+
+/** The phrase removed — the proof that a pin can fail. */
 export function mutated(path, entry) {
   const text = read(path);
   const body = scope(text, entry.section);
   const from = text.indexOf(body);
-  const wrapped = candidate => new RegExp(candidate.split(/\s+/).map(escape).join('\\s+'), 'g');
-  const edit = entry.absent ? `${body}\n\n${entry.phrase}\n` : body.replace(wrapped(entry.phrase), '');
+  const pattern = new RegExp(entry.phrase.split(/\s+/).map(escape).join('\\s+'), 'g');
+  const edit = body.replace(pattern, '');
   return from < 0 ? edit : `${text.slice(0, from)}${edit}${text.slice(from + body.length)}`;
 }
 

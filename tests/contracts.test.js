@@ -6,7 +6,7 @@ import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '
 import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
-import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, without, words } from './support/pins.js';
+import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, without, words } from './support/pins.js';
 
 // Two shapes, each authored once: a ticket body from to-tickets, a comment from the shared
 // contract. Everything else either names the shape or carries its own rule.
@@ -813,6 +813,7 @@ const SEAT_CLAUSES = {
     'Smallest complete diff inside the declared scope',
     pin('implementer-removal-test'),
     pin('implementer-receipts'),
+    pin('implementer-receipts-owner'),
   ],
   reviewer: [
     pin('reviewer-smallest-first'),
@@ -861,6 +862,8 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.notDeepEqual(goalViolations({ ...contract, shared: without(contract.shared, 'goal-gate-qualifier') }), []);
   // A clause that loses its own qualifier is the sentence that can be satisfied by a shortcut.
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: contract.roles.implementer.replace('or it is removed', '') } }), []);
+  // The obligation, not just the object: receipts that "are optional" are receipts no seat owes.
+  assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, implementer: substitute(contract.roles.implementer, 'implementer-receipts-owner', 'are optional') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, release: contract.roles.release.replace('no opportunistic fix', 'fix what you find') } }), []);
   assert.notDeepEqual(goalViolations({ ...contract, roles: { ...contract.roles, general: contract.roles.general.replace('report the evidence you found', 'note the action') } }), []);
   // The Planner's own qualifier: a ticket that fits one pass by being cut is not a ticket that
@@ -878,7 +881,9 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
 const PLANNER_PAIR = [pin('pair-release-then-verification'), "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
 const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', pin('promotion-row-any-other'), 'it is the one kind no mode selects', 'it follows the release it verifies'];
 // The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
-const PLANNER_PRECEDENCE = ["for the epic's whole delivery lane", 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
+// The precedence is the operative half — a lane that defers to the planned owner is the label
+// unstated — so it is pinned beside the lane it wins over.
+const PLANNER_PRECEDENCE = [pin('planner-precedence'), "for the epic's whole delivery lane", 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
 
 function plannerPairViolations(planner) {
   const violations = [];
@@ -906,6 +911,9 @@ test('the planner reads the release plus its verification beside the promote rec
   assert.notDeepEqual(plannerPairViolations(planner.replace('by the same `promoted` row as any other', 'on its own row')), []);
   // Dropping either half of the precedence leaves the planned owner an unstated selector.
   assert.notDeepEqual(plannerPairViolations(planner.replace('the planned owner for the epic\'s whole delivery lane', 'several inputs')), []);
+  // A lane that defers to the planned owner is the label unstated, so the precedence itself is
+  // pinned and not only the lane it covers.
+  assert.notDeepEqual(plannerPairViolations(substitute(planner, 'planner-precedence', 'defers to the planned owner')), []);
   assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
@@ -918,9 +926,11 @@ const REVIEW_QUESTIONS = [
   'The receipts.',
   pin('checks-beyond-done-line'),
   pin('checks-addition-reason'),
+  pin('checks-file-outside-scope'),
   pin('checks-branch-no-input'),
   pin('checks-not-run-written'),
   pin('checks-claim-is-blocking'),
+  pin('checks-claim-blocking'),
 ];
 // The order is the rule: the smallest change is asked before correctness is defended, so a swap is
 // a different review even though the same three questions are present.
@@ -970,14 +980,24 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.deepEqual(goalQuestionViolations(review), []);
   // A review that drops the receipts lets "passing" be a claim rather than a run.
   assert.notDeepEqual(goalQuestionViolations(without(review, 'checks-claim-is-blocking')), []);
+  // The consequence is the rule: a claim demoted from blocking to a note is the severity walked
+  // away from, and it fails the pin that holds the severity, not a replace anchor.
+  assert.notDeepEqual(goalQuestionViolations(substitute(review, 'checks-claim-blocking', 'is noted')), []);
+  // The scope rule deleted whole — both its clauses and its consequence, not one phrase — is the
+  // deletion A3 asks for.
+  assert.notDeepEqual(goalQuestionViolations(review.replace(/\s*A file outside the\s+scope, or a branch no input breaks, is a finding\./, '')), []);
   // A review that asks correctness before the smallest change has reordered the rule itself.
   assert.notDeepEqual(goalQuestionViolations(review
     .replace('1. **The smallest change.**', '1. **The declared scope.**')
     .replace('2. **The declared scope.**', '2. **The smallest change.**')), []);
-  // A fourth question is the gate the goal forbids, bolded or not.
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
-  assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
+  // A fourth question is the gate the goal forbids, bolded or not. The line is appended to the
+  // section's own end, so the fixture anchors on the section and not on a sentence a pin may be
+  // reworded under.
+  const goals = section(review, '## The goal questions');
+  const withFourth = line => review.replace(goals, `${goals}\n${line}`);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. **The licence.** Not asked.')), []);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. Consider the licence before merging.')), []);
+  assert.notDeepEqual(goalQuestionViolations(withFourth('4. **The licence:** not asked here.')), []);
   // A spec PR that always takes `pass` is the unconditional exit this slice makes conditional.
   assert.notDeepEqual(goalQuestionViolations(review.replace('Under `has-human-spec` the PR\n   takes `pass`', 'The PR\n   takes `pass`')), []);
   // A fourth act, or a bullet beside the three steps, is a menu rather than a rule.
