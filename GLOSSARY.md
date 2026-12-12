@@ -250,10 +250,11 @@ project are archived when it is green.
 
 **spec child** — the child that carries a spec pull request, including the proposed breakdown and
 the iteration's published set: the epic's stage-1 child for the first iteration, and each later
-iteration's own spec child at its first stage. The PR is headed by the spec child's key and targets
-the spec's integration branch. Its merge approves the spec, the breakdown and the set: the
-workspace PR rule completes the child, which wakes the Planner to promote the slice. The spec
-PR is never linked to the epic.
+iteration's own spec child at its first stage. It carries `Kind: spec`, whose base is the epic's
+key just like a delivery child's. The PR is headed by the spec child's key and targets the spec's
+integration branch. Its merge approves the spec, the breakdown and the set: the workspace PR rule
+completes the child, which wakes the Planner to promote the slice. The spec PR is never linked to
+the epic.
 
 **integration branch** — the epic's key, forked from `main` at the spec sha, and the base of the
 spec PR and of every delivery PR in that spec. It is scratch: unprotected, it deploys nothing,
@@ -275,14 +276,15 @@ the commits themselves must not remain, on your own PR head, after a fetch, with
 `--mirror`, a `+` refspec, `main` or the integration branch. The lease, not a review, is what
 stops a rewrite from replacing a head another run pushed in between.
 
-**ticket kind** — delivery, release or verification, published in the body as `Kind:` by
-`just file` and read from it by every seat and recipe. It is a body marker, not a stage read: the
-number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later iteration
-changes it without changing the kind. The kind carries the base: a delivery child's pull request
-targets its parent epic's key, the release is the only child whose base is `main`, and the
-verification opens no pull request and its surface is `main`; nothing falls back to `main`. ADR-0039,
-ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not the kind
-itself.
+**ticket kind** — spec, delivery, release or verification, published in the body as `Kind:` by
+`just file` and read from it by every seat and recipe. A body with no line, or a value outside the
+four, is refused rather than read as the default `delivery`. It is a body marker, not a stage read:
+the number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later
+iteration changes it without changing the kind. Three bases, one carrier, no fallback:
+the release is the only child whose base is `main`, the verification opens no pull request and its
+surface is `main`, and a spec or a delivery child's pull request targets its parent epic's key.
+ADR-0039, ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not
+the kind itself.
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
 branch; the epic's `done` means the release squash is on `main`, and only the Planner's acceptance

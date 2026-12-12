@@ -281,7 +281,9 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
 
 test('the glossary reads the pair by kind and the base by ancestry', () => {
   const glossary = read('GLOSSARY.md');
-  assert.match(glossary, /\*\*ticket kind\*\* — delivery, release or verification,/);
+  assert.match(glossary, /\*\*ticket kind\*\* — spec, delivery, release or verification,/);
+  assert.match(glossary, /a spec or a delivery child's pull request targets its parent epic's key/);
+  assert.match(glossary, /\*\*spec child\*\* — the child that carries a spec pull request[\s\S]*?`Kind: spec`/);
   assert.match(glossary, /published in the body as `Kind:`/);
   assert.match(glossary, /a body marker, not a stage read/);
   assert.match(glossary, /targets its parent epic's key/);
