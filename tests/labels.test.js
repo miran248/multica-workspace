@@ -20,13 +20,13 @@ const editCatalog = (f, mutate) => {
 const writeLedger = (f, events) => writeFileSync(join(f.root, 'migrations/changelog.jsonl'),
   events.map(event => JSON.stringify(event)).join('\n') + '\n');
 
-test('the shared catalog declares five issue labels: the two category labels and the three epic flags', () => {
+test('the shared catalog declares six issue labels: the two category labels and the four epic flags', () => {
   const labels = catalog(), entries = Object.entries(labels);
-  assert.equal(entries.length, 5);
+  assert.equal(entries.length, 6);
   // The category half is exactly the `triage: true` entries; the flags are the rest.
   assert.deepEqual(entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort(), ['bug', 'enhancement']);
   assert.deepEqual(entries.filter(([, label]) => label.triage === false).map(([key]) => key).sort(),
-    ['has-human-implementer', 'has-human-release', 'has-loop']);
+    ['has-human-implementer', 'has-human-release', 'has-human-spec', 'has-loop']);
   // The five wayfinder labels are gone with the skill that read them: a label no role reads is the
   // defect the retirement removes, and the catalogue is where it is declared.
   assert.deepEqual(Object.keys(labels).filter(key => key.startsWith('wayfinder-')), []);
@@ -61,7 +61,7 @@ test('duplicate catalog label names are refused before any write', t => {
   assert.throws(() => resolve(f.binding, f.root), /Duplicate label name/);
 });
 
-test('sync creates the five labels by name and then converges', t => {
+test('sync creates the six labels by name and then converges', t => {
   const f = fixture(t);
   const result = sync({ ...options(f), repository: f.binding.repository });
   assert.equal(result.result.status, 'verified');
@@ -84,7 +84,7 @@ test('a same-name live label is updated in place, never duplicated', t => {
   assert.equal(f.state.labels.filter(label => label.name === 'has-loop').length, 1);
   const live = f.state.labels.find(label => label.id === id(810));
   assert.equal(live.color, catalog()['has-loop'].color);
-  assert.equal(f.state.labels.length, 5);
+  assert.equal(f.state.labels.length, 6);
 });
 
 test('a drifted live label is updated in place and keeps its identity', t => {
@@ -98,7 +98,7 @@ test('a drifted live label is updated in place and keeps its identity', t => {
   const after = f.state.labels.find(label => label.id === live.id);
   assert.equal(after.color, catalog().bug.color);
   assert.equal(after.description, catalog().bug.description);
-  assert.equal(f.state.labels.length, 5);
+  assert.equal(f.state.labels.length, 6);
 });
 
 test('a catalog label rename declared in the ledger keeps the live label identity', t => {
@@ -111,7 +111,7 @@ test('a catalog label rename declared in the ledger keeps the live label identit
   const after = f.state.labels.find(label => label.id === before.id);
   assert.equal(after.name, 'defect');
   assert.ok(!f.state.labels.some(label => label.name === 'bug'));
-  assert.equal(f.state.labels.length, 5);
+  assert.equal(f.state.labels.length, 6);
   assert.match(resolve(f.binding, f.root).agents.general.instructions, /bug→defect/);
 });
 
@@ -159,7 +159,7 @@ test('a sync deletes the five retired labels, and the category half survives it'
   assert.deepEqual(result.result.retired.map(item => item.key).sort(), [...RETIRED].sort());
   for (const name of RETIRED) assert.ok(!f.state.labels.some(label => label.name === name), `${name} survived the sync`);
   for (const name of ['bug', 'enhancement']) assert.ok(f.state.labels.some(label => label.name === name), `${name} did not survive the sync`);
-  assert.equal(f.state.labels.length, 5);
+  assert.equal(f.state.labels.length, 6);
 });
 
 test('a declared label with the wrong live resource type stops the run before any write', t => {
@@ -178,7 +178,7 @@ test('a declared label missing from the workspace is recreated by name', t => {
   f.state.calls = [];
   sync({ ...options(f), repository: f.binding.repository });
   assert.ok(f.state.labels.some(label => label.name === 'bug'));
-  assert.equal(f.state.labels.length, 5);
+  assert.equal(f.state.labels.length, 6);
 });
 
 test('the shared instructions file stays the generic capped contract', () => {

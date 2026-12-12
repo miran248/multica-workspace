@@ -113,8 +113,12 @@ test('the exit rule lives once and the promotion mapping lives in the table', ()
   const rule = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(review)?.[1] ?? '';
   assert.match(rule, /gh pr view .*--json baseRefName/);
   assert.match(rule, /multica issue get <parent> --output json/);
-  assert.match(rule, /has-human-release/);
-  assert.equal([...rule.matchAll(/^- /gm)].length, 4);
+  for (const act of ['has-human-implementer', 'has-human-spec', 'has-human-release'])
+    assert.ok(rule.includes(act), `the exit rule has no ${act}`);
+  // One ordered rule at three acts: three numbered steps and no bullet list, because a bullet is a
+  // menu and the order is the rule.
+  assert.deepEqual([...rule.matchAll(/^\d+\. /gm)].map(([, ]) => 1).length, 3);
+  assert.equal([...rule.matchAll(/^- /gm)].length, 0);
 
   // The promotion table left the Planner's file: the rows in `routes/table.json` are the mapping,
   // and `just promote` applies it.
@@ -179,7 +183,7 @@ test('one completion rule, cited by the guide and the glossary and restated by n
   // The exit rule still answers only who merges: its four bullets, and none of the completion
   // rule's sentences.
   const exit = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(contract.codeReview)?.[1] ?? '';
-  assert.equal([...exit.matchAll(/^- /gm)].length, 4);
+  assert.equal([...exit.matchAll(/^- /gm)].length, 0, 'the exit rule is a bullet list again');
   assert.doesNotMatch(exit, /merge completes the ticket/);
   // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: contract.codeReview.replace(/`done` when\s+the row completes a ticket with no pull request to merge/, 'closing it by hand') }), []);
@@ -867,7 +871,7 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   const noTopology = { ...contract, guide: contract.guide.replace(/integration branch/g, 'branch') };
   assert.notDeepEqual(guideViolations(noTopology), []);
   // The integration topology must keep its human-merge cost: the spec and the release.
-  const noTwoMergeCost = { ...contract, guide: contract.guide.replace(/Under\s+`has-human-release`,\s*one topology costs two human merges[^.]*\./, '') };
+  const noTwoMergeCost = { ...contract, guide: contract.guide.replace(/[^.]*costs two human merges[^.]*\./, '') };
   assert.notDeepEqual(guideViolations(noTwoMergeCost), []);
   // A guide that drops the read-back or the one question leaves the human on the old prose.
   assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace(/linked pull requests[^.]*listed\./, '') }), []);

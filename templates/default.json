@@ -86,6 +86,13 @@
       "resource_type": "issue",
       "triage": false
     },
+    "has-human-spec": {
+      "color": "#8b5cf6",
+      "description": "Epic flag: the human merges the spec PR after a pass.",
+      "name": "has-human-spec",
+      "resource_type": "issue",
+      "triage": false
+    },
     "has-loop": {
       "color": "#0f766e",
       "description": "Epic flag: a loop epic that files its own child epics one iteration at a time.",

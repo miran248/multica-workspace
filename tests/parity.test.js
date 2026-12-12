@@ -41,7 +41,7 @@ const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a 
 const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
 
 /** The label half of the contract, as one check so a mutation can drive it: the catalogue's five
- *  names partition into two category labels and three epic flags, every retired name is gone with
+ *  names partition into two category labels and four epic flags, every retired name is gone with
  *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
  *  plus the replacement sentence. */
 function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
@@ -55,11 +55,11 @@ function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
   const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
   const flags = entries.filter(([key]) => !category.includes(key)).map(([, label]) => label.triage);
   assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
-  assert.deepEqual(flags, [false, false, false], 'the three epic flags');
+  assert.deepEqual(flags, [false, false, false, false], 'the four epic flags');
   // The five wayfinder labels retire with the skill that read them, and a live-but-undeclared name
   // would be a permanent audit line, so their absence is the assertion.
   assert.deepEqual(entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key), []);
-  assert.equal(entries.length, 5, 'the catalogue label set');
+  assert.equal(entries.length, 6, 'the catalogue label set');
   const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
   const retired = new RegExp(RETIRED.join('|'));
   for (const [role, agent] of Object.entries(briefs)) {
@@ -135,7 +135,7 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   assert.throws(() => validateTable(unknown), /Invalid route table/);
 });
 
-test('P4 the catalogue holds five labels, the five retirements resolve, and every brief carries the category half', () => {
+test('P4 the catalogue holds six labels, the five retirements resolve, and every brief carries the category half', () => {
   const resolved = resolve(syntheticBinding());
   const ledger = loadLedger(ROOT);
   checkLabelParity({ catalogue, ledger, agents: resolved.agents });

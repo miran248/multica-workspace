@@ -103,16 +103,15 @@ owns the work; `none` assigns nobody.
 
 ## The gate
 
-`in_review` plus the member seat is the gate. It is not a position of its own: a spec approval
-always lands there, and a `main`-based pull request lands there when the epic carries
-`has-human-release`. The `pass` row writes that position and assigns the member, and its mention
-notifies without starting a run — which is what lets the human read the gate and merge in their own
-time. Who merges is the exit rule in `skills/code-review/`, read at each PASS from the pull request's
-base and the epic's label and never cached; the merge itself is the human's act, and the
-completion rule in the same skill decides what closes the ticket. A spec child's merge approves the
-spec, its proposed breakdown and the published children, and wakes the Planner to promote the
-frontier. Under `has-human-release`, one topology costs two human merges per iteration — the spec
-approval and the release. Never enable auto-merge on a Factory repository.
+`in_review` plus the member seat is the gate. It is not a position of its own: a spec PR lands there
+under `has-human-spec`, and a `main`-based pull request lands there under `has-human-release`. The
+`pass` row writes that position and assigns the member, and its mention notifies without starting a
+run — which is what lets the human read the gate and merge in their own time. Who merges is the exit
+rule in `skills/code-review/`, read at each PASS from the ticket's `Kind:`, the pull request's base
+and the epic's labels and never cached; the merge itself is the human's act, and the completion rule
+in the same skill decides what closes the ticket. A spec child's merge approves the spec, its
+proposed breakdown and the published children, and wakes the Planner to promote the frontier. The
+three acts are one family and read the same way: absent means the agent merges, present means the human does. Under `has-human-spec` and `has-human-release` together, one topology costs two human merges per iteration — the spec approval and the release; an epic with neither runs its iterations unattended and still owes a human nothing but its own `main`. Never enable auto-merge on a Factory repository.
 
 ## An iteration is the unit of change
 
@@ -498,8 +497,9 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   per criterion, then the row the exit rule chooses — `fail` or `changes` back to the author, `pass`
   to the gate, or `merged`/`pass-nopr` as the exit rule names. Post the verdict first, at the
   reviewed head, before the row, because the record's mention starts the next run. A spec PASS
-  reviews the spec and its proposed breakdown, leaves the PR open and takes `pass`; never merge or
-  enable auto-merge on a spec PR. A delivery or release PASS posts the verdict at the exact head and
+  reviews the spec and its proposed breakdown and applies the exit rule's first act: under
+  `has-human-spec` it leaves the PR open and takes `pass`, and without the label the merge is the
+  Reviewer's, at the reviewed head. Never enable auto-merge on a spec PR. A delivery or release PASS posts the verdict at the exact head and
   then applies the exit rule in `skills/code-review/`. A release PASS checks `mergeStateStatus`
   against the current `main` first. A pull-request review starts from an open pull request: with no
   open link, comment the state and send the ticket back rather than judging or completing it. A
@@ -585,9 +585,10 @@ detail; the subject carries the two identifiers and nothing else.
   and carries the proposed breakdown and the published children, so the merge approves both;
   the children already exist in `backlog`, and the wake promotes the frontier. A spec PR is
   reviewed at `in_review` on the Reviewer, never as a delivery; a second open spec pull request, or
-  a spec pull request linked to the epic, is a FAIL, and a spec PASS
-  leaves the PR open and takes `pass`. The Reviewer never merges or enables auto-merge on a spec
-  PR.
+  a spec pull request linked to the epic, is a FAIL, and a spec PASS applies the exit rule's first
+  act: `pass` and open under `has-human-spec`, `merged` at the reviewed head without it. The
+  Reviewer never merges or enables auto-merge on a spec PR the epic marks `has-human-spec`; without
+  that label the merge is the Reviewer's, at the reviewed head.
 - **Publishing before approval.** The spec run publishes the children before the merge because
   creating them after it is exactly the child-set change that fires the barrier twice. They are
   a proposed set, not approved work: all `backlog`, none in a running position, and no `promoted`

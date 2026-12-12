@@ -134,9 +134,10 @@ record's mention started.
 the five agents, or the member for human work.
 
 **in_review** — a verdict is pending. With the Reviewer assigned it is a review; with the member
-seat assigned it is the **gate**. A review that returns the ticket writes `in_progress` on the
-author of its `delivered` record. What closes a ticket at this position is `code-review`'s
-completion rule, which the gate's sentence and the exit rule cite and never copy.
+seat assigned it is the **gate**, and the `pass` row is what puts it there. A review that returns the ticket writes `in_progress` on the author of its `delivered` record. What closes a ticket at this
+position is `code-review`'s completion rule, and which act merges what is its one exit rule — read at
+each PASS, at three acts, where an absent label means the agent acts; both are cited here and never
+copied.
 
 **blocked** — the triage status: missing information or an external condition. It never carries a
 wait on another issue; that is a **blocker**, and the platform starts the ticket when the last one

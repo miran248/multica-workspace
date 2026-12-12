@@ -880,9 +880,22 @@ function goalQuestionViolations(review) {
   const order = ['## Delivery checks', '## The goal questions', '## The spec PASS set read'].map(heading => review.indexOf(heading));
   if (order.some(index => index < 0) || order.join() !== [...order].sort((a, b) => a - b).join())
     violations.push('code-review: the goal questions are not between the delivery checks and the set read');
-  // The exit rule keeps its four bullets and its two commands.
+  // The exit rule is one ordered rule at three acts: three numbered steps, no bullet list, the
+  // kind read that tells a spec PR from a delivery PR, and the three label reads.
   const rule = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(review)?.[1] ?? '';
-  if ([...rule.matchAll(/^- /gm)].length !== 4) violations.push('code-review: the exit rule is not four bullets');
+  const acts = [...rule.matchAll(/^\d+\. \*\*(.+?)\*\*/gm)].map(([, act]) => act);
+  if (acts.length !== 3) violations.push(`code-review: the exit rule is ${acts.length} acts, not three`);
+  if (/^- /m.test(rule)) violations.push('code-review: the exit rule is a bullet list');
+  if (!/first match wins/.test(rule)) violations.push('code-review: the rule is not ordered');
+  if (!/an absent label means the agent acts/.test(rule)) violations.push('code-review: the rule does not state the absent-label read');
+  for (const act of ['`Kind: spec`', 'integration branch', 'base is `main`'])
+    if (!rule.includes(act)) violations.push(`code-review: the exit rule has no ${act} act`);
+  // The spec act is conditional, which is what lets an iteration run unattended; the release act
+  // and the implement act read the same way, absent meaning the agent.
+  const oneLine = rule.replace(/\s+/g, ' ');
+  if (!/Under `has-human-spec` the PR takes `pass`/.test(oneLine)) violations.push('code-review: a spec PR takes pass without the label');
+  if (!/without the label it takes `merged` at the reviewed head/.test(oneLine)) violations.push('code-review: an absent spec label does not merge');
+  if (!/under `has-human-release` it takes `pass`/.test(oneLine)) violations.push('code-review: the release act is unconditional');
   if (!/gh pr view [^\n]*--json baseRefName/.test(rule)) violations.push('code-review: the exit rule lost the base read');
   if (!/multica issue get [^\n]*--output json/.test(rule)) violations.push('code-review: the exit rule lost the label read');
   return violations;
@@ -901,8 +914,10 @@ test('the review asks the goal questions and leaves the exit rule alone', () => 
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence.** Not asked.\n')), []);
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. Consider the licence before merging.\n')), []);
   assert.notDeepEqual(goalQuestionViolations(review.replace('is a blocking finding.\n', 'is a blocking finding.\n4. **The licence:** not asked here.\n')), []);
-  // A fifth exit bullet is the verification's absent merge asked of every PR.
-  assert.notDeepEqual(goalQuestionViolations(review.replace('- A spec PR — one whose approval is the human merge — always takes `pass`: the row writes the member\n  seat and notifies without starting one, so the PR stays open, in every mode.', '- A spec PR always moves to the gate.\n- A verification completes on its verdict.')), []);
+  // A spec PR that always takes `pass` is the unconditional exit this slice makes conditional.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('Under `has-human-spec` the PR\n   takes `pass`', 'The PR\n   takes `pass`')), []);
+  // A fourth act, or a bullet beside the three steps, is a menu rather than a rule.
+  assert.notDeepEqual(goalQuestionViolations(review.replace('The kind is what tells', '- A verification completes on its verdict.\n- The kind is what tells')), []);
   // A review that asks the questions after the verdict has already written it.
   assert.notDeepEqual(goalQuestionViolations(review.replace('on the Standards axis and before the verdict is written', 'with the verdict')), []);
 });
