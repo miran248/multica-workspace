@@ -12,6 +12,8 @@ import {
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText } from '../scripts/promote.js';
+import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
+import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -161,13 +163,17 @@ test('P4 the catalogue holds six labels, the five retirements resolve, and every
 });
 
 test('P6 both templates render byte for byte, and the record line refuses every shape it does not declare', () => {
-  for (const path of ['routes/issue.md', 'routes/comment.md']) {
+  for (const path of ['routes/issue.md', 'routes/comment.md', 'routes/pr.md']) {
     const text = readAsset(path);
     const values = Object.fromEntries([...text.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, key]) => [key, `{{${key}}}`]));
     assert.equal(renderTemplate(text, values), text, `${path} is not the bytes the renderer emits`);
   }
   const headings = text => [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
   assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'TRAPS', 'NON-GOALS']);
+  // The pull-request template is the ticket's link and nothing else: one placeholder, one line, no
+  // heading and no fence for a body the ticket cannot contradict (A3).
+  assert.equal(readAsset('routes/pr.md'), '{{link}}\n');
+  assert.deepEqual(headings(readAsset('routes/pr.md')), []);
   // The comment template is the line and the optional note: no heading, no fence, nothing to restate.
   assert.equal(readAsset('routes/comment.md'), '{{record}}\n\n{{note}}\n');
   assert.deepEqual(headings(readAsset('routes/comment.md')), []);
@@ -431,11 +437,11 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
       assert.deepEqual(mentions, [], `${item.event}: a none row renders no mention`);
       assert.equal(parseRecord(plan.comment, table).mention, null, `${item.event}: a none row's line carries no mention`);
     }
-    // The exact command shape, because the CLI refuses the pair: every position write is
-    // suppressed, a seat row's assign is suppressed, and a `none` row's assign is a bare
+    // The exact command shape, because the CLI refuses the pair: the position is suppressed unless
+    // it is the row's starter, a seat row's assign is suppressed, and a `none` row's assign is a bare
     // `--unassign` — never that flag with `--no-start`, which exits 1 before anything is written.
     for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
-      assert.ok(write.command.includes('--no-start'), `${item.event}: ${write.command.join(' ')}`);
+      assert.equal(write.command.includes('--no-start'), plan.starter !== 'position', `${item.event}: ${write.command.join(' ')}`);
     const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
     if (plan.seat.kind === 'none') assert.deepEqual(assign, ['issue', 'assign', item.issue.id, '--unassign'], `${item.event}: ${assign.join(' ')}`);
     else assert.ok(assign.includes('--no-start'), `${item.event}: ${assign.join(' ')}`);
@@ -466,11 +472,14 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   /carries no mention/);
 });
 
-// The order is data, and the test reads every row: a plan writes `status`, `assign`, the property
-// where the row declares one, and the record last, suppressed everywhere the flag is accepted — a
-// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention, the
-// resolved seat, and the placement the row was given. A deliberately reversed plan must fail it, so
-// no later row can take a second order (ADR-0006).
+// The order is data, and the test reads every row: the row's `dispatch` derives its shape, and its
+// starter — the record's mention or the position — is its last write. A `mention` row writes
+// `status`, `assign`, the property where the row declares one, and the record; a `none` row writes the
+// record first and the position last; and the row whose run is already live writes both suppressed
+// and starts nothing. Everything but the starter is suppressed where the flag is accepted — a
+// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention where the
+// row owes one, and the placement the row was given. A reversed plan and a `none` row that writes
+// its position first must both fail it, so no later row can take a third order (ADR-0006).
 const PLACEMENT = id(950);
 const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
 const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
@@ -487,25 +496,35 @@ function planForRow(route) {
     context: contextFor(issue, parsed(DELIVERED, STUCK)) });
 }
 
-/** The plan's order, its suppression, its one mention and its placement, as violations so a mutation
- *  can drive the same check the rows' own assertions read. */
+/** The plan's order, its starter, its suppression, its one mention and its placement, as violations
+ *  so a mutation can drive the same check the rows' own assertions read. The shape is the row's
+ *  `dispatch` and nothing else: `mention` writes `[status, assign, (property), comment]`, `none`
+ *  writes `[comment, assign, (property), status]`. */
 function orderViolations(plan) {
   const violations = [];
   const shape = plan.writes.map(write => (write.content ? 'comment' : write.command[1]));
-  const wanted = ['status', 'assign', ...(plan.property ? ['property'] : []), 'comment'];
+  const conditional = plan.property ? ['property'] : [];
+  const wanted = plan.route.dispatch === 'mention'
+    ? ['status', 'assign', ...conditional, 'comment']
+    : ['comment', 'assign', ...conditional, 'status'];
   if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
-  for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
-    if (!write.command.includes('--no-start')) violations.push(`the status write ${write.command.join(' ')} is not suppressed`);
-  const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
-  const exempt = plan.seat.kind === 'none';
-  if (exempt ? !(assign.includes('--unassign') && !assign.includes('--no-start')) : !assign.includes('--no-start'))
-    violations.push(`the role write ${assign.join(' ')} is not the suppressed write its row takes`);
-  const record = plan.writes.at(-1);
-  if (!record?.content) {
-    violations.push('the record is not last');
-    return violations;
+  // The starter is the row's last write, and it is the only bare one: a `mention` row's is its
+  // record, a `none` row's is its position, and the row whose run is already live starts nothing —
+  // so its last write is suppressed as well. Every write before the starter is suppressed too; a
+  // `role: none` row's `--unassign` is bare because the CLI refuses `--unassign --no-start` and an
+  // unassign starts nothing, and a property write takes no flag at all.
+  const last = plan.writes.at(-1);
+  if (shape.at(-1) !== (plan.starter === 'record' ? 'comment' : 'status'))
+    violations.push(`the ${plan.starter ?? 'silent'} row's starter is not its last write`);
+  if (plan.starter === null ? !last.command.includes('--no-start') : last.command.includes('--no-start'))
+    violations.push(`the last write ${last.command.join(' ')} is ${plan.starter === null ? 'bare on a row that starts nothing' : 'the suppressed starter'}`);
+  for (const write of plan.writes.slice(0, -1)) {
+    if (write.content || write.command[1] === 'property' || write.command.includes('--no-start')) continue;
+    if (write.command[1] === 'assign' && write.command.includes('--unassign')) continue;
+    violations.push(`${write.command.join(' ')} is bare before the starter`);
   }
-  if (!record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
+  const record = plan.writes.find(write => write.content);
+  if (!record || !record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
     violations.push('the record is not placed where the row declared');
   const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
   if (plan.route.dispatch === 'mention') {
@@ -515,15 +534,57 @@ function orderViolations(plan) {
   return violations;
 }
 
-test('every row writes the position, the role, the property and the record last', () => {
+test('every row writes the order its dispatch derives, and its starter is its last write', () => {
   for (const route of table.routes)
     assert.deepEqual(orderViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
-  // The negative: the record first is the order this recipe shipped before MIR-629, and reversing
-  // any row's plan must fail the pin that now holds the one order.
+  // The negative: a reversed plan is the second order, and `none` rows must not take it either.
   for (const route of table.routes) {
     const plan = planForRow(route);
     assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}: a reversed plan passed`);
   }
+  // The third order the pin refuses: a `none` row that writes its position before its record, which
+  // is the order the recipe shipped for every row before this change.
+  for (const route of table.routes.filter(item => item.dispatch === 'none')) {
+    const plan = planForRow(route);
+    const position = plan.writes.at(-1);
+    assert.notDeepEqual(orderViolations({ ...plan, writes: [position, ...plan.writes.slice(0, -1)] }), [],
+      `${route.event}: a none row that writes its position first passed`);
+  }
+  // One row starts nothing, and it is the one whose run is already live: `claimed`. Its record, its
+  // role and its position are all suppressed, so no bare status write lands on a live run (A2).
+  assert.deepEqual(table.routes.filter(route => planForRow(route).starter === null).map(route => route.event), ['claimed']);
+});
+
+// One comment per event (D2): every row's plan carries exactly one write with content — the record
+// line, with its note below it — and `routes/comment.md` carries exactly two slots, `record` and
+// `note`. A plan that grows a second comment write and a template that grows a third slot both fail,
+// because a second comment is the same transition written twice and a third slot is a place to put
+// it. A verdict, a finding and an answer are one comment each and are not what the rule counts.
+const COMMENT_SLOTS = ['note', 'record'];
+const commentTemplate = () => readFileSync(join(ROOT, 'routes/comment.md'), 'utf8');
+
+/** The row's comment writes and the template's slots, as violations so a mutation drives the same
+ *  check the rows' own assertions read. */
+function singleCommentViolations(plan, template = commentTemplate()) {
+  const violations = [];
+  const writes = plan.writes.filter(write => write.content);
+  if (writes.length !== 1) violations.push(`${plan.route.event}: the plan carries ${writes.length} comment writes`);
+  const slots = [...new Set([...template.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, slot]) => slot.trim()))].sort();
+  if (slots.join() !== COMMENT_SLOTS.join()) violations.push(`routes/comment.md's slots are ${slots.join(', ')}, not ${COMMENT_SLOTS.join(', ')}`);
+  return violations;
+}
+
+test('one comment per event: each row writes one comment, and the template has two slots', () => {
+  for (const route of table.routes)
+    assert.deepEqual(singleCommentViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
+  // The negative: a plan carrying a second comment write is the transition stated twice.
+  const plan = planForRow(table.routes.find(route => route.dispatch === 'mention'));
+  const record = plan.writes.at(-1);
+  assert.ok(record.content, 'the mention row does not end on its record');
+  assert.notDeepEqual(singleCommentViolations({ ...plan, writes: [...plan.writes, { command: record.command, content: record.content }] }), []);
+  // And the template's third slot: the placeholder set is the rule, not the count of what renders.
+  assert.notDeepEqual(singleCommentViolations(plan, `${commentTemplate()}\n{{aside}}\n`), []);
+  assert.notDeepEqual(singleCommentViolations(plan, commentTemplate().replace('{{note}}', '{{note}} {{summary}}')), []);
 });
 
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
@@ -675,6 +736,34 @@ test('a comment-started run replies under its trigger and writes the row it comp
   const assigned = platformDouble({ issue, runs: [{ id: task, kind: 'assignment', trigger_comment_id: null }] });
   executeRoute({ runner: assigned.runner, workspace: 'w', ticket: assigned.state.issue.id, event: 'delivered', task });
   assert.equal(assigned.state.comments.at(-1).parent_id, null);
+});
+
+// The placement is the plan's ticket's fact, never the run's alone (D3): a comment lives on one
+// ticket, so an epic-level run woken by a comment places each child's record top-level on that
+// child, where the seat the record wakes reads it — while the same run writing a row on the ticket
+// it was started on still replies under its trigger. A declared `--parent` stays the input both read.
+test('the placement follows the plan\'s ticket, and the run\'s own row still replies under its trigger', () => {
+  const trigger = id(904);
+  const epic = ticket({ id: id(510), identifier: 'MIR-20', status: 'in_progress' });
+  const child = ticket({ id: id(511), identifier: 'MIR-21', status: 'backlog', description: 'Kind: delivery' });
+  const run = { id: id(950), kind: 'comment', trigger, ticket: epic.id };
+
+  // The child's row cannot reply under the epic's comment: it is top-level on the child.
+  const promoted = planRoute({ table, ticket: child, event: 'promoted', run, context: contextFor(child) });
+  assert.equal(promoted.parent, null);
+  assert.ok(!promoted.writes.at(-1).command.includes('--parent'));
+  assert.match(planText(promoted), /^placement: top-level comment$/m);
+
+  // The same run writing a row on the ticket it was started on replies under its trigger.
+  const own = planRoute({ table, ticket: epic, event: 'delivered', run, context: contextFor(epic) });
+  assert.equal(own.parent, trigger);
+  assert.equal(own.writes.at(-1).command.at(-2), '--parent');
+  assert.equal(own.writes.at(-1).command.at(-1), trigger);
+
+  // An explicit declaration is the input on either ticket, and the ticket's fact decides only the
+  // inferred placement: a run the platform cannot tie to a ticket infers none.
+  assert.equal(planRoute({ table, ticket: child, event: 'promoted', parent: id(905), run, context: contextFor(child) }).parent, id(905));
+  assert.equal(planRoute({ table, ticket: epic, event: 'delivered', run: { ...run, ticket: undefined }, context: contextFor(epic) }).parent, null);
 });
 
 // A row that sends the ticket back to its author carries the finding it wakes that seat with: `fail`
@@ -907,16 +996,268 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const text = promotionText(promoted);
   assert.ok(text.indexOf('issue status') < text.indexOf('issue comment add'));
   assert.ok(text.indexOf('issue comment add') < text.indexOf('**promoted**'));
-  // With the record last, a comment-started run places it under its trigger instead of being
-  // refused after the position has already landed.
-  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950) },
+  // With the record last, a comment-started run's promotion is placed on the child it writes: the
+  // comment lives on the epic, and the child cannot carry it (the placement pin above reads it).
+  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950), ticket: id(510) },
     children: { stages: [stage(2, pair), stage(3, terminal)] } });
-  assert.equal(started.plans[0].parent, id(950));
-  assert.ok(started.plans[0].writes.at(-1).command.includes('--parent'));
+  assert.equal(started.plans[0].parent, null);
+  assert.ok(!started.plans[0].writes.at(-1).command.includes('--parent'));
   // A rerun promotes nothing, says so, and names each child it skipped with the reason.
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
+});
+
+// D4: one call answers where a ticket stands, and the layout is bounded by a number the budget file
+// declares. The fixture is maximal by construction — every declared event, an open link and an open
+// frontier — so the layout's own ceiling is what the budget holds, and no fact is shortened to fit.
+const eventRow = event => ({ event, from: { status: 'todo', role: 'implementer' }, to: 'in_review' });
+const maximalComments = () => [
+  // One event twice, the older first: only the latest record per event renders.
+  comment(line(eventRow('claimed')), '2026-12-01T00:00:00Z'),
+  ...table.events.map((event, index) =>
+    comment(line(eventRow(event)), `2026-12-12T20:${String(index).padStart(2, '0')}:00.000000Z`)),
+];
+const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+
+/** The maximal ticket the budget is read against: a delivery child with every event recorded, an
+ *  open link and an open frontier, so each block of the layout is present at its widest. */
+const maximal = () => ({
+  ticket: ticket({ id: id(510), identifier: 'MIR-644', status: 'in_progress', stage: 4,
+    parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' }),
+  parent: ticket({ id: id(600), identifier: 'MIR-640', status: 'todo', assignee_id: agentId('planner'), description: '' }),
+  comments: maximalComments(),
+  links: [{ number: 169, branch: 'MIR-644', state: 'open' }],
+  children: { stages: [{ stage: 5, issues: [
+    child({ id: id(611), identifier: 'MIR-645', status: 'backlog', description: 'Kind: delivery' }),
+    child({ id: id(612), identifier: 'MIR-646', status: 'backlog', description: 'Kind: delivery' }),
+  ] }] },
+  agents,
+});
+
+test('just ticket answers in one call, inside the line budget the file declares', () => {
+  const parts = maximal();
+  const text = renderTicket(parts);
+  const lines = text.trimEnd().split('\n');
+  // The budget is the layout's own count — one identity line, one per declared event, one open link
+  // and one frontier line — declared, not slack: a layout that grows a line fails here first, and a
+  // budget below it refuses the render rather than shortening a fact.
+  assert.equal(budgets.ticket_lines, 1 + table.events.length + 1 + 1);
+  assert.equal(lines.length, budgets.ticket_lines);
+  assert.throws(() => renderTicket(parts, { budget: budgets.ticket_lines - 1 }), /a fact is never truncated to fit/);
+  // The facts are all there and none is shortened: the state line's five fields, the latest record
+  // per event, the link with its head and the base its `Kind:` derives, and the frontier's children.
+  assert.ok(lines[0].startsWith('MIR-644  in_progress  implementer  kind: delivery  stage: 4  parent: MIR-640'), lines[0]);
+  for (const event of table.events) assert.equal(lines.filter(row => row.startsWith(`${event}  `)).length, 1, event);
+  assert.ok(lines.includes('pr  #169  head MIR-644 → MIR-640  open'), text);
+  assert.ok(lines.includes('frontier  stage 5  MIR-645 backlog, MIR-646 backlog'), text);
+  // The latest record per event, never the older duplicate: the fixture carries two `claimed` lines.
+  assert.ok(lines.includes('claimed  todo/implementer → in_review  2026-12-12T20:01Z'), text);
+  assert.doesNotMatch(text, /2026-12-01T00:00Z/, text);
+
+  // A ticket with no record and no link renders its one line and no empty block.
+  const bare = renderTicket({ ticket: ticket({ id: id(520), identifier: 'MIR-700', status: 'todo',
+    stage: null, description: 'Repo: r\nKind: delivery\n' }), agents });
+  assert.equal(bare, 'MIR-700  todo  implementer  kind: delivery  stage: none  parent: none\n');
+  // A container carries no `Kind:`, so its state line states the absence and its base-less link is
+  // named `none` rather than read as `main` (ADR-0055).
+  const container = renderTicket({ ticket: ticket({ id: id(530), identifier: 'MIR-640', status: 'todo',
+    stage: null, description: 'Repo: r\n' }), parent: null, agents });
+  assert.ok(container.startsWith('MIR-640  todo  implementer  kind: none  stage: none  parent: none'), container);
+
+  // The refusals, each before anything is printed: a second open link is the state ADR-0020 forbids
+  // and one line cannot state, a record that begins as one and does not parse is refused rather
+  // than skipped, an unreadable seat is refused rather than printed as an id, and a ticket the
+  // platform does not answer is the platform's refusal (A4).
+  assert.throws(() => renderTicket({ ...parts, links: [...parts.links, { number: 170, branch: 'MIR-644', state: 'open' }] }),
+    /ADR-0020 allows one/);
+  assert.throws(() => renderTicket({ ...parts, comments: [...parts.comments, comment('**delivered** · `in_progress/implementer` → `nowhere`')] }),
+    /not one of the seven positions/);
+  assert.throws(() => renderTicket({ ...parts, agents: [] }), /not a live catalogue agent/);
+  assert.throws(() => executeTicket({ runner: platformDouble().runner, workspace: 'w', reference: id(999) }), /Missing issue/);
+  // A closed or merged link is history, not the open one the handoff reads: it renders no line.
+  assert.doesNotMatch(renderTicket({ ...parts, links: [{ number: 166, branch: 'MIR-644', state: 'merged' }] }), /^pr  #/m);
+
+  // The read set (A3): the four reads a seat makes today — the ticket, its comments, its linked pull
+  // requests and its children — plus the parent whose key the state line and the base need and the
+  // roster a seat's name is read from; each read once, and no write at all.
+  const double = platformDouble({ issue: parts.ticket, comments: parts.comments, links: parts.links,
+    children: parts.children, parent: parts.parent });
+  const called = executeTicket({ runner: double.runner, workspace: 'w', reference: parts.ticket.id });
+  assert.deepEqual(called.calls.map(args => args.join(' ')), [
+    `issue get ${parts.ticket.id}`, `issue comment list ${parts.ticket.id}`, `issue pull-requests ${parts.ticket.id}`,
+    `issue children ${parts.ticket.id}`, `issue get ${parts.parent.id}`, 'agent list']);
+  assert.equal(called.text, text);
+  assert.deepEqual(double.writes(), []);
+  // A ticket on the member seat reads no roster: the line names the seat `human`, and the roster
+  // name is a mention's fact, not this line's.
+  const member = readTicket({ runner: platformDouble({ issue: ticket({ assignee_type: 'member', assignee_id: human }) }).runner,
+    workspace: 'w', reference: ticket({ assignee_type: 'member', assignee_id: human }).id });
+  assert.deepEqual(member.calls.map(args => args.join(' ')), [
+    `issue get ${id(500)}`, `issue comment list ${id(500)}`, `issue pull-requests ${id(500)}`, `issue children ${id(500)}`]);
+  // --dry-run prints the reads and renders nothing: the call writes nothing either way, so the
+  // receipt is the calls themselves (A6).
+  const dry = executeTicket({ runner: platformDouble({ issue: parts.ticket, comments: parts.comments, links: parts.links,
+    children: parts.children, parent: parts.parent }).runner, workspace: 'w', reference: parts.ticket.id, dryRun: true });
+  const receipts = dry.text.split('\n');
+  assert.equal(receipts.length, dry.calls.length);
+  for (const row of receipts) assert.match(row, /^read: multica /);
+  assert.doesNotMatch(dry.text, /MIR-644  in_progress/);
+});
+
+// D5: one call opens the delivering ticket's pull request and reads the link back. The run types
+// the subject and the recipe types the identifiers — the title, the head, the base and the body are
+// the plan's — and the create is proved by the read that follows it, so the hand-off check is the
+// recipe's act rather than a second call a run might skip.
+const WORKSPACE_URL = 'https://multica.ai/fixture';
+const prTicket = overrides => ticket({ id: id(540), identifier: 'MIR-645', status: 'in_progress', stage: 5,
+  parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: delivery\n', ...overrides });
+const prParent = () => ticket({ id: id(600), identifier: 'MIR-640', status: 'todo', assignee_id: agentId('planner'), description: '' });
+const prParts = overrides => ({ ticket: prTicket(), parent: prParent(), links: [],
+  subject: 'feat(pr): open the pull request', workspaceUrl: WORKSPACE_URL, ...overrides });
+const prPlan = overrides => planPr(prParts(overrides));
+const PULL_URL = 'https://github.com/example/multica-workspace/pull/170';
+
+/** The one `gh` call, captured: the create's arguments and the body file as it stood when the call
+ *  was made — the temporary file is gone by the time the recipe returns. `onCreate` is what the
+ *  platform does on a create: the pull request becomes a link on the ticket, after it, never before. */
+function ghDouble({ output = `${PULL_URL}\n`, onCreate = () => {} } = {}) {
+  const calls = [];
+  const github = (args, { cwd } = {}) => {
+    const body = readFileSync(args[args.indexOf('--body-file') + 1], 'utf8');
+    calls.push({ args, body, cwd });
+    onCreate();
+    return output;
+  };
+  return { github, calls };
+}
+
+/** The platform as this call reads it: the ticket, the parent whose key the base is, and the links —
+ *  empty before the create, and holding the new pull request only once the webhook has caught up,
+ *  which is `linkAfter` reads after the create. The create is what the platform reacts to, so the
+ *  double's create hook is the only thing that can make the link appear. */
+const LINK = { number: 170, branch: 'MIR-645', state: 'open' };
+function prPlatform({ ticket: issue, parent, linkAfter = 1 }) {
+  const calls = [];
+  const state = { created: false, reads: 0 };
+  const runner = (workspace, ...args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'get') return [issue.id, issue.identifier].includes(args[2]) ? { ...issue } : { ...parent };
+    if (args[0] === 'issue' && args[1] === 'pull-requests') {
+      if (!state.created) return { pull_requests: [] };
+      state.reads += 1;
+      return { pull_requests: state.reads >= linkAfter ? [LINK] : [] };
+    }
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  return { runner, calls, state, create: () => { state.created = true; } };
+}
+
+test('just pr opens the pull request and reads the link back in one call', () => {
+  // The body is the template's render: the ticket's workspace link and nothing else (A3).
+  const link = '[MIR-645](https://multica.ai/fixture/issues/MIR-645)';
+  assert.equal(renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL }), `${link}\n`);
+  assert.throws(() => renderPr({ ticket: prTicket(), workspaceUrl: '' }), /no workspace origin/);
+
+  // The title is the subject with the key appended, the head is that key, the base is the one the
+  // body's `Kind:` derives, and the plan is one create carrying all four (A1, A2).
+  const plan = prPlan({});
+  assert.equal(plan.title, 'feat(pr): open the pull request, MIR-645');
+  assert.equal(plan.key, 'MIR-645');
+  assert.equal(plan.base, 'MIR-640');
+  assert.equal(plan.body, `${link}\n`);
+  assert.deepEqual(plan.write.command, ['pr', 'create', '--title', plan.title, '--head', 'MIR-645',
+    '--base', 'MIR-640', '--body-file', '<body>']);
+  // A spec child bases on the epic's key, the release is the only `main` base, and a verification is
+  // the kind no pull request is opened for.
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: spec' }) }).base, 'MIR-640');
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: release' }) }).base, 'main');
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: verification' }) }), /opens no pull request/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Repo: r\n' }) }), /`Kind:` is absent/);
+  // The base is the parent's key, so a child that names no parent is refused rather than based on
+  // nothing, and a ticket without an identifier cannot carry the head or the title.
+  assert.throws(() => prPlan({ ticket: prTicket({ parent_issue_id: null }), parent: null }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ identifier: undefined }) }), /carries no identifier/);
+
+  // The three title refusals: a key the recipe would type twice, GitHub's own suffix, and a subject
+  // with no `type(scope):` shape. A summary that spells a token like `UTF-8` is not read as a key.
+  assert.throws(() => prPlan({ subject: 'feat(pr): close MIR-645' }), /already carries MIR-645/);
+  assert.throws(() => prPlan({ subject: 'feat(pr): close the epic MIR-640' }), /already carries MIR-640/);
+  assert.throws(() => prPlan({ subject: 'feat(pr): open it (#170)' }), /carries \(#170\)/);
+  assert.throws(() => prPlan({ subject: 'open the pull request' }), /not `type\(scope\): summary`/);
+  assert.throws(() => prPlan({ subject: '' }), /--title is required/);
+  assert.equal(prPlan({ subject: 'feat(pr): handle UTF-8 summaries' }).title, 'feat(pr): handle UTF-8 summaries, MIR-645');
+
+  // One link per ticket: an open link is the state ADR-0020 forbids a second of, and a merged one is
+  // history the create may follow.
+  assert.throws(() => prPlan({ links: [{ number: 169, branch: 'MIR-645', state: 'open' }] }), /ADR-0020 allows one/);
+  assert.throws(() => prPlan({ links: [{ number: 169, branch: 'MIR-645', state: 'draft' }] }), /already holds an open/);
+  assert.equal(prPlan({ links: [{ number: 168, branch: 'MIR-645', state: 'merged' }] }).title, 'feat(pr): open the pull request, MIR-645');
+
+  // The call itself: the reads are the ticket, the parent whose key the base is and the link the
+  // one-link rule reads; the create carries the plan's title, head and base and the rendered body;
+  // the read-back is the same call, and the ticket's links hold the new pull request (A4).
+  const parts = prParts({});
+  const platform = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  const gh = ghDouble({ onCreate: platform.create });
+  const created = executePr({ runner: platform.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: gh.github, pause: () => {} });
+  assert.equal(created.created.url, PULL_URL);
+  // The read-back is the fourth and last call, after the create: a plan that read the links once and
+  // moved would be the ritual this replaces.
+  assert.deepEqual(platform.calls, [`issue get ${parts.ticket.id}`, `issue get ${parts.parent.id}`,
+    `issue pull-requests ${parts.ticket.id}`, `issue pull-requests ${parts.ticket.id}`]);
+  assert.equal(gh.calls.length, 1, 'the recipe made more than one create');
+  assert.deepEqual(gh.calls[0].args.slice(0, 6), ['pr', 'create', '--title', plan.title, '--head', 'MIR-645']);
+  assert.equal(gh.calls[0].args[gh.calls[0].args.indexOf('--base') + 1], 'MIR-640');
+  assert.equal(gh.calls[0].body, `${link}\n`);
+
+  // The platform links a pull request from a webhook, so the create lands before the link does: the
+  // read-back waits inside the one call, and only a link that never arrives is a failure.
+  const lagging = prPlatform({ ticket: parts.ticket, parent: parts.parent, linkAfter: 3 });
+  const waited = executePr({ runner: lagging.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble({ onCreate: lagging.create }).github,
+    attempts: 5, pause: () => {} });
+  assert.equal(waited.created.number, 170);
+  assert.equal(lagging.state.reads, 3, 'the read-back did not re-read while the link lagged');
+
+  // A pull request the ticket never lists fails loudly and names the operator's fix, once the bounded
+  // wait is spent; a create that prints no pull request URL is refused rather than read back.
+  const unlisted = prPlatform({ ticket: parts.ticket, parent: parts.parent, linkAfter: Infinity });
+  assert.throws(() => executePr({ runner: unlisted.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, attempts: 3, pause: () => {},
+    github: ghDouble({ onCreate: unlisted.create }).github }), /#170 \(https:\/\/github.com[^)]+\) is not listed on the ticket after 3 reads/);
+  assert.equal(unlisted.state.reads, 3, 'the read-back stopped short of its declared attempts');
+  assert.throws(() => executePr({ runner: prPlatform({ ticket: parts.ticket, parent: parts.parent }).runner,
+    workspace: 'w', reference: parts.ticket.id, title: parts.subject, workspaceUrl: WORKSPACE_URL,
+    github: ghDouble({ output: 'nothing to see\n' }).github }), /not a pull request URL/);
+
+  // The subject is judged before the first read, so a title the recipe cannot compose costs no call.
+  const early = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  assert.throws(() => executePr({ runner: early.runner, workspace: 'w', reference: parts.ticket.id,
+    title: 'open the pull request', workspaceUrl: WORKSPACE_URL, github: ghDouble().github }), /not `type\(scope\): summary`/);
+  assert.deepEqual(early.calls, []);
+
+  // --dry-run prints the composed title, the head, the base, the body and the one create, and writes
+  // nothing: no create leaves the machine and the ticket is not read back (A6).
+  const dryPlatform = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  const dry = executePr({ runner: dryPlatform.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, dryRun: true,
+    github: () => { throw new Error('the dry run created a pull request'); } });
+  const text = prText(dry);
+  assert.match(text, /^template routes\/pr\.md$/m);
+  assert.match(text, /^title: feat\(pr\): open the pull request, MIR-645$/m);
+  assert.match(text, /^base: MIR-640$/m);
+  assert.ok(text.includes(`${link}\n`), text);
+  assert.match(text, /^write: gh pr create --title feat\(pr\): open the pull request, MIR-645 --head MIR-645 --base MIR-640 --body-file -$/m);
+  assert.equal(dry.created, null);
+  assert.deepEqual(dryPlatform.calls, [`issue get ${parts.ticket.id}`, `issue get ${parts.parent.id}`,
+    `issue pull-requests ${parts.ticket.id}`]);
+
+  // The exit rule stays `code-review`'s: the recipe merges nothing and arms nothing.
+  const source = readAsset('scripts/pr.js');
+  assert.doesNotMatch(source, /gh pr merge|--auto\b|auto-merge/);
+  assert.doesNotMatch(readAsset('routes/pr.md'), /merge|arm/i);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that

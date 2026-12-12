@@ -38,8 +38,8 @@ export function workStage(children) {
 }
 
 /** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it — the one order `just route` writes too, so there
- *  is no reversal here to keep (ADR-0006). */
+ *  mention of the child's planned owner starts it — the order a `mention` row writes, so there is no
+ *  reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };
@@ -108,7 +108,8 @@ function main(args = process.argv.slice(2)) {
     records: [],
   };
   // The record is posted last, so a run it is refused to place would leave the position already
-  // written: the row reads the run that is executing and replies under the comment that started it.
+  // written: the run is read once, on the epic it was started on, and carries that ticket so each
+  // child's record is placed on the child — a comment lives on the epic and the child cannot carry it.
   const started = startedBy({ runner: run, workspace, ticket: run(workspace, 'issue', 'get', epic) });
   const { stage, plans, skipped } = planPromotion({ table, children, context, run: started });
   if (stage === null) {

@@ -13,9 +13,14 @@
  *  about what a valid body is, and a live body that still carries the retired `Branch:` line is a
  *  line of its own. A pull request is read from the repository, because the platform links it to a
  *  ticket but stores no base: a delivery pull request based on `main` landed outside the epic's
- *  branch, and the audit names it. A `promoted` record whose position never landed started a child
- *  from a position the board does not hold, and a child staged outside its iteration — above the
- *  published pair, or beside open work — was filed into a set that had already moved on. "Inert" is
+ *  branch, and the audit names it. The residual a partial row leaves is read in three states,
+ *  because the row's starter is its last write: a `promoted` record whose position never landed
+ *  started a child from a position the board does not hold; a ticket whose latest record states a
+ *  `to` its live position does not hold is the mirror, a record written before a position that never
+ *  followed it; and a ticket carrying a `Kind:` whose latest comment-started run is terminal and
+ *  wrote no record inside its own window is a run that applied no row at all. A child staged outside
+ *  its iteration — above the published pair, or beside open work — was filed into a set that had
+ *  already moved on. "Inert" is
  *  not a check: a ticket may sit quietly for a good reason, so the report names the cause a reader
  *  can act on. */
 import { execFileSync } from 'node:child_process';
@@ -138,16 +143,45 @@ export function recordEvents(timeline, table) {
 
 /** A `promoted` record whose announced move never appears in the ticket's activity is a promotion
  *  that never landed: the record's mention dispatched the child against a position the board does
- *  not hold, and the child sits where the record found it. The shipped recipe writes the position
- *  before the record, so the move is read on either side of it — "a move after the record" is the
- *  order the fix removed, and reading it that way would name every promotion the recipe makes
- *  correctly. */
+ *  not hold, and the child sits where the record found it. A `promoted` row is a `mention` row, so it
+ *  writes the position before its record: the move is read on either side of the record, because
+ *  reading it only after the record would name every promotion the row makes correctly. */
 export function stalledPromotion(issue, timeline, table) {
   const record = recordEvents(timeline, table).filter(entry => entry.event === 'promoted').at(-1);
   if (!record) return null;
   const landed = (timeline ?? []).some(entry => entry?.type === 'activity' && entry.action === 'status_changed'
     && (entry.details?.from ?? null) === record.from.status && (entry.details?.to ?? null) === record.to);
   return landed ? null : `none (record ${record.created_at}, still ${issue.status})`;
+}
+
+/** The mirror of the state above, in the same check: a record written first on a `none` row whose
+ *  position never landed leaves the ticket at the position the record named as its `from`, so the
+ *  record's `to` is not the position the board holds. A `promoted` record is the state above — its
+ *  move is read on either side of the record — so this reads every other event's latest record. */
+export function recordAhead(issue, timeline, table) {
+  const record = recordEvents(timeline, table).at(-1);
+  if (!record || record.event === 'promoted' || record.to === issue.status) return null;
+  return `none (record ${record.created_at} → ${record.to}, still ${issue.status})`;
+}
+
+/** The four statuses `issue runs --active` calls in flight; a run in any other status has ended. */
+const IN_FLIGHT = new Set(['queued', 'dispatched', 'running', 'waiting_local_directory']);
+
+/** The third state, whose fact is the run rather than a record: a ticket carrying a `Kind:` whose
+ *  latest comment-started run is terminal and posted no record inside its own window applied no row
+ *  at all, so neither direction above has anything to read. A run still in flight is not a line, and
+ *  comment-started is the only kind read, so a wake that legitimately writes nothing — the
+ *  reviewer's conflicts watch, the iteration close — is not one either. */
+export function missingRow(issue, timeline, runs, table) {
+  if (readKind(issue) === null) return null;
+  const started = (runs ?? []).filter(run => run?.kind === 'comment')
+    .sort((a, b) => String(a.created_at ?? a.started_at).localeCompare(String(b.created_at ?? b.started_at))).at(-1);
+  if (!started || IN_FLIGHT.has(started.status)) return null;
+  const from = started.started_at ?? started.created_at;
+  const to = started.completed_at;
+  if (!from || !to) return null;
+  const wrote = recordEvents(timeline, table).some(record => record.created_at >= from && record.created_at <= to);
+  return wrote ? null : `none (run ${started.id}, ended ${to}, still ${issue.status})`;
 }
 
 /** An iteration is a spec child and its tickets in consecutive stages, and the closing pair is last.
@@ -267,10 +301,16 @@ export function drift({ table, catalog, live }) {
     if (onMain.length && readKind(issue) === 'delivery') add(line(carrier, 'base the epic branch', 'main'));
     // A promotion's record is the starter, so a record whose position never landed dispatches a run
     // the board does not agree with: the ticket is named with the record's timestamp and the
-    // position it still holds.
+    // position it still holds. Its mirror is the record written before a position that never
+    // followed it, and the third state is a run that wrote no record at all.
     if (open(issue)) {
-      const stalled = stalledPromotion(issue, (live.timelines ?? {})[issue.id], table);
+      const timeline = (live.timelines ?? {})[issue.id];
+      const stalled = stalledPromotion(issue, timeline, table);
+      const ahead = recordAhead(issue, timeline, table);
+      const missing = missingRow(issue, timeline, (live.runs ?? {})[issue.id], table);
       if (stalled) add(line(carrier, 'a position behind the promoted record', stalled));
+      if (ahead) add(line(carrier, 'a position behind the record', ahead));
+      if (missing) add(line(carrier, 'a record from the run', missing));
     }
     // A child filed outside its iteration is a slicing drift: the stage it sits in is not the one
     // the pair's own kind allows.
@@ -307,7 +347,9 @@ export function drift({ table, catalog, live }) {
 
 /** The live reads the audit compares. Each is one call, and no write is in it: the per-ticket
  *  wakeup and timeline reads are the only ones the platform offers, so they run once per open
- *  ticket, and the open pull requests are the repository's. `--include-closed` closes the container
+ *  ticket, and the open pull requests are the repository's. The run list is the third state's one
+ *  read: `issue runs` answers who worked the ticket and whether the last comment-started run left a
+ *  record behind. `--include-closed` closes the container
  *  set: `issue list` hides cancelled tickets, and a container whose children are all terminal would
  *  otherwise vanish and print its epic as a ticket nothing reaches. */
 export function collect(workspace, runner = run, { pulls = openPulls() } = {}) {
@@ -323,22 +365,26 @@ export function collect(workspace, runner = run, { pulls = openPulls() } = {}) {
     if (!page.has_more) break;
     offset += items.length;
   }
-  const wakes = {}, timelines = {};
+  const wakes = {}, timelines = {}, runs = {};
   for (const issue of issues.filter(open)) {
     wakes[issue.id] = runner(workspace, 'issue', 'wakeup', 'list', issue.id) ?? [];
     timelines[issue.id] = runner(workspace, 'issue', 'timeline', issue.id) ?? [];
+    runs[issue.id] = unpack(runner(workspace, 'issue', 'runs', issue.id), 'runs') ?? [];
   }
-  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes, timelines, pulls };
+  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes, timelines, runs, pulls };
 }
 
 const USAGE = `audit [--dry-run]
 
 Reads the live workflow, the label set, the property definitions, the open tickets, their wakeup
-rules and timelines, and the repository's open pull requests, and prints one
+rules, timelines and run lists, and the repository's open pull requests, and prints one
 \`<carrier or ticket>: <expected> ≠ <observed>\` line per drift. The ticket checks are parentless,
 undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery pull request based on
-\`main\`, a \`promoted\` record whose position never landed, and a child staged outside its iteration.
-It writes nothing and exits non-zero on any line; --dry-run is the same report.`;
+\`main\`, a child staged outside its iteration, and the residual of a partial row in three states: a
+\`promoted\` record whose position never landed, a ticket whose latest record states a \`to\` its live
+position does not hold, and a ticket carrying a \`Kind:\` whose latest comment-started run ended
+without writing a record. It writes nothing and exits non-zero on any line; --dry-run is the same
+report.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
