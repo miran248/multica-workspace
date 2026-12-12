@@ -8,9 +8,8 @@
  *  The position is written before the record (ADR-0006): the run the record's mention starts reads a
  *  position that already exists, rather than the one the row found. Where the record goes is a
  *  declared input (`--parent`), never an inference, and the ticket's revision is read again before
- *  the first write, so a plan the board has moved past costs nothing. That leaves one residual — a
- *  platform refusal of the record after the first write leaves the position alone — and ADR-0006
- *  states it once; this module and `promote` write that one order.
+ *  the first write, so a plan the board has moved past costs nothing. This module and `promote`
+ *  write that one order.
  *
  *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
  *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
@@ -615,11 +614,10 @@ line under --parent — or under the comment that started this run, when the run
 started. It writes the position and the role with --no-start (an unassign takes none: the CLI
 refuses --unassign --no-start) and posts the record last, the order ADR-0006 owns; the ticket's
 revision is read again before the first write, so a board that already moved is refused with
-nothing written, and a platform refusal of the record after it leaves the position alone and the
-repair is the human lane re-posting it. The record's one mention of the resolved seat is the only
-starter; --note is the only prose and says only what the line does not; the rows
-that send the ticket back to its author refuse without at least one --evidence finding, which is
-posted below the line; --dry-run prints the placement, the writes and the bytes.`;
+nothing written. The record's one mention of the resolved seat is the only starter; --note is the
+only prose and says only what the line does not; the rows that send the ticket back to its author
+refuse without at least one --evidence finding, which is posted below the line; --dry-run prints
+the placement, the writes and the bytes.`;
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
