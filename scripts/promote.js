@@ -1,7 +1,8 @@
-/** The frontier is a lookup, not a judgement: the lowest open stage, and every child of it still in
- *  `backlog` takes the `promoted` row — a pair child only while every `delivery` child under the epic
- *  is terminal, so a pair published above an open work stage waits and names the stage it waits on.
- *  A rerun applies nothing, because the children it promoted are no longer in `backlog`. */
+/** The frontier is a lookup, not a judgement: the lowest open stage that still holds a `delivery`
+ *  child, and every child of it still in `backlog` takes the `promoted` row — a pair child only while
+ *  every `delivery` child under the epic is terminal, so a pair published above an open work stage
+ *  waits and names the stage it waits on. A rerun applies nothing, because the children it promoted
+ *  are no longer in `backlog`. */
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
@@ -31,10 +32,13 @@ const inStageOrder = children => [...(children?.stages ?? [])].sort((a, b) => a.
 /** The `delivery` children of one stage that are still open. */
 const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && !PAIR.has(kindOf(child)));
 
-/** `issue children` groups by stage; the frontier is the first stage that still holds an open
- *  child, and every earlier stage is terminal by that definition. */
+/** `issue children` groups by stage. The frontier is the lowest open stage that still holds a
+ *  `delivery` child — the work a pair's turn waits on, so a pair staged above an open work stage
+ *  waits rather than being promoted first — and, once every `delivery` child under the epic is
+ *  terminal, the lowest open stage, which is the pair's own. */
 export function frontier(children) {
-  return inStageOrder(children).find(stage => (stage.issues ?? []).some(OPEN)) ?? null;
+  const open = inStageOrder(children).filter(stage => (stage.issues ?? []).some(OPEN));
+  return open.find(stage => workOf(stage).length) ?? open[0] ?? null;
 }
 
 /** The lowest open stage that holds a `delivery` child: the work a pair's turn waits on, and the
@@ -58,16 +62,23 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };
   const waiting = workStage(children);
+  const waits = waiting &&
+    `pair waits on work stage ${waiting.stage} (${workOf(waiting).map(issue => issue.identifier).join(', ')})`;
   const plans = [];
   const skipped = [];
+  // A child still in `backlog` is skipped for the work stage it waits on; any other is named by the
+  // position it already holds.
+  const skip = child => skipped.push({ identifier: child.identifier,
+    reason: child.status === 'backlog' ? waits : `already ${child.status}` });
+  // A stage below the frontier holds no open `delivery` child, so the open children it still has are
+  // pair children that lost their turn: named with the work stage they wait on, never promoted.
+  for (const earlier of inStageOrder(children)) {
+    if (earlier.stage >= stage.stage) break;
+    for (const child of earlier.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child);
+  }
   for (const child of stage.issues ?? []) {
-    if (child.status !== 'backlog') {
-      skipped.push({ identifier: child.identifier, reason: `already ${child.status}` });
-      continue;
-    }
-    if (PAIR.has(kindOf(child)) && waiting) {
-      const keys = workOf(waiting).map(issue => issue.identifier).join(', ');
-      skipped.push({ identifier: child.identifier, reason: `pair waits on work stage ${waiting.stage} (${keys})` });
+    if (child.status !== 'backlog' || (PAIR.has(kindOf(child)) && waiting)) {
+      skip(child);
       continue;
     }
     plans.push(positionFirst(planRoute(
@@ -88,7 +99,7 @@ export function promotionText({ stage, plans, skipped }) {
 
 const USAGE = `promote <epic> [--dry-run]
 
-Reads the epic's live children, takes the lowest open stage, and applies \`promoted\` to each child
+Reads the epic's live children, takes the lowest open work stage, and applies \`promoted\` to each child
 still in \`backlog\` — the position and the owner with \`--no-start\`, then the record whose one mention
 of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
 \`Kind:\`, is promoted only when every \`delivery\` child under the epic is terminal; until then it is
