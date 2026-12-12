@@ -96,9 +96,10 @@ platform's, with no step of its own — keeps accepting every status.
 ## Factory
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
-**decision** is the smallest — a spec with no tickets — and a **change** is one iteration; an epic
-ends when its pair has verified it, and new capability is a new epic rather than another
-iteration. ADR-0054.
+**change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
+there is no third size; an epic ends when its pair has verified it, and new capability is a new epic
+rather than another iteration. ADR-0054 keeps its text and its third size is superseded by name by
+`docs/specs/one-container-one-method-one-gate.md`.
 
 **iteration** — the unit of change: a spec child and the tickets that spec publishes, in
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
@@ -110,8 +111,9 @@ work it corrects, or as the next iteration once the pair is filed. ADR-0054.
 that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
 that changes what the epic promised is new capability, and therefore a new epic.
 
-**decision** — a spec with no tickets and no pull request; its deliverable is one line in
-`Decisions so far`, and it approves no set.
+**decision** — an iteration whose delivery tickets are documentation: an ADR, a glossary line, a
+spec section. It is approved by the merge of its spec pull request and keeps that merge as its
+evidence, like any other iteration; it is not a size of its own, and no body section is its carrier.
 
 **iterations ledger** — the epic body's `## Iterations` section, and the one record of what each
 iteration was and what its verdict was: the kickoff states the rows. It is the only carrier of a
