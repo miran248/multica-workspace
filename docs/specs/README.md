@@ -27,3 +27,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [planner-skill-dedupe.md](planner-skill-dedupe.md) | Planner skill dedupe: retain, merge or retire |
 | [iteration-is-the-change.md](iteration-is-the-change.md) | Every change is an iteration, and only the release reaches `main` |
 | [one-container-one-method-one-gate.md](one-container-one-method-one-gate.md) | One container, one method, one gate |
+| [the-deterministic-row.md](the-deterministic-row.md) | The deterministic row: its order, its one comment and its one call |
