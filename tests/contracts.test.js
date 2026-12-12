@@ -392,11 +392,19 @@ test('the one-open-PR rule lives once in shared Delivery and code-review reads t
   assert.notDeepEqual(linkViolations(skillCopy), []);
 });
 
-// The guide is what the human and the seats read: it states the unit at three sizes once, names the
+// The guide is what the human and the seats read: it states the unit at two sizes once, names the
 // iterations ledger, and carries the live-data rule; the retired freeze machinery is named nowhere.
 const LIVE_DATA = ['records the rule, the named exceptions and the expected snapshot', 'acceptance is the\nexecuted set'];
-const UNIT = ['An epic is one or more iterations plus its closing pair', 'A decision** is a spec with no tickets',
+const UNIT = ['An epic is one or more iterations plus its closing pair',
   'A change** is a spec and the tickets it publishes', 'the epic body\'s `## Iterations` section — the ledger'];
+// A decision is an iteration whose tickets are documentation, not a third size: the two that remain
+// are pinned, the deleted third is pinned absent beside them, and the record it lived in is named as
+// superseded rather than edited.
+const DECISION_IS_AN_ITERATION = ['is stated at two sizes',
+  'A decision is an iteration whose delivery tickets are documentation',
+  'ADR-0054 keeps its text and is superseded by name by'];
+const SUPERSEDING_SPEC = 'specs/one-container-one-method-one-gate.md';
+const NO_THIRD_SIZE = /at three sizes|A decision\*\* is a spec with no tickets|is the smallest — a spec with no tickets|a spec with no tickets and no pull request/;
 const RETIRED_MACHINERY = /reslice window|frozen slice|revision PR|revision pull request|superseded criterion|freeze latch|first started child/;
 const ORDINAL_PAIR = /the final stage|stage before the final one|final-stage child/;
 // A retirement notice names the machinery in the negative; it is the deleted rule, not the rule.
@@ -405,7 +413,12 @@ const statesRetiredMachinery = text => RETIRED_MACHINERY.test(text.replace(/No a
 
 function guideViolationsForUnit({ guide, glossary }) {
   const violations = [];
+  const flat = guide.replace(/\s+/g, ' ');
   for (const term of UNIT) if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  for (const term of DECISION_IS_AN_ITERATION) if (!flat.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  if (!flat.includes(`by [the spec that states these two](${SUPERSEDING_SPEC})`))
+    violations.push('docs/factory.md: the supersession is not linked to its spec');
+  if (NO_THIRD_SIZE.test(flat)) violations.push('docs/factory.md: states the deleted third size');
   if (!/by its `Kind:` and never\s+by a stage number/.test(guide)) violations.push('docs/factory.md: the pair is not read by kind');
   for (const phrase of LIVE_DATA) if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
   if (!/multica issue pull-requests\s+unlink/.test(guide)) violations.push('docs/factory.md: no unlink command');
@@ -416,9 +429,12 @@ function guideViolationsForUnit({ guide, glossary }) {
     if (!guide.includes(`adr/${adr}-`)) violations.push(`docs/factory.md: no ADR-${adr} link`);
   if (statesRetiredMachinery(guide)) violations.push('docs/factory.md: keeps the retired freeze machinery');
   if (ORDINAL_PAIR.test(guide)) violations.push('docs/factory.md: names the pair by a stage ordinal');
-  // The glossary defines the three sizes and the ledger, and defines the retired terms nowhere.
+  // The glossary defines the two sizes and the ledger, and defines the retired terms nowhere.
   for (const term of ['**iteration**', '**change**', '**decision**', '**iterations ledger**', '**epic**'])
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
+  if (!/whose delivery tickets are documentation/.test(glossary))
+    violations.push('GLOSSARY.md: the decision is not an iteration of documentation');
+  if (NO_THIRD_SIZE.test(glossary.replace(/\s+/g, ' '))) violations.push('GLOSSARY.md: states the deleted third size');
   if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
   if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
   for (const term of ['expected snapshot', 'executed set'])
@@ -439,12 +455,27 @@ test('the guide and the glossary state the unit once and name the retired machin
   assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace('A change** is a spec and the tickets it publishes', 'A change is a new epic') }), []);
   // A guide that reads the pair by stage is the ordinal the kind replaces.
   assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace(/by its `Kind:` and never\s+by a stage number/, 'by the stage before the final one') }), []);
+  // A guide that states the decision as a size again re-carries the third the spec deletes.
+  assert.notDeepEqual(guideViolationsForUnit({
+    ...contract,
+    guide: contract.guide.replace('- **A change** is a spec', '- **A decision** is a spec with no tickets and no pull request; its deliverable is one line in `Decisions so far`.\n- **A change** is a spec'),
+  }), []);
+  // A guide that drops the supersession leaves the reader on the record this spec replaces.
+  assert.notDeepEqual(guideViolationsForUnit({
+    ...contract,
+    guide: contract.guide.replace('ADR-0054 keeps its text and is', 'ADR-0054 states the unit and'),
+  }), []);
+  // A glossary that returns the decision to a spec with no tickets re-carries the third size.
+  assert.notDeepEqual(guideViolationsForUnit({
+    ...contract,
+    glossary: contract.glossary.replace('whose delivery tickets are documentation', 'that is a spec with no tickets and no pull request'),
+  }), []);
   // The glossary's handoff gate was the second home of the old freeze sentence.
   assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
     glossary: `${contract.glossary}\nThe slice freezes at the first started child.`,
   }), []);
-  // The glossary keeps the three sizes; a glossary without the ledger leaves a failure uncarried.
+  // The glossary keeps the two sizes; a glossary without the ledger leaves a failure uncarried.
   assert.notDeepEqual(guideViolationsForUnit({ ...contract, glossary: contract.glossary.replace('**iterations ledger**', '**ledger**') }), []);
 });
 
