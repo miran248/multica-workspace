@@ -5,12 +5,12 @@
  *  The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start cannot
  *  be used with --unassign") and an unassign starts nothing either way.
  *
- *  The record is posted first, and where it goes is a declared input (`--parent`), never an
- *  inference: a run a comment started may not create a top-level comment, and that refusal arrives
- *  when the comment is written. Writing the record first makes the refusal cost nothing — the
- *  position and the role are still where the row found them — while the reverse order half-applies
- *  a row whose record, and therefore whose hand-off, was lost. The ticket's revision is read again
- *  before that write, so a plan the board has moved past is refused with nothing written.
+ *  The position is written before the record (ADR-0006): the run the record's mention starts reads a
+ *  position that already exists, rather than the one the row found. Where the record goes is a
+ *  declared input (`--parent`), never an inference, and the ticket's revision is read again before
+ *  the first write, so a plan the board has moved past costs nothing. That leaves one residual — a
+ *  platform refusal of the record after the first write leaves the position alone — and ADR-0006
+ *  states it once; this module and `promote` write that one order.
  *
  *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
  *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
@@ -522,9 +522,8 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
   assertRecord(comment, { table, route, target, origin, seat });
   const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
   const writes = [
-    // First, because this is the write the platform can refuse: the record is the row's starter,
-    // and a refusal here leaves the ticket exactly where the row found it.
-    { command: record, content: comment },
+    // The position first and the record last (ADR-0006): the mention is the row's only starter, and
+    // the run it starts reads a position and a role that already exist.
     { command: ['issue', 'status', ticket.id, target, '--no-start'] },
     // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
     // before any write, which would leave the position moved and the record unposted. An unassign
@@ -538,9 +537,10 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
       ? ['issue', 'property', 'set', ticket.id, '--name', property.name, '--value', property.value]
       : ['issue', 'property', 'unset', ticket.id, '--name', property.name] });
   }
+  writes.push({ command: record, content: comment });
   return {
     route, seat, origin, status: target, role: route.role, property, parent: placement, evidence: finding,
-    // The pair the plan was computed against: the write reads it again before it posts.
+    // The pair the plan was computed against: the write reads it again before the first write.
     ticket: ticket.id, revision: ticket.revision,
     comment, writes,
   };
@@ -612,11 +612,12 @@ const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [-
 
 Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
 line under --parent — or under the comment that started this run, when the run is one a comment
-started — then writes the position and the role with --no-start (an unassign takes none: the CLI
-refuses --unassign --no-start). The record goes first, and the ticket's revision is read again
-before it is posted, so a placement the platform refuses or a board that already moved leaves the
-position and the role exactly where the row found them. The record's one mention of the resolved
-seat is the only starter; --note is the only prose and says only what the line does not; the rows
+started. It writes the position and the role with --no-start (an unassign takes none: the CLI
+refuses --unassign --no-start) and posts the record last, the order ADR-0006 owns; the ticket's
+revision is read again before the first write, so a board that already moved is refused with
+nothing written, and a platform refusal of the record after it leaves the position alone and the
+repair is the human lane re-posting it. The record's one mention of the resolved seat is the only
+starter; --note is the only prose and says only what the line does not; the rows
 that send the ticket back to its author refuse without at least one --evidence finding, which is
 posted below the line; --dry-run prints the placement, the writes and the bytes.`;
 
