@@ -27,7 +27,9 @@ import { frontier } from './promote.js';
 const FIELDS = '  ';
 const NONE = 'none';
 /** An open link is one the platform still reports open; a draft is open and unfinished. */
-const OPEN_LINK = new Set(['open', 'draft']);
+export const OPEN_LINK = new Set(['open', 'draft']);
+/** The open links a ticket holds: the handoff's one, and the second `just pr` refuses (ADR-0020). */
+export const openLinks = links => (links ?? []).filter(link => OPEN_LINK.has(link.state));
 /** The budget's key: the lines this layout can render, declared beside the body's budgets. */
 const TICKET_LINES = 'ticket_lines';
 
@@ -101,7 +103,7 @@ function frontierLine(children) {
  *  link and the container's frontier — never a line of padding, never a truncated fact. */
 export function renderTicket(parts, { root = ROOT, table = loadTable(root), budget = loadBudgets(root)[TICKET_LINES] } = {}) {
   const { ticket, comments = [], links = [], children = null, parent = null, agents = [] } = parts;
-  const open = (links ?? []).filter(link => OPEN_LINK.has(link.state));
+  const open = openLinks(links);
   if (open.length > 1)
     throw new Error(`${ticket.identifier ?? ticket.id} holds ${open.length} open linked pull requests (${open.map(link => `#${link.number}`).join(', ')}); ADR-0020 allows one`);
   const kind = readKind(ticket);

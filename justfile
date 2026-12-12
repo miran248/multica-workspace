@@ -28,6 +28,10 @@ promote *args:
 ticket *args:
     node scripts/ticket.js "$@"
 
+# Open the ticket's pull request and read the link back in one call: the title, the head, the base and the body are the recipe's.
+pr *args:
+    node scripts/pr.js "$@"
+
 # Create a ticket: the only creator, with a required parent and stage and the budgets enforced.
 file *args:
     node scripts/file.js "$@"

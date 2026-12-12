@@ -80,6 +80,7 @@ const REACHED_HERE = [
   { name: 'epic', refusal: ['bogus'] },
   { name: 'audit', refusal: ['bogus'] },
   { name: 'ticket', refusal: [] },
+  { name: 'pr', refusal: [] },
 ];
 
 const invokeRecipe = (name, args) =>
@@ -96,6 +97,16 @@ for (const recipe of REACHED_HERE) test(`the ${recipe.name} recipe runs through 
   assert.equal(refused.status, 1, `${recipe.name}: a refused invocation exits ${refused.status}: ${refused.stderr}`);
   assert.equal(refused.stdout, '');
   assert.equal(refused.stderr.trim(), usage, `${recipe.name}: the refusal does not print the usage it documents`);
+});
+
+// The pull request's body is the template's: a run that types one is refused before any read — the
+// prose it would post is the ticket's second carrier — and the refusal names the reason rather than
+// the flag parser's own message.
+test('the pr recipe refuses a prose body before the first read', () => {
+  const refused = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request', '--body', 'The detail the diff cannot say.']);
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.match(refused.stderr, /--body is refused/);
+  assert.match(refused.stderr, /routes\/pr\.md/);
 });
 
 // One entrypoint and one guard: the exit code, the printed usage and the writes belong to a `main`
@@ -122,6 +133,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/config.js',
     'node --test',
     'node scripts/file.js "$@"',
+    'node scripts/pr.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
   ]) assert.ok(justfile.includes(command), `justfile lost: ${command}`);

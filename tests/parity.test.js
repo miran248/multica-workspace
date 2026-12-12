@@ -13,6 +13,7 @@ import {
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText } from '../scripts/promote.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
+import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -162,13 +163,17 @@ test('P4 the catalogue holds six labels, the five retirements resolve, and every
 });
 
 test('P6 both templates render byte for byte, and the record line refuses every shape it does not declare', () => {
-  for (const path of ['routes/issue.md', 'routes/comment.md']) {
+  for (const path of ['routes/issue.md', 'routes/comment.md', 'routes/pr.md']) {
     const text = readAsset(path);
     const values = Object.fromEntries([...text.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, key]) => [key, `{{${key}}}`]));
     assert.equal(renderTemplate(text, values), text, `${path} is not the bytes the renderer emits`);
   }
   const headings = text => [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
   assert.deepEqual(headings(readAsset('routes/issue.md')), ['GOAL', 'ACCEPTANCE', 'TRAPS', 'NON-GOALS']);
+  // The pull-request template is the ticket's link and nothing else: one placeholder, one line, no
+  // heading and no fence for a body the ticket cannot contradict (A3).
+  assert.equal(readAsset('routes/pr.md'), '{{link}}\n');
+  assert.deepEqual(headings(readAsset('routes/pr.md')), []);
   // The comment template is the line and the optional note: no heading, no fence, nothing to restate.
   assert.equal(readAsset('routes/comment.md'), '{{record}}\n\n{{note}}\n');
   assert.deepEqual(headings(readAsset('routes/comment.md')), []);
@@ -1098,6 +1103,143 @@ test('just ticket answers in one call, inside the line budget the file declares'
   assert.equal(receipts.length, dry.calls.length);
   for (const row of receipts) assert.match(row, /^read: multica /);
   assert.doesNotMatch(dry.text, /MIR-644  in_progress/);
+});
+
+// D5: one call opens the delivering ticket's pull request and reads the link back. The run types
+// the subject and the recipe types the identifiers — the title, the head, the base and the body are
+// the plan's — and the create is proved by the read that follows it, so the hand-off check is the
+// recipe's act rather than a second call a run might skip.
+const WORKSPACE_URL = 'https://multica.ai/fixture';
+const prTicket = overrides => ticket({ id: id(540), identifier: 'MIR-645', status: 'in_progress', stage: 5,
+  parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: delivery\n', ...overrides });
+const prParent = () => ticket({ id: id(600), identifier: 'MIR-640', status: 'todo', assignee_id: agentId('planner'), description: '' });
+const prParts = overrides => ({ ticket: prTicket(), parent: prParent(), links: [],
+  subject: 'feat(pr): open the pull request', workspaceUrl: WORKSPACE_URL, ...overrides });
+const prPlan = overrides => planPr(prParts(overrides));
+const PULL_URL = 'https://github.com/example/multica-workspace/pull/170';
+
+/** The one `gh` call, captured: the create's arguments and the body file as it stood when the call
+ *  was made — the temporary file is gone by the time the recipe returns. `onCreate` is what the
+ *  platform does on a create: the pull request becomes a link on the ticket, after it, never before. */
+function ghDouble({ output = `${PULL_URL}\n`, onCreate = () => {} } = {}) {
+  const calls = [];
+  const github = (args, { cwd } = {}) => {
+    const body = readFileSync(args[args.indexOf('--body-file') + 1], 'utf8');
+    calls.push({ args, body, cwd });
+    onCreate();
+    return output;
+  };
+  return { github, calls };
+}
+
+/** The platform as this call reads it: the ticket, the parent whose key the base is, and the links —
+ *  empty before the create and holding the new pull request after it. */
+function prPlatform({ ticket: issue, parent }) {
+  const calls = [];
+  const state = { links: [] };
+  const runner = (workspace, ...args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'get') return [issue.id, issue.identifier].includes(args[2]) ? { ...issue } : { ...parent };
+    if (args[0] === 'issue' && args[1] === 'pull-requests') return { pull_requests: structuredClone(state.links) };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  return { runner, calls, state };
+}
+
+test('just pr opens the pull request and reads the link back in one call', () => {
+  // The body is the template's render: the ticket's workspace link and nothing else (A3).
+  const link = '[MIR-645](https://multica.ai/fixture/issues/MIR-645)';
+  assert.equal(renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL }), `${link}\n`);
+  assert.throws(() => renderPr({ ticket: prTicket(), workspaceUrl: '' }), /no workspace origin/);
+
+  // The title is the subject with the key appended, the head is that key, the base is the one the
+  // body's `Kind:` derives, and the plan is one create carrying all four (A1, A2).
+  const plan = prPlan({});
+  assert.equal(plan.title, 'feat(pr): open the pull request, MIR-645');
+  assert.equal(plan.key, 'MIR-645');
+  assert.equal(plan.base, 'MIR-640');
+  assert.equal(plan.body, `${link}\n`);
+  assert.deepEqual(plan.write.command, ['pr', 'create', '--title', plan.title, '--head', 'MIR-645',
+    '--base', 'MIR-640', '--body-file', '<body>']);
+  // A spec child bases on the epic's key, the release is the only `main` base, and a verification is
+  // the kind no pull request is opened for.
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: spec' }) }).base, 'MIR-640');
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: release' }) }).base, 'main');
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: verification' }) }), /opens no pull request/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Repo: r\n' }) }), /`Kind:` is absent/);
+  // The base is the parent's key, so a child that names no parent is refused rather than based on
+  // nothing, and a ticket without an identifier cannot carry the head or the title.
+  assert.throws(() => prPlan({ ticket: prTicket({ parent_issue_id: null }), parent: null }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ identifier: undefined }) }), /carries no identifier/);
+
+  // The three title refusals: a key the recipe would type twice, GitHub's own suffix, and a subject
+  // with no `type(scope):` shape. A summary that spells a token like `UTF-8` is not read as a key.
+  assert.throws(() => prPlan({ subject: 'feat(pr): close MIR-645' }), /already carries MIR-645/);
+  assert.throws(() => prPlan({ subject: 'feat(pr): close the epic MIR-640' }), /already carries MIR-640/);
+  assert.throws(() => prPlan({ subject: 'feat(pr): open it (#170)' }), /carries \(#170\)/);
+  assert.throws(() => prPlan({ subject: 'open the pull request' }), /not `type\(scope\): summary`/);
+  assert.throws(() => prPlan({ subject: '' }), /--title is required/);
+  assert.equal(prPlan({ subject: 'feat(pr): handle UTF-8 summaries' }).title, 'feat(pr): handle UTF-8 summaries, MIR-645');
+
+  // One link per ticket: an open link is the state ADR-0020 forbids a second of, and a merged one is
+  // history the create may follow.
+  assert.throws(() => prPlan({ links: [{ number: 169, branch: 'MIR-645', state: 'open' }] }), /ADR-0020 allows one/);
+  assert.throws(() => prPlan({ links: [{ number: 169, branch: 'MIR-645', state: 'draft' }] }), /already holds an open/);
+  assert.equal(prPlan({ links: [{ number: 168, branch: 'MIR-645', state: 'merged' }] }).title, 'feat(pr): open the pull request, MIR-645');
+
+  // The call itself: the reads are the ticket, the parent whose key the base is and the link the
+  // one-link rule reads; the create carries the plan's title, head and base and the rendered body;
+  // the read-back is the same call, and the ticket's links hold the new pull request (A4).
+  const parts = prParts({});
+  const platform = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  const gh = ghDouble({ onCreate: () => { platform.state.links = [{ number: 170, branch: 'MIR-645', state: 'open' }]; } });
+  const created = executePr({ runner: platform.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: gh.github });
+  assert.equal(created.created.url, PULL_URL);
+  // The read-back is the fourth and last call, after the create: a plan that read the links once and
+  // moved would be the ritual this replaces.
+  assert.deepEqual(platform.calls, [`issue get ${parts.ticket.id}`, `issue get ${parts.parent.id}`,
+    `issue pull-requests ${parts.ticket.id}`, `issue pull-requests ${parts.ticket.id}`]);
+  assert.equal(gh.calls.length, 1, 'the recipe made more than one create');
+  assert.deepEqual(gh.calls[0].args.slice(0, 6), ['pr', 'create', '--title', plan.title, '--head', 'MIR-645']);
+  assert.equal(gh.calls[0].args[gh.calls[0].args.indexOf('--base') + 1], 'MIR-640');
+  assert.equal(gh.calls[0].body, `${link}\n`);
+
+  // The create is proved by the read that follows it: a pull request the ticket does not list fails
+  // loudly and names the operator's fix, and a create that prints no pull request URL is refused
+  // rather than read back.
+  const unlisted = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  assert.throws(() => executePr({ runner: unlisted.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble().github }), /#170 \(https:\/\/github.com[^)]+\) is not listed/);
+  assert.throws(() => executePr({ runner: unlisted.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble({ output: 'nothing to see\n' }).github }), /not a pull request URL/);
+
+  // The subject is judged before the first read, so a title the recipe cannot compose costs no call.
+  const early = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  assert.throws(() => executePr({ runner: early.runner, workspace: 'w', reference: parts.ticket.id,
+    title: 'open the pull request', workspaceUrl: WORKSPACE_URL, github: ghDouble().github }), /not `type\(scope\): summary`/);
+  assert.deepEqual(early.calls, []);
+
+  // --dry-run prints the composed title, the head, the base, the body and the one create, and writes
+  // nothing: no create leaves the machine and the ticket is not read back (A6).
+  const dryPlatform = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  const dry = executePr({ runner: dryPlatform.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, dryRun: true,
+    github: () => { throw new Error('the dry run created a pull request'); } });
+  const text = prText(dry);
+  assert.match(text, /^template routes\/pr\.md$/m);
+  assert.match(text, /^title: feat\(pr\): open the pull request, MIR-645$/m);
+  assert.match(text, /^base: MIR-640$/m);
+  assert.ok(text.includes(`${link}\n`), text);
+  assert.match(text, /^write: gh pr create --title feat\(pr\): open the pull request, MIR-645 --head MIR-645 --base MIR-640 --body-file -$/m);
+  assert.equal(dry.created, null);
+  assert.deepEqual(dryPlatform.calls, [`issue get ${parts.ticket.id}`, `issue get ${parts.parent.id}`,
+    `issue pull-requests ${parts.ticket.id}`]);
+
+  // The exit rule stays `code-review`'s: the recipe merges nothing and arms nothing.
+  const source = readAsset('scripts/pr.js');
+  assert.doesNotMatch(source, /gh pr merge|--auto\b|auto-merge/);
+  assert.doesNotMatch(readAsset('routes/pr.md'), /merge|arm/i);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
