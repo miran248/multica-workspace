@@ -4,5 +4,6 @@
   "trap_bullets": 3,
   "trap_words": 25,
   "non_goals_bullets": 6,
-  "note_words": 25
+  "note_words": 25,
+  "ticket_lines": 15
 }

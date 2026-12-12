@@ -79,6 +79,7 @@ const REACHED_HERE = [
   { name: 'file', refusal: ['bogus'] },
   { name: 'epic', refusal: ['bogus'] },
   { name: 'audit', refusal: ['bogus'] },
+  { name: 'ticket', refusal: [] },
 ];
 
 const invokeRecipe = (name, args) =>
