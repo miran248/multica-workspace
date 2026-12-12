@@ -30,12 +30,12 @@ import { run, unpack } from './platform.js';
 export const TASK = 'MULTICA_TASK_ID';
 import { resolveOwners } from './workspace.js';
 
-/** The three kinds a body publishes, and the base each derives (ADR-0055). `Kind:` is the base's
- *  only carrier: a delivery child targets its parent epic's key, the release is the only child whose
- *  base is `main`, and the verification opens no pull request and its surface is `main`. A value
- *  outside the three is refused rather than read as work, because a kind with a fallback cannot
- *  fail loudly. */
-export const KINDS = ['delivery', 'release', 'verification'];
+/** The four kinds a body publishes, and the base each derives (ADR-0055). `Kind:` is the base's
+ *  only carrier: a `spec` and a `delivery` child target their parent epic's key, the release is the
+ *  only child whose base is `main`, and the verification opens no pull request and its surface is
+ *  `main`. A body with no line, or a value outside the four, is refused rather than read as work,
+ *  because a kind with a fallback cannot fail loudly. */
+export const KINDS = ['spec', 'delivery', 'release', 'verification'];
 
 export const TABLE = 'routes/table.json';
 export const SCHEMA = 'schemas/routes.schema.json';
@@ -295,23 +295,27 @@ function assertHeadings(template, headings, path = '') {
   if (position !== headings.length) throw new Error(`${where}the section titles are out of order or missing (${headings.join(', ')})`);
 }
 
-/** The body's `Kind:` line, read the way `promote` reads it: the pair's one carrier, and
- *  `delivery` when the line is absent — the kind `just file` publishes by default. */
+/** The body's `Kind:` line, read the way `promote` reads it: the pair's one carrier, and a refusal
+ *  when the line is absent — a body with no kind is unreadable, never the `delivery` child the
+ *  creator used to imply, because a reader that infers a kind cannot fail loudly. */
 export function kindOf(child) {
+  const key = child?.identifier ?? child?.id;
   const kind = /^Kind:\s*(\S+)\s*$/mi.exec(child?.description ?? '')?.[1]?.toLowerCase();
-  if (!kind) return 'delivery';
+  if (!kind)
+    throw new Error(`${key}: \`Kind:\` is absent; it is one of ${KINDS.join(', ')} and there is no default`);
   if (!KINDS.includes(kind))
-    throw new Error(`${child.identifier ?? child?.id}: \`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
+    throw new Error(`${key}: \`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
   return kind;
 }
 
-/** The base is derived from the kind, and there is no fallback: the delivery child's is its parent
- *  epic's key, and only the release crosses into `main` (the verification opens no pull request and
- *  its surface is `main`). An undeclared kind is refused, never read as a delivery child. */
+/** The base is derived from the kind, and there is no fallback: a `spec` and a `delivery` child's is
+ *  its parent epic's key, and only the release crosses into `main` (the verification opens no pull
+ *  request and its surface is `main`). An undeclared kind is refused, never read as a delivery
+ *  child. */
 export function baseOf(kind, epicKey) {
   if (!KINDS.includes(kind))
     throw new Error(`\`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
-  return kind === 'delivery' ? epicKey : 'main';
+  return kind === 'spec' || kind === 'delivery' ? epicKey : 'main';
 }
 
 export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root) } = {}) {
@@ -321,13 +325,15 @@ export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEM
   const acceptance = parts.acceptance ?? [];
   const traps = parts.traps ?? [];
   const nonGoals = parts.non_goals ?? [];
+  const kind = String(parts.kind ?? '').trim();
+  if (!kind) throw new Error('Kind: is absent');
   if (words(goal) > budgets.goal_words) throw new Error(`GOAL is ${words(goal)} words; the budget is ${budgets.goal_words}`);
   if (acceptance.length > budgets.acceptance_bullets) throw new Error(`ACCEPTANCE has ${acceptance.length} criteria; the budget is ${budgets.acceptance_bullets}`);
   if (traps.length > budgets.trap_bullets) throw new Error(`TRAPS has ${traps.length} bullets; the budget is ${budgets.trap_bullets}`);
   for (const trap of traps) if (words(trap) > budgets.trap_words) throw new Error(`A TRAP is ${words(trap)} words; the budget is ${budgets.trap_words}`);
   if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
   return renderTemplate(template, {
-    repository: String(parts.repository ?? ''), kind: String(parts.kind || 'delivery'),
+    repository: String(parts.repository ?? ''), kind,
     goal, acceptance: numbered(acceptance),
     // A whole-line empty value is dropped by the renderer, so a section with no trap would vanish
     // and take its heading with it: no trap renders as the one bullet that says so.
@@ -426,7 +432,7 @@ export function lintIssue(ticket, root = ROOT) {
     const parts = issueParts(ticket);
     if (!parts.repository) throw new Error('Repo: is absent');
     if (!parts.kind) throw new Error('Kind: is absent');
-    // The base's carrier is the kind: a value outside the three is a body the readers refuse, so
+    // The base's carrier is the kind: a value outside the four is a body the readers refuse, so
     // the lint names it rather than leaving it to the first promotion that reads it.
     if (!KINDS.includes(parts.kind.toLowerCase()))
       throw new Error(`Kind: ${parts.kind} is not one of ${KINDS.join(', ')}`);

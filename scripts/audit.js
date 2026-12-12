@@ -201,8 +201,8 @@ export function slicingDrift(issues) {
  *  live body that still names a base is read as the drift it is. */
 export const carriesBranch = issue => /^Branch:\s*\S/m.test(String(issue?.description ?? ''));
 
-/** The ticket's kind, or `null` when the body's value is not one of the three: that is the body
- *  lint's line, so this check reports the base it found, never the crash of an unreadable kind. */
+/** The ticket's kind, or `null` when the body has no kind or a value outside the four: that is the
+ *  body lint's line, so this check reports the base it found, never the crash of an unreadable kind. */
 function readKind(issue) {
   try { return kindOf(issue); } catch { return null; }
 }
