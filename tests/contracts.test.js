@@ -44,8 +44,9 @@ test('a comment is the record line, authored once in the shared contract', () =>
 
 // The write rights are authored once, in shared `## Ownership` and `## Delivery`, and the five
 // briefs render them from there: a role that states one again is the second copy ADR-0010 names
-// (ADR-0052, ADR-0053). The order is the recipe's, so a reversed clause is the failure this pin
-// also holds — `just sync` would otherwise deploy it into every brief.
+// (ADR-0052, ADR-0053). The route's order is ADR-0006's, so the shared contract cites it and states
+// none of its own: a citation that vanishes, or an order restated there, is the failure this pin
+// holds — `just sync` would otherwise deploy a second order into every brief.
 const WRITE_RIGHTS = [
   'A seat applies the row it computes',
   "Owner/admin-only workspace operations are the human lane's alone",
@@ -56,8 +57,8 @@ function writeRightViolations({ shared, catalog }) {
   const violations = [];
   for (const phrase of WRITE_RIGHTS) if (!shared.includes(phrase)) violations.push(`shared: no ${phrase}`);
   const delivery = /^## Delivery\n([\s\S]*?)\n## /m.exec(shared)?.[1] ?? '';
-  if (!/posts the record first/.test(delivery)) violations.push('shared Delivery: the record is not posted first');
-  if (/then posts the record/.test(delivery)) violations.push('shared Delivery: the reversed order is back');
+  if (!/ADR-0006/.test(delivery)) violations.push('shared Delivery: the route order is not cited to ADR-0006');
+  if (/posts the record first|then posts the record/.test(delivery)) violations.push('shared Delivery: states a write order the record owns');
   for (const [path, text] of Object.entries(catalog))
     if (path !== 'shared/instructions.md')
       for (const phrase of WRITE_RIGHTS) if (text.includes(phrase)) violations.push(`${path}: second copy of ${phrase}`);
@@ -73,9 +74,12 @@ test("the write rights live once in shared, and their order is the recipe's", ()
   // A contract that loses the owner/admin rule leaves the human lane's operation with no carrier.
   assert.notDeepEqual(writeRightViolations({ ...contract,
     shared: contract.shared.replace(WRITE_RIGHTS[1], 'Owner/admin operations are somebody\'s') }), []);
-  // The reversed order is what the recipe shipped before MIR-598 and what `just sync` must not deploy.
+  // A contract that loses the citation hands every brief an order nobody owns.
   assert.notDeepEqual(writeRightViolations({ ...contract,
-    shared: contract.shared.replace('posts the record first', 'writes the position and the role with `--no-start`, then posts the record') }), []);
+    shared: contract.shared.replace('ADR-0006', 'the recipe') }), []);
+  // An order restated in shared is the second copy the record exists to remove.
+  assert.notDeepEqual(writeRightViolations({ ...contract,
+    shared: contract.shared.replace('applies it —', 'applies it, and posts the record first —') }), []);
 });
 
 test('shared instructions keep only generic rules; operational gates live in roles', () => {

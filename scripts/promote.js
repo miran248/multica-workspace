@@ -37,17 +37,9 @@ export function workStage(children) {
   return inStageOrder(children).find(stage => workOf(stage).length) ?? null;
 }
 
-/** The promotion's order is the opposite of a route's: the position and the owner are written with
- *  `--no-start`, and the record whose one mention starts the child's run is posted last, because a
- *  run dispatched before that write reads the position the row found and its `claimed` row is then
- *  refused. `just route` keeps the record first for its own refusal path; this is the one reversal. */
-export function positionFirst(plan) {
-  const record = plan.writes.filter(write => write.content);
-  return { ...plan, writes: [...plan.writes.filter(write => !write.content), ...record] };
-}
-
 /** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it. */
+ *  mention of the child's planned owner starts it — the one order `just route` writes too, so there
+ *  is no reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };
@@ -71,8 +63,8 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
       skip(child);
       continue;
     }
-    plans.push(positionFirst(planRoute(
-      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child }, run: executing }, options)));
+    plans.push(planRoute(
+      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child }, run: executing }, options));
   }
   return { stage: stage.stage, plans, skipped };
 }
