@@ -104,8 +104,7 @@ iteration. ADR-0054.
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
 tickets opens — and one open spec pull request per epic still holds, each iteration having its own.
 A change the delivery finds joins the epic as a ticket in its open iteration, at a stage above the
-work it corrects, or as the next iteration once the pair is filed. On a loop epic an iteration is
-one stage, and its boundary is the platform's own sub-issue wake. ADR-0054.
+work it corrects, or as the next iteration once the pair is filed. ADR-0054.
 
 **change** — one iteration: a spec and the tickets it publishes. A defect the delivery found, a gap
 that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
@@ -333,9 +332,9 @@ Its children are child epics, one per repository of the project, or `wayfinder:*
 tickets; a delivery ticket child is a finding. `done` retires the programme; `cancelled` runs the
 cascade sweep. The flag is the eighth epic flag, declared with `triage: false`.
 
-An iteration on a loop epic is one stage, and its boundary is the platform's own sub-issue wake:
-the parent is woken when every sub-issue is closed, or when a stage closes while the next stage
-has `backlog` work to promote. The iteration's children are created started — `in_progress` for
+**iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
+sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the
+next stage has `backlog` work to promote. The iteration's children are created started — `in_progress` for
 a child epic and for its stage-1 spec child — because the loop has no per-iteration
 gate and the gate is each child's own spec merge. Nothing is filed ahead: no child of the next
 stage exists while this one is open, so the wake fires once. Stage numbers are per parent and
