@@ -1127,6 +1127,44 @@ test('a fixture read prints the closed container, the stalled promotion and the 
   assert.deepEqual(fixtureLines(state), lines);
 });
 
+test('a work child is measured against the pair in play, not one that has already run', () => {
+  // The board a non-accepting verdict prescribes: iteration 1's pair is done at 6 and 7, iteration
+  // 2's work is open at 8 and 9, and iteration 2's pair sits above it at 10 and 11. A child above a
+  // pair that has run is inside the next iteration, not outside its own, so the terminal pair is
+  // not the ruler and this board is silent.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-50'),
+    fixtureChild('MIR-50', 'MIR-51', 6, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-52', 7, { status: 'done', kind: 'verification' }),
+    fixtureChild('MIR-50', 'MIR-53', 8, { status: 'todo' }),
+    fixtureChild('MIR-50', 'MIR-54', 9, { status: 'in_progress' }),
+    fixtureChild('MIR-50', 'MIR-55', 10, { kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-56', 11, { kind: 'verification' }),
+  ] }), []);
+  // The pair in play is still the ruler: work filed above an open pair is the line, and so is an
+  // open pair published beside work that is still running.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-60'),
+    fixtureChild('MIR-60', 'MIR-61', 4, { kind: 'release' }),
+    fixtureChild('MIR-60', 'MIR-62', 5, { status: 'todo' }),
+  ] }), ['MIR-62: staged below the pair ≠ stage 5, pair at 4']);
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-70'),
+    fixtureChild('MIR-70', 'MIR-71', 3, { kind: 'release' }),
+    fixtureChild('MIR-70', 'MIR-72', 3, { status: 'todo' }),
+  ] }), ['MIR-71: staged above the open work ≠ stage 3, work at 3']);
+  // A pair that ran is history on both arms: a later iteration's open pair is the ruler, so the
+  // finished pair above is not read as one published beside running work. The board such a release
+  // would have needed — every work child terminal before the pair promotes — is the frontier read's,
+  // and it is not this check that names it.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-80'),
+    fixtureChild('MIR-80', 'MIR-81', 3, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
+    fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
+  ] }), []);
+});
+
 test('the declared wake set is the same three names in the contract and in the audit', () => {
   const shared = flat(read('shared/instructions.md'));
   assert.equal(DECLARED_WAKES.length, 3);

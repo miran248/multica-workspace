@@ -151,11 +151,15 @@ export function stalledPromotion(issue, timeline, table) {
 }
 
 /** An iteration is a spec child and its tickets in consecutive stages, and the closing pair is last.
- *  A delivery child staged above a published pair was filed into a set the pair had already closed,
- *  and a pair child sharing its stage with an open work child was published beside work that is
+ *  A delivery child staged above the pair in play was filed into a set that pair had already closed,
+ *  and a pair in play sharing its stage with an open work child was published beside work that is
  *  still running: both are a child outside the iteration it belongs to, named by ticket and by both
- *  stages. A closed epic's staging is history, so the container is read as open or the report is
- *  silent. The result is keyed by ticket id, because the report's order is the ticket key's. */
+ *  stages. The pair in play is the open one, because a pair that has run is history — the next
+ *  iteration's work sits above it by design, and a check that measured against the terminal pair
+ *  would cry wolf for the whole of that iteration. A closed epic's staging is history too, so the
+ *  container is read as open or the report is silent, and an epic with no open pair is measured
+ *  against nothing. The result is keyed by ticket id, because the report's order is the ticket
+ *  key's. */
 export function slicingDrift(issues) {
   const found = new Map();
   const note = (issue, expected, observed) => {
@@ -172,20 +176,21 @@ export function slicingDrift(issues) {
     children.get(issue.parent_issue_id).push(issue);
   }
   const isPair = issue => PAIR.has(kind.get(issue.id));
+  const isOpenPair = issue => isPair(issue) && open(issue);
   const isOpenWork = issue => kind.get(issue.id) === 'delivery' && open(issue) && Number.isFinite(stageOf(issue));
   for (const [parent, kids] of children) {
     const container = issues.find(issue => issue.id === parent);
     if (!container || !open(container)) continue;
-    const stages = kids.filter(isPair).map(stageOf).filter(Number.isFinite);
+    const stages = kids.filter(isOpenPair).map(stageOf).filter(Number.isFinite);
     if (!stages.length) continue;
     const firstPair = Math.min(...stages);
     for (const kid of kids) {
       const at = stageOf(kid);
       if (!Number.isFinite(at)) continue;
       if (isOpenWork(kid) && at > firstPair) note(kid, 'staged below the pair', `stage ${at}, pair at ${firstPair}`);
-      // "Beside" is the stage the pair shares with running work: a pair above every open work stage
-      // is the rule working, and a pair below one is that work child's own line.
-      if (isPair(kid) && kids.some(other => isOpenWork(other) && stageOf(other) === at))
+      // "Beside" is the stage the pair in play shares with running work: a pair above every open
+      // work stage is the rule working, and a pair below one is that work child's own line.
+      if (isOpenPair(kid) && kids.some(other => isOpenWork(other) && stageOf(other) === at))
         note(kid, 'staged above the open work', `stage ${at}, work at ${at}`);
     }
   }
