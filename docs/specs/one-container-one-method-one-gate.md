@@ -238,7 +238,7 @@ ADR-0054's text stays as approved.
 ### D5 — Wayfinder and retro retire, and the vocabulary with them
 
 `skills/wayfinder/`, `skills/retro/`, their `skills/manifest.json` entries, the planner's `wayfinder`
-binding and `NOTICE:33-34` go. The five `wayfinder:*` labels retire at **zero usage** — `wayfinder:map`
+binding and `NOTICE:34` go. The five `wayfinder:*` labels retire at **zero usage** — `wayfinder:map`
 sits on MIR-433 (cancelled) and `wayfinder:task` on MIR-442 (done), and `issue label remove` clears
 both; `scripts/deployment.js:314-317` refuses to delete a label that is still used, and a live but
 undeclared label is a permanent `just audit` line (`scripts/audit.js:226-229`). The **decision ticket**
@@ -351,7 +351,7 @@ amendments names the clause each one changes; nothing is restated here.
 | `skills/retro/` — "a repo with no guardrail is itself a finding" | `skills/retro/SKILL.md`, `templates/default.json` `general.skills` | `roles/general.md:7`'s improvement loop, which already states the method and files through the Planner | 3 |
 | their two manifest records | `skills/manifest.json` | the skill set the catalogue declares; no substitute entry | 3 |
 | the planner's `wayfinder` binding | `templates/default.json` `planner.skills` | `epic` | 3 |
-| `NOTICE:33-34`'s `wayfinder, retro` | `NOTICE` | the fork list's remaining names | 3 |
+| `NOTICE:34`'s `wayfinder, retro` | `NOTICE` | the fork list's remaining names | 3 |
 | the five `wayfinder:*` label definitions | `templates/default.json`; pinned at `tests/labels.test.js:29-30`, `tests/parity.test.js:56-61` | none: no role reads them (ADR-0010). Retired at zero usage — `scripts/deployment.js:314-317` | 3 |
 | the **decision ticket** | `roles/planner.md:66,69`, `docs/factory.md:391,412-419`, `GLOSSARY.md:330-331`, ADR-0035:35,41 | D4: a decision is an iteration whose tickets are documentation; the dispatch rule names child epics only | 3 |
 | the **crossroads** | `GLOSSARY.md:351-356`, `roles/planner.md:70`, `docs/factory.md:416-419`, `tests/contracts.test.js:611`, the drill's loop behaviours (`GLOSSARY.md:247`) | nothing: a stage holds a child epic, and a lone decision is an iteration like any other | 3 |
@@ -474,7 +474,7 @@ the four values.
 Carriers, in three commits so one PASS reads three movements:
 
 - **Retirement.** `skills/wayfinder/SKILL.md` and `skills/retro/SKILL.md` deleted; `skills/manifest.json`
-  loses two entries; `NOTICE:33-34` loses two names; `templates/default.json` loses `general.skills`'
+  loses two entries; `NOTICE:34` loses two names; `templates/default.json` loses `general.skills`'
   `retro`, the planner's `wayfinder` (which becomes `epic`), and the five `wayfinder-*` label blocks, and
   gains `has-human-spec`; `tests/labels.test.js:29-30`, `tests/parity.test.js:56-61,818`,
   `tests/skills.test.js:11,129,136,202` move with them.
