@@ -11,7 +11,7 @@ import {
   holdReasonOptions, issueParts, lintIssue, RECORD,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { planPromotion } from '../scripts/promote.js';
+import { kindOf, planPromotion, promotionText } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -737,6 +737,55 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
     ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),
   })) };
   assert.deepEqual(planPromotion({ table, children: after, context }).plans, []);
+});
+
+test('promote refuses the pair while a work child is open, and writes the position before the record', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  // The pair is staged above an open work stage, so the frontier is the work stage and the pair
+  // children below it have lost their turn: the work child is promoted, and each skipped pair names
+  // the work stage it waits on by ticket key and stage.
+  const pair = [child({ id: id(601), identifier: 'MIR-8', status: 'backlog', description: 'Kind: release' }),
+    child({ id: id(602), identifier: 'MIR-9', status: 'backlog', description: 'Kind: verification' })];
+  const work = [child({ id: id(603), identifier: 'MIR-10', status: 'backlog', description: 'Kind: delivery' })];
+  const waiting = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, work)] }, context });
+  assert.equal(waiting.stage, 3);
+  assert.deepEqual(waiting.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(waiting.skipped, [
+    { identifier: 'MIR-8', reason: 'pair waits on work stage 3 (MIR-10)' },
+    { identifier: 'MIR-9', reason: 'pair waits on work stage 3 (MIR-10)' },
+  ]);
+  // The dry run's bytes carry the work row before the pair's two skip lines.
+  const waits = promotionText(waiting);
+  assert.ok(waits.startsWith('stage 3\n'), waits);
+  assert.ok(waits.indexOf('**promoted**') < waits.indexOf('skipped MIR-8'), waits);
+  // The same epic with every delivery child terminal falls through to the pair's own stage and
+  // promotes both pair children. A body with no `Kind:` is the delivery child `just file` publishes
+  // by default; a value outside the three is refused rather than read as work.
+  assert.equal(kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), 'delivery');
+  assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Kind: releas' })), /MIR-11: `Kind: releas` is not one of/);
+  const terminal = [{ ...work[0], status: 'done' }];
+  const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
+  assert.deepEqual(promoted.plans.map(plan => plan.ticket), [pair[0].id, pair[1].id]);
+  // The write order: the position and the owner suppressed, then the one write that starts the run.
+  assert.deepEqual(promoted.plans[0].writes.map(write => write.command[1]), ['status', 'assign', 'comment']);
+  for (const write of promoted.plans[0].writes.slice(0, 2)) assert.ok(write.command.includes('--no-start'));
+  assert.equal([...promoted.plans[0].comment.matchAll(MENTION)].length, 1);
+  // The dry run prints the order the write makes, so the bytes an operator copies are the row.
+  const text = promotionText(promoted);
+  assert.ok(text.indexOf('issue status') < text.indexOf('issue comment add'));
+  assert.ok(text.indexOf('issue comment add') < text.indexOf('**promoted**'));
+  // With the record last, a comment-started run places it under its trigger instead of being
+  // refused after the position has already landed.
+  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950) },
+    children: { stages: [stage(2, pair), stage(3, terminal)] } });
+  assert.equal(started.plans[0].parent, id(950));
+  assert.ok(started.plans[0].writes.at(-1).command.includes('--parent'));
+  // A rerun promotes nothing, says so, and names each child it skipped with the reason.
+  const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
+  assert.match(promotionText(planPromotion({ table, children: rerun, context })),
+    /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
