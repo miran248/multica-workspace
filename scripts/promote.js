@@ -38,8 +38,8 @@ export function workStage(children) {
 }
 
 /** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it — the one order `just route` writes too, so there
- *  is no reversal here to keep (ADR-0006). */
+ *  mention of the child's planned owner starts it — the order a `mention` row writes, so there is no
+ *  reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };

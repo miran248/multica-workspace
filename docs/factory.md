@@ -57,11 +57,11 @@ flowchart TD
 <!-- factory:graph:end -->
 
 Seven positions and no arrows: no step declares a `next` or a `back`, so the graph routes nothing.
-A ticket reaching a position does not dispatch the seat that would have handled it — and a bare
-status write would start one run for the seat already holding the ticket, which is why every
-route write carries `--no-start` and the record's one mention is the only starter. `done` and
-`cancelled` are terminal: no row leaves them. The Default workflow is the platform's, it declares
-no step of its own, and it keeps accepting every status it is handed.
+A ticket reaching a position does not dispatch the seat that would have handled it: the row's
+starter is its last write, and which write that is — the record's one mention, or a `none` row's
+position — is ADR-0006's. `done` and `cancelled` are terminal: no row leaves them. The Default
+workflow is the platform's, it declares no step of its own, and it keeps accepting every status it
+is handed.
 
 ## The route table
 
@@ -77,24 +77,27 @@ no step of its own, and it keeps accepting every status it is handed.
   in the latest `stuck` record) or `none`.
 - **`dispatch`** is `mention` or `none`: whether the record carries one mention of the resolved
   seat. An agent mention starts that agent's run and the record is its evidence; the member
-  mention notifies and starts nothing. A `none` row carries no mention and starts nothing.
+  mention notifies and starts nothing. A `none` row carries no mention: its position is the starter,
+  and the wake that position starts is ADR-0006's.
 - **`property`** is absent, or the route's `hold-reason` operation.
 
 `just route <ticket> <event>` resolves the row from the ticket's live position and, unless
-`--dry-run`, applies it: the writes and their order, its `--no-start` suppression and its one
-residual are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
-mention, with a note below it only when there is one; it is the comment's first line, and its one
-mention is the starter. A record that would carry a second mention, one of a seat the row did not
-resolve to, or any mention on a `none` row is refused before anything is written, and the ticket's
-revision is read again before the first write, so a board that already moved is refused with
-nothing written.
+`--dry-run`, applies it: the writes and their order, its `--no-start` suppression and the residual it
+leaves are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
+mention, with a note below it only when there is one; it is the comment's first line, and on a
+`mention` row its mention is the starter. A record that would carry a second mention, one of a seat
+the row did not resolve to, or any mention on a `none` row is refused before anything is written,
+and the ticket's revision is read again before the first write, so a board that already moved is
+refused with nothing written.
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
 the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
 writer's lint, a live body still carrying `Branch:`, a delivery pull request based on `main`, a
-`promoted` record with no position behind it, a child staged outside its iteration, a parentless
-ticket an agent seat owns, a wakeup rule outside the declared set, and a `hold-reason` that
-disagrees with the position — writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
+partial row in any of its three residual states (a `promoted` record with no position behind it, a
+record whose position never followed it, and a run that ended without writing a record), a child
+staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
+declared set, and a `hold-reason` that disagrees with the position — writes nothing, and exits
+non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
@@ -524,9 +527,10 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
 
 ## The handoff is proved
 
-The linked pull request is the delivery handoff. The record and its one mention are the dispatch:
-the position and the role are written with `--no-start`, and the mention of the resolved seat
-starts that seat's run, or — for the member seat — notifies without starting one. The record is one
+The linked pull request is the delivery handoff. The record and its one mention are the dispatch on a
+`mention` row: the position and the role are written with `--no-start`, and the mention of the
+resolved seat starts that seat's run, or — for the member seat — notifies without starting one. The
+order and its one exception are ADR-0006's. The record is one
 line on the comment's first line — `**event**` · `from` → `to` · the resolved seat's mention — so the
 transition is stated once, and the prose a seat needs sits below it. The link comes
 first: after a run opens a pull request it reads the ticket's linked pull requests and moves

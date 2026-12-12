@@ -5,11 +5,15 @@
  *  The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start cannot
  *  be used with --unassign") and an unassign starts nothing either way.
  *
- *  The position is written before the record (ADR-0006): the run the record's mention starts reads a
- *  position that already exists, rather than the one the row found. Where the record goes is a
- *  declared input (`--parent`), never an inference, and the ticket's revision is read again before
- *  the first write, so a plan the board has moved past costs nothing. This module and `promote`
- *  write that one order.
+ *  The order is the row's `dispatch`, and the starter is the row's last write (ADR-0006): a `mention`
+ *  row writes the position, the role and the property with `--no-start`, then the record whose one
+ *  mention starts the next run; a `none` row writes the record first, then the role and the property,
+ *  then the position, whose bare write is the platform's own wake — so the run a row starts reads a
+ *  position and a record that already exist either way. A `none` row that resolves the seat the
+ *  ticket already holds starts nothing and keeps its position suppressed, because that run is the
+ *  one already live on the row. Where the record goes is a declared input (`--parent`), never an
+ *  inference, and the ticket's revision is read again before the first write, so a plan the board
+ *  has moved past costs nothing. This module and `promote` write that one derivation.
  *
  *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
  *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
@@ -499,6 +503,16 @@ function propertyWrite(route, hold, options = []) {
   return { name: route.property.name, op: 'clear' };
 }
 
+/** Which write starts the next run: the record on a `mention` row, whose one mention of the resolved
+ *  seat is the starter; the position on a `none` row, whose bare write is the platform's own
+ *  sub-issue wake (ADR-0026). A `none` row that resolves the seat the ticket already holds —
+ *  `claimed`, whose `owner` role is the run applying it — starts nothing: that position write would
+ *  wake the seat already working the ticket (ADR-0006, ADR-0048). */
+export function starterOf(route, seat, held) {
+  if (route.dispatch === 'mention') return 'record';
+  return seat.kind !== 'none' && seat.id === held.id ? null : 'position';
+}
+
 export function planRoute({ table = loadTable(), ticket, event, hold, note, evidence, parent, run, context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
@@ -519,26 +533,29 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
     note, evidence: finding,
   }, settings);
   assertRecord(comment, { table, route, target, origin, seat });
+  const starter = starterOf(route, seat, held);
   const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
-  const writes = [
-    // The position first and the record last (ADR-0006): the mention is the row's only starter, and
-    // the run it starts reads a position and a role that already exist.
-    { command: ['issue', 'status', ticket.id, target, '--no-start'] },
-    // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
-    // before any write, which would leave the position moved and the record unposted. An unassign
-    // starts no run on its own, so the suppression it would buy is already its behaviour.
-    { command: seat.kind === 'none'
-      ? ['issue', 'assign', ticket.id, '--unassign']
-      : ['issue', 'assign', ticket.id, '--to-id', seat.id, '--no-start'] },
-  ];
-  if (property) {
-    writes.push({ command: property.op === 'set'
-      ? ['issue', 'property', 'set', ticket.id, '--name', property.name, '--value', property.value]
-      : ['issue', 'property', 'unset', ticket.id, '--name', property.name] });
-  }
-  writes.push({ command: record, content: comment });
+  // A `none` row's position is its starter, so it is the one bare status write the row makes; every
+  // other row's position is suppressed, and so is `claimed`'s, whose run is already live.
+  const position = { command: ['issue', 'status', ticket.id, target, ...(starter === 'position' ? [] : ['--no-start'])] };
+  // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
+  // before any write, which would leave the position moved and the record unposted. An unassign
+  // starts no run on its own, so the suppression it would buy is already its behaviour.
+  const role = { command: seat.kind === 'none'
+    ? ['issue', 'assign', ticket.id, '--unassign']
+    : ['issue', 'assign', ticket.id, '--to-id', seat.id, '--no-start'] };
+  const operation = property && { command: property.op === 'set'
+    ? ['issue', 'property', 'set', ticket.id, '--name', property.name, '--value', property.value]
+    : ['issue', 'property', 'unset', ticket.id, '--name', property.name] };
+  const writes = route.dispatch === 'mention'
+    // The record last: the mention is the row's starter, and the run it starts reads a position and
+    // a role that already exist (ADR-0006).
+    ? [position, role, ...(operation ? [operation] : []), { command: record, content: comment }]
+    // The record first: a `none` row's position is its starter, and the run that position starts
+    // reads a record that already exists.
+    : [{ command: record, content: comment }, role, ...(operation ? [operation] : []), position];
   return {
-    route, seat, origin, status: target, role: route.role, property, parent: placement, evidence: finding,
+    route, seat, origin, status: target, role: route.role, property, starter, parent: placement, evidence: finding,
     // The pair the plan was computed against: the write reads it again before the first write.
     ticket: ticket.id, revision: ticket.revision,
     comment, writes,
@@ -611,10 +628,11 @@ const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [-
 
 Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
 line under --parent — or under the comment that started this run, when the run is one a comment
-started. It writes the position and the role with --no-start (an unassign takes none: the CLI
-refuses --unassign --no-start) and posts the record last, the order ADR-0006 owns; the ticket's
-revision is read again before the first write, so a board that already moved is refused with
-nothing written. The record's one mention of the resolved seat is the only starter; --note is the
+started. Its write order and its one starter are ADR-0006's and derived from the row's dispatch: a
+mention row writes the position and the role with --no-start (an unassign takes none: the CLI refuses
+--unassign --no-start) and posts the record last, a none row posts the record first and moves the
+position last. The ticket's revision is read again before the first write, so a board that already
+moved is refused with nothing written. --note is the
 only prose and says only what the line does not; the rows that send the ticket back to its author
 refuse without at least one --evidence finding, which is posted below the line; --dry-run prints
 the placement, the writes and the bytes.`;
