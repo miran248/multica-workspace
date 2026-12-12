@@ -13,9 +13,10 @@
  *  (ADR-0020), and a `verification` is refused outright because it opens no pull request at all.
  *
  *  The create is one `gh pr create`, and the read-back is the same call: the ticket's linked pull
- *  requests are read after the create and the recipe fails loudly when the new pull request is not
- *  listed, because the empty read is the operator's fix (shared `## Handoffs`) and the run that
- *  would have applied `delivered` must not. The recipe never merges and never arms a merge: the
+ *  requests are read after the create — re-read while the platform's webhook catches up, because the
+ *  create always lands before the link does — and the recipe fails loudly when the new pull request
+ *  is never listed, because the empty read is the operator's fix (shared `## Handoffs`) and the run
+ *  that would have applied `delivered` must not. The recipe never merges and never arms a merge: the
  *  exit rule stays `code-review`'s. */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,15 @@ import { openLinks } from './ticket.js';
 export const PR_TEMPLATE = 'routes/pr.md';
 /** The resolved content path a plan carries until `applyPr` writes the bytes beside it. */
 export const BODY = '<body>';
+/** The platform links a pull request from a webhook, so the create lands before the link does: the
+ *  read-back waits inside the one call, bounded. Measured on this recipe's own delivery on
+ *  2026-12-12 — #170 created at 21:58:54Z, unlisted at the immediate read, listed seconds later —
+ *  so the budget is generous against a lag of seconds and a link that never arrives still fails. */
+const LINK_ATTEMPTS = 10;
+const LINK_PAUSE_MS = 2000;
+/** A synchronous pause: the recipe is one process and the read-back is one call, so the wait cannot
+ *  be a promise the caller might return before. */
+const wait = ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 /** The subject's shape: a Conventional Commits type, a scope, and a summary that is not empty. */
 const SHAPE = /^[a-z][a-z0-9-]*\([a-z0-9][a-z0-9-]*\): \S/;
 /** GitHub appends the pull request number to the squash subject, and that is the only parenthesis
@@ -156,9 +166,10 @@ export function applyPr(write, { github = gh, root = ROOT } = {}) {
 }
 
 /** The create and the read-back are one call: the ticket's linked pull requests are read after the
- *  create, and a pull request the platform did not list is the operator's fix stated where it is
- *  found — the run that would have applied `delivered` now cannot. */
-export function executePr({ runner = run, workspace, reference, title, workspaceUrl, root = ROOT, dryRun = false, github = gh } = {}) {
+ *  create — again while the platform's webhook catches up, which is why this waits rather than
+ *  declaring the run's second step — and a pull request the platform never lists is the operator's
+ *  fix stated where it is found, so the run that would have applied `delivered` now cannot. */
+export function executePr({ runner = run, workspace, reference, title, workspaceUrl, root = ROOT, dryRun = false, github = gh, attempts = LINK_ATTEMPTS, pause = wait } = {}) {
   // The subject is the one input that needs no read at all, so it is judged first: a title the
   // recipe cannot compose costs no platform call. `planPr` reads it again, because that function is
   // the whole check for a caller that plans without this one.
@@ -168,11 +179,25 @@ export function executePr({ runner = run, workspace, reference, title, workspace
   const calls = [...read.calls];
   if (dryRun) return { ...plan, calls, created: null };
   const created = applyPr(plan.write, { github, root });
-  calls.push(['issue', 'pull-requests', plan.ticket]);
-  const listed = unpack(runner(workspace, 'issue', 'pull-requests', plan.ticket), 'pull_requests') ?? [];
-  if (!listed.some(link => link.number === created.number))
-    throw new Error(`${plan.key}: pull request #${created.number} (${created.url}) is not listed on the ticket after the create; the handoff is not proved — the operator's fix is the key in the title or the head, a relink with \`multica issue pull-requests link\`, or the repository integration (shared ## Handoffs), and no row is applied`);
+  const reads = () => {
+    calls.push(['issue', 'pull-requests', plan.ticket]);
+    return unpack(runner(workspace, 'issue', 'pull-requests', plan.ticket), 'pull_requests') ?? [];
+  };
+  if (!readBack(reads, created.number, { attempts, pause }))
+    throw new Error(`${plan.key}: pull request #${created.number} (${created.url}) is not listed on the ticket after ${attempts} reads; the handoff is not proved — the operator's fix is the key in the title or the head, a relink with \`multica issue pull-requests link\`, or the repository integration (shared ## Handoffs), and no row is applied`);
   return { ...plan, calls, created };
+}
+
+/** The read-back is the ticket's own link list, re-read while the webhook catches up, and it answers
+ *  one question: is the pull request the create named listed? A number the list never holds is a
+ *  false after the last read, never a guess that the create worked. */
+export function readBack(reads, number, { attempts = LINK_ATTEMPTS, pause = wait } = {}) {
+  let links = reads();
+  for (let attempt = 1; !links.some(link => link.number === number) && attempt < attempts; attempt += 1) {
+    pause(LINK_PAUSE_MS);
+    links = reads();
+  }
+  return links.some(link => link.number === number);
 }
 
 /** The dry run's stdout: the template, the title, the head and the base it derived, the bytes and
@@ -194,9 +219,9 @@ is the one its \`Kind:\` derives (the parent epic's key for a \`spec\` or a \`de
 for the release, and a \`verification\` is refused because it opens none), and the body is
 ${PR_TEMPLATE} rendered: the ticket's workspace link and nothing else, so --body is refused. A ticket
 that already holds an open linked pull request is refused, and the create is proved by the same
-call — a pull request the ticket does not list fails loudly. The recipe never merges and never arms
-a merge. --dry-run prints the title, the head, the base, the body and the one create, and writes
-nothing.`;
+call — the ticket's links are read back until the new pull request is listed, and a link that never
+arrives fails loudly. The recipe never merges and never arms a merge. --dry-run prints the title,
+the head, the base, the body and the one create, and writes nothing.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {

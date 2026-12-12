@@ -1133,17 +1133,24 @@ function ghDouble({ output = `${PULL_URL}\n`, onCreate = () => {} } = {}) {
 }
 
 /** The platform as this call reads it: the ticket, the parent whose key the base is, and the links —
- *  empty before the create and holding the new pull request after it. */
-function prPlatform({ ticket: issue, parent }) {
+ *  empty before the create, and holding the new pull request only once the webhook has caught up,
+ *  which is `linkAfter` reads after the create. The create is what the platform reacts to, so the
+ *  double's create hook is the only thing that can make the link appear. */
+const LINK = { number: 170, branch: 'MIR-645', state: 'open' };
+function prPlatform({ ticket: issue, parent, linkAfter = 1 }) {
   const calls = [];
-  const state = { links: [] };
+  const state = { created: false, reads: 0 };
   const runner = (workspace, ...args) => {
     calls.push(args.join(' '));
     if (args[0] === 'issue' && args[1] === 'get') return [issue.id, issue.identifier].includes(args[2]) ? { ...issue } : { ...parent };
-    if (args[0] === 'issue' && args[1] === 'pull-requests') return { pull_requests: structuredClone(state.links) };
+    if (args[0] === 'issue' && args[1] === 'pull-requests') {
+      if (!state.created) return { pull_requests: [] };
+      state.reads += 1;
+      return { pull_requests: state.reads >= linkAfter ? [LINK] : [] };
+    }
     throw new Error(`Unexpected command ${args.join(' ')}`);
   };
-  return { runner, calls, state };
+  return { runner, calls, state, create: () => { state.created = true; } };
 }
 
 test('just pr opens the pull request and reads the link back in one call', () => {
@@ -1192,9 +1199,9 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   // the read-back is the same call, and the ticket's links hold the new pull request (A4).
   const parts = prParts({});
   const platform = prPlatform({ ticket: parts.ticket, parent: parts.parent });
-  const gh = ghDouble({ onCreate: () => { platform.state.links = [{ number: 170, branch: 'MIR-645', state: 'open' }]; } });
+  const gh = ghDouble({ onCreate: platform.create });
   const created = executePr({ runner: platform.runner, workspace: 'w', reference: parts.ticket.id,
-    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: gh.github });
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: gh.github, pause: () => {} });
   assert.equal(created.created.url, PULL_URL);
   // The read-back is the fourth and last call, after the create: a plan that read the links once and
   // moved would be the ritual this replaces.
@@ -1205,14 +1212,25 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   assert.equal(gh.calls[0].args[gh.calls[0].args.indexOf('--base') + 1], 'MIR-640');
   assert.equal(gh.calls[0].body, `${link}\n`);
 
-  // The create is proved by the read that follows it: a pull request the ticket does not list fails
-  // loudly and names the operator's fix, and a create that prints no pull request URL is refused
-  // rather than read back.
-  const unlisted = prPlatform({ ticket: parts.ticket, parent: parts.parent });
+  // The platform links a pull request from a webhook, so the create lands before the link does: the
+  // read-back waits inside the one call, and only a link that never arrives is a failure.
+  const lagging = prPlatform({ ticket: parts.ticket, parent: parts.parent, linkAfter: 3 });
+  const waited = executePr({ runner: lagging.runner, workspace: 'w', reference: parts.ticket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble({ onCreate: lagging.create }).github,
+    attempts: 5, pause: () => {} });
+  assert.equal(waited.created.number, 170);
+  assert.equal(lagging.state.reads, 3, 'the read-back did not re-read while the link lagged');
+
+  // A pull request the ticket never lists fails loudly and names the operator's fix, once the bounded
+  // wait is spent; a create that prints no pull request URL is refused rather than read back.
+  const unlisted = prPlatform({ ticket: parts.ticket, parent: parts.parent, linkAfter: Infinity });
   assert.throws(() => executePr({ runner: unlisted.runner, workspace: 'w', reference: parts.ticket.id,
-    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble().github }), /#170 \(https:\/\/github.com[^)]+\) is not listed/);
-  assert.throws(() => executePr({ runner: unlisted.runner, workspace: 'w', reference: parts.ticket.id,
-    title: parts.subject, workspaceUrl: WORKSPACE_URL, github: ghDouble({ output: 'nothing to see\n' }).github }), /not a pull request URL/);
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, attempts: 3, pause: () => {},
+    github: ghDouble({ onCreate: unlisted.create }).github }), /#170 \(https:\/\/github.com[^)]+\) is not listed on the ticket after 3 reads/);
+  assert.equal(unlisted.state.reads, 3, 'the read-back stopped short of its declared attempts');
+  assert.throws(() => executePr({ runner: prPlatform({ ticket: parts.ticket, parent: parts.parent }).runner,
+    workspace: 'w', reference: parts.ticket.id, title: parts.subject, workspaceUrl: WORKSPACE_URL,
+    github: ghDouble({ output: 'nothing to see\n' }).github }), /not a pull request URL/);
 
   // The subject is judged before the first read, so a title the recipe cannot compose costs no call.
   const early = prPlatform({ ticket: parts.ticket, parent: parts.parent });
