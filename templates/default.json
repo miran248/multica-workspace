@@ -29,7 +29,8 @@
         "to-spec",
         "to-tickets",
         "codebase-design",
-        "improve-codebase-architecture"
+        "improve-codebase-architecture",
+        "epic"
       ]
     },
     "release": {

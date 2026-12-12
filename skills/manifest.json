@@ -97,6 +97,12 @@
         "status": "fork",
         "upstream": "pr"
       }
+    },
+    {
+      "logical_id": "epic",
+      "provenance": {
+        "status": "own"
+      }
     }
   ]
 }

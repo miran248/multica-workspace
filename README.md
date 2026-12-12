@@ -86,7 +86,7 @@ and ensures exactly one enabled schedule trigger.
 | --- | --- |
 | `shared/instructions.md` | rules shared by every role |
 | `roles/` | five seats, each one job |
-| `skills/` | the thirteen bound methods; each attaches to exactly one role |
+| `skills/` | the fourteen bound methods; each attaches to exactly one role |
 | `templates/default.json` | the only deployable catalog: agents, labels, defaults, skills, autopilots and workflows |
 | `templates/autopilots/` | the `config-sync` control and its prompt |
 | `templates/workflows/` | the `Factory` project workflow |

@@ -31,16 +31,8 @@ Keep a **decision ledger** across rounds: for each question, its prerequisites, 
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
 
+Grilling runs **synchronously only where a human is present** — a chat session, or a loop epic's park release. Inside an agent-run spec the rounds are the run's recommendations in the spec body and the spec merge is the answer, which is what lets an iteration ask a question at all.
+
+The interview ends on the ledger, and it creates nothing: no epic, spec or ticket is a side effect of the conversation — no packet, no label and no container either, and knowing no tracker is part of the method. Placing the container is `epic`'s; publishing the tickets is `to-spec`'s and `to-tickets`'s.
+
 A completed interview is not approval: the decisions are settled, while the spec and its proposed breakdown still wait for the spec pull request to merge. When a decision changes the project's vocabulary or leaves a durable architectural choice, load `domain-modeling` alongside this skill so the glossary and ADRs capture it in the same pass.
-
-## The handoff gate
-
-End the session on one packet and the user's answer. The packet names:
-
-- **Destination** — the repository, and the project when it matters.
-- **Slice outline** — the proposed stages and what each ticket delivers.
-- **Mode labels** — which of `has-human-implementer` and `has-human-release` to apply to the epic before the kickoff, or neither.
-
-The packet ends on one close-and-start question: apply the chosen labels and start stage 1, and the mode labels stay the last field. Every grilling produces an epic with its stage-1 spec child, so the shape is not a field; the smallest epic is the one `to-tickets` publishes. A human mode reads the one `human` seat — the table's `human` role, which is the workspace's approval owner — and the kickoff records it on the epic as a readback, never a per-epic choice. Wayfinder is invoked explicitly and never tied to grilling: grilling may answer a decision inside a wayfinder ticket, and that answer starts nothing.
-
-Grilling creates nothing itself: no epic, spec or ticket is a side effect of the conversation. If the epic already exists, it opens in `backlog` with its stage-1 spec child inert in `backlog`. No spec run starts and no slice is written before the user answers; the answer is the yes that starts the factory. The slice stays changeable while its spec pull request is unmerged — a commit on the same head — and a change found after that merge is the next iteration's spec, never an edit to an approved set; new capability is a new epic.

@@ -174,26 +174,32 @@ a cancelled blocker rather than parking the work.
 
 ## The kickoff labels step
 
-Every grilling produces an epic, so every published slice takes this one topology: a stage-1
-spec child, the epic's key as the integration branch, the staged delivery children, and the closing
-pair last — the release and the verification that follows it. A single-ticket breakdown is
-the smallest epic — one delivery child, the release and its verification — and a small task that
-never grills stays a regular ticket, the only PR into `main` with no slice behind it.
+Every epic takes this one topology: a stage-1 spec child, the epic's key as the integration branch,
+the staged delivery children, and the closing pair last — the release and the verification that
+follows it. A single-ticket breakdown is the smallest epic — one delivery child, the release and its
+verification — and a small task that never grills stays a regular ticket, the only PR into `main`
+with no slice behind it.
 
-The grilling packet ends on one close-and-start question: apply the chosen mode labels and start
-stage 1. The labels are `has-human-implementer`, `has-human-release`, or neither, and they stay
-the last field; a human mode reads the one `human` seat — the table's `human` role, which is the
-workspace's approval owner. The Planner applies the answer at the kickoff: it creates
-the epic in `backlog` and the stage-1 spec child with the project and the planned owner, applies
-the labels to the epic, records the `human` seat on the epic as a readback, then moves the epic
-with the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed` into
-`in_progress` on the Planner. The labels are set before the spec PR exists, so the whole slice
-shares them; a label added later applies at the next PASS.
+The packet ends on one close-and-start question: apply the chosen labels and start stage 1. The
+answer is which acts the human owns — `has-human-implementer`, `has-human-spec`, `has-human-release`,
+or none of them — and it stays the last field. A label names a human act, never a seat other than the
+`human` one, and an absent label means the agent acts; a read of the acts always reads the same way.
+A human act reads the one `human` seat — the table's `human` role, which is the workspace's approval owner. `skills/epic` states the placement ladder and that ceremony once, and this guide restates nothing.
 
-The mode selects the planned owner at publication, not a position: a `has-human-implementer` child
-is published to the live `human` seat and a host child to the live `general` seat, and the
-`promoted` row's `owner` is whichever seat the child already carries. `has-human-release` selects no
-seat; it tells the gate the human merges.
+`just epic` is the door for a container: it creates the epic in `backlog` and the stage-1 spec child
+with the project and the planned owner, the child rendered `Kind: spec`, and a rerun of the same
+command writes nothing. The Planner applies the answer at the kickoff: it applies the labels to the
+epic, records the `human` seat on the epic as a readback, then moves the epic with the `promoted`
+row — `backlog` to `todo` — and the stage-1 child with `claimed` into `in_progress` on the Planner.
+The labels are set before the spec PR exists, so the whole slice shares them; a label added later
+applies at the next PASS.
+
+The acts select the planned owner at publication, not a position: a `has-human-implementer` child is
+published to the live `human` seat and a host child to the live `general` seat, and the `promoted`
+row's `owner` is whichever seat the child already carries. `has-human-spec` and `has-human-release`
+select no seat; they tell the gate which merge the human keeps.
+
+A child epic may have epic children, and tickets may be siblings of epics, **iff every child names its gate**; a leaf under a gate-less container is the only real defect, and the audit names it by its key rather than leaving it to be found at release.
 
 The epic's body carries an `## Iterations` section from this run on, and that section is the ledger
 the iteration rule above defines: one line per iteration with its stages, its spec child's key, its
@@ -389,8 +395,7 @@ have. ADR-0044 records the lane and the alternatives it rejects.
 
 A loop epic is the one container in this workflow that files its own child epics. It carries the
 `has-loop` epic flag and lives in the project whose programme it runs; its children are child
-epics, one per repository of that project, or `wayfinder:*` decision tickets, and a delivery
-ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
+epics, one per repository of that project, and a delivery ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
 acceptance readback, no integration branch, no release child, no spec child, no repository line in
 any body it files, because it opens no pull request of its own. It is not exempt
 from the workflow — it enters these positions in a project, moves through them, reaches `done` or
@@ -410,19 +415,14 @@ the heartbeat may look, refill an iteration that filed nothing and notice a stal
 never re-decide a live batch.
 
 **The children are created started.** An iteration creates its child epic at `in_progress` on the
-Planner and that epic's stage-1 spec child at `in_progress`, in the same run; a decision ticket is
-created in `todo` with the Planner as its planned owner and opens no pull request. This is the
-deliberate exception to publishing into `backlog`: the loop has no per-iteration gate, and the gate
-is each child epic's own spec PR merge. Each child's later stages are its own spec run's business. A
-crossroads — a stage holding one `wayfinder:*` decision ticket — is how a genuinely undecided
-next step is taken, and a loop epic may carry `has-loop` and `wayfinder:map` together: one
-container with two vocabularies, `has-loop` saying what it may file and the map saying a decision
-comes before a batch. A stage that mixes a child epic with a decision ticket is the defect, not a
-second container.
+Planner and that epic's stage-1 spec child at `in_progress`, in the same run, and files nothing else:
+a delivery ticket child is a finding recorded in the journal. This is the deliberate exception to publishing into `backlog`: the loop has no per-iteration gate, and the gate is each child epic's own spec PR merge. Each child's later stages are its own spec run's business, and a decision is an
+iteration whose tickets are documentation like any other, so a stage that holds one is that
+iteration, not a second container shape.
 
 **The park is the member seat at `in_progress`, as a named exception.** That position's row assigns
 the human and starts no agent run, and the park is to be read and flipped back: the epic stops until
-the human reads the map and applies the row that returns it, and that flip is the programme's
+the human reads the charter and applies the row that returns it, and that flip is the programme's
 approval. `blocked` is not the park — its row triages the ticket straight back out — so the rule
 that any ticket may enter it as a triage position, never a parking spot, keeps holding. Parking is
 triggered, never scheduled: a decision the loop may not take, the same theme failing twice, a stage
@@ -479,9 +479,8 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   exit rule sent there reaches you; a ticket PR into the integration branch is Reviewer-merged.
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
-- **Planner.** Create the epic in `backlog` and the stage-1 spec child; at the kickoff apply the
-  chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the
-  epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
+- **Planner.** Create the epic in `backlog` and the stage-1 spec child with `just epic`; at the
+  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
   branch — the epic's key — from `main` at the spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its
   `Repo: <owner/name>` and its `Kind:`, then the pair last — the release and the verification above

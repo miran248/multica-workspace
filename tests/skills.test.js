@@ -19,8 +19,8 @@ test('every catalog skill is declared once and bound to exactly one role', () =>
   const manifest = readJSON(join(ROOT, 'skills/manifest.json'));
   const bound = Object.entries(catalog.agents).flatMap(([role, agent]) => agent.skills.map(skill => [skill, role]));
   const directories = readdirSync(join(ROOT, 'skills'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  assert.equal(bound.length, 13);
-  assert.equal(new Set(bound.map(([name]) => name)).size, 13);
+  assert.equal(bound.length, 14);
+  assert.equal(new Set(bound.map(([name]) => name)).size, 14);
   assert.deepEqual(bound.map(([name]) => name).sort(), directories);
   assert.deepEqual(bound.map(([name]) => name).sort(), manifest.skills.map(entry => entry.logical_id).sort());
   for (const entry of manifest.skills) assert.deepEqual(Object.keys(entry).sort(), ['logical_id', 'provenance']);
