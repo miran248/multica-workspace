@@ -14,7 +14,7 @@
   work it corrects while the iteration is open, or the next iteration's spec once the pair is filed;
   new capability is a new epic, and no approved set is amended. One open spec PR per epic holds, and
   a verdict is carried by the epic body's ledger, never by a position: the woken run rewrites that
-  line and files the next iteration's spec child in `backlog`.
+  line and applies the acts `## The close` states.
 - Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
   predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
   position and the planned owner the child already carries, then the record whose one mention starts
@@ -37,6 +37,20 @@
 - `done` at acceptance; the closing pair is the release and the verification that follows it, read by
   kind as the epic's two highest stages, because a release is always followed by one.
 - Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.
+
+## The close
+
+A stage close is `just promote <epic>` and nothing else. The promotion's own records name the children
+it moved, the children it skipped and the stage each waits on, so the run posts no comment: a "stage
+closed" narrative beside them is the same fact written twice, and the copy is the one that goes stale.
+Every transition is one comment — the record's line plus at most one `--note` inside
+`routes/budgets.json` — and a run with more to say edits the spec or the epic body.
+
+An iteration close is that same promotion, then one bounded `multica issue edit-description` of the epic
+body's `## Iterations` row — the ledger is the body's section, so it is edited in place and never
+restated as a comment — and, only on a `defect` verdict, the next iteration's spec child in `backlog`
+at the next stage, with the repeated pair above its tickets. A `pass` accepts the epic and files
+nothing: the `deployment` verdict is the host lane's act and an `unverifiable` one records the gap.
 
 ## The loop
 

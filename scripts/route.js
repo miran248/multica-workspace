@@ -16,12 +16,14 @@
  *  inference, and the ticket's revision is read again before the first write, so a plan the board
  *  has moved past costs nothing. This module and `promote` write that one derivation.
  *
- *  The run itself is a read: a comment-started run is refused a top-level comment by the platform
- *  (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger comment is the placement the
- *  row uses when none is declared — and a comment-started run whose trigger cannot be named is
- *  refused before the first write rather than half-applied (ADR-0052). The row that sends the
- *  ticket back to its author carries the finding it wakes that seat with, and is refused without
- *  one: a `fail` whose verdict is prose elsewhere is a run with nothing to rework. */
+ *  The run itself is a read: a comment-started run is refused a top-level comment on the ticket it
+ *  was started on by the platform (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger
+ *  comment is the placement the row uses when none is declared and the plan's ticket is that same
+ *  ticket — and a comment-started run whose trigger cannot be named is refused before the first
+ *  write rather than half-applied (ADR-0052). A row written on another ticket is placed top-level
+ *  on that ticket, because a comment lives on one ticket and a child cannot carry the epic's. The row
+ *  that sends the ticket back to its author carries the finding it wakes that seat with, and is
+ *  refused without one: a `fail` whose verdict is prose elsewhere is a run with nothing to rework. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -448,27 +450,34 @@ export function lintIssue(ticket, root = ROOT) {
 }
 
 /** The run's own record, when the platform can name it: `kind: comment` means the run was started
- *  by a comment, and `trigger_comment_id` is the only comment it may reply under. A run the list
- *  does not carry — an operator's shell, a ticket another run is working — is no placement input
- *  at all, and the platform's own refusal stays the wall. */
+ *  by a comment, `trigger_comment_id` is the only comment it may reply under, and `ticket` is the
+ *  ticket it was started on — the fact the record's placement is read against. A run the list does
+ *  not carry — an operator's shell, a ticket another run is working — is no placement input at all,
+ *  and the platform's own refusal stays the wall. */
 export function startedBy({ runner = run, workspace, ticket, task = process.env[TASK] }) {
   if (!task) return null;
   const mine = (unpack(runner(workspace, 'issue', 'runs', ticket.id), 'runs') ?? []).find(item => item.id === task);
   if (!mine) return null;
-  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null };
+  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null, ticket: ticket.id };
 }
 
-/** The record's placement: the comment it replies under, or `null` for a top-level comment. An
- *  explicit declaration is never overridden and a blank one is still refused — a blank value is
- *  the top-level comment it was meant to replace. A comment-started run places the record under
- *  the comment that started it, and refuses before the first write when it cannot name it, because
- *  the platform refuses that run a top-level comment (#5383). */
-function declaredParent(parent, run) {
+/** The record's placement: the comment it replies under, or `null` for a top-level comment on the
+ *  plan's ticket. An explicit declaration is never overridden and a blank one is still refused — a
+ *  blank value is the top-level comment it was meant to replace. The run's trigger is the placement
+ *  only when the plan's ticket is the ticket the run was started on: a comment lives on one ticket,
+ *  so `just promote`'s epic-level run places each child's record top-level on that child, where the
+ *  seat the record wakes can read it. A comment-started run writing its own ticket's row replies
+ *  under its trigger, and refuses before the first write when it cannot name it, because the
+ *  platform refuses that run a top-level comment on the ticket it was started on (#5383). */
+function declaredParent(parent, run, ticket) {
   const declared = parent === undefined || parent === null ? null : String(parent).trim();
   if (declared) return declared;
   if (parent !== undefined && parent !== null)
     throw new Error('--parent names no comment; the record replies under the comment that started the run, and a blank value is not a placement');
   if (run?.kind !== 'comment') return null;
+  // The placement is a fact of the plan's ticket, never of the run alone: a row written on another
+  // ticket cannot reply under a comment that ticket does not carry.
+  if (!run.ticket || !ticket?.id || String(run.ticket) !== String(ticket.id)) return null;
   if (!run.trigger)
     throw new Error('This run was started by a comment, and a comment-started run cannot post a top-level comment; the record replies under the comment that started it — pass --parent <trigger comment>');
   return run.trigger;
@@ -527,7 +536,7 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
     ?? (route.property?.op === 'set' ? holdReasonOptions(settings.root) : []);
   const property = propertyWrite(route, hold, options);
   const finding = evidenceBullets(route, evidence);
-  const placement = declaredParent(parent, run);
+  const placement = declaredParent(parent, run, ticket);
   const comment = renderComment({
     event, from: origin, to: target,
     mention: route.dispatch === 'mention' ? mentionOf(seat) : '',
@@ -629,11 +638,12 @@ const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [-
 
 Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
 line under --parent — or under the comment that started this run, when the run is one a comment
-started. Its write order and its one starter are ADR-0006's and derived from the row's dispatch: a
-mention row writes the position and the role with --no-start (an unassign takes none: the CLI refuses
---unassign --no-start) and posts the record last, a none row posts the record first and moves the
-position last. The ticket's revision is read again before the first write, so a board that already
-moved is refused with nothing written. --note is the
+started and the ticket is the one it was started on; a row written on another ticket is placed
+top-level there. Its write order and its one starter are ADR-0006's and derived from the row's
+dispatch: a mention row writes the position and the role with --no-start (an unassign takes none:
+the CLI refuses --unassign --no-start) and posts the record last, a none row posts the record first
+and moves the position last. The ticket's revision is read again before the first write, so a board
+that already moved is refused with nothing written. --note is the
 only prose and says only what the line does not; the rows that send the ticket back to its author
 refuse without at least one --evidence finding, which is posted below the line; --dry-run prints
 the placement, the writes and the bytes.`;
