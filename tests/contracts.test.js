@@ -935,6 +935,52 @@ test('the planner reads the release plus its verification beside the promote rec
   assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
+// The close is one promotion, and at an iteration close one bounded ledger edit (A1, A2): the run's
+// calls are the contract, so a comment step among them is the closing narrative the promotion already
+// wrote. The two carriers are the Planner contract's close section and the guide's iteration passage;
+// a spec child filed on any class but `defect` is a new iteration after a pass.
+const CLOSE_CALL = /`((?:just|multica) [^`]+)`/g;
+const CLOSE_COMMENT = /\b(?:posts?|writes?|replies|replied|states?)\b\s+(?!no\b)[^.]*?\bcomments?\b/i;
+
+function closeContractViolations({ planner, guide }) {
+  const violations = [];
+  const close = section(planner, '## The close');
+  const passage = section(guide, '## An iteration is the unit of change');
+  if (!close) violations.push('roles/planner.md: no `## The close` section');
+  for (const [path, text] of [['roles/planner.md', close], ['docs/factory.md', passage]]) {
+    const calls = [...text.matchAll(CLOSE_CALL)].map(([, call]) => call);
+    if (!calls.some(call => /^just promote\b/.test(call))) violations.push(`${path}: the close names no \`just promote <epic>\` call`);
+    if (!calls.some(call => /^multica issue edit-description\b/.test(call))) violations.push(`${path}: the iteration close names no ledger edit`);
+    for (const call of calls.filter(call => /^multica issue comment (?:add|reply)\b/.test(call)))
+      violations.push(`${path}: the close names a comment step (${call})`);
+    if (CLOSE_COMMENT.test(flat(text))) violations.push(`${path}: the close states a comment to post`);
+    if (!/only on a `defect` verdict/.test(flat(text))) violations.push(`${path}: the spec child is filed whatever the verdict`);
+  }
+  if (!/and nothing else/.test(flat(close))) violations.push('roles/planner.md: the stage close is not one call and nothing else');
+  return violations;
+}
+
+test('the close is one promotion and one ledger edit, and the run posts no comment', () => {
+  const planner = read('roles/planner.md');
+  const guide = read('docs/factory.md');
+  const contract = { planner, guide };
+  assert.deepEqual(closeContractViolations(contract), []);
+  // The second carrier beside the promotion is the narrative the records already wrote, on either
+  // carrier: a comment step named among the run's calls fails, and so does prose that posts one.
+  const step = '- Post `multica issue comment add <epic>` with the stage summary.\n\n';
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('## The close\n\n', `## The close\n\n${step}`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('## An iteration is the unit of change\n\n', `## An iteration is the unit of change\n\n${step}`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('so the run posts no comment', 'so the run posts the stage summary as a comment') }), []);
+  // A spec child filed on every class is a new iteration after a pass, on either carrier.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('only on a `defect` verdict', 'on any verdict') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, guide: guide.replace('only on a `defect` verdict', 'on any verdict') }), []);
+  // A stage close that adds its own act is the second call the promotion already made.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('and nothing else', 'and its own records') }), []);
+  // And a Planner contract without the section is the close unstated.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('\n## The close\n', '\n## Closing\n') }), []);
+});
+
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:
 // a verification has no base and no merge, so a fifth bullet would ask every PASS a question that
 // does not apply.

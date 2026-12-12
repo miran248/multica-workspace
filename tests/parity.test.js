@@ -549,6 +549,38 @@ test('every row writes the order its dispatch derives, and its starter is its la
   assert.deepEqual(table.routes.filter(route => planForRow(route).starter === null).map(route => route.event), ['claimed']);
 });
 
+// One comment per event (D2): every row's plan carries exactly one write with content — the record
+// line, with its note below it — and `routes/comment.md` carries exactly two slots, `record` and
+// `note`. A plan that grows a second comment write and a template that grows a third slot both fail,
+// because a second comment is the same transition written twice and a third slot is a place to put
+// it. A verdict, a finding and an answer are one comment each and are not what the rule counts.
+const COMMENT_SLOTS = ['note', 'record'];
+const commentTemplate = () => readFileSync(join(ROOT, 'routes/comment.md'), 'utf8');
+
+/** The row's comment writes and the template's slots, as violations so a mutation drives the same
+ *  check the rows' own assertions read. */
+function singleCommentViolations(plan, template = commentTemplate()) {
+  const violations = [];
+  const writes = plan.writes.filter(write => write.content);
+  if (writes.length !== 1) violations.push(`${plan.route.event}: the plan carries ${writes.length} comment writes`);
+  const slots = [...new Set([...template.matchAll(/\{\{([^{}]+)\}\}/g)].map(([, slot]) => slot.trim()))].sort();
+  if (slots.join() !== COMMENT_SLOTS.join()) violations.push(`routes/comment.md's slots are ${slots.join(', ')}, not ${COMMENT_SLOTS.join(', ')}`);
+  return violations;
+}
+
+test('one comment per event: each row writes one comment, and the template has two slots', () => {
+  for (const route of table.routes)
+    assert.deepEqual(singleCommentViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
+  // The negative: a plan carrying a second comment write is the transition stated twice.
+  const plan = planForRow(table.routes.find(route => route.dispatch === 'mention'));
+  const record = plan.writes.at(-1);
+  assert.ok(record.content, 'the mention row does not end on its record');
+  assert.notDeepEqual(singleCommentViolations({ ...plan, writes: [...plan.writes, { command: record.command, content: record.content }] }), []);
+  // And the template's third slot: the placeholder set is the rule, not the count of what renders.
+  assert.notDeepEqual(singleCommentViolations(plan, `${commentTemplate()}\n{{aside}}\n`), []);
+  assert.notDeepEqual(singleCommentViolations(plan, commentTemplate().replace('{{note}}', '{{note}} {{summary}}')), []);
+});
+
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
   const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nkind: delivery\n\n## GOAL\n\nLand the table.\n' });
   const double = platformDouble({ issue });
@@ -698,6 +730,34 @@ test('a comment-started run replies under its trigger and writes the row it comp
   const assigned = platformDouble({ issue, runs: [{ id: task, kind: 'assignment', trigger_comment_id: null }] });
   executeRoute({ runner: assigned.runner, workspace: 'w', ticket: assigned.state.issue.id, event: 'delivered', task });
   assert.equal(assigned.state.comments.at(-1).parent_id, null);
+});
+
+// The placement is the plan's ticket's fact, never the run's alone (D3): a comment lives on one
+// ticket, so an epic-level run woken by a comment places each child's record top-level on that
+// child, where the seat the record wakes reads it — while the same run writing a row on the ticket
+// it was started on still replies under its trigger. A declared `--parent` stays the input both read.
+test('the placement follows the plan\'s ticket, and the run\'s own row still replies under its trigger', () => {
+  const trigger = id(904);
+  const epic = ticket({ id: id(510), identifier: 'MIR-20', status: 'in_progress' });
+  const child = ticket({ id: id(511), identifier: 'MIR-21', status: 'backlog', description: 'Kind: delivery' });
+  const run = { id: id(950), kind: 'comment', trigger, ticket: epic.id };
+
+  // The child's row cannot reply under the epic's comment: it is top-level on the child.
+  const promoted = planRoute({ table, ticket: child, event: 'promoted', run, context: contextFor(child) });
+  assert.equal(promoted.parent, null);
+  assert.ok(!promoted.writes.at(-1).command.includes('--parent'));
+  assert.match(planText(promoted), /^placement: top-level comment$/m);
+
+  // The same run writing a row on the ticket it was started on replies under its trigger.
+  const own = planRoute({ table, ticket: epic, event: 'delivered', run, context: contextFor(epic) });
+  assert.equal(own.parent, trigger);
+  assert.equal(own.writes.at(-1).command.at(-2), '--parent');
+  assert.equal(own.writes.at(-1).command.at(-1), trigger);
+
+  // An explicit declaration is the input on either ticket, and the ticket's fact decides only the
+  // inferred placement: a run the platform cannot tie to a ticket infers none.
+  assert.equal(planRoute({ table, ticket: child, event: 'promoted', parent: id(905), run, context: contextFor(child) }).parent, id(905));
+  assert.equal(planRoute({ table, ticket: epic, event: 'delivered', run: { ...run, ticket: undefined }, context: contextFor(epic) }).parent, null);
 });
 
 // A row that sends the ticket back to its author carries the finding it wakes that seat with: `fail`
@@ -930,12 +990,12 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const text = promotionText(promoted);
   assert.ok(text.indexOf('issue status') < text.indexOf('issue comment add'));
   assert.ok(text.indexOf('issue comment add') < text.indexOf('**promoted**'));
-  // With the record last, a comment-started run places it under its trigger instead of being
-  // refused after the position has already landed.
-  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950) },
+  // With the record last, a comment-started run's promotion is placed on the child it writes: the
+  // comment lives on the epic, and the child cannot carry it (the placement pin above reads it).
+  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950), ticket: id(510) },
     children: { stages: [stage(2, pair), stage(3, terminal)] } });
-  assert.equal(started.plans[0].parent, id(950));
-  assert.ok(started.plans[0].writes.at(-1).command.includes('--parent'));
+  assert.equal(started.plans[0].parent, null);
+  assert.ok(!started.plans[0].writes.at(-1).command.includes('--parent'));
   // A rerun promotes nothing, says so, and names each child it skipped with the reason.
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),

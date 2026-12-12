@@ -85,7 +85,9 @@ is handed.
 `--dry-run`, applies it: the writes and their order, its `--no-start` suppression and the residual it
 leaves are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
 mention, with a note below it only when there is one; it is the comment's first line, and on a
-`mention` row its mention is the starter. A record that would carry a second mention, one of a seat
+`mention` row its mention is the starter. A transition is exactly one comment — the line plus at
+most one note inside `routes/budgets.json`'s budget — and a run with more to say edits the ledger or
+the spec rather than posting beside it. A record that would carry a second mention, one of a seat
 the row did not resolve to, or any mention on a `none` row is refused before anything is written,
 and the ticket's revision is read again before the first write, so a board that already moved is
 refused with nothing written.
@@ -153,12 +155,15 @@ The number is bookkeeping for the barrier; the kind is what every seat and every
 
 The verdict is acceptance, not the merge, so a `defect` does not close the epic. The verification
 completes, every child of the epic is then terminal, and the platform's own sub-issue wake starts
-the Planner: that run rewrites the epic body's `## Iterations` section — the ledger the kickoff
-opened — and files the next iteration's spec child in `backlog` at the next stage, with the
-repeated pair above that iteration's tickets. The epic stays where it is: no status, no second lane and no
-amendments section carries a failure. A `deployment` verdict is the host lane's act and an
-`unverifiable` one records the gap; neither files an iteration, and the verification lane below
-carries each class and its row.
+the Planner. A stage close is `just promote <epic>` and nothing else: the promotion's records name
+the children it moved and the ones it skipped, so the run posts no comment. An iteration close is
+that same promotion, then one bounded `multica issue edit-description` of the epic body's
+`## Iterations` section — the ledger the kickoff opened, edited in place and never restated as a
+comment — and, only on a `defect` verdict, the next iteration's spec child in `backlog` at the next
+stage, with the repeated pair above that iteration's tickets. The epic stays where it is: no status,
+no second lane and no amendments section carries a failure. A `deployment` verdict is the host lane's
+act and an `unverifiable` one records the gap; neither files an iteration, and the verification lane
+below carries each class and its row.
 
 The spec records the rule, the named exceptions and the expected snapshot; acceptance is the
 executed set. A live-data delta that leaves the rule, the exceptions and the acceptance unchanged is
