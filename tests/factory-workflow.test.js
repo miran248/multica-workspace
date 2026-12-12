@@ -220,7 +220,7 @@ test('no stale-review timer is armed and the stage wake is the promotion', () =>
 test('the guide carries the blocker model once and no retired sweep section', () => {
   assert.doesNotMatch(guide, /### The stale sweep/);
   assert.doesNotMatch(guide, /two or more hours/);
-  const section = /^## One integration branch per spec\n\n([\s\S]*?)\n\n```text/m.exec(guide)?.[1] ?? '';
+  const section = /^## One integration branch per epic\n\n([\s\S]*?)\n\n```text/m.exec(guide)?.[1] ?? '';
   assert.match(section, /`--blocked-by <dependency-epic>`/);
   assert.match(section, /`via: stage`/);
   assert.match(section, /no manual intra-epic edge/);
@@ -243,12 +243,13 @@ test('no live carrier names a retired position after the flip', () => {
   assert.doesNotMatch(planner, RETIRED_NOUN);
   assert.doesNotMatch(read('skills/to-tickets/SKILL.md'), RETIRED_NOUN);
   assert.doesNotMatch(read('skills/code-review/SKILL.md'), RETIRED_NOUN);
-  // The freeze rule cites a row that exists: no `freeze` event, so both carriers name `promoted`.
+  // The change rule cites the unit, not a latch: a change after the merge is the next iteration's
+  // spec, and the Planner applies the rule instead of restating it.
   const spec = read('skills/to-spec/SKILL.md');
-  assert.doesNotMatch(spec, /freeze row/);
-  assert.match(spec, /the row that latches the slice is `promoted` \(`backlog` to `todo`\)/);
-  assert.match(planner, /freeze latches at the first started child/);
-  assert.match(planner, /the `promoted` row \(`backlog` to `todo`\)/);
+  assert.doesNotMatch(spec, /freeze row|reslice window|revision PR/);
+  assert.match(spec, /after that iteration's merge is the next iteration's spec/);
+  assert.match(planner, /An iteration is the unit of change/);
+  assert.match(planner, /the `promoted` and `claimed` rows in `routes\/table\.json`/);
   // Nothing in the table is named `freeze`, so neither carrier can cite it.
   const table = JSON.parse(read('routes/table.json'));
   assert.ok(!table.events.includes('freeze'));
@@ -285,7 +286,7 @@ test('the glossary reads the pair by kind and the base by ancestry', () => {
   assert.match(glossary, /a body marker, not a stage read/);
   assert.match(glossary, /targets its parent epic's key/);
   assert.match(glossary, /the release is the only child whose base is `main`/);
-  assert.match(glossary, /\*\*release child\*\* — the child of a published slice's release stage/);
+  assert.match(glossary, /\*\*release child\*\* — the child of a published slice whose `Kind:` is `release`/);
   assert.match(glossary, /\*\*slice release\*\* — the release child and the one squash/);
   // The ordinal reading the kind replaces, and the main fallback, are named nowhere.
   assert.doesNotMatch(glossary, /stage read, not a body marker/);
@@ -374,7 +375,7 @@ test('the slice is published in the spec run, before stage 1 closes', () => {
   assert.doesNotMatch(tickets, /After the spec child is done/);
   assert.doesNotMatch(tickets, /only the frontier is `todo`/);
   const publish = guideSection('## The spec is a stage-1 child');
-  assert.match(publish, /publishes the whole slice/);
+  assert.match(publish, /publishes the whole iteration/);
   assert.match(publish, /No child is created after the merge/);
   assert.match(guide, /Publishing before the child closes/);
   assert.match(guide, /No child is created after the merge/);
@@ -397,10 +398,10 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/records \(`integration: <epic>`\)/.test(planner) && !/records `integration:/.test(specSkill))
     violations.push('no integration record');
   if (!/planned owner/.test(step)) violations.push('the set has no planned owner');
-  if (!/`Branch: <epic-key>` base/.test(step)) violations.push('no ticket-id Branch line');
+  if (!/`Kind: delivery`/.test(step)) violations.push('no kind line in the published set');
   if (!/`Repo: <owner\/name>`/.test(step)) violations.push('no repository beside the base');  if (!/release child/.test(step)) violations.push('no release child');
-  if (!/verification child last, in the final stage/.test(step))
-    violations.push('the verification child is not the final publication');
+  if (!/the closing pair last — the release child and the verification that follows it, in the epic's two highest stages/.test(step))
+    violations.push('the pair is not published last by kind');
   if (step.includes(BARRIER)) violations.push('the guide arms a children-done barrier');
   if (step.includes(CANCELLED_CONDITION)) violations.push('the guide arms a closing condition');
   if (step.includes('gh pr list --base main')) violations.push('the guide queries main heads');
@@ -414,7 +415,7 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (planner.includes(BARRIER)) violations.push('roles/planner.md: arms a children-done barrier');
   if (planner.includes('gh pr list --base main')) violations.push('roles/planner.md: queries main heads');
   if (planner.includes(PREFIXED_HEAD)) violations.push('roles/planner.md: a prefixed head remains');
-  if (!/final child is release/.test(planner)) violations.push('roles/planner.md: no release-kind read');
+  if (!/the closing pair is the release/.test(planner)) violations.push('roles/planner.md: no release-kind read');
   // The publisher writes the integration branch and every planned owner; the release writes main.
   const body = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(tickets)?.[1] ?? '';
   if (!/^Kind: delivery/m.test(body)) violations.push('to-tickets: no kind line in the template');
@@ -428,10 +429,10 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/the release child is `Kind: release` and its PR targets `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
-  if (!/verification child that follows it is the final publication/.test(tickets))
-    violations.push('to-tickets: the verification child is not the final publication');
-  if (!/created last, in `backlog`, in the final stage, with an empty budget and `Kind: verification`/.test(tickets))
-    violations.push('to-tickets: the verification child is not last, backlog, final stage, empty and verifying main');
+  if (!/verification child that follows it closes the set/.test(tickets))
+    violations.push('to-tickets: the verification child does not close the set');
+  if (!/created last, in `backlog`, in the epic's highest stage, with an empty budget and `Kind: verification`/.test(tickets))
+    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying main');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
@@ -495,53 +496,55 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(wrongBase), []);
 });
 
-// The spec lane carries the change window and the freeze latch: the guide states the in-place
-// rework and the new-epic consequence, the guide's review case fails a second open spec PR or
-// a post-freeze revision, and the Planner contract names the route without a second copy.
-const SPEC_LANE = ['reslice window', 'revision PR', 'fresh PASS', 'freeze', 'new epic', 'superseded'];
+// The spec lane carries the iteration unit: the guide states the three sizes, the pair by kind and
+// the epic body's ledger, the review case fails a second open spec PR, and the Planner applies the
+// rule with no second copy. The freeze machinery and its ordinal are named nowhere.
+const ITERATION_RULE = ['one change is one iteration', 'A decision', 'the closing pair', 'by its `Kind:`', 'the ledger'];
 
-function changeWindowViolations({ step: rawStep, review: rawReview, planner }) {
+function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   const violations = [];
   const step = rawStep.replace(/\s+/g, ' ');
   const review = rawReview.replace(/\s+/g, ' ');
-  for (const term of [...SPEC_LANE, 'started position'])
-    if (!new RegExp(term, 'i').test(step)) violations.push(`the guide states no ${term}`);
-  // The flags and the fetch live once in shared Delivery; the guide carries the route only.
-  if (/force-with-lease|never `--force`|--mirror/.test(step)) violations.push('the guide restates the rewrite flags');
-  if (!/rewrite of that head follows shared `## Delivery`/.test(step)) violations.push('the rewrite rule is not in shared Delivery');
-  if (!/no second spec (PR|pull request) is open/i.test(step)) violations.push('a second spec PR may be open');
-  if (!/superseded and cited/.test(step)) violations.push('the superseded acceptance is not cited');
+  for (const term of ITERATION_RULE)
+    if (!step.includes(term)) violations.push(`the guide states no ${term}`);
+  // The pair is read by kind, never by an ordinal: the ordinal could not name a repeated pair.
+  if (/the final stage|stage before the final one|final-stage child/.test(step)) violations.push('the guide names the pair by an ordinal');
+  // The retired machinery is named nowhere in the rule: a found change is an iteration now. The
+  // retirement notice states it in the negative, so strip that sentence before scanning.
+  if (/reslice window|frozen slice|revision PR|revision pull request|freeze latch|superseded criterion/.test(step.replace(/No amendments section[^.]*scope\./g, '')))
+    violations.push('the guide keeps the retired machinery');
+  if (!/a second open spec pull request stays a defect/i.test(step)) violations.push('a second spec PR may be open');
   if (!/No child is created after the merge that approves its set/.test(step))
     violations.push('the child-set cut is not the approval merge');
   if (!/A spec PR is reviewed at `in_review` on the Reviewer/.test(review)) violations.push('the spec approval is not reviewed on the Reviewer');
   if (!/never merges or enables auto-merge on a spec PR/.test(review)) violations.push('the Reviewer may merge a spec PR');
-  for (const term of ['second open spec', 'after the freeze', 'FAIL'])
+  for (const term of ['second open spec', 'FAIL'])
     if (!review.includes(term)) violations.push(`the spec review case has no ${term}`);
-  for (const term of SPEC_LANE)
-    if (!new RegExp(term, 'i').test(planner)) violations.push(`roles/planner.md: no ${term}`);
+  if (/reslice after the freeze/.test(review)) violations.push('the spec review case keeps the retired reslice FAIL');
+  for (const term of ['An iteration is the unit of change', 'new capability is a new epic', "the epic body's ledger", 'no approved set is amended'])
+    if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term}`);
   if (!/branches: epic integration/.test(planner)) violations.push('roles/planner.md: the integration branch is not the epic key');
-  // The new epic is the route after the freeze, not part of the in-window sequence.
-  if (!/freeze; else new epic, superseded/.test(planner)) violations.push('roles/planner.md: the new epic is not conditional');
+  if (/reslice|freeze|revision PR|superseded/.test(planner)) violations.push('roles/planner.md: keeps the retired machinery');
   return violations;
 }
 
-test('the spec lane names the reslice window, the freeze latch and the new-epic consequence', () => {
+test('the spec lane states the iteration unit and retires the freeze', () => {
   const contract = {
-    step: `${guideSection('## The reslice window and the freeze')}\n\n${guideSection('## The spec is a stage-1 child')}`,
+    step: `${guideSection('## An iteration is the unit of change')}\n\n${guideSection('## The spec is a stage-1 child')}`,
     review: guideSection('## Edge cases'),
     planner: read('roles/planner.md'),
   };
-  assert.deepEqual(changeWindowViolations(contract), []);
-  // A spec run without the window amends an approved set in the new-epic territory.
-  assert.notDeepEqual(changeWindowViolations({ ...contract, step: contract.step.replace(/reslice window/g, 'rework') }), []);
+  assert.deepEqual(iterationViolations(contract), []);
+  // A spec run without the unit makes every found change a new epic again.
+  assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace(/one change is one iteration/g, 'a change is a new epic') }), []);
   // A review that passes a second open spec PR leaves two live handoffs.
-  assert.notDeepEqual(changeWindowViolations({ ...contract, review: contract.review.replace('a second open spec pull request', 'another pull request') }), []);
-  // A Planner contract without the freeze arms the old open-ended slice.
-  assert.notDeepEqual(changeWindowViolations({ ...contract, planner: contract.planner.replace(/freeze/g, 'boundary') }), []);
-  // Dropping `else` folds the new epic back into the in-window sequence ADR-0019 forbids.
-  assert.notDeepEqual(changeWindowViolations({ ...contract, planner: contract.planner.replace('freeze; else new epic', 'freeze; new epic') }), []);
+  assert.notDeepEqual(iterationViolations({ ...contract, review: contract.review.replace('a second open spec pull request', 'another pull request') }), []);
+  // A Planner contract without the rule falls back to the freeze: every change is a new epic.
+  assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace('new capability is a new epic', 'every change is a new epic') }), []);
+  // Removing the ledger leaves a failed verification carried by nothing.
+  assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace("the epic body's ledger", 'the verdict') }), []);
   // A bare `integration` loses the qualifier shared and the guide define as the epic's key.
-  assert.notDeepEqual(changeWindowViolations({ ...contract, planner: contract.planner.replace('branches: epic integration', 'branches: integration') }), []);
+  assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace('branches: epic integration', 'branches: integration') }), []);
 });
 
 // One kickoff: the packet closes on one question, the Planner creates the epic and its stage-1
@@ -804,7 +807,9 @@ function guideViolations({ guide: text, apply }) {
     ['the integration branch', /integration branch/],
     ['the fork at the spec sha', /forks the integration branch[^.]*from\s+`main` at the spec sha/],
     ['the spec PR base', /targets (it|that branch|the integration branch)/],
-    ['the delivery base', /`Branch: <epic-key>`/],
+    ['the delivery base', /`Kind: delivery`/],
+    ['the iteration unit', /iterations plus its closing pair/],
+    ['the iterations ledger', /`## Iterations` section[^.]*ledger/],
     ['the release child', /release child/],
     ['integration branch cleanup', /Planner deletes the integration branch when it accepts/],
     ['one squash', /one squash/],
@@ -873,12 +878,12 @@ function repositoryViolations({ guide: text, tickets }) {
   const planner = /^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   const implementer = /^- \*\*Implementer\.\*\*[\s\S]*?(?=\n- \*\*|\n\n## )/m.exec(text)?.[0] ?? '';
   const release = /^### The release child\n\n([\s\S]*?)\n\n### /m.exec(text)?.[1] ?? '';
-  if (!/`Repo: <owner\/name>`[^.]*`Branch:/.test(publish))
-    violations.push('docs/factory.md: the publish does not name the repository beside the base');
+  if (!/`Repo: <owner\/name>`[^.]*`Kind:/.test(publish))
+    violations.push('docs/factory.md: the publish does not name the repository beside the kind');
   if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: no repository in the publish step');
   if (!/`Repo:`/.test(human)) violations.push('docs/factory.md: the human PR is not opened in the ticket repository');
-  if (!/`Repo: <owner\/name>`[^.]*`Branch:/.test(planner))
-    violations.push('docs/factory.md: the Planner publish does not name the repository beside the base');
+  if (!/`Repo: <owner\/name>`[^.]*`Kind:/.test(planner))
+    violations.push('docs/factory.md: the Planner publish does not name the repository beside the kind');
   if (!/`Repo:`/.test(implementer)) violations.push('docs/factory.md: the Implementer read does not name the repository');
   if (!/same `Repo:`/.test(release)) violations.push('docs/factory.md: the release child does not carry the same repository');
   if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: no repository in the publish step');
@@ -898,7 +903,7 @@ test('the repository is published beside the base and read beside it', () => {
   // A release child without the repository leaves its pull request unanchored.
   assert.notDeepEqual(repositoryViolations({
     ...contract,
-    guide: contract.guide.replace(/^### The release child\n\n([\s\S]*?)\n\n### /m, (_, body) => `### The release child\n\n${body.replace('the same `Repo:` and the base/source branch', 'the base/source branch')}\n\n### `),
+    guide: contract.guide.replace(/^### The release child\n\n([\s\S]*?)\n\n### /m, (_, body) => `### The release child\n\n${body.replace('the same `Repo:` and `Kind: release`', 'the base/source branch')}\n\n### `),
   }), []);
 });
 
@@ -925,7 +930,7 @@ const LOOP_GUIDE = [
   ['the spec-child exemption', /no spec child/],
   ['the workflow it still enters', /not exempt\s+from the workflow/],
   ['the one gate', /spec PR merge,\s+which stays the only gate/],
-  ['the iteration boundary', /One iteration is one stage/],
+  ['the iteration\'s one home', /A loop epic's iteration is the guide's iteration/],
   ['the platform wake', /platform's own sub-issue wake/],
   ['nothing filed ahead', /Nothing is filed ahead/],
   ['the counter', /`Highest stage used`/],
@@ -996,7 +1001,7 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   };
   assert.deepEqual(loopViolations(contract), []);
   // A guide section without the iteration boundary turns the loop back into a timer's job.
-  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/One iteration is one stage/, 'An iteration is a batch') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/A loop epic's iteration is the guide's iteration/, 'An iteration is a batch') }), []);
   // A dispatch rule that lets a container file delivery tickets is the defect it exists to name.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/child\s+epics, one per repository of that project, or `wayfinder:\*` decision tickets/, 'child epics or delivery tickets') }), []);
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
@@ -1037,12 +1042,12 @@ function verdictViolations({ text, table }) {
     ['the pair rule', /A release is always followed by a verification/],
     ['the pair repetition', /the pair repeats/],
     ['the published pair', /verification child is published in the spec run like every other child/],
-    ['the final-stage publication', /last, in `backlog`, in\s+the final stage, after the release it verifies/],
+    ['the pair\'s publication', /last, in `backlog`, as\s+the epic's highest stage, after the release it verifies/],
     ['the promotion of both', /promoted by the `promoted` row/],
     ['ADR-0041', /ADR-0041/],
-    ['the ADR-0019 reading', /ADR-0040's amendment to ADR-0019's freeze/],
-    ['the approved-slice reading', /the freeze\s+latches the \*approved slice\*/],
-    ['the non-reslice', /not a reslice and needs no revision PR/],
+    ['ADR-0054', /ADR-0054/],
+    ['the next iteration', /`defect` files the next iteration/],
+    ["the iteration's spec approval", /approved by that iteration's spec pull request/],
     ['the deployed-surface line', /`deployed-surface: <url \| package \| none>`/],
     ['none as a checked surface', /`none` is a valid and checked surface/],
     ['the defect class', /`defect`/],
@@ -1051,10 +1056,7 @@ function verdictViolations({ text, table }) {
     ['the no-PR row', /`pass-nopr`/],
     ['the deployment route', /the `fail` row sends the ticket back to the author of its `delivered`\s+record/],
     ['the inconclusive verdict', /`inconclusive` verdict/],
-    ['the fix cycle', /a fix cycle inside the same epic/],
-    ['the fix cycle without a spec child', /no spec child/],
-    ['the uncapped cycles', /Cycles are uncapped/],
-    ['the same-class park', /same class on\s+two consecutive cycles parks the epic on the member seat at `in_progress`/],
+    ['the ledger', /epic body's `## Iterations` ledger/],
     ['the completion on a verdict', /The completion is a verdict, not a merge/],
     ['the epic acceptance', /The \*\*epic's\*\* acceptance reads that verdict/],
     ['the no-PR exception', /A verification opens no pull request/],
@@ -1072,10 +1074,10 @@ function verdictViolations({ text, table }) {
   if (!/judges the evidence comment\s+where it was recorded/.test(reviewer))
     violations.push('docs/factory.md: the Reviewer evidence read is unstated');
   if (!/the verification's verdict is the epic's acceptance/.test(flat)) violations.push('docs/factory.md: Live acceptance does not read the verdict');
-  // The freeze keeps its meaning only if the fix cycle is carved out of it where the freeze is
-  // stated: a reader of that paragraph alone would file a new epic for a one-line defect.
-  if (!/A fix cycle inside a released epic\s+is not that change/.test(flat))
-    violations.push('docs/factory.md: the freeze section does not reconcile the fix cycle');
+  // A failure names its carrier: the epic body's ledger is where the next iteration is read, and
+  // no position, status or second lane may take its place.
+  if (!/epic body's `## Iterations` ledger/.test(flat))
+    violations.push('docs/factory.md: the verification section names no ledger');
   // The human lane's sentence is stated where the merge is described and in the table.
   if (!flat.includes('Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.'))
     violations.push('docs/factory.md: the human lane sentence is missing');
@@ -1108,11 +1110,12 @@ test('a verification completes on its verdict and the class decides the route', 
   assert.notDeepEqual(verdictViolations({ ...contract, table: swapped }), []);
   // The published set ends on the release again if the verification stops being the last child.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/verification child is published in the spec run like every other child/, 'release child is published in the spec run last') }), []);
-  // A fix cycle with no ADR-0019 reading leaves the freeze's new-epic rule contradicting it.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/This is ADR-0040's amendment to ADR-0019's freeze[:\s\S]{0,400}?no revision PR\./, 'The fix cycle is additive.') }), []);
-  // A release published beside its verification in the final stage verifies the wrong branch.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/last, in `backlog`, in\s+the final stage, after the release it verifies/, 'published beside the release, in the final stage') }), []);
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/A fix cycle inside a released epic\s+is not that change[^.]*\./, '') }), []);
+  // A failure with no iteration named leaves the defect a parked ticket.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/`defect` files the next iteration[^.]*\./, 'A defect is added to the fix list.') }), []);
+  // A pair published by ordinal is the reading the kind replaces.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/last, in `backlog`, as\s+the epic's highest stage, after the release it verifies/, 'published beside the release, in the final stage') }), []);
+  // Without the ledger, a failing verification is carried by nothing.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace("epic body's `## Iterations` ledger", 'the epic body') }), []);
   // A General bullet that loses its duty is the position with no reader's instruction.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replaceAll(/execute each acceptance\s+check against the surface the spec\s+declares/g, 'run the checks') }), []);
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replaceAll('it opens no pull request.', 'it opens a pull request.') }), []);

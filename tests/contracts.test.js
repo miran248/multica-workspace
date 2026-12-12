@@ -281,9 +281,10 @@ function gateViolations(grilling) {
   if (!/answer starts nothing/.test(grilling)) violations.push('grilling: an answer inside a wayfinder ticket starts something');
   if (/wayfinder map, not a factory shape/.test(grilling)) violations.push('grilling: a non-empty frontier selects a wayfinder map');
   if (/\*\*Shape\*\*/.test(grilling)) violations.push('grilling: the packet carries a shape field');
-  if (!/reslice window/.test(grilling)) violations.push('grilling: the change window is not named');
-  if (!/freezes at the first started child/.test(grilling)) violations.push('grilling: the freeze is not the first started child');
-  if (/freezes when the spec PR opens/.test(grilling)) violations.push('grilling: the slice freezes when the spec PR opens');
+  if (!/a change found after that merge is the next iteration's spec/.test(grilling))
+    violations.push('grilling: a change after the merge is not the next iteration');
+  if (!/never an edit to an approved set/.test(grilling)) violations.push('grilling: an approved set may be edited in place');
+  if (/reslice window|freeze|frozen slice|revision PR/.test(grilling)) violations.push('grilling: keeps the retired freeze machinery');
   return violations;
 }
 
@@ -299,12 +300,12 @@ test('grilling ends on one close-and-start question and creates nothing first', 
   assert.notDeepEqual(gateViolations(grilling.replace('invoked explicitly and never tied to grilling', 'invoked whenever the frontier is non-empty')), []);
   assert.match(grilling, /no epic, spec or ticket is a side effect/);
   assert.match(grilling, /No spec run starts and no slice is written before the user answers/);
-  assert.match(grilling, /The slice stays changeable inside the reslice window/);
-  assert.match(grilling, /freezes at the first started child/);
-  assert.doesNotMatch(grilling, /freezes when the spec PR opens/);
-  // The old sentence is the one failure the corrected pin exists for: a slice that freezes on
-  // the spec PR instead of the first started child rejects the reslice window.
-  assert.notDeepEqual(gateViolations(grilling.replace('freezes at the first started child', 'freezes when the spec PR opens')), []);
+  assert.match(grilling, /The slice stays changeable while its spec pull request is unmerged/);
+  assert.match(grilling, /a change found after that merge is the next iteration's spec/);
+  assert.doesNotMatch(grilling, /reslice window|freezes at the first started child/);
+  // The old sentence is the one failure the corrected pin exists for: a slice that freezes at the
+  // first started child rejects the next iteration the unit exists for.
+  assert.notDeepEqual(gateViolations(grilling.replace('is the next iteration\'s spec', 'freezes at the first started child')), []);
 });
 
 // The link is proved, not assumed: shared `## Handoffs` states the read-back after the PR opens,
@@ -392,43 +393,60 @@ test('the one-open-PR rule lives once in shared Delivery and code-review reads t
   assert.notDeepEqual(linkViolations(skillCopy), []);
 });
 
-// The guide is what the human and the seats read: it names the change window, the freeze and
-// the live-data rule, and it sends the operator to the unlink command the CLI provides.
+// The guide is what the human and the seats read: it states the unit at three sizes once, names the
+// iterations ledger, and carries the live-data rule; the retired freeze machinery is named nowhere.
 const LIVE_DATA = ['records the rule, the named exceptions and the expected snapshot', 'acceptance is the\nexecuted set'];
+const UNIT = ['An epic is one or more iterations plus its closing pair', 'A decision** is a spec with no tickets',
+  'A change** is a spec and the tickets it publishes', 'the epic body\'s `## Iterations` section — the ledger'];
+const RETIRED_MACHINERY = /reslice window|frozen slice|revision PR|revision pull request|superseded criterion|freeze latch|first started child/;
+const ORDINAL_PAIR = /the final stage|stage before the final one|final-stage child/;
+// A retirement notice names the machinery in the negative; it is the deleted rule, not the rule.
+// Strip that one sentence before scanning for a live copy.
+const statesRetiredMachinery = text => RETIRED_MACHINERY.test(text.replace(/No amendments section[^.]*scope\./g, ''));
 
-function guideViolationsForChange({ guide, glossary }) {
+function guideViolationsForUnit({ guide, glossary }) {
   const violations = [];
-  for (const term of ['reslice window', 'revision PR', 'fresh PASS', 'freeze', 'new epic', 'superseded'])
-    if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  for (const term of UNIT) if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  if (!/by its `Kind:` and never\s+by a stage number/.test(guide)) violations.push('docs/factory.md: the pair is not read by kind');
   for (const phrase of LIVE_DATA) if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
   if (!/multica issue pull-requests\s+unlink/.test(guide)) violations.push('docs/factory.md: no unlink command');
   if (/There is no CLI unlink/.test(guide)) violations.push('docs/factory.md: keeps the stale no-unlink line');
   if (!/actor who closes the PR owns the unlink/.test(guide)) violations.push('docs/factory.md: no owner for the unlink');
   if (!/A close is not a workflow event/.test(guide)) violations.push('docs/factory.md: a close became a workflow event');
-  for (const adr of ['0019', '0020', '0021'])
+  for (const adr of ['0019', '0020', '0021', '0054', '0055'])
     if (!guide.includes(`adr/${adr}-`)) violations.push(`docs/factory.md: no ADR-${adr} link`);
-  for (const term of ['reslice window', 'frozen slice', 'revision PR', 'superseded', 'expected snapshot', 'executed set', 'started child'])
+  if (statesRetiredMachinery(guide)) violations.push('docs/factory.md: keeps the retired freeze machinery');
+  if (ORDINAL_PAIR.test(guide)) violations.push('docs/factory.md: names the pair by a stage ordinal');
+  // The glossary defines the three sizes and the ledger, and defines the retired terms nowhere.
+  for (const term of ['**iteration**', '**change**', '**decision**', '**iterations ledger**', '**epic**'])
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
-  if (!/freezes at the first started child/.test(glossary)) violations.push('GLOSSARY.md: the handoff gate does not freeze at the first started child');
-  if (/freezes when the spec PR opens/.test(glossary)) violations.push('GLOSSARY.md: the handoff gate keeps the old freeze sentence');
+  if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
+  if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
+  for (const term of ['expected snapshot', 'executed set'])
+    if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
+  if (statesRetiredMachinery(glossary)) violations.push('GLOSSARY.md: keeps the retired freeze machinery');
   return violations;
 }
 
-test('the guide and the glossary name the change window, the freeze and the live-data rule', () => {
+test('the guide and the glossary state the unit once and name the retired machinery nowhere', () => {
   const contract = { guide: read('docs/factory.md'), glossary: read('GLOSSARY.md') };
-  assert.deepEqual(guideViolationsForChange(contract), []);
+  assert.deepEqual(guideViolationsForUnit(contract), []);
   // A guide that keeps the manual unlink sends the operator to a page the CLI replaces.
-  assert.notDeepEqual(guideViolationsForChange({
+  assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
     guide: contract.guide.replace(/multica issue pull-requests\s+unlink/g, 'the issue page'),
   }), []);
-  // A guide without the freeze leaves a running slice open to amendment.
-  assert.notDeepEqual(guideViolationsForChange({ ...contract, guide: contract.guide.replace(/freeze/g, 'gate') }), []);
+  // A guide without the unit leaves a change a new epic again.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace('A change** is a spec and the tickets it publishes', 'A change is a new epic') }), []);
+  // A guide that reads the pair by stage is the ordinal the kind replaces.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace(/by its `Kind:` and never\s+by a stage number/, 'by the stage before the final one') }), []);
   // The glossary's handoff gate was the second home of the old freeze sentence.
-  assert.notDeepEqual(guideViolationsForChange({
+  assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
-    glossary: `${contract.glossary}\nThe slice freezes when the spec PR opens.`,
+    glossary: `${contract.glossary}\nThe slice freezes at the first started child.`,
   }), []);
+  // The glossary keeps the three sizes; a glossary without the ledger leaves a failure uncarried.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, glossary: contract.glossary.replace('**iterations ledger**', '**ledger**') }), []);
 });
 
 test('the stale freeze sentence and the stale no-unlink line fail a scan of every live carrier', () => {
@@ -444,6 +462,11 @@ test('the stale freeze sentence and the stale no-unlink line fail a scan of ever
     assert.doesNotMatch(text, /freezes when the spec PR opens/, `${path} keeps the old freeze sentence`);
     assert.doesNotMatch(text, /There is no CLI unlink/, `${path} keeps the stale no-unlink line`);
     assert.doesNotMatch(text, /no child after the spec PR opens/i, `${path} keeps the stale child-set cut`);
+    // ADR-0054 retires the machinery by name: no live carrier may keep a sentence of it. A
+    // retirement notice that names it in the negative is the one exception.
+    const withoutNotice = text.replace(/No amendments section[^.]*scope\./g, '');
+    assert.doesNotMatch(withoutNotice, RETIRED_MACHINERY, `${path} keeps the retired freeze machinery`);
+    assert.doesNotMatch(withoutNotice, ORDINAL_PAIR, `${path} names the pair by a stage ordinal`);
   }
 });
 
@@ -789,9 +812,9 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.notDeepEqual(goalViolations(copied), []);
 });
 
-// The pair is a Planner reading: a release is followed by its verification, so the epic's last
-// child is a verification — stated beside the promote recipe, which is the only promotion table.
-const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
+// The pair is a Planner reading: a release is followed by its verification, so a pair child closes
+// the epic — stated by kind, read beside the promote recipe, which is the only promotion table.
+const PLANNER_PAIR = ['the closing pair is the release and the verification that follows it', "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
 const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', 'A verification child is promoted by the same `promoted` row as any other', 'it is the one kind no mode selects', 'it follows the release it verifies'];
 // The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
 const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
@@ -802,7 +825,8 @@ function plannerPairViolations(planner) {
   for (const phrase of PLANNER_PAIR) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PRECEDENCE) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
-  if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
+  if (/final child is release[^.]+\bplus\b/.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
+  if (/final stage/.test(text)) violations.push('roles/planner.md: the pair is named by an ordinal');
   // The promotion table left this file: a row here is the second table the recipe removed.
   const rows = planner.split('\n').filter(line => /^\|/.test(line));
   if (rows.length) violations.push(`roles/planner.md: the promotion table is back with ${rows.length} rows`);
@@ -814,7 +838,7 @@ test('the planner reads the release plus its verification beside the promote rec
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
-  assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace('the closing pair is the release and the verification that follows it', 'the final child is the release')), []);
   // A promotion table restored beside the recipe is the second mapping the table removed.
   assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | release | \`release_progress\` |\n`), []);
   // A verification line that leaves the row open lets a mode promote it differently.
@@ -894,7 +918,7 @@ const GOAL_TERMS = {
   '**verification**': 'A verification opens no pull request',
   '**verdict class**': '`unverifiable` completes the ticket with an `inconclusive` verdict',
   '**deployed surface**': '`none` is a valid and checked surface',
-  '**fix cycle**': 'The same class on two consecutive cycles parks the epic',
+  '**iterations ledger**': 'the epic body\'s `## Iterations` section',
 };
 const CAP_TERMS = ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'];
 
