@@ -108,7 +108,8 @@ function main(args = process.argv.slice(2)) {
     records: [],
   };
   // The record is posted last, so a run it is refused to place would leave the position already
-  // written: the row reads the run that is executing and replies under the comment that started it.
+  // written: the run is read once, on the epic it was started on, and carries that ticket so each
+  // child's record is placed on the child — a comment lives on the epic and the child cannot carry it.
   const started = startedBy({ runner: run, workspace, ticket: run(workspace, 'issue', 'get', epic) });
   const { stage, plans, skipped } = planPromotion({ table, children, context, run: started });
   if (stage === null) {
