@@ -116,12 +116,15 @@ three acts are one family and read the same way: absent means the agent merges, 
 ## An iteration is the unit of change
 
 An epic is one or more iterations plus its closing pair, and one change is one iteration. The unit
-is stated at three sizes, and this section is its one home:
+is stated at two sizes, and this section is its one home:
 
-- **A decision** is a spec with no tickets and no pull request; its deliverable is one line in
-  `Decisions so far`.
 - **A change** is a spec and the tickets it publishes: one iteration.
 - **An epic** is iterations plus its closing pair.
+
+There is no third size. A decision is an iteration whose delivery tickets are documentation — an
+ADR, a glossary line, a spec section — so it is approved and evidenced by its spec pull request's
+merge like any other iteration, and no body section is its carrier. ADR-0054 keeps its text and is
+superseded by name by [the spec that states these two](specs/one-container-one-method-one-gate.md).
 
 An iteration opens with its own spec child in `backlog`, and that child's run publishes the
 iteration's tickets. The merge of the iteration's spec pull request is what approves it and starts

@@ -502,10 +502,12 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(wrongBase), []);
 });
 
-// The spec lane carries the iteration unit: the guide states the three sizes, the pair by kind and
+// The spec lane carries the iteration unit: the guide states the two sizes, the pair by kind and
 // the epic body's ledger, the review case fails a second open spec PR, and the Planner applies the
-// rule with no second copy. The freeze machinery and its ordinal are named nowhere.
-const ITERATION_RULE = ['one change is one iteration', 'A decision', 'the closing pair', 'by its `Kind:`', 'the ledger'];
+// rule with no second copy. The deleted third size, the freeze machinery and its ordinal are named
+// nowhere.
+const ITERATION_RULE = ['one change is one iteration',
+  'A decision is an iteration whose delivery tickets are documentation', 'the closing pair', 'by its `Kind:`', 'the ledger'];
 
 function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   const violations = [];
@@ -515,6 +517,10 @@ function iterationViolations({ step: rawStep, review: rawReview, planner }) {
     if (!step.includes(term)) violations.push(`the guide states no ${term}`);
   // The pair is read by kind, never by an ordinal: the ordinal could not name a repeated pair.
   if (/the final stage|stage before the final one|final-stage child/.test(step)) violations.push('the guide names the pair by an ordinal');
+  // The unit stands at two sizes: a decision is an iteration of documentation, so the deleted size
+  // returning where the sizes are stated is the finding.
+  if (/at three sizes|A \*\*decision\*\* is a spec with no tickets/.test(step))
+    violations.push('the guide states the deleted decision size');
   // The retired machinery is named nowhere in the rule: a found change is an iteration now. The
   // retirement notice states it in the negative, so strip that sentence before scanning.
   if (/reslice window|frozen slice|revision PR|revision pull request|freeze latch|superseded criterion/.test(step.replace(/No amendments section[^.]*scope\./g, '')))
@@ -543,6 +549,8 @@ test('the spec lane states the iteration unit and retires the freeze', () => {
   assert.deepEqual(iterationViolations(contract), []);
   // A spec run without the unit makes every found change a new epic again.
   assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace(/one change is one iteration/g, 'a change is a new epic') }), []);
+  // A guide that states the decision size again re-carries the deleted third.
+  assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace('is stated at two sizes', 'is stated at three sizes') }), []);
   // A review that passes a second open spec PR leaves two live handoffs.
   assert.notDeepEqual(iterationViolations({ ...contract, review: contract.review.replace('a second open spec pull request', 'another pull request') }), []);
   // A Planner contract without the rule falls back to the freeze: every change is a new epic.
