@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
-import { DECLARED_WAKES, drift } from '../scripts/audit.js';
+import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 
@@ -14,11 +14,15 @@ const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/
 // One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
 const flat = text => text.replace(/\s+/g, ' ');
 
-test('a ticket body is Repo: over Branch: plus Goal, Acceptance and Non-goals', () => {
+test('a ticket body is Repo: over Kind: plus Goal, Acceptance and Non-goals', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
-  assert.match(ticket, /^Branch: <epic-key>/m);
-  // The repository sits above the base: the pair is read as one selector, the repo first.
-  assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Branch: '), 'the repository is not above the base');
+  assert.match(ticket, /^Kind: delivery/m);
+  // The repository sits above the kind: the pair is read as one selector, the repo first.
+  assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Kind: '), 'the repository is not above the kind');
+  // The kind is the base's one carrier, and the retired field is named nowhere: a body that could
+  // still spell a base is the fallback the derivation exists to remove.
+  assert.doesNotMatch(ticket, /^Branch:/m);
+  assert.match(ticket, /the release child writes `Kind: release`/);
   assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
   assert.doesNotMatch(ticket, /^## Parent$/m);
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
@@ -277,9 +281,10 @@ function gateViolations(grilling) {
   if (!/answer starts nothing/.test(grilling)) violations.push('grilling: an answer inside a wayfinder ticket starts something');
   if (/wayfinder map, not a factory shape/.test(grilling)) violations.push('grilling: a non-empty frontier selects a wayfinder map');
   if (/\*\*Shape\*\*/.test(grilling)) violations.push('grilling: the packet carries a shape field');
-  if (!/reslice window/.test(grilling)) violations.push('grilling: the change window is not named');
-  if (!/freezes at the first started child/.test(grilling)) violations.push('grilling: the freeze is not the first started child');
-  if (/freezes when the spec PR opens/.test(grilling)) violations.push('grilling: the slice freezes when the spec PR opens');
+  if (!/a change found after that merge is the next iteration's spec/.test(grilling))
+    violations.push('grilling: a change after the merge is not the next iteration');
+  if (!/never an edit to an approved set/.test(grilling)) violations.push('grilling: an approved set may be edited in place');
+  if (/reslice window|freeze|frozen slice|revision PR/.test(grilling)) violations.push('grilling: keeps the retired freeze machinery');
   return violations;
 }
 
@@ -295,12 +300,12 @@ test('grilling ends on one close-and-start question and creates nothing first', 
   assert.notDeepEqual(gateViolations(grilling.replace('invoked explicitly and never tied to grilling', 'invoked whenever the frontier is non-empty')), []);
   assert.match(grilling, /no epic, spec or ticket is a side effect/);
   assert.match(grilling, /No spec run starts and no slice is written before the user answers/);
-  assert.match(grilling, /The slice stays changeable inside the reslice window/);
-  assert.match(grilling, /freezes at the first started child/);
-  assert.doesNotMatch(grilling, /freezes when the spec PR opens/);
-  // The old sentence is the one failure the corrected pin exists for: a slice that freezes on
-  // the spec PR instead of the first started child rejects the reslice window.
-  assert.notDeepEqual(gateViolations(grilling.replace('freezes at the first started child', 'freezes when the spec PR opens')), []);
+  assert.match(grilling, /The slice stays changeable while its spec pull request is unmerged/);
+  assert.match(grilling, /a change found after that merge is the next iteration's spec/);
+  assert.doesNotMatch(grilling, /reslice window|freezes at the first started child/);
+  // The old sentence is the one failure the corrected pin exists for: a slice that freezes at the
+  // first started child rejects the next iteration the unit exists for.
+  assert.notDeepEqual(gateViolations(grilling.replace('is the next iteration\'s spec', 'freezes at the first started child')), []);
 });
 
 // The link is proved, not assumed: shared `## Handoffs` states the read-back after the PR opens,
@@ -388,43 +393,60 @@ test('the one-open-PR rule lives once in shared Delivery and code-review reads t
   assert.notDeepEqual(linkViolations(skillCopy), []);
 });
 
-// The guide is what the human and the seats read: it names the change window, the freeze and
-// the live-data rule, and it sends the operator to the unlink command the CLI provides.
+// The guide is what the human and the seats read: it states the unit at three sizes once, names the
+// iterations ledger, and carries the live-data rule; the retired freeze machinery is named nowhere.
 const LIVE_DATA = ['records the rule, the named exceptions and the expected snapshot', 'acceptance is the\nexecuted set'];
+const UNIT = ['An epic is one or more iterations plus its closing pair', 'A decision** is a spec with no tickets',
+  'A change** is a spec and the tickets it publishes', 'the epic body\'s `## Iterations` section — the ledger'];
+const RETIRED_MACHINERY = /reslice window|frozen slice|revision PR|revision pull request|superseded criterion|freeze latch|first started child/;
+const ORDINAL_PAIR = /the final stage|stage before the final one|final-stage child/;
+// A retirement notice names the machinery in the negative; it is the deleted rule, not the rule.
+// Strip that one sentence before scanning for a live copy.
+const statesRetiredMachinery = text => RETIRED_MACHINERY.test(text.replace(/No amendments section[^.]*scope\./g, ''));
 
-function guideViolationsForChange({ guide, glossary }) {
+function guideViolationsForUnit({ guide, glossary }) {
   const violations = [];
-  for (const term of ['reslice window', 'revision PR', 'fresh PASS', 'freeze', 'new epic', 'superseded'])
-    if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  for (const term of UNIT) if (!guide.includes(term)) violations.push(`docs/factory.md: no ${term}`);
+  if (!/by its `Kind:` and never\s+by a stage number/.test(guide)) violations.push('docs/factory.md: the pair is not read by kind');
   for (const phrase of LIVE_DATA) if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
   if (!/multica issue pull-requests\s+unlink/.test(guide)) violations.push('docs/factory.md: no unlink command');
   if (/There is no CLI unlink/.test(guide)) violations.push('docs/factory.md: keeps the stale no-unlink line');
   if (!/actor who closes the PR owns the unlink/.test(guide)) violations.push('docs/factory.md: no owner for the unlink');
   if (!/A close is not a workflow event/.test(guide)) violations.push('docs/factory.md: a close became a workflow event');
-  for (const adr of ['0019', '0020', '0021'])
+  for (const adr of ['0019', '0020', '0021', '0054', '0055'])
     if (!guide.includes(`adr/${adr}-`)) violations.push(`docs/factory.md: no ADR-${adr} link`);
-  for (const term of ['reslice window', 'frozen slice', 'revision PR', 'superseded', 'expected snapshot', 'executed set', 'started child'])
+  if (statesRetiredMachinery(guide)) violations.push('docs/factory.md: keeps the retired freeze machinery');
+  if (ORDINAL_PAIR.test(guide)) violations.push('docs/factory.md: names the pair by a stage ordinal');
+  // The glossary defines the three sizes and the ledger, and defines the retired terms nowhere.
+  for (const term of ['**iteration**', '**change**', '**decision**', '**iterations ledger**', '**epic**'])
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
-  if (!/freezes at the first started child/.test(glossary)) violations.push('GLOSSARY.md: the handoff gate does not freeze at the first started child');
-  if (/freezes when the spec PR opens/.test(glossary)) violations.push('GLOSSARY.md: the handoff gate keeps the old freeze sentence');
+  if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
+  if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
+  for (const term of ['expected snapshot', 'executed set'])
+    if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
+  if (statesRetiredMachinery(glossary)) violations.push('GLOSSARY.md: keeps the retired freeze machinery');
   return violations;
 }
 
-test('the guide and the glossary name the change window, the freeze and the live-data rule', () => {
+test('the guide and the glossary state the unit once and name the retired machinery nowhere', () => {
   const contract = { guide: read('docs/factory.md'), glossary: read('GLOSSARY.md') };
-  assert.deepEqual(guideViolationsForChange(contract), []);
+  assert.deepEqual(guideViolationsForUnit(contract), []);
   // A guide that keeps the manual unlink sends the operator to a page the CLI replaces.
-  assert.notDeepEqual(guideViolationsForChange({
+  assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
     guide: contract.guide.replace(/multica issue pull-requests\s+unlink/g, 'the issue page'),
   }), []);
-  // A guide without the freeze leaves a running slice open to amendment.
-  assert.notDeepEqual(guideViolationsForChange({ ...contract, guide: contract.guide.replace(/freeze/g, 'gate') }), []);
+  // A guide without the unit leaves a change a new epic again.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace('A change** is a spec and the tickets it publishes', 'A change is a new epic') }), []);
+  // A guide that reads the pair by stage is the ordinal the kind replaces.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, guide: contract.guide.replace(/by its `Kind:` and never\s+by a stage number/, 'by the stage before the final one') }), []);
   // The glossary's handoff gate was the second home of the old freeze sentence.
-  assert.notDeepEqual(guideViolationsForChange({
+  assert.notDeepEqual(guideViolationsForUnit({
     ...contract,
-    glossary: `${contract.glossary}\nThe slice freezes when the spec PR opens.`,
+    glossary: `${contract.glossary}\nThe slice freezes at the first started child.`,
   }), []);
+  // The glossary keeps the three sizes; a glossary without the ledger leaves a failure uncarried.
+  assert.notDeepEqual(guideViolationsForUnit({ ...contract, glossary: contract.glossary.replace('**iterations ledger**', '**ledger**') }), []);
 });
 
 test('the stale freeze sentence and the stale no-unlink line fail a scan of every live carrier', () => {
@@ -440,6 +462,11 @@ test('the stale freeze sentence and the stale no-unlink line fail a scan of ever
     assert.doesNotMatch(text, /freezes when the spec PR opens/, `${path} keeps the old freeze sentence`);
     assert.doesNotMatch(text, /There is no CLI unlink/, `${path} keeps the stale no-unlink line`);
     assert.doesNotMatch(text, /no child after the spec PR opens/i, `${path} keeps the stale child-set cut`);
+    // ADR-0054 retires the machinery by name: no live carrier may keep a sentence of it. A
+    // retirement notice that names it in the negative is the one exception.
+    const withoutNotice = text.replace(/No amendments section[^.]*scope\./g, '');
+    assert.doesNotMatch(withoutNotice, RETIRED_MACHINERY, `${path} keeps the retired freeze machinery`);
+    assert.doesNotMatch(withoutNotice, ORDINAL_PAIR, `${path} names the pair by a stage ordinal`);
   }
 });
 
@@ -785,9 +812,9 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.notDeepEqual(goalViolations(copied), []);
 });
 
-// The pair is a Planner reading: a release is followed by its verification, so the epic's last
-// child is a verification — stated beside the promote recipe, which is the only promotion table.
-const PLANNER_PAIR = ['the final child is release plus its verification', 'because a release is always followed by one'];
+// The pair is a Planner reading: a release is followed by its verification, so a pair child closes
+// the epic — stated by kind, read beside the promote recipe, which is the only promotion table.
+const PLANNER_PAIR = ['the closing pair is the release and the verification that follows it', "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
 const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', 'A verification child is promoted by the same `promoted` row as any other', 'it is the one kind no mode selects', 'it follows the release it verifies'];
 // The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
 const PLANNER_PRECEDENCE = ['wins over the planned owner for the epic\'s whole delivery lane', 'not a second promotion path', 'A later change of seat is a route, never a hand edit'];
@@ -798,7 +825,8 @@ function plannerPairViolations(planner) {
   for (const phrase of PLANNER_PAIR) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PROMOTION) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
   for (const phrase of PLANNER_PRECEDENCE) if (!text.includes(phrase)) violations.push(`roles/planner.md: no ${phrase}`);
-  if (/final child is release\./.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
+  if (/final child is release[^.]+\bplus\b/.test(text)) violations.push('roles/planner.md: the old final-child reading returns');
+  if (/final stage/.test(text)) violations.push('roles/planner.md: the pair is named by an ordinal');
   // The promotion table left this file: a row here is the second table the recipe removed.
   const rows = planner.split('\n').filter(line => /^\|/.test(line));
   if (rows.length) violations.push(`roles/planner.md: the promotion table is back with ${rows.length} rows`);
@@ -810,7 +838,7 @@ test('the planner reads the release plus its verification beside the promote rec
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
-  assert.notDeepEqual(plannerPairViolations(planner.replace('the final child is release plus its verification', 'the final child is release')), []);
+  assert.notDeepEqual(plannerPairViolations(planner.replace('the closing pair is the release and the verification that follows it', 'the final child is the release')), []);
   // A promotion table restored beside the recipe is the second mapping the table removed.
   assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | release | \`release_progress\` |\n`), []);
   // A verification line that leaves the row open lets a mode promote it differently.
@@ -890,7 +918,7 @@ const GOAL_TERMS = {
   '**verification**': 'A verification opens no pull request',
   '**verdict class**': '`unverifiable` completes the ticket with an `inconclusive` verdict',
   '**deployed surface**': '`none` is a valid and checked surface',
-  '**fix cycle**': 'The same class on two consecutive cycles parks the epic',
+  '**iterations ledger**': 'the epic body\'s `## Iterations` section',
 };
 const CAP_TERMS = ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'];
 
@@ -942,17 +970,18 @@ test('the glossary defines the goal once and no cap returns to the carriers', ()
 // live label set, and the `hold-reason` definition, so a case adds only tickets and rules.
 const auditTable = loadTable(ROOT);
 const auditCatalog = loadTemplate();
-const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
   acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
-const auditLive = (issues, wakes = {}) => ({
+const auditLive = (issues, wakes = {}, pulls = []) => ({
   workflow: 'Factory',
   steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
   labels: Object.values(auditCatalog.labels).map(label => label.name),
   properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: auditCatalog.properties['hold-reason'].options.map((name, index) => ({ id: `option-${index}`, name, color: '#6b7280' })) } }],
   issues,
   wakes,
+  pulls,
 });
-const auditLines = (issues, wakes) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes) });
+const auditLines = (issues, wakes, pulls) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes, pulls) });
 const auditTicket = (overrides = {}) => ({ id: 'ticket-1', identifier: 'MIR-10', status: 'todo', status_category: 'todo', description: ticketBody(), properties: {}, ...overrides });
 
 test('a parentless ticket an agent seat owns is a line, and the human seat\'s own is not', () => {
@@ -1006,6 +1035,158 @@ test('a live body the writer refuses is a line by key, and legacy bodies are not
   // The epic's keyed allowance is named rather than hidden, so a closed one still reports.
   assert.match(auditLines([auditTicket({ identifier: 'MIR-592', status: 'done', status_category: 'done', assignee_type: 'agent', parent_issue_id: 'parent', description: missing })])[0],
     /^MIR-592: body lint ≠ /);
+});
+
+test('a delivery pull request on `main` and a live `Branch:` line each print one line', () => {
+  const live = { status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent', parent_issue_id: 'parent' };
+  const delivery = auditTicket({ ...live, identifier: 'MIR-20' });
+  // The head is the delivering ticket's key and the kind names the base it must carry: a delivery
+  // pull request lands on the epic's branch, so `main` is the line.
+  assert.deepEqual(auditLines([delivery], {}, [{ headRefName: 'MIR-20', baseRefName: 'main' }]),
+    ['MIR-20: base the epic branch ≠ main']);
+  // The epic's key is the rule working, and the release is the one child whose base is `main`.
+  assert.deepEqual(auditLines([delivery], {}, [{ headRefName: 'MIR-20', baseRefName: 'MIR-608' }]), []);
+  const release = auditTicket({ ...live, identifier: 'MIR-30', description: ticketBody().replace('Kind: delivery', 'Kind: release') });
+  assert.deepEqual(auditLines([release], {}, [{ headRefName: 'MIR-30', baseRefName: 'main' }]), []);
+  // A live body that still carries the retired field is named once, and a closed body is history.
+  const stale = auditTicket({ ...live, identifier: 'MIR-21',
+    description: ticketBody().replace(/^Kind: delivery$/m, 'Kind: delivery\nBranch: MIR-608') });
+  assert.deepEqual(auditLines([stale]), ['MIR-21: no Branch: line ≠ Branch: present']);
+  assert.deepEqual(auditLines([{ ...stale, status: 'done', status_category: 'done' }]), []);
+  // A body that carries neither line is two facts, each printed: the kind the lint needs and the
+  // field the retirement removed.
+  const missing = auditTicket({ ...live, identifier: 'MIR-22', description: ticketBody().replace(/^Kind: delivery$/m, 'Branch: MIR-608') });
+  assert.deepEqual(auditLines([missing]), ['MIR-22: body lint ≠ Kind: is absent', 'MIR-22: no Branch: line ≠ Branch: present']);
+});
+
+/* --------------------------------------- the audit's three structural ticket checks */
+
+// A fixture read in the platform's own shape: the flags `collect` passes are honoured, `issue list`
+// hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
+// any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
+// are injected, so the read never reaches GitHub.
+const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
+  const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
+  const [entity, action, third] = args;
+  if (entity === 'workflow' && action === 'get')
+    return { name: 'Factory', steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })) };
+  if (entity === 'label' && action === 'list') return { labels: Object.values(auditCatalog.labels).map(label => ({ name: label.name })) };
+  if (entity === 'property' && action === 'list') return auditLive([]).properties;
+  if (entity === 'issue' && action === 'list') {
+    const visible = issues.filter(issue => args.includes('--include-closed')
+      || !['closed', 'cancelled'].includes(issue.status_category ?? issue.status));
+    const offset = Number(flag('offset') ?? 0);
+    const page = visible.slice(offset, offset + Number(flag('limit') ?? 50));
+    return { issues: page, has_more: offset + page.length < visible.length };
+  }
+  if (entity === 'issue' && action === 'wakeup') return [];
+  if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
+  throw new Error(`the audit reached for ${args.join(' ')}`);
+};
+const fixtureLines = (state) => {
+  const live = collect('workspace', fixtureRead(state), { pulls: [] });
+  return drift({ table: auditTable, catalog: auditCatalog, live });
+};
+
+// One epic, one child: the container is a root by construction, its body is not a child's, and the
+// kind is what a stage's role is read from.
+const fixtureEpic = (identifier, status = 'todo') => ({ id: `${identifier}-id`, identifier, status,
+  status_category: status, assignee_type: 'agent', description: '## WHAT\n\nAn epic.\n', properties: {} });
+const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'delivery' } = {}) => ({
+  id: `${identifier}-id`, identifier, stage, status, status_category: status, parent_issue_id: `${parent}-id`,
+  assignee_type: 'agent', properties: {}, description: ticketBody().replace(/^Kind: .*$/m, `Kind: ${kind}`),
+});
+const promotedRecord = (created_at, from = 'backlog/implementer', to = 'todo') => ({ type: 'comment', created_at,
+  content: `**promoted** · \`${from}\` → \`${to}\` · [@implementer](mention://agent/00000000-0000-4000-8000-000000000010)` });
+const positionMove = (from, to, created_at) => ({ type: 'activity', action: 'status_changed', created_at, details: { from, to } });
+
+test('a fixture read prints the closed container, the stalled promotion and the unfiled child', () => {
+  const state = { issues: [
+    // A container whose children are all terminal is still a container: both children are
+    // cancelled, so a read that hides them prints the epic as a ticket nothing can reach.
+    fixtureEpic('MIR-1'),
+    fixtureChild('MIR-1', 'MIR-2', 1, { status: 'cancelled' }),
+    fixtureChild('MIR-1', 'MIR-3', 2, { status: 'cancelled' }),
+    // The exemption is the container, not the parentless shape: an agent-owned root is a line.
+    fixtureEpic('MIR-6'),
+    // A promotion's announced move is what lands it. A record whose move never appears is a child
+    // started from a position the board never held.
+    fixtureEpic('MIR-10'),
+    fixtureChild('MIR-10', 'MIR-7', 1),
+    fixtureChild('MIR-10', 'MIR-8', 1, { status: 'todo' }),
+    fixtureChild('MIR-10', 'MIR-9', 1, { status: 'in_progress' }),
+    fixtureChild('MIR-10', 'MIR-11', 1, { status: 'todo' }),
+    // A delivery child staged above a published pair, and a pair child beside an open work stage.
+    fixtureEpic('MIR-20'),
+    fixtureChild('MIR-20', 'MIR-21', 2, { status: 'todo' }),
+    fixtureChild('MIR-20', 'MIR-22', 1, { kind: 'release' }),
+    fixtureEpic('MIR-30'),
+    fixtureChild('MIR-30', 'MIR-23', 3, { kind: 'verification' }),
+    fixtureChild('MIR-30', 'MIR-24', 3, { status: 'todo' }),
+    // The pair last is the rule working: two work stages, then the release and the verification.
+    fixtureEpic('MIR-40'),
+    fixtureChild('MIR-40', 'MIR-25', 1, { status: 'todo' }),
+    fixtureChild('MIR-40', 'MIR-26', 2),
+    fixtureChild('MIR-40', 'MIR-27', 3, { kind: 'release' }),
+    fixtureChild('MIR-40', 'MIR-28', 4, { kind: 'verification' }),
+  ], timelines: {
+    // Stalled: the record announced backlog → todo and no position move ever landed.
+    'MIR-7-id': [promotedRecord('2026-12-11T23:38:32Z')],
+    // Landed: the shipped order writes the position first, and the record after it.
+    'MIR-8-id': [positionMove('backlog', 'todo', '2026-12-12T00:28:31Z'), promotedRecord('2026-12-12T00:28:33Z')],
+    // Landed: the order before the fix posted the record first and wrote behind it.
+    'MIR-9-id': [promotedRecord('2026-12-11T23:56:44Z'), positionMove('backlog', 'todo', '2026-12-11T23:56:46Z')],
+    // Prose is not a record: a `promoted` line below the first line stays inert.
+    'MIR-11-id': [{ type: 'comment', created_at: '2026-12-12T00:00:00Z',
+      content: `Stage 1 closed.\n\n${promotedRecord('2026-12-12T00:00:01Z').content}` }],
+  } };
+  const lines = fixtureLines(state);
+  assert.deepEqual(lines, [
+    'MIR-6: parent ≠ absent',
+    'MIR-7: a position behind the promoted record ≠ none (record 2026-12-11T23:38:32Z, still backlog)',
+    'MIR-21: staged below the pair ≠ stage 2, pair at 1',
+    'MIR-23: staged above the open work ≠ stage 3, work at 3',
+  ]);
+  // Two runs over the same live state print the same report, and the read wrote nothing.
+  assert.deepEqual(fixtureLines(state), lines);
+});
+
+test('a work child is measured against the pair in play, not one that has already run', () => {
+  // The board a non-accepting verdict prescribes: iteration 1's pair is done at 6 and 7, iteration
+  // 2's work is open at 8 and 9, and iteration 2's pair sits above it at 10 and 11. A child above a
+  // pair that has run is inside the next iteration, not outside its own, so the terminal pair is
+  // not the ruler and this board is silent.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-50'),
+    fixtureChild('MIR-50', 'MIR-51', 6, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-52', 7, { status: 'done', kind: 'verification' }),
+    fixtureChild('MIR-50', 'MIR-53', 8, { status: 'todo' }),
+    fixtureChild('MIR-50', 'MIR-54', 9, { status: 'in_progress' }),
+    fixtureChild('MIR-50', 'MIR-55', 10, { kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-56', 11, { kind: 'verification' }),
+  ] }), []);
+  // The pair in play is still the ruler: work filed above an open pair is the line, and so is an
+  // open pair published beside work that is still running.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-60'),
+    fixtureChild('MIR-60', 'MIR-61', 4, { kind: 'release' }),
+    fixtureChild('MIR-60', 'MIR-62', 5, { status: 'todo' }),
+  ] }), ['MIR-62: staged below the pair ≠ stage 5, pair at 4']);
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-70'),
+    fixtureChild('MIR-70', 'MIR-71', 3, { kind: 'release' }),
+    fixtureChild('MIR-70', 'MIR-72', 3, { status: 'todo' }),
+  ] }), ['MIR-71: staged above the open work ≠ stage 3, work at 3']);
+  // A pair that ran is history on both arms: a later iteration's open pair is the ruler, so the
+  // finished pair above is not read as one published beside running work. The board such a release
+  // would have needed — every work child terminal before the pair promotes — is the frontier read's,
+  // and it is not this check that names it.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-80'),
+    fixtureChild('MIR-80', 'MIR-81', 3, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
+    fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
+  ] }), []);
 });
 
 test('the declared wake set is the same three names in the contract and in the audit', () => {

@@ -22,8 +22,11 @@ retargets the approval merge at the integration branch,
 [ADR-0009](adr/0009-release-the-spec-as-one-squash.md) releases the spec as one squash on
 `main`, and [ADR-0014](adr/0014-the-merge-exit-is-read-at-the-pass.md) reads the merge exit
 once, at the PASS; [ADR-0016](adr/0016-every-grilled-slice-takes-the-integration-topology.md)
-deletes the second topology and asks the labels at the kickoff. The change boundary is
-[ADR-0019](adr/0019-the-slice-freezes-at-the-first-started-child.md), the one-ticket link and
+deletes the second topology and asks the labels at the kickoff. The unit is
+[ADR-0054](adr/0054-every-change-is-an-iteration.md), which supersedes
+[ADR-0019](adr/0019-the-slice-freezes-at-the-first-started-child.md) by name, and
+[ADR-0055](adr/0055-the-closing-pair-is-a-kind.md) states the pair and the ancestry-derived base;
+the one-ticket link and
 the unlink correction [ADR-0020](adr/0020-one-pr-links-to-one-ticket.md), and the
 rule/expected-snapshot/executed-set reading
 [ADR-0021](adr/0021-the-spec-records-the-rule-not-the-live-state.md).
@@ -87,9 +90,11 @@ ticket's revision is read again before the record is posted, so a board that alr
 refused with nothing written.
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
-the table, the catalogue, the live workflow and the open tickets — and three ticket checks: a
-parentless ticket an agent seat owns, a wakeup rule outside the declared set, and a body the
-writer's own lint refuses — writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
+the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
+writer's lint, a live body still carrying `Branch:`, a delivery pull request based on `main`, a
+`promoted` record with no position behind it, a child staged outside its iteration, a parentless
+ticket an agent seat owns, a wakeup rule outside the declared set, and a `hold-reason` that
+disagrees with the position — writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
@@ -106,8 +111,55 @@ time. Who merges is the exit rule in `skills/code-review/`, read at each PASS fr
 base and the epic's label and never cached; the merge itself is the human's act, and the
 completion rule in the same skill decides what closes the ticket. A spec child's merge approves the
 spec, its proposed breakdown and the published children, and wakes the Planner to promote the
-frontier. Under `has-human-release`, one topology costs two human merges — the spec approval and
-the release. Never enable auto-merge on a Factory repository.
+frontier. Under `has-human-release`, one topology costs two human merges per iteration — the spec
+approval and the release. Never enable auto-merge on a Factory repository.
+
+## An iteration is the unit of change
+
+An epic is one or more iterations plus its closing pair, and one change is one iteration. The unit
+is stated at three sizes, and this section is its one home:
+
+- **A decision** is a spec with no tickets and no pull request; its deliverable is one line in
+  `Decisions so far`.
+- **A change** is a spec and the tickets it publishes: one iteration.
+- **An epic** is iterations plus its closing pair.
+
+An iteration opens with its own spec child in `backlog`, and that child's run publishes the
+iteration's tickets. The merge of the iteration's spec pull request is what approves it and starts
+it, and nothing else reopens it: one open spec pull request per epic still holds, each iteration has
+its own, and a second open spec pull request stays a defect without a latch. Inside an iteration the
+stage is the wait — a ticket that must follow another sits in a higher stage.
+
+A change the delivery finds is a defect, a gap that blocks an acceptance criterion, or a decision
+the delivery falsified. It joins the epic as a ticket at a stage above the work it corrects while
+the iteration is open, or as the next iteration once the pair is filed. **New capability is a new
+epic**: the test is whether the request changes what the epic promised or only whether the promise
+came true. No amendments section, no revision pull request, no superseded criterion and no position
+carries a change of scope.
+
+The closing pair is the release and the verification that follows it, filed last by the spec run of
+the iteration they close, as the epic's two highest stages. It is recognised by its `Kind:` and never
+by a stage number: `just promote` takes the lowest open stage and promotes a pair stage only when
+every `delivery` child under the epic is terminal, so a pair staged above an open work stage waits
+and names the work stage it waits on. When a later work stage is filed above a published pair, the
+Planner re-stages the pair's two children above it — `issue update --stage` on those two tickets, no
+position, no record, no mention — because the platform's stage barrier orders children by number.
+The number is bookkeeping for the barrier; the kind is what every seat and every recipe reads.
+
+The verdict is acceptance, not the merge, so a `defect` does not close the epic. The verification
+completes, every child of the epic is then terminal, and the platform's own sub-issue wake starts
+the Planner: that run rewrites the epic body's `## Iterations` section — the ledger the kickoff
+opened — and files the next iteration's spec child in `backlog` at the next stage, with the
+repeated pair above that iteration's tickets. The epic stays where it is: no status, no second lane and no
+amendments section carries a failure. A `deployment` verdict is the host lane's act and an
+`unverifiable` one records the gap; neither files an iteration, and the verification lane below
+carries each class and its row.
+
+The spec records the rule, the named exceptions and the expected snapshot; acceptance is the
+executed set. A live-data delta that leaves the rule, the exceptions and the acceptance unchanged is
+the named exception to re-speccing: the delivering ticket reports the set it observed and every
+delta with the commit SHA and the evidence, and the release verifies the report at the integrated
+head. A delta that changes the rule is the next iteration's spec.
 
 ## Triage and the blocked reason
 
@@ -123,8 +175,8 @@ a cancelled blocker rather than parking the work.
 ## The kickoff labels step
 
 Every grilling produces an epic, so every published slice takes this one topology: a stage-1
-spec child, the epic's key as the integration branch, the staged delivery children, a release
-child and the verification child that follows it in the final stage. A single-ticket breakdown is
+spec child, the epic's key as the integration branch, the staged delivery children, and the closing
+pair last — the release and the verification that follows it. A single-ticket breakdown is
 the smallest epic — one delivery child, the release and its verification — and a small task that
 never grills stays a regular ticket, the only PR into `main` with no slice behind it.
 
@@ -143,36 +195,42 @@ is published to the live `human` seat and a host child to the live `general` sea
 `promoted` row's `owner` is whichever seat the child already carries. `has-human-release` selects no
 seat; it tells the gate the human merges.
 
+The epic's body carries an `## Iterations` section from this run on, and that section is the ledger
+the iteration rule above defines: one line per iteration with its stages, its spec child's key, its
+verdict's class and the link to the verdict. Nothing else records an iteration — not a position, not
+a status and not a second lane.
+
 ## The spec is a stage-1 child
 
 The Planner creates the spec as the epic's stage-1 child in `backlog`, starts it with `claimed`,
 and in that child's run writes the spec, forks the integration branch — the epic's key — from
-`main` at the spec sha before the spec PR exists, publishes the whole slice with `to-tickets` —
+`main` at the spec sha before the spec PR exists, publishes the whole iteration with `to-tickets` —
 every delivery child under the epic, in `backlog`, in stage order, each with its planned owner, its
-`Repo: <owner/name>` and its `Branch: <epic-key>` base, then the release child, and the
-verification child last, in the final stage — then opens the spec PR, headed by
+`Repo: <owner/name>` and its `Kind: delivery`, then the closing pair last — the release child and
+the verification that follows it, in the epic's two highest stages — then opens the spec PR, headed by
 the spec child's key and carrying the proposed breakdown, against the integration branch, and
 links it only to the child, never the epic, and never after `Closes`, `Fixes` or `Resolves`.
 The Reviewer leaves the PR open on PASS and the `pass` row notifies the gate; the human
 merges it, the completion rule closes the child, and that completion wakes
-the Planner to promote the frontier — not to slice. The merge still approves the spec and the set:
-the children exist, but all are `backlog` and none has started.
+the Planner to promote the frontier — not to slice. The merge still approves the spec and its
+iteration's set: the children exist, but all are `backlog` and none has started.
 No child is created after the merge that approves its set: the set is final before the child
 closes.
 Publishing before the child closes is what keeps the barrier wake single: the platform
 re-evaluates the stage condition whenever the child set changes, so the stage wake promotes the
 frontier once.
 
-## One integration branch per spec
+## One integration branch per epic
 
-Each spec forks its integration branch — the epic's key — from `main` at the spec sha, before the
+Each epic forks its integration branch — the epic's key — from `main` at the first spec sha, before the
 spec PR exists: a branch needs a commit. The spec PR heads the spec child's key and targets that
 branch, and its merge approves the spec, its proposed breakdown and the published children
 exactly as before. Every published child opens its body with `Repo: <owner/name>` above its
-`Branch:` line — the epic's key for a delivery child, `main` for the release child; those lines,
-not a promotion comment, are the repository and the base a fresh Implementer run reads. The
+`Kind:` line — `delivery` for a child whose pull request targets the epic's key, `release` for the
+one that targets `main`, `verification` for the child that opens none; those lines, not a promotion
+comment, are the repository, the kind and the base a fresh Implementer run reads. The
 repository is the epic's, written at publish, because an epic is single-repo by construction:
-one integration branch forked from one `main` and one release child landing on one `main`.
+one integration branch forked from one `main`, and every release child landing on that same `main`.
 
 Inside an epic the stage is the wait: the platform materialises the stage barrier as a blocker
 with `via: stage` on every later-stage child, and the catalog adds no manual intra-epic edge — a
@@ -207,9 +265,10 @@ spec until it is complete and to keep half-finished work off `main`.
 
 ### The release child
 
-The release child is published in the spec run, in `backlog`, in the stage before the verification
-child. Its body carries its instance — the same `Repo:` and the base/source branch, included
-children and `Touch:` union; the procedure itself lives in `roles/release.md`. The `promoted` row
+The release child is published in the spec run, in `backlog`, as the first of the epic's two highest
+stages, immediately before the verification child that follows it. Its body carries its instance —
+the same `Repo:` and `Kind: release`, the release branch into `main`, the included children and the
+`## NON-GOALS` union; the procedure itself lives in `roles/release.md`. The `promoted` row
 hands it to the release seat at `in_progress`, and its verdict is the Reviewer's `in_review`. Its
 PR heads the release child's key — the release branch — and targets `main`: merge the current
 `main` in, resolve, run the full suite and open at that head. That
@@ -217,7 +276,7 @@ merge is one squash commit on `main` whose subject carries the release ticket's 
 commit, no direct push — and it deletes the release branch because **Automatically delete head
 branches** is on.
 
-CI runs at spec level: the release PR and the post-merge `main` push, two runs per spec
+CI runs at iteration level: the release PR and the post-merge `main` push, two runs per iteration
 independent of N. Ticket PRs into the integration branch run no check, which is why the
 per-ticket gate is the Implementer's local run of the check that covers the diff. A red release
 reworks on the release ticket at `in_progress` on the release seat, on the branch, and re-runs at
@@ -257,10 +316,11 @@ child and the pair repeats: the `general` seat runs the check at `in_progress` a
 judges the evidence at `in_review`. Neither opens a pull request — a verification writes no diff —
 so the evidence comment is the deliverable and the verdict is the completion.
 
-The verification child is published in the spec run like every other child — last, in `backlog`, in
-the final stage, after the release it verifies — so the published set ends on the check that closes
-the epic and never on the release. ADR-0041 records the pair; the release child keeps its contract
-and stops being the final publication. Both children are promoted by the `promoted` row their
+The verification child is published in the spec run like every other child — last, in `backlog`, as
+the epic's highest stage, after the release it verifies — so the iteration's set ends on the check
+that closes the epic and never on the release. ADR-0041 records the pair; the release child keeps
+its contract, and the verification — not the release — is the set's last publication. Both children
+are promoted by the `promoted` row their
 planned owner already names; the verification is the one kind no mode selects, so no label picks
 its seat.
 
@@ -273,7 +333,8 @@ a slice that deploys nothing still has its last check.
 The verdict names one of three classes, and the class decides the row:
 
 - `defect` — the code does not do what the spec promises. The verification completes with the
-  no-pull-request row (`pass-nopr`) and opens the fix cycle.
+  no-pull-request row (`pass-nopr`), the epic is not accepted, and the next iteration is filed from
+  the epic body's ledger.
 - `deployment` — the release, the host step or the artefact did not land the surface the spec
   declares. No code cycle: the `fail` row sends the ticket back to the author of its `delivered`
   record — the `general` seat — and the host lane redoes the act.
@@ -281,15 +342,12 @@ The verdict names one of three classes, and the class decides the row:
   `pass-nopr`, an `inconclusive` verdict, and the epic's acceptance records the gap rather than
   claiming a PASS.
 
-A `defect` opens a fix cycle inside the same epic — fix, release, verify — with no spec child: the
-approved slice is unchanged, so there is nothing to re-approve, and the fix's acceptance is the
-failing verification's evidence. This is ADR-0040's amendment to ADR-0019's freeze: the freeze
-latches the *approved slice*, and a fix cycle reuses it — it adds no acceptance criterion, it makes
-an approved one true — so it is not a reslice and needs no revision PR. A change to what the slice
-promises is still the new-epic route the freeze states. The fix is released because the integration
-branch is not the verified surface, and a fix merged there is unverified. Cycles are uncapped; the same class on
-two consecutive cycles parks the epic on the member seat at `in_progress` with both verdicts side by
-side, because a class that repeats is a decision about the remedy and no seat may take it.
+A `defect` files the next iteration: the change is a spec and its tickets like any other, approved
+by that iteration's spec pull request before it starts, and the pair repeats above it (ADR-0054,
+which replaces the cycle without a spec child). The fix is released because the integration branch
+is not the verified surface, and a fix merged there is unverified. The failure is carried by the
+epic body's `## Iterations` ledger and by nothing else, so a class that repeats is read there rather
+than parked: a reviewer or the operator who judges the remedy names the next iteration's spec.
 
 The completion is a verdict, not a merge. The ticket is at `in_review` on the Reviewer, and the
 no-pull-request row completes it at `done` while `fail` returns it to its author: the Reviewer
@@ -323,7 +381,7 @@ chooses the row: `pass` takes the no-pull-request row and completes the ticket a
 takes the return row, back to the `general` seat at `in_progress`, because the act was wrong or
 half-applied; `unreachable` takes `stuck` with `hold-reason` `host-unreachable`, because nothing was
 read and nothing is claimed. The verification's `defect | deployment | unverifiable` is not reused
-here: a verdict vocabulary is a route table, and `defect` would open a fix cycle this lane does not
+here: a verdict vocabulary is a route table, and `defect` would file an iteration this lane does not
 have. ADR-0044 records the lane and the alternatives it rejects.
 
 ## The loop epic
@@ -332,18 +390,19 @@ A loop epic is the one container in this workflow that files its own child epics
 `has-loop` epic flag and lives in the project whose programme it runs; its children are child
 epics, one per repository of that project, or `wayfinder:*` decision tickets, and a delivery
 ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
-acceptance readback, no integration branch, no release child, no spec child, no repository or
-base line in any body it files, because it opens no pull request of its own. It is not exempt
+acceptance readback, no integration branch, no release child, no spec child, no repository line in
+any body it files, because it opens no pull request of its own. It is not exempt
 from the workflow — it enters these positions in a project, moves through them, reaches `done` or
 `cancelled`, and every child epic it files still lands on `main` through its own spec PR merge,
 which stays the only gate on code. `done` retires the programme; `cancelled` runs the cascade
 sweep below. Its child epics are ordinary epics in every other respect: their stages, their
 promotion and their exit rule are the ones this guide already states.
 
-**The iteration is a stage.** One iteration is one stage on the loop epic, and its boundary is
-the platform's own sub-issue wake: the parent's assignee is woken when every sub-issue is closed.
-Nothing is filed ahead — no child of the next stage exists while this one is open — so the wake
-fires once, and the next iteration is what the woken run files. Stage numbers are per epic and
+**A loop epic's iteration is the guide's iteration.** A loop epic runs the same unit — a spec and
+the set it publishes — one iteration at a time; on a loop epic an iteration is one stage, and its
+boundary is the platform's own sub-issue wake: the parent's assignee is woken when every sub-issue
+is closed. Nothing is filed ahead — no child of the next stage exists while this one is open — so
+the wake fires once, and the next iteration is what the woken run files. Stage numbers are per epic and
 never reused; `Highest stage used` in the body is the counter a run reads before it files. A
 stage that never closes never wakes, which is why the loop epic also carries a daily heartbeat:
 the heartbeat may look, refill an iteration that filed nothing and notice a stall, and it may
@@ -390,33 +449,6 @@ child epic, what merged, what is abandoned and why the programme stopped, and ap
 Nothing under `main` is touched: a child whose release merged stays `done` and is cited as
 delivered.
 
-## The reslice window and the freeze
-
-A change is made in place only inside the reslice window: while the spec PR is unmerged, or after
-its approval merge while no child has started. On an unmerged PR the Planner adds a commit to the
-same head, so the number, link and body survive; a rewrite of that head follows shared
-`## Delivery`, which is the one carrier of the lease and the flags. After the merge it reopens the same spec child
-at the spec position and opens one revision PR against the integration branch. Either way the child
-set and bodies are rewritten in place — list the children, create only the missing ones, edit the
-rest, cancel the dropped — and the child returns for a fresh PASS. No second
-spec PR is open at once.
-
-The window closes when the spec has merged and any child is in a started position: anything but
-`backlog`, `todo`, `done` or `cancelled`. The freeze is a latch: once it holds, the slice stays
-frozen for its life, so `done` never reopens it and a child parked in `blocked` counts as
-started. A real change after the freeze is a new epic: the old epic runs to its release and is
-not cancelled or amended, the new epic owns the change, and the affected acceptance criterion is
-recorded as superseded and cited in the old epic's acceptance. A fix cycle inside a released epic
-is not that change — it adds no acceptance criterion, so the freeze does not reach it; the
-verification section states the cycle and ADR-0040 records why.
-
-The spec records the rule, the named exceptions and the expected snapshot; acceptance is the
-executed set. The reslice window is the named exception to the freeze, and a live-data delta that
-leaves the rule, the exceptions and the acceptance unchanged is the named exception to
-re-speccing: the delivering ticket reports the set it observed and every delta with the commit SHA
-and the evidence, and the release verifies the report at the integrated head. A delta that changes
-the rule takes the reslice or new-epic route instead.
-
 ## Positions
 
 The position table is generated from the workflow file and carries the seven names and nothing
@@ -438,8 +470,9 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
 ## Who moves what
 
 - **Human.** The spec PR is the approval: it carries the proposed breakdown and the published
-  children, so merging it approves the spec and the set. Implement a `has-human-implementer` ticket
-  in the ticket's `Repo:` against its `Branch:` base, open its PR and apply `delivered`; the
+  children, so merging it approves the spec and its iteration's set. Implement a
+  `has-human-implementer` ticket in the ticket's `Repo:` against the base its `Kind:` derives, open
+  its PR and apply `delivered`; the
   Reviewer reads it. At the gate, merge the reviewed PR: `code-review`'s completion rule makes the
   merge the completion, so do not move it to `done` yourself. Only a spec approval or a review the
   exit rule sent there reaches you; a ticket PR into the integration branch is Reviewer-merged.
@@ -450,11 +483,12 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
   branch — the epic's key — from `main` at the spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its
-  `Repo: <owner/name>` and its `Branch:` base, then the release child, and the verification child
-  last, in the final stage. Then link the spec PR, targeted at the integration branch, to the child
-  only. The merge approves the set and wakes you to promote, not to slice: create no child after
-  the merge that approves its set, and make a change inside the reslice window a revision, after
-  the freeze a new epic. Promote the frontier with `just promote <epic>`, which applies the
+  `Repo: <owner/name>` and its `Kind:`, then the pair last — the release and the verification above
+  it. Then link the spec PR, targeted at the integration branch, to the child only. The merge
+  approves the set and wakes you to promote, not to slice: create no child after the merge that
+  approves its set, file a change the delivery found as a ticket of the open iteration or the next
+  iteration's spec, and new capability as a new epic. On a verdict, rewrite the epic body's
+  `## Iterations` ledger. Promote the frontier with `just promote <epic>`, which applies the
   `promoted` row to each `backlog` child whose planned owner is the seat it starts; keep later
   stages in `backlog`. Release order is the repository's up-to-date requirement and the Reviewer's
   `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked` with the
@@ -473,9 +507,9 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   where it was recorded, and the ticket's completion is that verdict rather than a merge. The host
   act's block is read the same way. The Reviewer never reviews its own work.
 - **Implementer.** Owns the work at `in_progress` on the implementer seat: read the ticket's `Repo:`
-  and `Branch:` lines at the top of its body, open the PR in that repository, branch from that base
-  (`main` when absent), merge the base in before review, then implement, validate and link the PR
-  before applying `delivered`.
+  and `Kind:` lines at the top of its body, open the PR in that repository, branch from the base the
+  kind derives — its parent epic's key for a delivery child, `main` only for the release — merge the
+  base in before review, then implement, validate and link the PR before applying `delivered`.
 - **Release.** Owns the release child at `in_progress` on the release seat; the procedure and the
   deploy-time `production:` approval live in `roles/release.md`.
 - **General.** Owns the verification at `in_progress` on the general seat: execute each acceptance
@@ -550,8 +584,8 @@ detail; the subject carries the two identifiers and nothing else.
   and wakes the Planner. The PR heads the spec child's key and targets the integration branch,
   and carries the proposed breakdown and the published children, so the merge approves both;
   the children already exist in `backlog`, and the wake promotes the frontier. A spec PR is
-  reviewed at `in_review` on the Reviewer, never as a delivery; a second open spec pull request, a
-  spec pull request linked to the epic, or a reslice after the freeze is a FAIL, and a spec PASS
+  reviewed at `in_review` on the Reviewer, never as a delivery; a second open spec pull request, or
+  a spec pull request linked to the epic, is a FAIL, and a spec PASS
   leaves the PR open and takes `pass`. The Reviewer never merges or enables auto-merge on a spec
   PR.
 - **Publishing before approval.** The spec run publishes the children before the merge because
@@ -609,6 +643,8 @@ verdict is the epic's acceptance, and a PASS on the review of it is what closes 
 | stage wait | a later-stage child beside an earlier-stage sibling | it lists every earlier-stage sibling as the platform's stage blocker; no manual edge duplicates it, and a `--remove-blocked-by` returns success while the relation persists |
 | cancelled blocker | a dependency epic cancelled while a child waits | the wait releases; the woken run records the finding as the build-ready rule states |
 | verification | a released epic whose spec declares `deployed-surface: none` | `general` runs the checks at the release merge sha at `in_progress` and posts the evidence, and the Reviewer's verdict on `in_review` names its class and completes the ticket to `done` with no pull request; the epic's acceptance cites that verdict |
+| next iteration | a `defect` verdict on the verification | the verdict names its class; the epic body's `## Iterations` row cites it; the next spec child is filed `backlog` and promoted |
+| one unit | the guide, the glossary, `to-tickets` and the loop spec | the unit is stated once; no carrier names the pair by ordinal; no live carrier names an epic by a generation number |
 
 
 Record `multica issue timeline <id>` before closing each item: it carries the position and

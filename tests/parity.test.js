@@ -8,10 +8,10 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { planPromotion } from '../scripts/promote.js';
+import { kindOf, planPromotion, promotionText } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -212,26 +212,26 @@ test('P6 both templates render byte for byte, and the record line refuses every 
   // `author` and `previous` cannot read past a record someone meant to post.
   assert.throws(() => recordHistory([comment(`${good.replace('**delivered**', '**shipped**')}\n`)], table), /not one of the twelve events/);
   // A title in any case but the all-caps one is refused, in the issue template.
-  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+  assert.throws(() => renderIssue({ repository: 'a/b', kind: 'delivery', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
     { template: readAsset('routes/issue.md').replace('## GOAL', '## Goal') }), /all caps/);
   // A body that loses `## TRAPS` does not render: the heading is required by the reader, so the
   // section cannot be deleted from the template and the renderer still emit a ticket.
-  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+  assert.throws(() => renderIssue({ repository: 'a/b', kind: 'delivery', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
     { template: readAsset('routes/issue.md').replace('## TRAPS', '## Trapz') }), /all caps/);
-  assert.throws(() => renderIssue({ repository: 'a/b', branch: 'EPIC', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
+  assert.throws(() => renderIssue({ repository: 'a/b', kind: 'delivery', goal: 'g', acceptance: ['a'], traps: [], non_goals: ['b'] },
     { template: readAsset('routes/issue.md').replace('## TRAPS\n\n{{traps}}\n\n', '') }), /out of order or missing/);
 });
 
 test('the creator refuses a loose ticket before any read, and one call creates the child', () => {
   const parts = {
     title: 'A child of the epic', parent: 'MIR-600', stage: '3', owner: 'implementer',
-    repository: 'miran248/multica-workspace', branch: 'MIR-600',
+    repository: 'miran248/multica-workspace', kind: 'delivery',
     goal: 'The child is reachable.', acceptance: ['The child is a stage-3 child.'],
     traps: ['A trap the implementer would walk into.'], non_goals: ['No second creator.'],
   };
   const plan = planFile(parts);
   // The body is the template's bytes: the two field lines above the four sections.
-  assert.match(plan.body, /^Repo: miran248\/multica-workspace\nBranch: MIR-600$/m);
+  assert.match(plan.body, /^Repo: miran248\/multica-workspace\nKind: delivery$/m);
   assert.match(plan.body, /^## TRAPS\n\n- A trap/m);
   assert.match(plan.body, /^A1\. The child is a stage-3 child\.$/m);
 
@@ -247,11 +247,24 @@ test('the creator refuses a loose ticket before any read, and one call creates t
     [{ title: '' }, /--title is required/],
     [{ owner: '' }, /--owner is required/],
     [{ repository: '' }, /--repo is required/],
-    [{ branch: '' }, /--branch is required/],
+    // The base is derived, so the flag that named it per ticket is refused, blank or not.
+    [{ branch: 'MIR-600' }, /--branch is retired/],
+    [{ branch: '' }, /--branch is retired/],
+    [{ kind: 'releas' }, /--kind is one of delivery, release, verification/],
+    [{ kind: '' }, /--kind is one of delivery, release, verification/],
   ]) {
     assert.throws(() => planFile({ ...parts, ...patch }), expected, JSON.stringify(patch));
     assert.throws(() => executeFile(planFile({ ...parts, ...patch }), { runner, workspace: 'w' }), expected, JSON.stringify(patch));
   }
+  // The kind defaults to delivery, the kind the recipe publishes when the flag is absent.
+  assert.equal(planFile({ ...parts, kind: undefined }).kind, 'delivery');
+  assert.equal(plan.kind, 'delivery');
+  // The base is a fact of the graph: a delivery child targets the epic's key, and only the release
+  // crosses into `main`; the verification opens no pull request and its surface is `main`.
+  assert.equal(baseOf('delivery', 'MIR-600'), 'MIR-600');
+  assert.equal(baseOf('release', 'MIR-600'), 'main');
+  assert.equal(baseOf('verification', 'MIR-600'), 'main');
+  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
@@ -273,6 +286,11 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   const created = executeFile(plan, { runner: double, workspace: 'w' });
   assert.equal(created.created.identifier, 'MIR-601');
   assert.equal(created.created.description, plan.body, 'the created body is not the rendered one');
+  // The base is derived from the kind and the parent's key, and the child is created in `backlog`:
+  // a create into `todo` with an agent assignee dispatches it before the merge that approves the set.
+  assert.equal(created.epic, 'MIR-600');
+  assert.equal(created.base, 'MIR-600');
+  assert.equal(executeFile({ ...plan, kind: 'release' }, { runner: double, workspace: 'w', dryRun: true }).base, 'main');
   const creates = calls.filter(([entity, action]) => entity === 'issue' && action === 'create');
   assert.equal(creates.length, 1, 'a creation is one call');
   const create = creates[0];
@@ -280,6 +298,7 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.equal(create[create.indexOf('--parent') + 1], id(600), 'the parent is the resolved ticket');
   assert.equal(create[create.indexOf('--stage') + 1], '3');
   assert.equal(create[create.indexOf('--assignee') + 1], 'implementer');
+  assert.equal(create[create.indexOf('--status') + 1], 'backlog', 'the created child is proposed work, not started');
   assert.equal(create[create.indexOf('--title') + 1], parts.title);
 
   // --dry-run prints the bytes and the one call it would make, and writes nothing.
@@ -294,12 +313,13 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.ok(!dry.some(([entity, action]) => entity === 'issue' && action === 'create'), 'the dry run created a ticket');
   const printed = fileText(dryRun);
   assert.match(printed, /^template routes\/issue\.md$/m);
+  assert.match(printed, /^base: MIR-600$/m, 'the dry run does not print the derived base');
   assert.ok(printed.includes(plan.body.trimEnd()));
-  assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --description-file -/);
+  assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --status backlog --description-file -/);
 });
 
 test('the body lint reads a live body with the writer\'s own parser', () => {
-  const body = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'The child is reachable.',
+  const body = renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'The child is reachable.',
     acceptance: ['The child is a stage-3 child.'], traps: ['A trap.'], non_goals: ['No second creator.'] });
   // The shape the creator writes is the shape the lint accepts, prefix and all.
   assert.equal(lintIssue({ identifier: 'MIR-1', description: body }), null);
@@ -308,7 +328,8 @@ test('the body lint reads a live body with the writer\'s own parser', () => {
   const legacy = body.replace('## TRAPS\n\n- A trap.\n\n', '');
   assert.match(lintIssue({ identifier: 'MIR-2', description: legacy }), /out of order or missing/);
   assert.match(lintIssue({ identifier: 'MIR-3', description: body.replace('## GOAL', '## Goal') }), /not one of .*; a title is all caps/);
-  assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Branch: .*$/m, '') }), /Branch: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Kind: .*$/m, '') }), /Kind: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-9', description: body.replace(/^Kind: .*$/m, 'Kind: releas') }), /not one of delivery, release, verification/);
   assert.match(lintIssue({ identifier: 'MIR-5', description: body.replace(/^Repo: .*$/m, '') }), /Repo: is absent/);
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const heavy = body.replace('The child is reachable.', many(budgets.goal_words + 1));
@@ -319,7 +340,7 @@ test('the body lint reads a live body with the writer\'s own parser', () => {
 test('P7 the budgets hold, and each fails one word or one bullet over the number it declares', () => {
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const issue = (overrides = {}) => ({
-    repository: 'miran248/multica-workspace', branch: 'MIR-573', goal: 'Land the route table.',
+    repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'Land the route table.',
     acceptance: ['The table closes.', 'Both templates render.'], traps: ['The heading is a constant in code.'],
     non_goals: ['No orchestrator.'], ...overrides,
   });
@@ -437,7 +458,7 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
 });
 
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
-  const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nbranch: MIR-573\n\n## GOAL\n\nLand the table.\n' });
+  const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nkind: delivery\n\n## GOAL\n\nLand the table.\n' });
   const double = platformDouble({ issue });
   const plan = executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'delivered' });
   assert.equal(plan.status, 'in_review');
@@ -645,7 +666,7 @@ test('a plan the board has moved past is refused before the first write', () => 
 
 test('the audit reports one line per drift and writes nothing', () => {
   // A live body is the writer's shape: the four sections, their budgets and the two field lines.
-  const valid = renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+  const valid = renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
     acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
   const converged = {
     workflow: 'Factory',
@@ -737,6 +758,55 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
     ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),
   })) };
   assert.deepEqual(planPromotion({ table, children: after, context }).plans, []);
+});
+
+test('promote refuses the pair while a work child is open, and writes the position before the record', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  // The pair is staged above an open work stage, so the frontier is the work stage and the pair
+  // children below it have lost their turn: the work child is promoted, and each skipped pair names
+  // the work stage it waits on by ticket key and stage.
+  const pair = [child({ id: id(601), identifier: 'MIR-8', status: 'backlog', description: 'Kind: release' }),
+    child({ id: id(602), identifier: 'MIR-9', status: 'backlog', description: 'Kind: verification' })];
+  const work = [child({ id: id(603), identifier: 'MIR-10', status: 'backlog', description: 'Kind: delivery' })];
+  const waiting = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, work)] }, context });
+  assert.equal(waiting.stage, 3);
+  assert.deepEqual(waiting.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(waiting.skipped, [
+    { identifier: 'MIR-8', reason: 'pair waits on work stage 3 (MIR-10)' },
+    { identifier: 'MIR-9', reason: 'pair waits on work stage 3 (MIR-10)' },
+  ]);
+  // The dry run's bytes carry the work row before the pair's two skip lines.
+  const waits = promotionText(waiting);
+  assert.ok(waits.startsWith('stage 3\n'), waits);
+  assert.ok(waits.indexOf('**promoted**') < waits.indexOf('skipped MIR-8'), waits);
+  // The same epic with every delivery child terminal falls through to the pair's own stage and
+  // promotes both pair children. A body with no `Kind:` is the delivery child `just file` publishes
+  // by default; a value outside the three is refused rather than read as work.
+  assert.equal(kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), 'delivery');
+  assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Kind: releas' })), /MIR-11: `Kind: releas` is not one of/);
+  const terminal = [{ ...work[0], status: 'done' }];
+  const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
+  assert.deepEqual(promoted.plans.map(plan => plan.ticket), [pair[0].id, pair[1].id]);
+  // The write order: the position and the owner suppressed, then the one write that starts the run.
+  assert.deepEqual(promoted.plans[0].writes.map(write => write.command[1]), ['status', 'assign', 'comment']);
+  for (const write of promoted.plans[0].writes.slice(0, 2)) assert.ok(write.command.includes('--no-start'));
+  assert.equal([...promoted.plans[0].comment.matchAll(MENTION)].length, 1);
+  // The dry run prints the order the write makes, so the bytes an operator copies are the row.
+  const text = promotionText(promoted);
+  assert.ok(text.indexOf('issue status') < text.indexOf('issue comment add'));
+  assert.ok(text.indexOf('issue comment add') < text.indexOf('**promoted**'));
+  // With the record last, a comment-started run places it under its trigger instead of being
+  // refused after the position has already landed.
+  const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950) },
+    children: { stages: [stage(2, pair), stage(3, terminal)] } });
+  assert.equal(started.plans[0].parent, id(950));
+  assert.ok(started.plans[0].writes.at(-1).command.includes('--parent'));
+  // A rerun promotes nothing, says so, and names each child it skipped with the reason.
+  const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
+  assert.match(promotionText(planPromotion({ table, children: rerun, context })),
+    /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that

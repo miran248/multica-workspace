@@ -25,3 +25,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [catalog-rollout.md](catalog-rollout.md) | Catalog rollout: finish the migration, then gate it in CI |
 | [catalog-skill-cleanup.md](catalog-skill-cleanup.md) | Catalog skill cleanup: retire the last three local contracts |
 | [planner-skill-dedupe.md](planner-skill-dedupe.md) | Planner skill dedupe: retain, merge or retire |
+| [iteration-is-the-change.md](iteration-is-the-change.md) | Every change is an iteration, and only the release reaches `main` |

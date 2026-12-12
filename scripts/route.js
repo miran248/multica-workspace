@@ -30,6 +30,13 @@ import { run, unpack } from './platform.js';
 export const TASK = 'MULTICA_TASK_ID';
 import { resolveOwners } from './workspace.js';
 
+/** The three kinds a body publishes, and the base each derives (ADR-0055). `Kind:` is the base's
+ *  only carrier: a delivery child targets its parent epic's key, the release is the only child whose
+ *  base is `main`, and the verification opens no pull request and its surface is `main`. A value
+ *  outside the three is refused rather than read as work, because a kind with a fallback cannot
+ *  fail loudly. */
+export const KINDS = ['delivery', 'release', 'verification'];
+
 export const TABLE = 'routes/table.json';
 export const SCHEMA = 'schemas/routes.schema.json';
 export const ISSUE_TEMPLATE = 'routes/issue.md';
@@ -288,6 +295,25 @@ function assertHeadings(template, headings, path = '') {
   if (position !== headings.length) throw new Error(`${where}the section titles are out of order or missing (${headings.join(', ')})`);
 }
 
+/** The body's `Kind:` line, read the way `promote` reads it: the pair's one carrier, and
+ *  `delivery` when the line is absent — the kind `just file` publishes by default. */
+export function kindOf(child) {
+  const kind = /^Kind:\s*(\S+)\s*$/mi.exec(child?.description ?? '')?.[1]?.toLowerCase();
+  if (!kind) return 'delivery';
+  if (!KINDS.includes(kind))
+    throw new Error(`${child.identifier ?? child?.id}: \`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
+  return kind;
+}
+
+/** The base is derived from the kind, and there is no fallback: the delivery child's is its parent
+ *  epic's key, and only the release crosses into `main` (the verification opens no pull request and
+ *  its surface is `main`). An undeclared kind is refused, never read as a delivery child. */
+export function baseOf(kind, epicKey) {
+  if (!KINDS.includes(kind))
+    throw new Error(`\`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
+  return kind === 'delivery' ? epicKey : 'main';
+}
+
 export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root) } = {}) {
   assertHeadings(template, ISSUE_HEADINGS, ISSUE_TEMPLATE);
   const budgets = loadBudgets(root);
@@ -301,7 +327,7 @@ export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEM
   for (const trap of traps) if (words(trap) > budgets.trap_words) throw new Error(`A TRAP is ${words(trap)} words; the budget is ${budgets.trap_words}`);
   if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
   return renderTemplate(template, {
-    repository: String(parts.repository ?? ''), branch: String(parts.branch ?? ''),
+    repository: String(parts.repository ?? ''), kind: String(parts.kind || 'delivery'),
     goal, acceptance: numbered(acceptance),
     // A whole-line empty value is dropped by the renderer, so a section with no trap would vanish
     // and take its heading with it: no trap renders as the one bullet that says so.
@@ -383,7 +409,7 @@ export function issueParts(ticket) {
   const section = names => names.map(name => (sections[name] ?? []).join('\n')).join('\n').trim();
   const bullets = text => text.split('\n').map(line => line.replace(/^\s*[-*]\s*/, '').trim()).filter(Boolean);
   return {
-    repository: field('repo'), branch: field('branch'),
+    repository: field('repo'), kind: field('kind'),
     goal: section(['GOAL', 'WHAT']),
     acceptance: bullets(section(['ACCEPTANCE'])),
     traps: bullets(section(['TRAPS'])),
@@ -399,7 +425,11 @@ export function lintIssue(ticket, root = ROOT) {
     assertHeadings(String(ticket.description ?? ''), ISSUE_HEADINGS);
     const parts = issueParts(ticket);
     if (!parts.repository) throw new Error('Repo: is absent');
-    if (!parts.branch) throw new Error('Branch: is absent');
+    if (!parts.kind) throw new Error('Kind: is absent');
+    // The base's carrier is the kind: a value outside the three is a body the readers refuse, so
+    // the lint names it rather than leaving it to the first promotion that reads it.
+    if (!KINDS.includes(parts.kind.toLowerCase()))
+      throw new Error(`Kind: ${parts.kind} is not one of ${KINDS.join(', ')}`);
     renderIssue(parts, { root });
   } catch (error) {
     return error.message;

@@ -20,7 +20,7 @@ test:
 route *args:
     node scripts/route.js "$@"
 
-# Promote a container's frontier stage: the lowest open stage under a terminal predecessor.
+# Promote a container's frontier stage: the lowest open work stage, the pair only once the work is terminal.
 promote *args:
     node scripts/promote.js "$@"
 
