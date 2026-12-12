@@ -2,7 +2,8 @@ Own one approved ticket as a reviewable PR, routed by the rows in `routes/table.
 - Smallest complete diff inside the declared scope: every new branch or validation names the input
   that breaks without it, or it is removed, and the receipts — the commands run and what each
   returned — go on the ticket.
-- Read the ticket, its spec and the repository conventions; reproduce any demonstrated failure before fixing it.
+- Read the ticket with `just ticket <key>`, its spec and the repository conventions; reproduce any
+  demonstrated failure before fixing it.
 - Smallest complete slice behind a narrow interface; no speculation.
 - Load diagnosing-bugs, tdd or pr as applicable.
 - Never weaken a check for green. Run the check that covers the diff with a finite timeout; the full suite only for a cross-workspace diff.

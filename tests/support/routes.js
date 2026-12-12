@@ -40,8 +40,10 @@ const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 /** A run a comment started may reply under its trigger and may not post a top-level comment;
  *  `commentTriggered` is that run, and the double refuses the same write the platform refuses. The
  *  run list is the reader's own input: `runs` is what `issue runs` answers, and `task` names the one
- *  run this process is executing. */
-export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [] } = {}) {
+ *  run this process is executing. `children` and `links` are the two reads `just ticket` makes beside
+ *  the ticket and its comments, and `parent` is the ticket `issue get` answers for a read of the
+ *  parent's key — the double refuses any other reference, as the platform does. */
+export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [], children = { stages: [] }, links = [], parent = null } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
   // Every write moves the ticket, as the platform's does: the row reads the revision before it
@@ -51,8 +53,14 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
     calls.push(args);
     const [entity, action, sub] = args;
     const flag = name => { const index = args.indexOf(`--${name}`); return index < 0 ? null : args[index + 1]; };
-    if (entity === 'issue' && action === 'get') return { ...state.issue };
+    if (entity === 'issue' && action === 'get') {
+      if ([state.issue.id, state.issue.identifier].includes(sub)) return { ...state.issue };
+      if (parent && [parent.id, parent.identifier].includes(sub)) return { ...parent };
+      throw new Error(`Missing issue ${sub}`);
+    }
     if (entity === 'issue' && action === 'runs') return runs;
+    if (entity === 'issue' && action === 'children') return structuredClone(children);
+    if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };
     if (entity === 'issue' && action === 'comment' && sub === 'list') return state.comments;
     if (entity === 'issue' && action === 'comment' && sub === 'add') {
       if (commentTriggered && !flag('parent'))

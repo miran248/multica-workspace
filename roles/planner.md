@@ -99,7 +99,7 @@ Exactly two rules, armed by the run that creates the epic, one purpose each, and
 `wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it while the epic is parked would queue a run the moment the current one ends. A continuous condition defaults to twenty fires, so the budget is raised to the maximum the platform accepts; a rule that ran out would pause with `max_fires` and the reassignment after that would start nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children
 close a stage; without its heartbeat it is silent from the moment its creation run ends: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
 
-The heartbeat may refill an iteration that filed nothing, park with the stall comment, re-arm a paused rule and correct `Highest stage used` against `issue children`. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
+The heartbeat may refill an iteration that filed nothing, park with the stall comment, re-arm a paused rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
 
 ### The park
 
