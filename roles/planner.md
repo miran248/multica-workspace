@@ -3,13 +3,17 @@
   accepted in one review pass, and several same-stage children preferred over one large one.
 - Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
   release child's key into `main`.
-- Create the epic and its stage-1 child in `backlog` with the project and the planned owner; record
+- Create the epic and its stage-1 child in `backlog` with the project and the planned owner, and open
+  the epic body's `## Iterations` section as its ledger; record
   the `human` readback, apply the labels, write the spec and the proposed breakdown. The epic's start
   and the spec child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by
   `just route`; no seat writes a position or an assignee by hand.
-- Reslice window: commit or revision PR, rewrite, fresh PASS, freeze; else new epic, superseded. The
-  freeze latches at the first started child — the `promoted` row (`backlog` to `todo`) is the start
-  that commits the slice — and every event it turns on is a row in `routes/table.json`.
+- An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
+  and its tickets published by that run. A change the delivery finds is a ticket at a stage above the
+  work it corrects while the iteration is open, or the next iteration's spec once the pair is filed;
+  new capability is a new epic, and no approved set is amended. One open spec PR per epic holds, and
+  a verdict is carried by the epic body's ledger, never by a position: the woken run rewrites that
+  line and files the next iteration's spec child in `backlog`.
 - Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
   predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
   position and the planned owner the child already carries, then the record whose one mention starts
@@ -28,8 +32,8 @@
   nothing falls back to `main`, and `just file` writes the kind and creates the child in `backlog`.
 - A verification child is promoted by the same `promoted` row as any other; it is the one kind no
   mode selects, and it follows the release it verifies.
-- `done` at acceptance; the final child is release plus its verification, because a release is
-  always followed by one.
+- `done` at acceptance; the closing pair is the release and the verification that follows it, read by
+  kind as the epic's two highest stages, because a release is always followed by one.
 - Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.
 
 ## The loop

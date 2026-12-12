@@ -95,6 +95,29 @@ platform's, with no step of its own — keeps accepting every status.
 
 ## Factory
 
+**epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
+**decision** is the smallest — a spec with no tickets — and a **change** is one iteration; an epic
+ends when its pair has verified it, and new capability is a new epic rather than another
+iteration. ADR-0054.
+
+**iteration** — the unit of change: a spec child and the tickets that spec publishes, in
+consecutive stages. The iteration's spec pull request is its approval — merged before any of its
+tickets opens — and one open spec pull request per epic still holds, each iteration having its own.
+A change the delivery finds joins the epic as a ticket in its open iteration, at a stage above the
+work it corrects, or as the next iteration once the pair is filed. ADR-0054.
+
+**change** — one iteration: a spec and the tickets it publishes. A defect the delivery found, a gap
+that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
+that changes what the epic promised is new capability, and therefore a new epic.
+
+**decision** — a spec with no tickets and no pull request; its deliverable is one line in
+`Decisions so far`, and it approves no set.
+
+**iterations ledger** — the epic body's `## Iterations` section, and the one record of what each
+iteration was and what its verdict was: the kickoff states the rows. It is the only carrier of a
+failed verification and of the iteration that follows it; no position, no status and no second lane
+carries either. ADR-0054.
+
 **position** — where a ticket sits, and the only thing a status says. The seven positions are
 `backlog`, `todo`, `in_progress`, `in_review`, `blocked`, `done` and `cancelled`; the Factory
 declares exactly these and no custom status. Whose turn it is, is the assignee; what may happen
@@ -184,7 +207,8 @@ produces an epic, so there is no shape field: a single ticket is the smallest ep
 invoked explicitly and never tied to grilling; grilling may answer a decision inside a wayfinder
 ticket, and that answer starts nothing. The epic is created in
 `backlog` with its stage-1 spec child inert in `backlog`; the answer is the yes that starts the spec run, through the `promoted`
-and `claimed` rows. The change window is the reslice window, and the slice freezes at the first started child.
+and `claimed` rows. A change after the spec's merge is the next iteration's spec, never an edit to
+an approved set.
 One prose copy in `skills/grilling`; the Planner contract names the route.
 
 **planned owner** — the assignee an issue carries from creation: the seat the `promoted` row's
@@ -202,10 +226,10 @@ position, an assignee, a stage, an issue link, a wakeup, an autopilot, a label o
 reads the rule. A second copy is a defect; a declared document that no sync deploys is not a
 carrier. The rule inventory in the accepted spec is the measured form.
 
-**release child** — the child of a published slice's release stage, handed to the release seat at
-`in_progress` and reviewed on the Reviewer at `in_review`. Its pull request is the release branch
-into `main` and merges as one squash commit on `main`; its `done` is the only proof the spec is
-released. It is linked to itself only, never to the epic.
+**release child** — the child of a published slice whose `Kind:` is `release`, handed to the release
+seat at `in_progress` and reviewed on the Reviewer at `in_review`. Its pull request is the release
+branch into `main` and merges as one squash commit on `main`; its `done` is the only proof the spec
+is released. It is linked to itself only, never to the epic.
 
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
@@ -224,8 +248,9 @@ repository and proves the park release, the heartbeat's silence, the stage close
 the park and the cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
 project are archived when it is green.
 
-**spec child** — the epic's stage-1 child that carries the spec pull request, including the
-proposed breakdown and the published slice. The PR is headed by the spec child's key and targets
+**spec child** — the child that carries a spec pull request, including the proposed breakdown and
+the iteration's published set: the epic's stage-1 child for the first iteration, and each later
+iteration's own spec child at its first stage. The PR is headed by the spec child's key and targets
 the spec's integration branch. Its merge approves the spec, the breakdown and the set: the
 workspace PR rule completes the child, which wakes the Planner to promote the slice. The spec
 PR is never linked to the epic.
@@ -266,34 +291,8 @@ grants it.
 **proposed breakdown** — the ticket list and blocking edges carried by the spec pull request.
 It is reviewed with the spec, and the merge that approves the spec approves the breakdown. The
 spec run publishes the children in `backlog` before the merge that approves them, so the set is
-final when that merge is reviewed; the merge is what starts them. A revision PR carries a
-revised set, and its own merge approves that set.
-
-**started child** — a child in any position but `backlog`, `todo`, `done` or `cancelled`. The first
-started child after the spec merge closes the reslice window and latches the freeze. `done` is
-not a started position, but a done child proves the freeze had already started; `blocked` is
-started, because the child was promoted and the set was committed to execution.
-
-**reslice window** — the one period a change is made in place: while the spec pull request is
-unmerged, or after its approval merge while no child has started. The Planner adds a commit to the
-open pull request's head — its number, link and body survive — or, only when the commits
-themselves must not remain, leases a rewrite of that head; once the merge has landed the Planner
-opens one revision PR on the same spec child, rewrites the child set and bodies, and returns the
-child for a fresh PASS. No second spec PR is open at once, and the window closes at the first
-started child.
-
-**frozen slice** — a slice whose spec has merged and whose first child has started. The freeze is
-a latch: once true it holds for the rest of the slice's life. A real change is a new epic; the
-old epic runs to its release, the new epic owns the change, and the affected acceptance is
-recorded as superseded and cited.
-
-**revision PR** — the spec pull request that carries a reslice after the approval merge while the
-slice is idle. It targets the integration branch, is reviewed on the Reviewer, and its merge
-re-approves the revised spec and set; it reopens the same spec child and is not a second epic.
-
-**superseded** — an acceptance criterion the old epic no longer carries because a later epic owns
-the change. It is recorded and cited in the old epic's acceptance, never silently dropped; the
-old epic can still close on the criteria it kept.
+final when that merge is reviewed; the merge is what starts them. Each iteration's spec pull
+request carries its own set, and only that merge approves it.
 
 **expected snapshot** — the live state an approved spec declares that acceptance should find:
 names, counts and shape, recorded as an expectation, not as a claim that live state is current at
@@ -310,7 +309,8 @@ verification opens no pull request, so its verdict is its deliverable and the no
 is its completion. ADR-0039.
 
 **verdict class** — the class every verification verdict names, which decides the row: `defect`
-completes the verification and opens the fix cycle; `deployment` — the release, the host step or
+completes the verification and files the next iteration, recorded in the iterations ledger;
+`deployment` — the release, the host step or
 the artefact did not land the surface — opens no code cycle, and the `fail` row sends the
 verification ticket back to the `general` seat that delivered it, while the deploy is redone;
 `unverifiable` completes the ticket with an `inconclusive` verdict and the epic's acceptance
@@ -320,12 +320,6 @@ records the gap.
 the verification reads. `none` is a valid and checked surface — the artefact is consumable on
 `main` at the release merge sha — so a catalogue with no deployment still has a last gate, and
 `none` never means "no check".
-
-**fix cycle** — fix → release → verify inside a released epic, with no spec child and uncapped:
-the approved slice is unchanged, so nothing is re-approved, and the fix's acceptance is the failing
-verification's evidence. The fix is released because the integration branch is not the verified
-surface. The same class on two consecutive cycles parks the epic on the member seat at
-`in_progress`, with both verdicts side by side. ADR-0040.
 
 ## The loop
 
@@ -338,9 +332,9 @@ Its children are child epics, one per repository of the project, or `wayfinder:*
 tickets; a delivery ticket child is a finding. `done` retires the programme; `cancelled` runs the
 cascade sweep. The flag is the eighth epic flag, declared with `triage: false`.
 
-**iteration** — one stage on a loop epic, and its boundary is the platform's own sub-issue wake:
-the parent is woken when every sub-issue is closed, or when a stage closes while the next stage
-has `backlog` work to promote. The iteration's children are created started — `in_progress` for
+**iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
+sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the
+next stage has `backlog` work to promote. The iteration's children are created started — `in_progress` for
 a child epic and for its stage-1 spec child — because the loop has no per-iteration
 gate and the gate is each child's own spec merge. Nothing is filed ahead: no child of the next
 stage exists while this one is open, so the wake fires once. Stage numbers are per parent and
