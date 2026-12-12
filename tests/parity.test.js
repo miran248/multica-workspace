@@ -8,10 +8,10 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { kindOf, planPromotion, promotionText } from '../scripts/promote.js';
+import { planPromotion, promotionText } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';

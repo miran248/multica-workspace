@@ -619,7 +619,7 @@ only prose and says only what the line does not; the rows that send the ticket b
 refuse without at least one --evidence finding, which is posted below the line; --dry-run prints
 the placement, the writes and the bytes.`;
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     note: { type: 'string' }, evidence: { type: 'string', multiple: true }, hold: { type: 'string' }, parent: { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },

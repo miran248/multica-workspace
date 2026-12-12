@@ -7,12 +7,11 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { planRoute, planText, applyPlan, loadTable, startedBy, KINDS, kindOf } from './route.js';
+import { planRoute, planText, applyPlan, loadTable, startedBy, kindOf } from './route.js';
 import { resolveOwners } from './workspace.js';
 
-// The kind is the body's carrier, so its vocabulary and its reader live with the template in
-// `route.js`; `promote` reads the pair through the same two names the creator writes.
-export { KINDS, kindOf };
+// The kind is the body's carrier, so its reader lives with the template in `route.js`; `promote`
+// reads the frontier's children through it rather than carrying a vocabulary of its own.
 
 export const TERMINAL = new Set(['done', 'cancelled']);
 const PAIR = new Set(['release', 'verification']);
@@ -91,7 +90,7 @@ of the child's planned owner starts it. A \`release\` or \`verification\` child,
 skipped with the work stage it waits on. It names every child it skipped and why, a second run makes
 no write, and --dry-run prints the stage, the writes and the rendered bytes.`;
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });

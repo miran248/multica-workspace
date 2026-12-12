@@ -23,7 +23,7 @@ export function sync(options = {}) {
   return { ...resolved, result };
 }
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'app-url': { type: 'string' },
     'keep-unmanaged': { type: 'boolean', default: false },

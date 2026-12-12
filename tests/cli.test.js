@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
@@ -66,6 +66,52 @@ test('the real CLI validates offline and refuses a checkout with no origin', t =
   const f = fixture(t);
   const result = spawnSync(process.execPath, [join(ROOT, 'scripts/config.js')], { cwd: f.root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
+});
+
+// The recipe surface, in two halves: the four recipes a test already runs as a process, and the five
+// whose `main` nothing reached. The five are reached here the way the factory runs them — a module
+// invoked directly, so the guard is what calls `main` — and a recipe's `--help` is asserted against
+// the text its refusal prints, because the usage a command throws is the usage it documents.
+const REACHED_ELSEWHERE = ['config.js', 'render-factory.js', 'schedule.js', 'sync.js'];
+const REACHED_HERE = [
+  { name: 'route', refusal: [] },
+  { name: 'promote', refusal: [] },
+  { name: 'file', refusal: ['bogus'] },
+  { name: 'epic', refusal: ['bogus'] },
+  { name: 'audit', refusal: ['bogus'] },
+];
+
+const invokeRecipe = (name, args) =>
+  spawnSync(process.execPath, [join(ROOT, 'scripts', `${name}.js`), ...args], { cwd: ROOT, encoding: 'utf8' });
+
+for (const recipe of REACHED_HERE) test(`the ${recipe.name} recipe runs through the guard alone`, () => {
+  const help = invokeRecipe(recipe.name, ['--help']);
+  assert.equal(help.status, 0, help.stderr);
+  assert.equal(help.stderr, '');
+  const usage = help.stdout.trim();
+  assert.ok(usage.startsWith(`${recipe.name} `), `${recipe.name}: --help prints no usage`);
+  // The refused invocation is the guard's own path: `main` throws, `entrypoint` prints and sets 1.
+  const refused = invokeRecipe(recipe.name, recipe.refusal);
+  assert.equal(refused.status, 1, `${recipe.name}: a refused invocation exits ${refused.status}: ${refused.stderr}`);
+  assert.equal(refused.stdout, '');
+  assert.equal(refused.stderr.trim(), usage, `${recipe.name}: the refusal does not print the usage it documents`);
+});
+
+// One entrypoint and one guard: the exit code, the printed usage and the writes belong to a `main`
+// the module keeps private, and the single entry check is `cli.js`'s.
+test('every script keeps its main private and one guard is the only entrypoint', () => {
+  const scripts = readdirSync(join(ROOT, 'scripts')).filter(name => name.endsWith('.js'))
+    .map(name => ({ name, source: readFileSync(join(ROOT, 'scripts', name), 'utf8') }));
+  const mains = scripts.filter(({ source }) => /^function main\b/m.test(source)).map(({ name }) => name).sort();
+  assert.deepEqual(mains, [...REACHED_ELSEWHERE, ...REACHED_HERE.map(recipe => `${recipe.name}.js`)].sort(),
+    'a script with a main is not a recipe the suite runs, or a recipe left the surface');
+  for (const { name, source } of scripts.filter(({ name }) => mains.includes(name))) {
+    assert.doesNotMatch(source, /export (?:async )?function main\b/, `${name} exports main: a second door into a recipe`);
+    assert.equal(source.match(/entrypoint\(import\.meta\.url, main\)/g)?.length, 1,
+      `${name} does not run main through the one guard`);
+  }
+  assert.deepEqual(scripts.filter(({ source }) => source.includes('process.argv[1]')).map(({ name }) => name), ['cli.js'],
+    'a second entry check reads the process argv');
 });
 
 test('the recipes and package scripts stay the commands the suite and CI run', () => {

@@ -99,7 +99,7 @@ write. --dry-run prints the derived base, the bytes it would create and the one 
 
 /** The recipe refuses before the workspace read: `planFile` is the whole offline check, and it runs
  *  first, so `main` cannot reach the platform with a loose ticket. */
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     title: { type: 'string' }, parent: { type: 'string' }, stage: { type: 'string' }, owner: { type: 'string' },
     repo: { type: 'string' }, kind: { type: 'string' }, branch: { type: 'string' }, goal: { type: 'string' },

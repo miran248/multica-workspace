@@ -438,7 +438,7 @@ export function syntheticBinding() {
     agent_runtimes: Object.fromEntries(ROLES.map(role => [role, id(3)])), repository: 'https://github.com/OWNER/multica-workspace' };
 }
 
-export function main() {
+function main() {
   const output = resolve(syntheticBinding());
   console.log(`Valid catalog: default; ${output.deployment.status}; sync ${output.deployment.sync_inventory}; shared ${output.shared_hash}`);
   for (const reason of output.deployment.reasons) console.log(`  ${reason}`);

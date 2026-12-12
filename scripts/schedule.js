@@ -51,7 +51,7 @@ export function schedule(options = {}) {
     triggers: (verified.triggers ?? []).length };
 }
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'app-url': { type: 'string' }, help: { type: 'boolean', short: 'h' },
   } });
