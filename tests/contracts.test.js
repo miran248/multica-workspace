@@ -1019,6 +1019,56 @@ test('a ticket is one call, and no carrier restates the layout it renders', () =
       'roles/implementer.md': `${contract.briefs['roles/implementer.md']}\n- ${quote}\n` } }), []);
 });
 
+// A pull request is one call (A5): the guide names `just pr` where it names the title, the base and
+// the link read-back, and the implementer brief names it where it names the pull request. The
+// recipe's rules stay the recipe's — a carrier that restates the base's mapping is the second copy
+// D5 retires, because the call derives what the sentence would pin.
+const PR_CALL = /`just pr(?![a-z])/;
+const PR_RESTATED = [/its parent epic's key for a delivery child/, /`main` only for the release/,
+  /the PR body carries the detail/];
+const PR_CARRIERS = [
+  ['## Commits', 'the title'],
+  ['## Who moves what', 'the base'],
+  ['## The handoff is proved', 'the link read-back'],
+];
+
+function prCallViolations({ guide, implementer }) {
+  const violations = [];
+  for (const [heading, fact] of PR_CARRIERS)
+    if (!PR_CALL.test(flat(section(guide, heading)))) violations.push(`docs/factory.md ${heading}: names no \`just pr\` call for ${fact}`);
+  if (!PR_CALL.test(flat(implementer))) violations.push('roles/implementer.md: names no `just pr` call');
+  for (const pattern of PR_RESTATED) {
+    if (pattern.test(flat(section(guide, '## Who moves what')))) violations.push('docs/factory.md ## Who moves what: restates the base the recipe derives');
+    if (pattern.test(flat(implementer))) violations.push('roles/implementer.md: restates what the recipe derives');
+  }
+  return violations;
+}
+
+test('a pull request is one call, and no carrier restates what it derives', () => {
+  const guide = read('docs/factory.md');
+  const implementer = read('roles/implementer.md');
+  const contract = { guide, implementer };
+  assert.deepEqual(prCallViolations(contract), []);
+  // Each of the three facts is a place a run types an identifier by hand, so a section that names
+  // it without the call is the hand-composition the recipe replaces.
+  const strip = text => text.replace(/`just pr(?![a-z])[^`]*`/g, 'the recipe');
+  const withoutCall = (text, headings) => headings.length
+    ? headings.reduce((mutated, heading) => {
+      const original = section(mutated, heading);
+      return mutated.replace(original, strip(original));
+    }, text)
+    : strip(text);
+  for (const [heading] of PR_CARRIERS)
+    assert.notDeepEqual(prCallViolations({ ...contract, guide: withoutCall(guide, [heading]) }), [], heading);
+  // The base's mapping is the recipe's reading of `Kind:`, and a carrier that states it is the
+  // second copy — whichever phrasing it uses.
+  for (const mapping of ['its parent epic\'s key for a delivery child', '`main` only for the release'])
+    assert.notDeepEqual(prCallViolations({ ...contract,
+      guide: guide.replace('the call derives the base from the kind', `branch from the base the kind derives — ${mapping} —`) }), [], mapping);
+  // And a brief that loses the call keeps the ritual it replaces.
+  assert.notDeepEqual(prCallViolations({ ...contract, implementer: withoutCall(implementer, []) }), []);
+});
+
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:
 // a verification has no base and no merge, so a fifth bullet would ask every PASS a question that
 // does not apply.

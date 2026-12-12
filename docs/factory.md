@@ -524,9 +524,10 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   where it was recorded, and the ticket's completion is that verdict rather than a merge. The host
   act's block is read the same way. The Reviewer never reviews its own work.
 - **Implementer.** Owns the work at `in_progress` on the implementer seat: read the ticket's `Repo:`
-  and `Kind:` lines at the top of its body, open the PR in that repository, branch from the base the
-  kind derives — its parent epic's key for a delivery child, `main` only for the release — merge the
-  base in before review, then implement, validate and link the PR before applying `delivered`.
+  and `Kind:` lines at the top of its body, open the PR in that repository with
+  `just pr <key> --title "type(scope): summary"` — the call derives the base from the kind and reads
+  the link back — merge the base in before review, then implement and validate before applying
+  `delivered`.
 - **Release.** Owns the release child at `in_progress` on the release seat; the procedure and the
   deploy-time `production:` approval live in `roles/release.md`.
 - **General.** Owns the verification at `in_progress` on the general seat: execute each acceptance
@@ -545,12 +546,14 @@ order and its one exception are ADR-0006's. The record is one
 line on the comment's first line — `**event**` · `from` → `to` · the resolved seat's mention — so the
 transition is stated once, and the prose a seat needs sits below it. The link comes
 first: after a run opens a pull request it reads the ticket's linked pull requests and moves
-only when the PR is listed. An empty read is the operator's fix — the wrong key, a URL relink, or
+only when the PR is listed. `just pr <key> --title "type(scope): summary"` is that read: it opens
+the pull request and reads the link back in one call, and it fails loudly rather than printing a
+link the ticket does not list. An empty read is the operator's fix — the wrong key, a URL relink, or
 the repository integration — and a `blocked` move, never a started lane. A ticket holds one open
 linked PR: a second open link, or a link to a ticket the PR does not deliver, is a blocking finding
 at review. Nothing advances a ticket when a run ends, so the seat that holds it makes the next
-move; the link, the record and its mention are the whole handoff. The PR body is optional: it
-carries only what the diff cannot say, and an empty body is not a finding.
+move; the link, the record and its mention are the whole handoff. The body is `routes/pr.md`'s
+render, the ticket's link and nothing else, so a run with more to say edits the ticket.
 
 ## Commits
 
@@ -559,8 +562,11 @@ subject: `type(scope): summary, TICKET` — Conventional Commits, then a comma, 
 key. The key is the delivering ticket's, never the epic's; the head branch carries it too, and a
 spec child's title names the change without repeating the epic key. GitHub appends the pull
 request number to the squash, `(#42)`; that is the only parenthesis in the subject and nobody
-types it. Never use a merge commit and never rewrite the squash subject. The PR body carries the
-detail; the subject carries the two identifiers and nothing else.
+types it. Never use a merge commit and never rewrite the squash subject. The run types the
+subject and `just pr` types the two identifiers: the call appends the key, derives the base from
+the body's `Kind:` and reads the link back, so the subject's rule is this section's and the
+recipe's refusals are its own. The body is `routes/pr.md`'s render, the ticket's link and nothing
+else, so the subject carries the two identifiers and nothing else.
 
 ## Edge cases
 
