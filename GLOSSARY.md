@@ -46,9 +46,9 @@ one pull request. The refusal table in `docs/apply.md` is the operator's side.
 
 **live binding** — what a run resolves at start and never stores: the workspace id, name,
 slug and owners (`multica workspace get`, `member list`), the bound runtime of each role
-(`runtime list`: the single online runtime of that role's provider — `agents.<role>.provider`,
+(`runtime list`: the oldest online runtime of that role's provider — `agents.<role>.provider`,
 else `defaults.required_provider` — so a role may run on a different harness family), the
-checkout's `origin` and the app origin. An ambiguous binding refuses the run.
+checkout's `origin` and the app origin. A missing runtime or owner refuses the run.
 
 **workspace url** — `app_url` + `identity.workspace_slug`, rendered once at sync as
 `{{workspace_url}}` and the base of every issue reference an agent writes. `app_url` is

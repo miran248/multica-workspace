@@ -47,15 +47,16 @@ the next run to check out. Everything else is resolved live:
 | --- | --- |
 | workspace id, name, slug | `multica workspace get` |
 | approval owner, report recipient | `multica workspace member list` (role `owner`, `user_id`) |
-| agent runtimes | `multica runtime list` (exactly one online runtime of each role's provider: `agents.<role>.provider`, else `defaults.required_provider`) |
+| agent runtimes | `multica runtime list` (the oldest online runtime of each role's provider: `agents.<role>.provider`, else `defaults.required_provider`) |
 | timezone | the catalog (`UTC`); `just schedule` passes it to the trigger |
 
 The runtime selector names no provider: `agents.<role>.provider` and `defaults.required_provider`
-accept `pi`, `dsh` and `codex` from one schema enum. A role without a pin binds the single online
-runtime of the default provider; a role that pins one binds the single online runtime of its own
-family, so the workspace needs one online runtime per provider the catalog binds. Zero online
-runtimes for a bound provider, or two, refuses the run before any write — a second online runtime
-is a misconfiguration to stop, not a choice to make.
+accept `pi`, `dsh` and `codex` from one schema enum. A role without a pin binds the oldest online
+runtime of the default provider; a role that pins one binds the oldest online runtime of its own
+family, so the workspace needs one online runtime per provider the catalog binds. A second online
+registration of a family is a duplicate, not an ambiguity: it is named in the plan and never
+displaces the binding, so a repeated sync keeps every role where it is. Zero online runtimes for a
+bound provider still refuses the run before any write.
 
 `just sync --dry-run` prints the plan and writes nothing. `--keep-unmanaged` skips retirement
 for one run. `--app-url URL` (or `MULTICA_APP_URL`) points the rendered issue-link base at a
@@ -63,8 +64,8 @@ self-hosted app; it defaults to `https://multica.ai` and must be an https origin
 
 ## What a sync does
 
-1. Resolves the live binding and refuses on any ambiguity: no owner, not exactly one online
-   runtime of each bound provider, no `origin`, uncommitted source.
+1. Resolves the live binding and refuses on any ambiguity: no owner, no online runtime of a
+   bound provider, no `origin`, uncommitted source.
 2. Plans by name against live state. A matching name is updated in place, an archived agent
    with a declared name is restored, an absent object is created.
 3. Retires what the catalog no longer declares, unless a guard blocks it: an agent that owns
