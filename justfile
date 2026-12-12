@@ -28,6 +28,10 @@ promote *args:
 file *args:
     node scripts/file.js "$@"
 
+# Open a container and its stage-1 spec child: the door `file` has no twin for, and a rerun writes nothing.
+epic *args:
+    node scripts/epic.js "$@"
+
 # Report live drift against the route table, the catalog and the open tickets; writes nothing.
 audit *args:
     node scripts/audit.js "$@"

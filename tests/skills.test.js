@@ -8,7 +8,7 @@ import { fixture, apply, writes, seedImport, readSkill } from './support/helpers
 import { id } from './support/platform.js';
 
 const skill = (f, name) => f.state.skills.find(entry => entry.name === name);
-function missing(f, key = 'retro') {
+function missing(f, key = 'research') {
   f.state.skills = f.state.skills.filter(entry => entry.name !== key);
   seedImport(f, key);
 }
@@ -19,8 +19,8 @@ test('every catalog skill is declared once and bound to exactly one role', () =>
   const manifest = readJSON(join(ROOT, 'skills/manifest.json'));
   const bound = Object.entries(catalog.agents).flatMap(([role, agent]) => agent.skills.map(skill => [skill, role]));
   const directories = readdirSync(join(ROOT, 'skills'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  assert.equal(bound.length, 15);
-  assert.equal(new Set(bound.map(([name]) => name)).size, 15);
+  assert.equal(bound.length, 14);
+  assert.equal(new Set(bound.map(([name]) => name)).size, 14);
   assert.deepEqual(bound.map(([name]) => name).sort(), directories);
   assert.deepEqual(bound.map(([name]) => name).sort(), manifest.skills.map(entry => entry.logical_id).sort());
   for (const entry of manifest.skills) assert.deepEqual(Object.keys(entry).sort(), ['logical_id', 'provenance']);
@@ -126,14 +126,14 @@ for (const [name, mutate] of Object.entries({
 
 test('a skill directory outside the manifest is refused', t => {
   const f = fixture(t), path = join(f.root, 'skills/manifest.json'), manifest = readJSON(path);
-  manifest.skills = manifest.skills.filter(entry => entry.logical_id !== 'retro');
+  manifest.skills = manifest.skills.filter(entry => entry.logical_id !== 'research');
   writeFileSync(path, JSON.stringify(manifest));
   assert.throws(() => resolve(f.binding, f.root), /skills: unknown or missing logical key/);
 });
 
 test('a skill bound to two roles is refused', t => {
   const f = fixture(t), path = join(f.root, 'templates/default.json'), catalog = readJSON(path);
-  catalog.agents.reviewer.skills.push('retro');
+  catalog.agents.reviewer.skills.push('research');
   writeFileSync(path, JSON.stringify(catalog));
   assert.throws(() => resolve(f.binding, f.root), /bound to more than one role/);
 });
@@ -199,7 +199,7 @@ test('a half-applied skill update resumes from live bytes without duplicating', 
 });
 
 test('an import whose readback does not match leaves the run partial', t => {
-  const f = fixture(t); missing(f); f.state.importContent['retro'] = 'wrong';
+  const f = fixture(t); missing(f); f.state.importContent['research'] = 'wrong';
   assert.throws(() => apply(f, { pack() {} }), /Readback mismatch/);
   assert.equal(journal(f).status, 'partially-applied');
 });

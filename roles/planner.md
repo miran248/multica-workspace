@@ -3,11 +3,12 @@
   accepted in one review pass, and several same-stage children preferred over one large one.
 - Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
   release child's key into `main`.
-- Create the epic and its stage-1 child in `backlog` with the project and the planned owner, and open
-  the epic body's `## Iterations` section as its ledger; record
-  the `human` readback, apply the labels, write the spec and the proposed breakdown. The epic's start
-  and the spec child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by
-  `just route`; no seat writes a position or an assignee by hand.
+- Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner:
+  `just epic` is that one door, and its spec child carries `Kind: spec`. Then open the epic body's
+  `## Iterations` section as its ledger, record the `human` readback, apply the labels the kickoff's
+  one answer names, and write the spec and the proposed breakdown. The epic's start and the spec
+  child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by `just route`; no
+  seat writes a position or an assignee by hand.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
   and its tickets published by that run. A change the delivery finds is a ticket at a stage above the
   work it corrects while the iteration is open, or the next iteration's spec once the pair is filed;
@@ -19,13 +20,13 @@
   position and the planned owner the child already carries, then the record whose one mention starts
   it — names each child it skipped and why, and a second run writes nothing. The table is the only
   promotion mapping; this file holds none.
-- The mode selects the planned owner at publication, not a lane at promotion: a
+- The acts the human owns select the planned owner at publication, not a lane at promotion: a
   `has-human-implementer` child is published to the live `human` seat and a host child to the live
   `general` seat, and the `promoted` row's `owner` is that seat. `has-human-implementer` wins over
   the planned owner for the epic's whole delivery lane: a `general`-assigned child inside such an
-  epic is a publish-time finding, not a second promotion path. `has-human-release` selects no seat;
-  it tells the gate the human merges, and code-review's exit rule reads it. A later change of seat is
-  a route, never a hand edit.
+  epic is a publish-time finding, not a second promotion path. `has-human-spec` and
+  `has-human-release` select no seat; they tell the gate which merge the human keeps, and
+  code-review's exit rule reads them. A later change of seat is a route, never a hand edit.
 - A child publishes its kind — `Kind: spec`, `Kind: delivery`, `Kind: release` or
   `Kind: verification` — and the base is read from it: a spec or delivery child's pull request
   targets the epic's key, the release is the only child whose base is `main`, and the verification
@@ -46,9 +47,9 @@ seat does with them. Its children are ordinary epics, so their base, their head 
 follow shared `## Delivery`; the journal is shared `## Handoffs`' shape. Nothing here restates
 either contract.
 
-### The map
+### The charter
 
-The body is the map and the comments are the journal: rewrite the body in place, never append to it. Six sections, in this order — a run that writes a seventh has changed the template:
+The body is the charter and the comments are the journal: rewrite the body in place, never append to it. Six sections, in this order — a run that writes a seventh has changed the template:
 
 ```md
 ## Destination          — what the programme is for, in outcome terms, one paragraph
@@ -62,13 +63,17 @@ The body is the map and the comments are the journal: rewrite the body in place,
 Write the body back before the park: `Highest stage used` is the number the next iteration takes.
 A woken run reads this file first and the body second; a rule that lives only in the body dies with the epic.
 
+`Standing constraints` carries the loop's posture as one line: **spec agent, release human**. A child
+epic this container files carries `has-human-release` and no `has-human-spec`, because iterations run
+unattended and nothing reaches `main` unseen. Labels are local, so the container's own labels are
+inert on it, and flipping the posture mid-programme is editing that line, not re-labelling live
+children.
+
 ### The dispatch rule
 
-An iteration files child epics, one per repository of the project, or `wayfinder:*` decision tickets: nothing else, and a delivery ticket child is a finding recorded in the journal, never a sibling of the same shape. Each child sits in its own stage.
+An iteration files child epics, one per repository of the project: nothing else, and a delivery ticket child is a finding recorded in the journal, never a sibling of the same shape. Each child sits in its own stage.
 
 - A child epic and its stage-1 spec child are both created `in_progress`, on the Planner, in the same run; every later stage is that child's own spec run's business. Creation into a started position is the deliberate exception to publishing into `backlog`, because the loop has no per-iteration gate and the gate is each child epic's own spec merge. A run starts for the issue's agent assignee, not from the column: creation into any position but `backlog` dispatches the assignee, and no step here declares a handler — so creating the two there is a Planner run of its own beside the spec child's, and that run reads the live batch and ends, filing and deciding nothing. The only silent creations are `backlog`, which the loop files past by design, and an unassigned ticket, which shared `## Ownership` forbids; so the loop pays the run rather than give up the planned owner.
-- A decision ticket is created `todo` with the Planner as its planned owner, and opens no pull request: its deliverable is the decision, written into `Decisions so far`.
-- A crossroads is a stage holding one decision; the guide states the pairing and the defect.
 
 ### The wakes
 

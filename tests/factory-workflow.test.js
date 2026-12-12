@@ -113,8 +113,12 @@ test('the exit rule lives once and the promotion mapping lives in the table', ()
   const rule = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(review)?.[1] ?? '';
   assert.match(rule, /gh pr view .*--json baseRefName/);
   assert.match(rule, /multica issue get <parent> --output json/);
-  assert.match(rule, /has-human-release/);
-  assert.equal([...rule.matchAll(/^- /gm)].length, 4);
+  for (const act of ['has-human-implementer', 'has-human-spec', 'has-human-release'])
+    assert.ok(rule.includes(act), `the exit rule has no ${act}`);
+  // One ordered rule at three acts: three numbered steps and no bullet list, because a bullet is a
+  // menu and the order is the rule.
+  assert.deepEqual([...rule.matchAll(/^\d+\. /gm)].map(([, ]) => 1).length, 3);
+  assert.equal([...rule.matchAll(/^- /gm)].length, 0);
 
   // The promotion table left the Planner's file: the rows in `routes/table.json` are the mapping,
   // and `just promote` applies it.
@@ -179,7 +183,7 @@ test('one completion rule, cited by the guide and the glossary and restated by n
   // The exit rule still answers only who merges: its four bullets, and none of the completion
   // rule's sentences.
   const exit = /## The exit rule\n\n([\s\S]*?)\n\n## /.exec(contract.codeReview)?.[1] ?? '';
-  assert.equal([...exit.matchAll(/^- /gm)].length, 4);
+  assert.equal([...exit.matchAll(/^- /gm)].length, 0, 'the exit rule is a bullet list again');
   assert.doesNotMatch(exit, /merge completes the ticket/);
   // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: contract.codeReview.replace(/`done` when\s+the row completes a ticket with no pull request to merge/, 'closing it by hand') }), []);
@@ -549,18 +553,20 @@ test('the spec lane states the iteration unit and retires the freeze', () => {
   assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace('branches: epic integration', 'branches: integration') }), []);
 });
 
-// One kickoff: the packet closes on one question, the Planner creates the epic and its stage-1
-// child, applies the labels and records the human seat before the move, and the guide reads the
-// same route once. A kickoff that starts nothing, or creates without an owner, is the defect.
-function kickoffViolations({ grilling, planner, step, guide: text }) {
+// One kickoff: the container's ceremony closes on one question, `just epic` creates the epic and
+// its stage-1 spec child, the Planner applies the labels and records the human seat before the
+// move, and the guide reads the same route once. A kickoff that starts nothing, or creates without
+// an owner, is the defect; the interview is grilling's and carries none of the ceremony.
+function kickoffViolations({ epic, grilling, planner, step, guide: text }) {
   const violations = [];
-  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(grilling))
-    violations.push('grilling: the packet has no close-and-start question');
-  if (!/invoked explicitly and never tied to grilling/.test(grilling))
-    violations.push('grilling: wayfinder is not the explicit-invocation method');
-  if (/wayfinder map, not a factory shape/.test(grilling)) violations.push('grilling: a non-empty frontier selects a wayfinder map');
-  if (!/Create the epic and its stage-1 child in `backlog` with the project and the planned owner/.test(planner))
+  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(epic))
+    violations.push('epic: the packet has no close-and-start question');
+  if (!/which acts the human owns/.test(epic)) violations.push('epic: the kickoff does not ask which acts the human owns');
+  if (/wayfinder|Mode labels/.test(`${epic} ${grilling}`))
+    violations.push('epic: a retired container or a menu of modes is selected again');
+  if (!/Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner/.test(planner))
     violations.push('roles/planner.md: the kickoff does not create in backlog with the project and the planned owner');
+  if (!/`just epic` is that one door/.test(planner)) violations.push('roles/planner.md: the kickoff does not name the one door');
   if (!/record[\s\S]{0,20}`human` readback/.test(planner))
     violations.push('roles/planner.md: the seat is not recorded as a readback');
   if (!/apply the labels/.test(planner))
@@ -570,13 +576,15 @@ function kickoffViolations({ grilling, planner, step, guide: text }) {
   if (!/`done` at acceptance/.test(planner)) violations.push('roles/planner.md: the epic never reaches done');
   if (!/the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed`/.test(step.replace(/\s+/g, ' '))) violations.push('the guide states no kickoff row');
   const kickoff = /^## The kickoff labels step\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
-  if (!/one close-and-start question: apply the chosen mode labels and start\s+stage 1/.test(kickoff))
+  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(kickoff))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
+  if (!/which acts the human owns/.test(kickoff)) violations.push('docs/factory.md: the kickoff does not ask which acts the human owns');
   if (!/`human` seat — the table's `human` role, which is the\s+workspace's approval owner/.test(kickoff))
     violations.push('docs/factory.md: the kickoff names no human seat');
-  if (!/creates\s+the epic in `backlog` and the stage-1 spec child with the project\s+and the planned owner/.test(kickoff))
+  if (!/creates\s+the epic in `backlog` and the stage-1 spec child with the project and the planned owner/.test(kickoff.replace(/\s+/g, ' ')))
     violations.push('docs/factory.md: the kickoff creates without an owner');
   if (!/records the `human` seat on the epic as a readback/.test(kickoff)) violations.push('docs/factory.md: the kickoff records no seat readback');
+  if (!/`just epic` is the door for a container/.test(kickoff)) violations.push('docs/factory.md: the kickoff names no door');
   const mover = /^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   if (!/Create the epic in `backlog` and the stage-1 spec child/.test(mover))
     violations.push('docs/factory.md: the Planner section creates nothing');
@@ -585,33 +593,31 @@ function kickoffViolations({ grilling, planner, step, guide: text }) {
   return violations;
 }
 
-test('the grilling packet ends on one question and the kickoff creates, labels and moves', () => {
+test('the container ceremony ends on one question and the kickoff creates, labels and moves', () => {
   const contract = {
+    epic: read('skills/epic/SKILL.md'),
     grilling: read('skills/grilling/SKILL.md'),
     planner: read('roles/planner.md'),
     step: guideSection('## The kickoff labels step'),
     guide,
   };
   assert.deepEqual(kickoffViolations(contract), []);
-  assert.match(contract.grilling, /Every grilling produces an epic with its stage-1 spec child/);
-  // The smallest epic's child set is the publisher's, so grilling routes to it; the stale
-  // two-child variant it used to carry is the copy this slice removes.
-  assert.match(contract.grilling, /the smallest epic is the one `to-tickets` publishes/);
-  assert.doesNotMatch(contract.grilling, /one delivery child and the release\b/);
-  assert.match(contract.grilling, /opens in `backlog`/);
-  assert.doesNotMatch(contract.grilling, /opens in `todo`/);
-  assert.doesNotMatch(contract.grilling, /\*\*Shape\*\*/);
+  // The placement ladder is the skill's argument: root, iteration, loop child, drill.
+  for (const placement of ['root epic', 'iteration N', 'loop child', 'drill'])
+    assert.match(contract.epic, new RegExp(`\\*\\*${placement}\\*\\*`), `epic: no ${placement} placement`);
+  // The container's shape is its children's, so the skill declares no kind line.
+  assert.doesNotMatch(contract.epic, /`Kind: epic`/);
   assert.doesNotMatch(contract.planner, new RegExp(DELETED_TOPOLOGY[0]));
   assert.doesNotMatch(contract.step, new RegExp(DELETED_TOPOLOGY[0]));
   // A labels-only packet never starts the factory.
   assert.notDeepEqual(kickoffViolations({
     ...contract,
-    grilling: contract.grilling.replace('one close-and-start question: apply the chosen labels and start stage 1', 'The packet ends on the labels question.'),
+    epic: contract.epic.replace('one close-and-start question: apply the chosen labels and start stage 1', 'The packet ends on the labels question.'),
   }), []);
   // A kickoff that creates without an owner is the hole the create rule closes.
   assert.notDeepEqual(kickoffViolations({
     ...contract,
-    guide: contract.guide.replace('with the project and the planned owner, ', ''),
+    guide: contract.guide.replace('with the project and the planned owner', ''),
   }), []);
   assert.notDeepEqual(kickoffViolations({ ...contract, planner: contract.planner.replace('with the project and the planned owner', '') }), []);
   // An unconditional or unplaced seat can be fabricated or recorded off the epic.
@@ -619,13 +625,11 @@ test('the grilling packet ends on one question and the kickoff creates, labels a
   assert.notDeepEqual(kickoffViolations({ ...contract, planner: contract.planner.replace('`human` readback', 'a human seat') }), []);
   // An epic whose contract stops at in_progress never reaches done on acceptance.
   assert.notDeepEqual(kickoffViolations({ ...contract, planner: contract.planner.replace('`done` at acceptance', '') }), []);
-  // A reintroduced wayfinder-map sentence selects a container the user never asked for.
-  assert.notDeepEqual(kickoffViolations({
-    ...contract,
-    grilling: `${contract.grilling} A non-empty frontier is a wayfinder map, not a factory shape.`,
-  }), []);
+  // A reintroduced menu of modes is the drift the acts question replaces.
+  assert.notDeepEqual(kickoffViolations({ ...contract, epic: `${contract.epic}\n\nMode labels: autonomous or human.\n` }), []);
+  // The ceremony leaving grilling is the point: the interview creates nothing and reads no tracker.
+  assert.doesNotMatch(contract.grilling, /close-and-start question|Mode labels|readback/);
 });
-
 test('no carrier keeps a prefixed head, a barrier, an open-head query, a conflicts re-arm or an unassigned lane', () => {
   const surfaces = [
     ...['roles', 'shared', 'skills', 'templates'].flatMap(directory =>
@@ -826,8 +830,11 @@ function guideViolations({ guide: text, apply }) {
     ['no manual intra-epic edge', /no manual intra-epic edge/],
     ['the platform floor', floorSentence()],
     ['the floor refusal', /refuses a lower version before any plan or write/],
-    ['the one topology', /Every grilling produces an epic/],
-    ['the one closing question', /one close-and-start question: apply the chosen mode labels and start\s+stage 1/],
+    ['the one topology', /Every epic takes this one topology/],
+    ['the one closing question', /one close-and-start question: apply the chosen labels and start stage 1/],
+    ['the acts question', /which acts the human owns/],
+    ['the gate predicate', /iff every child names its gate/],
+    ['the container door', /`just epic` is the door for a container/],
     ['the human seat', /`human` seat — the table's `human` role, which is the\s+workspace's approval owner/],
     ['the kickoff record', /records the `human` seat on the epic as a readback/],
     ['the link read-back', /linked pull requests[^.]*moves?\s+only when the PR is listed/],
@@ -864,11 +871,11 @@ test('the guide carries the integration topology and the narrowed routes', () =>
   const noTopology = { ...contract, guide: contract.guide.replace(/integration branch/g, 'branch') };
   assert.notDeepEqual(guideViolations(noTopology), []);
   // The integration topology must keep its human-merge cost: the spec and the release.
-  const noTwoMergeCost = { ...contract, guide: contract.guide.replace(/Under\s+`has-human-release`,\s*one topology costs two human merges[^.]*\./, '') };
+  const noTwoMergeCost = { ...contract, guide: contract.guide.replace(/[^.]*costs two human merges[^.]*\./, '') };
   assert.notDeepEqual(guideViolations(noTwoMergeCost), []);
   // A guide that drops the read-back or the one question leaves the human on the old prose.
   assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace(/linked pull requests[^.]*listed\./, '') }), []);
-  assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace('one close-and-start question: apply the chosen mode labels', 'one question: apply the chosen mode labels') }), []);
+  assert.notDeepEqual(guideViolations({ ...contract, guide: contract.guide.replace('one close-and-start question: apply the chosen labels', 'one question: apply the chosen labels') }), []);
 });
 
 // A project may bind more than one repository, so the guide names the repository beside the base
@@ -925,7 +932,8 @@ const COLUMN_SNAPSHOT = [
 ];
 
 const LOOP_GUIDE = [
-  ['the container', /`has-loop`[^.]*container/],
+  ['the container', /`has-loop` epic flag/],
+  ['the container shape', /one container in this workflow that files its own child epics/],
   ['the acceptance exemption', /no\s+acceptance readback/],
   ['the integration-branch exemption', /no integration branch/],
   ['the release-child exemption', /no release child/],
@@ -938,9 +946,9 @@ const LOOP_GUIDE = [
   ['the counter', /`Highest stage used`/],
   ['the children created started', /child epic at `in_progress`/],
   ['the backlog exception', /exception to publishing into `backlog`/],
-  ['the dispatch rule', /child\s+epics, one per repository of that project, or `wayfinder:\*` decision tickets/],
-  ['the crossroads', /crossroads — a stage holding one `wayfinder:\*` decision ticket/],
-  ['the pairing', /`has-loop` and `wayfinder:map` together/],
+  ['the dispatch rule', /child\s+epics, one per repository of that project, and a delivery ticket child is a finding/],
+  ['the charter read', /human reads the charter/],
+  ['the decision shape', /a decision is an\s+iteration whose tickets are documentation/],
   ['the park', /park is the member seat at `in_progress`/],
   ['the prose exception', /read and flipped/],
   ['the park is not blocked', /`blocked` is not the park/],
@@ -955,9 +963,11 @@ const LOOP_GUIDE = [
 
 const LOOP_CHARTER = [
   ['the container', /`has-loop` container/],
-  ['the map template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
+  ['the charter template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
+  ['the posture', /spec agent, release human/],
+  ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
   ['the journal', /One journal comment per iteration/],
-  ['the dispatch rule', /one per repository of the project, or `wayfinder:\*` decision tickets/],
+  ['the dispatch rule', /one per repository of the project: nothing else/],
   ['the park release', /--until-assignee agent:<planner-id> --mode continuous --max-fires 1000/],
   ['the park-release budget', /continuous condition defaults to twenty fires/],
   ['the heartbeat', /--kind every --every 24h/],
@@ -1005,7 +1015,7 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // A guide section without the iteration boundary turns the loop back into a timer's job.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/A loop epic's iteration is the guide's iteration/, 'An iteration is a batch') }), []);
   // A dispatch rule that lets a container file delivery tickets is the defect it exists to name.
-  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/child\s+epics, one per repository of that project, or `wayfinder:\*` decision tickets/, 'child epics or delivery tickets') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/child\s+epics, one per repository of that project, and a delivery ticket child is a finding/, 'child epics or delivery tickets') }), []);
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage position, never a parking spot/, 'a parking spot') }), []);
@@ -1124,7 +1134,7 @@ test('a verification completes on its verdict and the class decides the route', 
   // A smallest epic published without its verification is the two-child set ADR-0041 retires.
   assert.notDeepEqual(verdictViolations({
     ...contract,
-    text: contract.text.replace('A single-ticket breakdown is\nthe smallest epic — one delivery child, the release and its verification', 'A single-ticket breakdown is the smallest epic — one delivery child and the release child'),
+    text: contract.text.replace(/A single-ticket breakdown is\s+the smallest epic — one delivery child, the release and its\s+verification/, 'A single-ticket breakdown is the smallest epic — one delivery child and the release child'),
   }), []);
   assert.notDeepEqual(verdictViolations({
     ...contract,
