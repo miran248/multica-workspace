@@ -26,3 +26,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [catalog-skill-cleanup.md](catalog-skill-cleanup.md) | Catalog skill cleanup: retire the last three local contracts |
 | [planner-skill-dedupe.md](planner-skill-dedupe.md) | Planner skill dedupe: retain, merge or retire |
 | [iteration-is-the-change.md](iteration-is-the-change.md) | Every change is an iteration, and only the release reaches `main` |
+| [one-container-one-method-one-gate.md](one-container-one-method-one-gate.md) | One container, one method, one gate |

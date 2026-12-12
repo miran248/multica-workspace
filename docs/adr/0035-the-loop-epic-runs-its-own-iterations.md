@@ -1,6 +1,10 @@
 # 0035 — The loop epic runs its own iterations
 
 - Status: Accepted, 2026-12-05 (approved in the MIR-426 spec)
+- Amended: 2026-12-12, MIR-625 — Decision bullet 1's dispatch rule, bullet 2's started-creation
+  line, bullet 5's body noun, the drill bullet's behaviour list, and the Consequences paragraph on
+  the terms: they now read the charter and child epics only, five drill behaviours and four terms.
+  Approved by the merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: nothing. ADR-0026's platform wake is the boundary this decision rides, not a decision
   it amends, and ADR-0019's freeze, ADR-0020's one-ticket link and ADR-0021's live-data rule stand.
 
@@ -32,13 +36,13 @@ A **loop epic** is a container in the existing Factory workflow, carrying the ei
 
 - **The container is exempt from the epic's shape and from nothing else.** It has no acceptance
   readback, no integration branch, no release child, no spec child and no `Branch:` line; its
-  children are child epics, one per repository of the project, or `wayfinder:*` decision tickets,
-  and a delivery ticket child is a finding. It still enters the workflow, still reaches `done` or
+  children are child epics, one per repository of the project, and a delivery ticket child is a
+  finding. It still enters the workflow, still reaches `done` or
   `cancelled`, and every child epic it files still lands through its own spec PR merge — the only
   gate on code, which the container never replaces.
 - **One iteration is one stage, and the platform's sub-issue wake is its boundary.** Children are
-  created started — `epic_progress` for a child epic, `spec_progress` for its stage-1 spec child,
-  `todo` for a decision ticket — because the loop has no per-iteration gate and the gate is each
+  created started — `epic_progress` for a child epic, `spec_progress` for its stage-1 spec child —
+  because the loop has no per-iteration gate and the gate is each
   child's own spec merge. Nothing is filed ahead, stage numbers are per parent and never reused,
   and the counter is a body section. The catalog arms no condition, no timer and no self-armed
   wake for the boundary.
@@ -53,8 +57,10 @@ A **loop epic** is a container in the existing Factory workflow, carrying the ei
   because that column's instruction says *implement this ticket* and this decision adds no column.
   Parking is triggered — a decision the loop may not take, the same theme failing twice, a stage
   open across two heartbeats with no movement — never scheduled.
-- **The body is the map and the comments are the journal.** Destination, standing constraints,
-  decisions so far, not yet specified, out of scope, highest stage used: rewritten in place. One
+- **The body is the charter and the comments are the journal.** Destination, standing constraints,
+  decisions so far, not yet specified, out of scope, highest stage used: rewritten in place. The
+  charter's `Standing constraints` carries the programme's posture — spec agent, release human —
+  and each child epic the loop files is created with the labels that posture implies. One
   journal comment per iteration saying what it read, what it decided, the in-flight count per phase
   and why; a child that leaves without acceptance records its reason before the next decision. The
   template lives in the charter, which is what a woken run reads.
@@ -72,7 +78,7 @@ A **loop epic** is a container in the existing Factory workflow, carrying the ei
 - **The proof is a drill on the live workflow.** The `drill` entry widens from *a graph change* to
   *a graph change, or a change to how a wake, a park or an iteration behaves*: a copy of the
   workflow for a graph change, the live Factory workflow for the second case. One throwaway
-  project, two disposable repositories, one iteration filing one child epic per repository, six
+  project, two disposable repositories, one iteration filing one child epic per repository, five
   behaviours with `issue timeline` evidence, archived when green, gating the release.
 
 `templates/workflows/factory.json` does not change: no status, no column, no handler.
@@ -100,5 +106,5 @@ A **loop epic** is a container in the existing Factory workflow, carrying the ei
   finished. It says nothing about whether the destination was worth choosing; that judgement stays
   with the human at each park, which is what the journal is written for.
 - The offline suite pins the flag, the guide section, the dispatch rule, the park exception, the
-  five terms, the widened drill entry and the workflow file's fifteen columns unchanged, so the
+  four terms, the widened drill entry and the workflow file's fifteen columns unchanged, so the
   rule cannot be lost by a later edit without a red suite.
