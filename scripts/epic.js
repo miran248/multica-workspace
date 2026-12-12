@@ -136,7 +136,7 @@ A missing title, spec title, owner, repository or placement is refused before an
 platform, and a rerun of the same command names the container it found and writes nothing.
 --dry-run prints the spec child's bytes and the two calls it would make.`;
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     title: { type: 'string' }, 'spec-title': { type: 'string' }, owner: { type: 'string' }, repo: { type: 'string' },
     parent: { type: 'string' }, stage: { type: 'string' }, project: { type: 'string' }, branch: { type: 'string' },

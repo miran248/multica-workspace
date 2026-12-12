@@ -340,7 +340,7 @@ undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery
 \`main\`, a \`promoted\` record whose position never landed, and a child staged outside its iteration.
 It writes nothing and exits non-zero on any line; --dry-run is the same report.`;
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
