@@ -1,8 +1,8 @@
 /** The frontier is a lookup, not a judgement: the lowest open stage that still holds a `delivery`
  *  child, and every child of it still in `backlog` takes the `promoted` row — a pair child only while
- *  every `delivery` child under the epic is terminal, so a pair published above an open work stage
- *  waits and names the stage it waits on. A rerun applies nothing, because the children it promoted
- *  are no longer in `backlog`. */
+ *  every `delivery` child under the epic is terminal, so every open pair child outside the frontier,
+ *  published above an open work stage or left below one, waits and is named with the stage it waits
+ *  on. A rerun applies nothing, because the children it promoted are no longer in `backlog`. */
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
@@ -19,8 +19,9 @@ const PAIR = new Set(['release', 'verification']);
 
 const OPEN = child => !TERMINAL.has(child?.status);
 const inStageOrder = children => [...(children?.stages ?? [])].sort((a, b) => a.stage - b.stage);
-/** The `delivery` children of one stage that are still open. */
-const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && !PAIR.has(kindOf(child)));
+/** The `delivery` children of one stage that are still open: the work a pair's turn waits on. A
+ *  `spec` child's stage is the spec run's own, and the pair is not work, so neither is read here. */
+const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && kindOf(child) === 'delivery');
 
 /** `issue children` groups by stage. The frontier is the lowest open stage that still holds a
  *  `delivery` child — the work a pair's turn waits on, so a pair staged above an open work stage
@@ -49,14 +50,16 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
   const plans = [];
   const skipped = [];
   // A child still in `backlog` is skipped for the work stage it waits on; any other is named by the
-  // position it already holds.
-  const skip = child => skipped.push({ identifier: child.identifier,
-    reason: child.status === 'backlog' ? waits : `already ${child.status}` });
-  // A stage below the frontier holds no open `delivery` child, so the open children it still has are
-  // pair children that lost their turn: named with the work stage they wait on, never promoted.
-  for (const earlier of inStageOrder(children)) {
-    if (earlier.stage >= stage.stage) break;
-    for (const child of earlier.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child);
+  // position it already holds, unless the caller names the wait itself.
+  const skip = (child, reason = child.status === 'backlog' ? waits : `already ${child.status}`) =>
+    skipped.push({ identifier: child.identifier, reason });
+  // Every stage outside the frontier is named for the open pair children it still holds: below it a
+  // pair that lost its turn, above it one whose turn has not come. Both wait on the work stage, and
+  // the naming is read only while that string holds — a pair-close epic has no work stage to name,
+  // so an unguarded line there would print `null` for the pair above the frontier.
+  if (waits) for (const other of inStageOrder(children)) {
+    if (other.stage === stage.stage) continue;
+    for (const child of other.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child, waits);
   }
   for (const child of stage.issues ?? []) {
     if (child.status !== 'backlog' || (PAIR.has(kindOf(child)) && waiting)) {
