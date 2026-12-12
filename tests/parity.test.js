@@ -431,11 +431,11 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
       assert.deepEqual(mentions, [], `${item.event}: a none row renders no mention`);
       assert.equal(parseRecord(plan.comment, table).mention, null, `${item.event}: a none row's line carries no mention`);
     }
-    // The exact command shape, because the CLI refuses the pair: every position write is
-    // suppressed, a seat row's assign is suppressed, and a `none` row's assign is a bare
+    // The exact command shape, because the CLI refuses the pair: the position is suppressed unless
+    // it is the row's starter, a seat row's assign is suppressed, and a `none` row's assign is a bare
     // `--unassign` — never that flag with `--no-start`, which exits 1 before anything is written.
     for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
-      assert.ok(write.command.includes('--no-start'), `${item.event}: ${write.command.join(' ')}`);
+      assert.equal(write.command.includes('--no-start'), plan.starter !== 'position', `${item.event}: ${write.command.join(' ')}`);
     const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
     if (plan.seat.kind === 'none') assert.deepEqual(assign, ['issue', 'assign', item.issue.id, '--unassign'], `${item.event}: ${assign.join(' ')}`);
     else assert.ok(assign.includes('--no-start'), `${item.event}: ${assign.join(' ')}`);
@@ -466,11 +466,14 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   /carries no mention/);
 });
 
-// The order is data, and the test reads every row: a plan writes `status`, `assign`, the property
-// where the row declares one, and the record last, suppressed everywhere the flag is accepted — a
-// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention, the
-// resolved seat, and the placement the row was given. A deliberately reversed plan must fail it, so
-// no later row can take a second order (ADR-0006).
+// The order is data, and the test reads every row: the row's `dispatch` derives its shape, and its
+// starter — the record's mention or the position — is its last write. A `mention` row writes
+// `status`, `assign`, the property where the row declares one, and the record; a `none` row writes the
+// record first and the position last; and the row whose run is already live writes both suppressed
+// and starts nothing. Everything but the starter is suppressed where the flag is accepted — a
+// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention where the
+// row owes one, and the placement the row was given. A reversed plan and a `none` row that writes
+// its position first must both fail it, so no later row can take a third order (ADR-0006).
 const PLACEMENT = id(950);
 const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
 const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
@@ -487,25 +490,35 @@ function planForRow(route) {
     context: contextFor(issue, parsed(DELIVERED, STUCK)) });
 }
 
-/** The plan's order, its suppression, its one mention and its placement, as violations so a mutation
- *  can drive the same check the rows' own assertions read. */
+/** The plan's order, its starter, its suppression, its one mention and its placement, as violations
+ *  so a mutation can drive the same check the rows' own assertions read. The shape is the row's
+ *  `dispatch` and nothing else: `mention` writes `[status, assign, (property), comment]`, `none`
+ *  writes `[comment, assign, (property), status]`. */
 function orderViolations(plan) {
   const violations = [];
   const shape = plan.writes.map(write => (write.content ? 'comment' : write.command[1]));
-  const wanted = ['status', 'assign', ...(plan.property ? ['property'] : []), 'comment'];
+  const conditional = plan.property ? ['property'] : [];
+  const wanted = plan.route.dispatch === 'mention'
+    ? ['status', 'assign', ...conditional, 'comment']
+    : ['comment', 'assign', ...conditional, 'status'];
   if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
-  for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
-    if (!write.command.includes('--no-start')) violations.push(`the status write ${write.command.join(' ')} is not suppressed`);
-  const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
-  const exempt = plan.seat.kind === 'none';
-  if (exempt ? !(assign.includes('--unassign') && !assign.includes('--no-start')) : !assign.includes('--no-start'))
-    violations.push(`the role write ${assign.join(' ')} is not the suppressed write its row takes`);
-  const record = plan.writes.at(-1);
-  if (!record?.content) {
-    violations.push('the record is not last');
-    return violations;
+  // The starter is the row's last write, and it is the only bare one: a `mention` row's is its
+  // record, a `none` row's is its position, and the row whose run is already live starts nothing —
+  // so its last write is suppressed as well. Every write before the starter is suppressed too; a
+  // `role: none` row's `--unassign` is bare because the CLI refuses `--unassign --no-start` and an
+  // unassign starts nothing, and a property write takes no flag at all.
+  const last = plan.writes.at(-1);
+  if (shape.at(-1) !== (plan.starter === 'record' ? 'comment' : 'status'))
+    violations.push(`the ${plan.starter ?? 'silent'} row's starter is not its last write`);
+  if (plan.starter === null ? !last.command.includes('--no-start') : last.command.includes('--no-start'))
+    violations.push(`the last write ${last.command.join(' ')} is ${plan.starter === null ? 'bare on a row that starts nothing' : 'the suppressed starter'}`);
+  for (const write of plan.writes.slice(0, -1)) {
+    if (write.content || write.command[1] === 'property' || write.command.includes('--no-start')) continue;
+    if (write.command[1] === 'assign' && write.command.includes('--unassign')) continue;
+    violations.push(`${write.command.join(' ')} is bare before the starter`);
   }
-  if (!record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
+  const record = plan.writes.find(write => write.content);
+  if (!record || !record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
     violations.push('the record is not placed where the row declared');
   const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
   if (plan.route.dispatch === 'mention') {
@@ -515,15 +528,25 @@ function orderViolations(plan) {
   return violations;
 }
 
-test('every row writes the position, the role, the property and the record last', () => {
+test('every row writes the order its dispatch derives, and its starter is its last write', () => {
   for (const route of table.routes)
     assert.deepEqual(orderViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
-  // The negative: the record first is the order this recipe shipped before MIR-629, and reversing
-  // any row's plan must fail the pin that now holds the one order.
+  // The negative: a reversed plan is the second order, and `none` rows must not take it either.
   for (const route of table.routes) {
     const plan = planForRow(route);
     assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}: a reversed plan passed`);
   }
+  // The third order the pin refuses: a `none` row that writes its position before its record, which
+  // is the order the recipe shipped for every row before this change.
+  for (const route of table.routes.filter(item => item.dispatch === 'none')) {
+    const plan = planForRow(route);
+    const position = plan.writes.at(-1);
+    assert.notDeepEqual(orderViolations({ ...plan, writes: [position, ...plan.writes.slice(0, -1)] }), [],
+      `${route.event}: a none row that writes its position first passed`);
+  }
+  // One row starts nothing, and it is the one whose run is already live: `claimed`. Its record, its
+  // role and its position are all suppressed, so no bare status write lands on a live run (A2).
+  assert.deepEqual(table.routes.filter(route => planForRow(route).starter === null).map(route => route.event), ['claimed']);
 });
 
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
