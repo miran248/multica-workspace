@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.1.0](https://github.com/miran248/multica-workspace/compare/v1.0.0...v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **factory:** release the route table and the seven positions, MIR-586 ([#136](https://github.com/miran248/multica-workspace/issues/136)) ([0510410](https://github.com/miran248/multica-workspace/commit/051041025c4a55be805c9b432e1bfcdf90f33409))
+
+
+### Bug Fixes
+
+* **route:** post the record under a declared parent before any position write, MIR-598 ([#140](https://github.com/miran248/multica-workspace/issues/140)) ([97f081e](https://github.com/miran248/multica-workspace/commit/97f081e1312165a2d4e3d3e7209825961d3ce626))
+* **route:** write a none seat's role as a bare --unassign, MIR-597 ([#139](https://github.com/miran248/multica-workspace/issues/139)) ([02bd36e](https://github.com/miran248/multica-workspace/commit/02bd36ed626e7838ac9f692c967fe2379c7975ba))
+* **sync:** read a select property's options from config.options, MIR-596 ([#138](https://github.com/miran248/multica-workspace/issues/138)) ([bb6741c](https://github.com/miran248/multica-workspace/commit/bb6741c6c21442a9ef958597f3a633dcf7f61026))
+
+
+### Documentation
+
+* **apply:** name the owner as the actor a property write needs, MIR-593 ([#143](https://github.com/miran248/multica-workspace/issues/143)) ([6cbd499](https://github.com/miran248/multica-workspace/commit/6cbd4998373bdb2f188a774e4e447264a9ea66c3))
+* **readme:** name the seven positions and the route table, MIR-592 ([#142](https://github.com/miran248/multica-workspace/issues/142)) ([c2316ae](https://github.com/miran248/multica-workspace/commit/c2316aece79edf31aa50df54d50383ddcd437390))
+
+
+### Miscellaneous Chores
+
+* **release:** release the container, the method and the gate, MIR-633 ([#164](https://github.com/miran248/multica-workspace/issues/164)) ([63ad241](https://github.com/miran248/multica-workspace/commit/63ad241d3c02fed2fa7cc5a2c4206b8435863fdc))
+* **release:** release the iteration unit, MIR-614 ([#154](https://github.com/miran248/multica-workspace/issues/154)) ([432b149](https://github.com/miran248/multica-workspace/commit/432b14915fe48e970c0bb247fedca584fd53d55c))
+* **release:** release the reachable-ticket catalogue, MIR-605 ([#148](https://github.com/miran248/multica-workspace/issues/148)) ([524c8b9](https://github.com/miran248/multica-workspace/commit/524c8b9a5be780721976a91fae17491a9ddf5b04))
+
 ## 1.0.0 (2026-12-10)
 
 
