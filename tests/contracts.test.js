@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
-import { DECLARED_WAKES, drift } from '../scripts/audit.js';
+import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 
@@ -1033,6 +1033,136 @@ test('a delivery pull request on `main` and a live `Branch:` line each print one
   // field the retirement removed.
   const missing = auditTicket({ ...live, identifier: 'MIR-22', description: ticketBody().replace(/^Kind: delivery$/m, 'Branch: MIR-608') });
   assert.deepEqual(auditLines([missing]), ['MIR-22: body lint ≠ Kind: is absent', 'MIR-22: no Branch: line ≠ Branch: present']);
+});
+
+/* --------------------------------------- the audit's three structural ticket checks */
+
+// A fixture read in the platform's own shape: the flags `collect` passes are honoured, `issue list`
+// hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
+// any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
+// are injected, so the read never reaches GitHub.
+const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
+  const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
+  const [entity, action, third] = args;
+  if (entity === 'workflow' && action === 'get')
+    return { name: 'Factory', steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })) };
+  if (entity === 'label' && action === 'list') return { labels: Object.values(auditCatalog.labels).map(label => ({ name: label.name })) };
+  if (entity === 'property' && action === 'list') return auditLive([]).properties;
+  if (entity === 'issue' && action === 'list') {
+    const visible = issues.filter(issue => args.includes('--include-closed')
+      || !['closed', 'cancelled'].includes(issue.status_category ?? issue.status));
+    const offset = Number(flag('offset') ?? 0);
+    const page = visible.slice(offset, offset + Number(flag('limit') ?? 50));
+    return { issues: page, has_more: offset + page.length < visible.length };
+  }
+  if (entity === 'issue' && action === 'wakeup') return [];
+  if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
+  throw new Error(`the audit reached for ${args.join(' ')}`);
+};
+const fixtureLines = (state) => {
+  const live = collect('workspace', fixtureRead(state), { pulls: [] });
+  return drift({ table: auditTable, catalog: auditCatalog, live });
+};
+
+// One epic, one child: the container is a root by construction, its body is not a child's, and the
+// kind is what a stage's role is read from.
+const fixtureEpic = (identifier, status = 'todo') => ({ id: `${identifier}-id`, identifier, status,
+  status_category: status, assignee_type: 'agent', description: '## WHAT\n\nAn epic.\n', properties: {} });
+const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'delivery' } = {}) => ({
+  id: `${identifier}-id`, identifier, stage, status, status_category: status, parent_issue_id: `${parent}-id`,
+  assignee_type: 'agent', properties: {}, description: ticketBody().replace(/^Kind: .*$/m, `Kind: ${kind}`),
+});
+const promotedRecord = (created_at, from = 'backlog/implementer', to = 'todo') => ({ type: 'comment', created_at,
+  content: `**promoted** · \`${from}\` → \`${to}\` · [@implementer](mention://agent/00000000-0000-4000-8000-000000000010)` });
+const positionMove = (from, to, created_at) => ({ type: 'activity', action: 'status_changed', created_at, details: { from, to } });
+
+test('a fixture read prints the closed container, the stalled promotion and the unfiled child', () => {
+  const state = { issues: [
+    // A container whose children are all terminal is still a container: both children are
+    // cancelled, so a read that hides them prints the epic as a ticket nothing can reach.
+    fixtureEpic('MIR-1'),
+    fixtureChild('MIR-1', 'MIR-2', 1, { status: 'cancelled' }),
+    fixtureChild('MIR-1', 'MIR-3', 2, { status: 'cancelled' }),
+    // The exemption is the container, not the parentless shape: an agent-owned root is a line.
+    fixtureEpic('MIR-6'),
+    // A promotion's announced move is what lands it. A record whose move never appears is a child
+    // started from a position the board never held.
+    fixtureEpic('MIR-10'),
+    fixtureChild('MIR-10', 'MIR-7', 1),
+    fixtureChild('MIR-10', 'MIR-8', 1, { status: 'todo' }),
+    fixtureChild('MIR-10', 'MIR-9', 1, { status: 'in_progress' }),
+    fixtureChild('MIR-10', 'MIR-11', 1, { status: 'todo' }),
+    // A delivery child staged above a published pair, and a pair child beside an open work stage.
+    fixtureEpic('MIR-20'),
+    fixtureChild('MIR-20', 'MIR-21', 2, { status: 'todo' }),
+    fixtureChild('MIR-20', 'MIR-22', 1, { kind: 'release' }),
+    fixtureEpic('MIR-30'),
+    fixtureChild('MIR-30', 'MIR-23', 3, { kind: 'verification' }),
+    fixtureChild('MIR-30', 'MIR-24', 3, { status: 'todo' }),
+    // The pair last is the rule working: two work stages, then the release and the verification.
+    fixtureEpic('MIR-40'),
+    fixtureChild('MIR-40', 'MIR-25', 1, { status: 'todo' }),
+    fixtureChild('MIR-40', 'MIR-26', 2),
+    fixtureChild('MIR-40', 'MIR-27', 3, { kind: 'release' }),
+    fixtureChild('MIR-40', 'MIR-28', 4, { kind: 'verification' }),
+  ], timelines: {
+    // Stalled: the record announced backlog → todo and no position move ever landed.
+    'MIR-7-id': [promotedRecord('2026-12-11T23:38:32Z')],
+    // Landed: the shipped order writes the position first, and the record after it.
+    'MIR-8-id': [positionMove('backlog', 'todo', '2026-12-12T00:28:31Z'), promotedRecord('2026-12-12T00:28:33Z')],
+    // Landed: the order before the fix posted the record first and wrote behind it.
+    'MIR-9-id': [promotedRecord('2026-12-11T23:56:44Z'), positionMove('backlog', 'todo', '2026-12-11T23:56:46Z')],
+    // Prose is not a record: a `promoted` line below the first line stays inert.
+    'MIR-11-id': [{ type: 'comment', created_at: '2026-12-12T00:00:00Z',
+      content: `Stage 1 closed.\n\n${promotedRecord('2026-12-12T00:00:01Z').content}` }],
+  } };
+  const lines = fixtureLines(state);
+  assert.deepEqual(lines, [
+    'MIR-6: parent ≠ absent',
+    'MIR-7: a position behind the promoted record ≠ none (record 2026-12-11T23:38:32Z, still backlog)',
+    'MIR-21: staged below the pair ≠ stage 2, pair at 1',
+    'MIR-23: staged above the open work ≠ stage 3, work at 3',
+  ]);
+  // Two runs over the same live state print the same report, and the read wrote nothing.
+  assert.deepEqual(fixtureLines(state), lines);
+});
+
+test('a work child is measured against the pair in play, not one that has already run', () => {
+  // The board a non-accepting verdict prescribes: iteration 1's pair is done at 6 and 7, iteration
+  // 2's work is open at 8 and 9, and iteration 2's pair sits above it at 10 and 11. A child above a
+  // pair that has run is inside the next iteration, not outside its own, so the terminal pair is
+  // not the ruler and this board is silent.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-50'),
+    fixtureChild('MIR-50', 'MIR-51', 6, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-52', 7, { status: 'done', kind: 'verification' }),
+    fixtureChild('MIR-50', 'MIR-53', 8, { status: 'todo' }),
+    fixtureChild('MIR-50', 'MIR-54', 9, { status: 'in_progress' }),
+    fixtureChild('MIR-50', 'MIR-55', 10, { kind: 'release' }),
+    fixtureChild('MIR-50', 'MIR-56', 11, { kind: 'verification' }),
+  ] }), []);
+  // The pair in play is still the ruler: work filed above an open pair is the line, and so is an
+  // open pair published beside work that is still running.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-60'),
+    fixtureChild('MIR-60', 'MIR-61', 4, { kind: 'release' }),
+    fixtureChild('MIR-60', 'MIR-62', 5, { status: 'todo' }),
+  ] }), ['MIR-62: staged below the pair ≠ stage 5, pair at 4']);
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-70'),
+    fixtureChild('MIR-70', 'MIR-71', 3, { kind: 'release' }),
+    fixtureChild('MIR-70', 'MIR-72', 3, { status: 'todo' }),
+  ] }), ['MIR-71: staged above the open work ≠ stage 3, work at 3']);
+  // A pair that ran is history on both arms: a later iteration's open pair is the ruler, so the
+  // finished pair above is not read as one published beside running work. The board such a release
+  // would have needed — every work child terminal before the pair promotes — is the frontier read's,
+  // and it is not this check that names it.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-80'),
+    fixtureChild('MIR-80', 'MIR-81', 3, { status: 'done', kind: 'release' }),
+    fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
+    fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
+  ] }), []);
 });
 
 test('the declared wake set is the same three names in the contract and in the audit', () => {
