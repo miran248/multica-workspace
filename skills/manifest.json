@@ -92,24 +92,16 @@
       }
     },
     {
-      "logical_id": "wayfinder",
-      "provenance": {
-        "status": "fork",
-        "upstream": "wayfinder"
-      }
-    },
-    {
-      "logical_id": "retro",
-      "provenance": {
-        "status": "fork",
-        "upstream": "retro"
-      }
-    },
-    {
       "logical_id": "pr",
       "provenance": {
         "status": "fork",
         "upstream": "pr"
+      }
+    },
+    {
+      "logical_id": "epic",
+      "provenance": {
+        "status": "own"
       }
     }
   ]

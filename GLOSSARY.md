@@ -46,9 +46,9 @@ one pull request. The refusal table in `docs/apply.md` is the operator's side.
 
 **live binding** — what a run resolves at start and never stores: the workspace id, name,
 slug and owners (`multica workspace get`, `member list`), the bound runtime of each role
-(`runtime list`: the single online runtime of that role's provider — `agents.<role>.provider`,
+(`runtime list`: the oldest online runtime of that role's provider — `agents.<role>.provider`,
 else `defaults.required_provider` — so a role may run on a different harness family), the
-checkout's `origin` and the app origin. An ambiguous binding refuses the run.
+checkout's `origin` and the app origin. A missing runtime or owner refuses the run.
 
 **workspace url** — `app_url` + `identity.workspace_slug`, rendered once at sync as
 `{{workspace_url}}` and the base of every issue reference an agent writes. `app_url` is
@@ -96,9 +96,10 @@ platform's, with no step of its own — keeps accepting every status.
 ## Factory
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
-**decision** is the smallest — a spec with no tickets — and a **change** is one iteration; an epic
-ends when its pair has verified it, and new capability is a new epic rather than another
-iteration. ADR-0054.
+**change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
+there is no third size; an epic ends when its pair has verified it, and new capability is a new epic
+rather than another iteration. ADR-0054 keeps its text and its third size is superseded by name by
+`docs/specs/one-container-one-method-one-gate.md`.
 
 **iteration** — the unit of change: a spec child and the tickets that spec publishes, in
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
@@ -110,8 +111,9 @@ work it corrects, or as the next iteration once the pair is filed. ADR-0054.
 that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
 that changes what the epic promised is new capability, and therefore a new epic.
 
-**decision** — a spec with no tickets and no pull request; its deliverable is one line in
-`Decisions so far`, and it approves no set.
+**decision** — an iteration whose delivery tickets are documentation: an ADR, a glossary line, a
+spec section. It is approved by the merge of its spec pull request and keeps that merge as its
+evidence, like any other iteration; it is not a size of its own, and no body section is its carrier.
 
 **iterations ledger** — the epic body's `## Iterations` section, and the one record of what each
 iteration was and what its verdict was: the kickoff states the rows. It is the only carrier of a
@@ -134,9 +136,10 @@ record's mention started.
 the five agents, or the member for human work.
 
 **in_review** — a verdict is pending. With the Reviewer assigned it is a review; with the member
-seat assigned it is the **gate**. A review that returns the ticket writes `in_progress` on the
-author of its `delivered` record. What closes a ticket at this position is `code-review`'s
-completion rule, which the gate's sentence and the exit rule cite and never copy.
+seat assigned it is the **gate**, and the `pass` row is what puts it there. A review that returns the ticket writes `in_progress` on the author of its `delivered` record. What closes a ticket at this
+position is `code-review`'s completion rule, and which act merges what is its one exit rule — read at
+each PASS, at three acts, where an absent label means the agent acts; both are cited here and never
+copied.
 
 **blocked** — the triage status: missing information or an external condition. It never carries a
 wait on another issue; that is a **blocker**, and the platform starts the ticket when the last one
@@ -187,8 +190,9 @@ ticket outside `blocked` carries any; the `stuck` row sets it and `cleared` unse
 is exclusive and filterable where a label is additive, so the retired `needs-info` label's
 vocabulary lives here instead.
 
-**handoff** — the record and its one mention, after the linked pull request exists. The record is
-posted first, and the mention of the resolved seat is the only starter: an agent mention starts
+**handoff** — the record and its one mention, after the linked pull request exists. Its write order,
+its `--no-start` suppression and its one residual are ADR-0006's, and the mention of the resolved
+seat is the only starter: an agent mention starts
 that agent's run, and the member mention notifies and starts nothing. A status write alone
 dispatches nothing, which is why every write the recipe makes is suppressed and no seat writes a
 position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,
@@ -197,19 +201,18 @@ the PR is listed. The link goes first and the record last, so the run the mentio
 record. An empty read is the operator's fix and a `blocked` move, never a started lane. The PR body
 is optional, and an empty body is not a finding.
 
-**handoff gate** — the one question that ends grilling and starts the factory. The Planner
-presents the destination and the proposed slice outline, and ends on one question: apply the
-chosen mode labels and start stage 1. The labels are `has-human-implementer`,
-`has-human-release`, or neither, and they stay the last field; a human mode reads the one `human`
-seat — the table's `human` role, which is the workspace's approval owner — and records it on the
-epic as a readback. Every grilling
-produces an epic, so there is no shape field: a single ticket is the smallest epic. Wayfinder is
-invoked explicitly and never tied to grilling; grilling may answer a decision inside a wayfinder
-ticket, and that answer starts nothing. The epic is created in
-`backlog` with its stage-1 spec child inert in `backlog`; the answer is the yes that starts the spec run, through the `promoted`
-and `claimed` rows. A change after the spec's merge is the next iteration's spec, never an edit to
-an approved set.
-One prose copy in `skills/grilling`; the Planner contract names the route.
+**handoff gate** — the one question that ends the kickoff and starts the factory: **which acts does
+the human own?** The packet is the destination, the slice outline and that answer, and the answer
+stays the last field. The three acts are `has-human-implementer`, `has-human-spec` and
+`has-human-release`, or none of them: a label names a human act, never a seat other than the `human`
+one, and an absent label means the agent acts. A human act reads the one `human` seat — the table's
+`human` role, which is the workspace's approval owner — and the kickoff records it on the epic as a
+readback, never a per-epic choice. `just epic` is the container's door, and the epic with its
+stage-1 spec child is
+created in
+`backlog` on the planned owner; the answer is the yes that starts the spec run, through the
+`promoted` and `claimed` rows. A change after the spec's merge is the next iteration's spec, never an edit to an approved set.
+One prose copy in `skills/epic`; the Planner contract names the route.
 
 **planned owner** — the assignee an issue carries from creation: the seat the `promoted` row's
 `owner` resolves to, paired with `--project` at create time, so a child published to the `general`
@@ -244,16 +247,17 @@ to a copy of the workflow a graph change would alter, used to prove a graph chan
 how a wake, a park or an iteration behaves, on the platform before the catalog reaches a live
 project. A graph-change drill runs one epic per mode, one ticket on each seat, both release exits,
 the epic state and an in-flight move; a loop drill runs one iteration filing one child epic per
-repository and proves the park release, the heartbeat's silence, the stage close, the crossroads,
-the park and the cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
+repository and proves the park release, the heartbeat's silence, the stage close, the park and the
+cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
 project are archived when it is green.
 
 **spec child** — the child that carries a spec pull request, including the proposed breakdown and
 the iteration's published set: the epic's stage-1 child for the first iteration, and each later
-iteration's own spec child at its first stage. The PR is headed by the spec child's key and targets
-the spec's integration branch. Its merge approves the spec, the breakdown and the set: the
-workspace PR rule completes the child, which wakes the Planner to promote the slice. The spec
-PR is never linked to the epic.
+iteration's own spec child at its first stage. It carries `Kind: spec`, whose base is the epic's
+key just like a delivery child's. The PR is headed by the spec child's key and targets the spec's
+integration branch. Its merge approves the spec, the breakdown and the set: the workspace PR rule
+completes the child, which wakes the Planner to promote the slice. The spec PR is never linked to
+the epic.
 
 **integration branch** — the epic's key, forked from `main` at the spec sha, and the base of the
 spec PR and of every delivery PR in that spec. It is scratch: unprotected, it deploys nothing,
@@ -275,14 +279,15 @@ the commits themselves must not remain, on your own PR head, after a fetch, with
 `--mirror`, a `+` refspec, `main` or the integration branch. The lease, not a review, is what
 stops a rewrite from replacing a head another run pushed in between.
 
-**ticket kind** — delivery, release or verification, published in the body as `Kind:` by
-`just file` and read from it by every seat and recipe. It is a body marker, not a stage read: the
-number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later iteration
-changes it without changing the kind. The kind carries the base: a delivery child's pull request
-targets its parent epic's key, the release is the only child whose base is `main`, and the
-verification opens no pull request and its surface is `main`; nothing falls back to `main`. ADR-0039,
-ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not the kind
-itself.
+**ticket kind** — spec, delivery, release or verification, published in the body as `Kind:` by
+`just file` and read from it by every seat and recipe. A body with no line, or a value outside the
+four, is refused rather than read as the default `delivery`. It is a body marker, not a stage read:
+the number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later
+iteration changes it without changing the kind. Three bases, one carrier, no fallback:
+the release is the only child whose base is `main`, the verification opens no pull request and its
+surface is `main`, and a spec or a delivery child's pull request targets its parent epic's key.
+ADR-0039, ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not
+the kind itself.
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
 branch; the epic's `done` means the release squash is on `main`, and only the Planner's acceptance
@@ -324,13 +329,13 @@ the verification reads. `none` is a valid and checked surface — the artefact i
 ## The loop
 
 **loop epic** — the `has-loop` container in the Factory workflow: one epic that files its own child
-epics, one iteration at a time, from the map it keeps in its own body. It is a container, so it is
-exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
+epics, one iteration at a time, from the charter it keeps in its own body. It is a container, so it
+is exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
 spec child, no `Kind:` line — and from nothing else: it enters the workflow, reaches `done` or
 `cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
-Its children are child epics, one per repository of the project, or `wayfinder:*` decision
-tickets; a delivery ticket child is a finding. `done` retires the programme; `cancelled` runs the
-cascade sweep. The flag is the eighth epic flag, declared with `triage: false`.
+Its children are child epics, one per repository of the project; a delivery ticket child is a
+finding. `done` retires the programme; `cancelled` runs the cascade sweep. The flag is `has-loop`,
+declared with `triage: false`.
 
 **iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
 sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the
@@ -348,12 +353,14 @@ its row triages immediately — so the exception is prose in the Planner's contr
 Parking is triggered, never scheduled: a decision the loop may not take, the same theme failing
 twice, or a stage open across two heartbeats with no child movement.
 
-**crossroads** — a stage on a loop epic that holds one `wayfinder:*` decision ticket instead of a
-child epic, because the next step is a decision rather than a batch. The epic then carries
-`has-loop` and `wayfinder:map` together: one container with two vocabularies, `has-loop` saying
-what it may file and the map saying a decision comes first. One decision per stage is wayfinder's
-one-at-a-time discipline delivered by the stage barrier itself, and no stage holds a child epic
-beside a decision ticket.
+**charter** — a loop epic's body, and the page a woken run reads before it decides: six sections in
+one order — `## Destination`, `## Standing constraints`, `## Decisions so far`, `## Not yet
+specified`, `## Out of scope`, `## Highest stage used` — rewritten in place, while the comments are
+the journal. Its `Standing constraints` carry the loop's posture as one line, **spec agent, release
+human**: a child epic the loop files carries `has-human-release` and no `has-human-spec`, so an
+iteration runs unattended and only `main` waits for a person. Labels are local, so the loop's own
+labels are inert on its container, and flipping the posture mid-programme is editing that line, not
+re-labelling live children.
 
 **count, don't cap** — the loop's answer to in-flight limits: every journal states the count of
 open work by phase — spec, delivery, release and merge queue — and no cap is enforced. The written

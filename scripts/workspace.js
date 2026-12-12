@@ -16,16 +16,20 @@ export function sourceRepository(root = process.cwd()) {
   } catch { return null; }
 }
 
-/** The provider-agnostic selector: exactly one online runtime of *a* provider family. Zero or
- *  several is a refusal, not a choice — a second online runtime is a misconfiguration to stop,
- *  and there is no per-run override. It runs once per distinct provider the catalog binds. */
+/** The provider-agnostic selector: the oldest online runtime of *a* provider family. A second
+ *  registration of the same family is a duplicate, never a refusal — it is named by the plan and
+ *  does not displace the binding, so a repeated sync keeps every role on the runtime it already
+ *  held and a built-in re-registering beside a pinned profile cannot block a write. Missing
+ *  `created_at` reads as the oldest; the tie breaks on `id`. Only zero online runtimes refuses.
+ *  It runs once per distinct provider the catalog binds. */
 export function selectRuntime(runtimes, workspaceId, provider) {
   if (!provider) throw new Error('No required runtime provider in the catalog defaults');
-  const candidates = runtimes.filter(runtime => runtime.workspace_id === workspaceId
-    && (runtime.provider ?? 'dsh') === provider && runtime.status === 'online');
-  if (candidates.length === 1) return candidates[0];
-  if (!candidates.length) throw new Error(`No online ${provider} runtime in this workspace; the catalog requires exactly one`);
-  throw new Error(`Multiple online ${provider} runtimes (${candidates.length}); the catalog requires exactly one: ${candidates.map(runtime => runtime.id).join(', ')}`);
+  const candidates = runtimes
+    .filter(runtime => runtime.workspace_id === workspaceId
+      && (runtime.provider ?? 'dsh') === provider && runtime.status === 'online')
+    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)));
+  if (!candidates.length) throw new Error(`No online ${provider} runtime in this workspace; the catalog requires at least one`);
+  return candidates[0];
 }
 
 /** One selection per role, from the role's own provider: roles that share a provider share its

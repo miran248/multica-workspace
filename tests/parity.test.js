@@ -8,10 +8,10 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { kindOf, planPromotion, promotionText } from '../scripts/promote.js';
+import { planPromotion, promotionText } from '../scripts/promote.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -40,8 +40,8 @@ const MAP_PREFIX = 'Triage labels (canonical role → workspace issue label): ';
 const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a blocked ticket carries its `hold-reason` property instead.';
 const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
 
-/** The label half of the contract, as one check so a mutation can drive it: the catalogue's ten
- *  names partition into two category labels and eight flags, every retired name is gone with
+/** The label half of the contract, as one check so a mutation can drive it: the catalogue's five
+ *  names partition into two category labels and four epic flags, every retired name is gone with
  *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
  *  plus the replacement sentence. */
 function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
@@ -53,13 +53,13 @@ function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
       1, `${name}: exactly one retire event`);
   }
   const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
-  const wayfinder = entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key);
-  const flags = entries.filter(([key]) => !category.includes(key) && !key.startsWith('wayfinder-'))
-    .map(([, label]) => label.triage);
+  const flags = entries.filter(([key]) => !category.includes(key)).map(([, label]) => label.triage);
   assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
-  assert.deepEqual(flags, [false, false, false], 'the three epic flags');
-  assert.equal(wayfinder.length, 5, 'the five wayfinder labels');
-  assert.equal(entries.length, 10, 'the catalogue label set');
+  assert.deepEqual(flags, [false, false, false, false], 'the four epic flags');
+  // The five wayfinder labels retire with the skill that read them, and a live-but-undeclared name
+  // would be a permanent audit line, so their absence is the assertion.
+  assert.deepEqual(entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key), []);
+  assert.equal(entries.length, 6, 'the catalogue label set');
   const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
   const retired = new RegExp(RETIRED.join('|'));
   for (const [role, agent] of Object.entries(briefs)) {
@@ -135,7 +135,7 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   assert.throws(() => validateTable(unknown), /Invalid route table/);
 });
 
-test('P4 the catalogue holds ten labels, the five retirements resolve, and every brief carries the category half', () => {
+test('P4 the catalogue holds six labels, the five retirements resolve, and every brief carries the category half', () => {
   const resolved = resolve(syntheticBinding());
   const ledger = loadLedger(ROOT);
   checkLabelParity({ catalogue, ledger, agents: resolved.agents });
@@ -250,21 +250,26 @@ test('the creator refuses a loose ticket before any read, and one call creates t
     // The base is derived, so the flag that named it per ticket is refused, blank or not.
     [{ branch: 'MIR-600' }, /--branch is retired/],
     [{ branch: '' }, /--branch is retired/],
-    [{ kind: 'releas' }, /--kind is one of delivery, release, verification/],
-    [{ kind: '' }, /--kind is one of delivery, release, verification/],
+    [{ kind: 'releas' }, /--kind is one of spec, delivery, release, verification/],
+    [{ kind: '' }, /--kind is required/],
+    [{ kind: undefined }, /--kind is required/],
   ]) {
     assert.throws(() => planFile({ ...parts, ...patch }), expected, JSON.stringify(patch));
     assert.throws(() => executeFile(planFile({ ...parts, ...patch }), { runner, workspace: 'w' }), expected, JSON.stringify(patch));
   }
-  // The kind defaults to delivery, the kind the recipe publishes when the flag is absent.
-  assert.equal(planFile({ ...parts, kind: undefined }).kind, 'delivery');
+  // The kind is required, never defaulted: the body is the base's only carrier, so an absent flag is
+  // the refusal rather than the delivery child the creator used to publish.
+  const spec = planFile({ ...parts, kind: 'spec' });
+  assert.equal(spec.kind, 'spec');
+  assert.match(spec.body, /^Kind: spec$/m);
   assert.equal(plan.kind, 'delivery');
   // The base is a fact of the graph: a delivery child targets the epic's key, and only the release
   // crosses into `main`; the verification opens no pull request and its surface is `main`.
   assert.equal(baseOf('delivery', 'MIR-600'), 'MIR-600');
+  assert.equal(baseOf('spec', 'MIR-600'), 'MIR-600');
   assert.equal(baseOf('release', 'MIR-600'), 'main');
   assert.equal(baseOf('verification', 'MIR-600'), 'main');
-  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of delivery, release, verification/);
+  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of spec, delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
@@ -329,7 +334,11 @@ test('the body lint reads a live body with the writer\'s own parser', () => {
   assert.match(lintIssue({ identifier: 'MIR-2', description: legacy }), /out of order or missing/);
   assert.match(lintIssue({ identifier: 'MIR-3', description: body.replace('## GOAL', '## Goal') }), /not one of .*; a title is all caps/);
   assert.match(lintIssue({ identifier: 'MIR-4', description: body.replace(/^Kind: .*$/m, '') }), /Kind: is absent/);
-  assert.match(lintIssue({ identifier: 'MIR-9', description: body.replace(/^Kind: .*$/m, 'Kind: releas') }), /not one of delivery, release, verification/);
+  // The renderer refuses an absent kind as well: a writer that emitted a bare `Kind: ` would be the
+  // fallback the reader's refusal exists to end.
+  assert.throws(() => renderIssue({ repository: 'miran248/multica-workspace', goal: 'A goal.',
+    acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] }), /Kind: is absent/);
+  assert.match(lintIssue({ identifier: 'MIR-9', description: body.replace(/^Kind: .*$/m, 'Kind: releas') }), /not one of spec, delivery, release, verification/);
   assert.match(lintIssue({ identifier: 'MIR-5', description: body.replace(/^Repo: .*$/m, '') }), /Repo: is absent/);
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   const heavy = body.replace('The child is reachable.', many(budgets.goal_words + 1));
@@ -457,6 +466,66 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   /carries no mention/);
 });
 
+// The order is data, and the test reads every row: a plan writes `status`, `assign`, the property
+// where the row declares one, and the record last, suppressed everywhere the flag is accepted — a
+// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention, the
+// resolved seat, and the placement the row was given. A deliberately reversed plan must fail it, so
+// no later row can take a second order (ADR-0006).
+const PLACEMENT = id(950);
+const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
+const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
+
+/** One row, planned from a ticket in its own `from` position: the event, the role, the property and
+ *  the dispatch are the table's, and nothing here restates a row. */
+function planForRow(route) {
+  const issue = ticket({ status: [route.from].flat()[0], assignee_id: agentId('implementer') });
+  return planRoute({ table, ticket: issue, event: route.event, parent: PLACEMENT,
+    // Only the row that declares the property takes its value, and only the row that sends the
+    // ticket back to its author takes a finding.
+    hold: route.property?.op === 'set' ? 'external' : undefined,
+    evidence: route.role === 'author' ? ['P2 — a finding.'] : undefined,
+    context: contextFor(issue, parsed(DELIVERED, STUCK)) });
+}
+
+/** The plan's order, its suppression, its one mention and its placement, as violations so a mutation
+ *  can drive the same check the rows' own assertions read. */
+function orderViolations(plan) {
+  const violations = [];
+  const shape = plan.writes.map(write => (write.content ? 'comment' : write.command[1]));
+  const wanted = ['status', 'assign', ...(plan.property ? ['property'] : []), 'comment'];
+  if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
+  for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
+    if (!write.command.includes('--no-start')) violations.push(`the status write ${write.command.join(' ')} is not suppressed`);
+  const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
+  const exempt = plan.seat.kind === 'none';
+  if (exempt ? !(assign.includes('--unassign') && !assign.includes('--no-start')) : !assign.includes('--no-start'))
+    violations.push(`the role write ${assign.join(' ')} is not the suppressed write its row takes`);
+  const record = plan.writes.at(-1);
+  if (!record?.content) {
+    violations.push('the record is not last');
+    return violations;
+  }
+  if (!record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
+    violations.push('the record is not placed where the row declared');
+  const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
+  if (plan.route.dispatch === 'mention') {
+    if (mentions.length !== 1) violations.push(`${plan.route.event}: ${mentions.length} mentions on a mention row`);
+    else if (mentions[0] !== mentionLine(plan.seat)) violations.push(`${plan.route.event}: the mention is not the resolved seat`);
+  } else if (mentions.length) violations.push(`${plan.route.event}: ${mentions.length} mentions on a none row`);
+  return violations;
+}
+
+test('every row writes the position, the role, the property and the record last', () => {
+  for (const route of table.routes)
+    assert.deepEqual(orderViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
+  // The negative: the record first is the order this recipe shipped before MIR-629, and reversing
+  // any row's plan must fail the pin that now holds the one order.
+  for (const route of table.routes) {
+    const plan = planForRow(route);
+    assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}: a reversed plan passed`);
+  }
+});
+
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
   const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nkind: delivery\n\n## GOAL\n\nLand the table.\n' });
   const double = platformDouble({ issue });
@@ -464,8 +533,9 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.equal(plan.status, 'in_review');
   assert.equal(double.state.issue.status, 'in_review');
   assert.equal(double.state.issue.assignee_id, agentId('reviewer'));
-  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  // The order is the table-driven pin's; this one holds that the row makes exactly these writes.
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   for (const write of double.writes().filter(([, action]) => ['status', 'assign'].includes(action)))
     assert.ok(write.includes('--no-start'), write.join(' '));
   const posted = double.state.comments.at(-1).content;
@@ -520,17 +590,19 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.deepEqual(late.writes(), []);
 });
 
-// The record is the starter, so a row that cannot post it has handed off nothing: the placement is
-// the row's declared input, and the record is written first, so the platform's refusal of a
-// top-level comment from a comment-triggered run leaves the position and the role untouched.
-test('a row posts its record under the declared comment before it moves anything', () => {
+// The record is the starter, so a row that cannot place it has handed off nothing: the placement is
+// the row's declared input, and the record carries it. The plan-time refusals — a blank placement, a
+// comment-started run that cannot name its trigger — cost nothing, while a platform refusal of the
+// record arrives after the first write and is the residual ADR-0006 states.
+test('a row places its record under the declared comment', () => {
   const trigger = id(904);
   const issue = ticket({ status: 'in_progress' });
   const plan = planRoute({ table, ticket: issue, event: 'delivered', parent: trigger, context: contextFor(issue) });
   assert.equal(plan.parent, trigger);
-  assert.deepEqual(plan.writes[0].command,
+  assert.deepEqual(plan.writes.map(write => write.command[1]).sort(), ['assign', 'comment', 'status']);
+  const record = plan.writes.find(write => write.command[1] === 'comment');
+  assert.deepEqual(record.command,
     ['issue', 'comment', 'add', issue.id, '--content-file', RECORD, '--parent', trigger]);
-  assert.deepEqual(plan.writes.map(write => write.command[1]), ['comment', 'status', 'assign']);
   // The reply is the same record: one mention of the row's own seat, on its first line.
   assert.deepEqual([...plan.comment.matchAll(MENTION)].map(([link]) => link), [mentionLine(agentSeat('reviewer'))]);
   assert.ok(plan.comment.split('\n')[0].endsWith(plan.comment.match(MENTION)[0]));
@@ -546,20 +618,20 @@ test('a row posts its record under the declared comment before it moves anything
     /--parent names no comment/);
 
   // The platform's own refusal, driven by the double: a comment-triggered run that declares no
-  // parent makes no write at all, and the same row with the placement declared completes in one
-  // call — the record, then the position and the role.
+  // parent is refused when the record is written, after the position and the role have landed.
   const refused = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
   assert.throws(() => executeRoute({ runner: refused.runner, workspace: 'w', ticket: refused.state.issue.id, event: 'delivered' }),
     /comment-triggered tasks cannot create top-level comments/);
-  assert.deepEqual(refused.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add'],
-    'the refused record moved the position or the role');
-  assert.equal(refused.state.issue.status, 'in_progress');
-  assert.equal(refused.state.issue.assignee_id, agentId('implementer'));
+  assert.deepEqual(refused.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['status', 'assign', 'comment add']);
+  assert.deepEqual(refused.state.comments, [], 'the refused record was posted anyway');
+  assert.equal(refused.state.issue.status, 'in_review');
+  assert.equal(refused.state.issue.assignee_id, agentId('reviewer'));
 
   const applied = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
   executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', parent: trigger });
-  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
   assert.equal(parseRecord(applied.state.comments.at(-1).content, table).to, 'in_review');
@@ -576,13 +648,13 @@ test('a comment-started run replies under its trigger and writes the row it comp
   const issue = ticket({ status: 'in_progress' });
 
   // No placement declared: the run's own trigger is where the record goes, and the row completes in
-  // one call — the record, then the position and the role, both of which land.
+  // one call — the position, the role and the record, all of which land.
   const applied = platformDouble({ issue, commentTriggered: true, runs: started });
   const plan = executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', task });
   assert.equal(plan.parent, trigger);
   assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
-  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(applied.state.comments.at(-1).parent_id, trigger);
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
@@ -628,8 +700,8 @@ test('a row that sends the ticket back to its author carries the finding', () =>
   const [first, , bullet] = plan.comment.split('\n');
   assert.match(first, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · /);
   assert.equal(bullet, `- ${finding}`);
-  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(withFinding.state.issue.status, 'in_progress');
   assert.equal(withFinding.state.issue.assignee_id, agentId('implementer'));
   // A hand-off nobody reworks takes no finding, and the evidence is refused before any write.
@@ -661,7 +733,7 @@ test('a plan the board has moved past is refused before the first write', () => 
   // The board's current row applies: the same plan, at the revision it read.
   const current = platformDouble({ issue: { ...snapshot } });
   applyPlan(planRoute({ table, ticket: snapshot, event: 'delivered', context: contextFor(snapshot) }), { runner: current.runner, workspace: 'w', root: ROOT });
-  assert.deepEqual(current.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add', 'status', 'assign']);
+  assert.deepEqual(current.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(), ['assign', 'comment add', 'status']);
 });
 
 test('the audit reports one line per drift and writes nothing', () => {
@@ -738,10 +810,10 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
   const stage = (number, issues) => ({ stage: number, issues });
   const child = (overrides) => ({ ...ticket(overrides), identifier: overrides.identifier });
   const children = { stages: [
-    stage(1, [child({ id: id(501), identifier: 'MIR-2', status: 'done' })]),
+    stage(1, [child({ id: id(501), identifier: 'MIR-2', status: 'done', description: 'Kind: delivery' })]),
     stage(2, [
-      child({ id: id(502), identifier: 'MIR-3', status: 'backlog' }),
-      child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer') }),
+      child({ id: id(502), identifier: 'MIR-3', status: 'backlog', description: 'Kind: delivery' }),
+      child({ id: id(503), identifier: 'MIR-4', status: 'todo', assignee_id: agentId('reviewer'), description: 'Kind: delivery' }),
     ]),
   ] };
   const context = { agents, human, humanName, records: [] };
@@ -781,10 +853,48 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const waits = promotionText(waiting);
   assert.ok(waits.startsWith('stage 3\n'), waits);
   assert.ok(waits.indexOf('**promoted**') < waits.indexOf('skipped MIR-8'), waits);
+  // The pair's ordinary shape, inverted: published above the work, both children are outside the
+  // frontier stage, so each is named with the work stage it waits on and neither is promoted early.
+  const normal = planPromotion({ table, children: { stages: [stage(2, work), stage(3, pair)] }, context });
+  assert.equal(normal.stage, 2);
+  assert.deepEqual(normal.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(normal.skipped, [
+    { identifier: 'MIR-8', reason: 'pair waits on work stage 2 (MIR-10)' },
+    { identifier: 'MIR-9', reason: 'pair waits on work stage 2 (MIR-10)' },
+  ]);
+  const named = promotionText(normal);
+  assert.ok(named.startsWith('stage 2\n'), named);
+  assert.ok(named.indexOf('**promoted**') < named.indexOf('skipped MIR-8'), named);
+  // The pair-close shape: every delivery child terminal and the pair in its own two stages, so the
+  // frontier is the release's stage and the verification sits above it with nothing left to wait on.
+  // Nothing is named, and the guard is what keeps the `null` and a pair-waits line off a close.
+  const release = [child({ id: id(604), identifier: 'MIR-13', status: 'backlog', description: 'Kind: release' })];
+  const verification = [child({ id: id(605), identifier: 'MIR-14', status: 'backlog', description: 'Kind: verification' })];
+  const spent = [{ ...work[0], status: 'done' }];
+  const closing = planPromotion({ table, children: {
+    stages: [stage(2, spent), stage(3, release), stage(4, verification)],
+  }, context });
+  assert.equal(closing.stage, 3);
+  assert.deepEqual(closing.plans.map(plan => plan.ticket), [release[0].id]);
+  const close = promotionText(closing);
+  assert.doesNotMatch(close, /null/, close);
+  assert.doesNotMatch(close, /pair waits on/, close);
+  // The frontier reads `delivery` only. A stage holding an open `spec` child is the spec run's own,
+  // so it is stepped over for the work stage above it rather than promoted as work; an epic with no
+  // delivery child at all still falls back to its lowest open stage, which is the one `just epic` opens.
+  const spec = [child({ id: id(606), identifier: 'MIR-15', status: 'backlog', description: 'Kind: spec' })];
+  const behindSpec = planPromotion({ table, children: { stages: [stage(1, spec), stage(2, work)] }, context });
+  assert.equal(behindSpec.stage, 2);
+  assert.deepEqual(behindSpec.plans.map(plan => plan.ticket), [work[0].id]);
+  assert.deepEqual(behindSpec.skipped, []);
+  const opened = planPromotion({ table, children: { stages: [stage(1, spec)] }, context });
+  assert.equal(opened.stage, 1);
+  assert.deepEqual(opened.plans.map(plan => plan.ticket), [spec[0].id]);
   // The same epic with every delivery child terminal falls through to the pair's own stage and
-  // promotes both pair children. A body with no `Kind:` is the delivery child `just file` publishes
-  // by default; a value outside the three is refused rather than read as work.
-  assert.equal(kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), 'delivery');
+  // promotes both pair children. A body with no `Kind:` is refused, never read as the delivery child
+  // the creator used to publish; a value outside the four is refused too, and `spec` is a kind.
+  assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), /MIR-11: `Kind:` is absent/);
+  assert.equal(kindOf(child({ identifier: 'MIR-12', description: 'Kind: spec' })), 'spec');
   assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Kind: releas' })), /MIR-11: `Kind: releas` is not one of/);
   const terminal = [{ ...work[0], status: 'done' }];
   const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
@@ -815,7 +925,7 @@ test('promote refuses the pair while a work child is open, and writes the positi
 const BRIEFS = ['roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md',
   'roles/reviewer.md', 'shared/instructions.md'];
 const ROUTING_SKILLS = ['skills/code-review/SKILL.md', 'skills/to-spec/SKILL.md',
-  'skills/to-tickets/SKILL.md', 'skills/wayfinder/SKILL.md'];
+  'skills/to-tickets/SKILL.md'];
 // A route is an arrow into a position or a base. The skills' prose arrows — "what it is → how to
 // fix" — are not routes, so the check names the vocabulary an arrow must point at.
 const ROUTE_ARROW = /→\s*`?(?:backlog|todo|in_progress|in_review|blocked|done|cancelled|epic_progress|spec_progress|spec_review|agent_progress|agent_review|human_progress|human_review|release_progress|release_review|host_progress|host_review|verify_progress|verify_review|awaiting_merge|main)`?/;

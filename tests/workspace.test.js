@@ -46,13 +46,15 @@ test('a role that pins no provider binds the catalog default, not a live family'
   for (const role of ROLES) assert.equal(binding.agent_runtimes[role], PI_RUNTIME);
 });
 
-test('a missing or duplicated online runtime of a pinned provider refuses by that provider', t => {
+test('a missing online runtime of a pinned provider refuses; a duplicate binds the older registration', t => {
   const missing = fixture(t);
   missing.state.runtimes = missing.state.runtimes.filter(runtime => runtime.provider !== 'dsh');
   assert.throws(() => resolveWorkspace({ root: missing.root, runner: runner(missing) }), /No online dsh runtime/);
   const duplicate = fixture(t);
-  duplicate.state.runtimes.push({ ...duplicate.state.runtimes.find(runtime => runtime.provider === 'dsh'), id: id(8) });
-  assert.throws(() => resolveWorkspace({ root: duplicate.root, runner: runner(duplicate) }), /Multiple online dsh runtimes/);
+  duplicate.state.runtimes.push({ ...duplicate.state.runtimes.find(runtime => runtime.provider === 'dsh'),
+    id: id(8), created_at: '2026-12-12T00:00:00Z' });
+  // A second registration of the same family is ignored, not a refusal: the older one already binds.
+  assert.equal(resolveWorkspace({ root: duplicate.root, runner: runner(duplicate) }).binding.agent_runtimes[PINNED], DSH_RUNTIME);
 });
 
 test('the floor covers every bound runtime and names the role, the runtime and its version', t => {
@@ -65,16 +67,21 @@ test('the floor covers every bound runtime and names the role, the runtime and i
   assert.throws(() => resolve(binding, f.root), new RegExp(`Platform floor ${floor} or newer required.*${PINNED} \\(bound runtime ${DSH_RUNTIME}\\) at ${below.replaceAll('.', '\\.')}`));
 });
 
-test('the runtime selector requires exactly one online runtime of the configured provider', () => {
-  const pi = { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online' };
-  const piOffline = { id: id(3), workspace_id: id(1), provider: 'pi', status: 'offline' };
-  const dsh = { id: id(4), workspace_id: id(1), provider: 'dsh', status: 'online' };
-  const codex = { id: id(5), workspace_id: id(1), provider: 'codex', status: 'online' };
-  const foreign = { id: id(6), workspace_id: id(9), provider: 'pi', status: 'online' };
+test('the runtime selector binds the oldest online runtime of the configured provider', () => {
+  const pi = { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', created_at: '2026-12-01T00:00:00Z' };
+  const piOffline = { id: id(3), workspace_id: id(1), provider: 'pi', status: 'offline', created_at: '2026-11-01T00:00:00Z' };
+  const piNewer = { ...pi, id: id(7), created_at: '2026-12-02T00:00:00Z' };
+  const dsh = { id: id(4), workspace_id: id(1), provider: 'dsh', status: 'online', created_at: '2026-12-01T00:00:00Z' };
+  const codex = { id: id(5), workspace_id: id(1), provider: 'codex', status: 'online', created_at: '2026-12-01T00:00:00Z' };
+  const foreign = { id: id(6), workspace_id: id(9), provider: 'pi', status: 'online', created_at: '2026-11-01T00:00:00Z' };
   assert.equal(selectRuntime([pi, piOffline, dsh, codex, foreign], id(1), 'pi').id, pi.id);
   assert.equal(selectRuntime([pi, dsh], id(1), 'dsh').id, dsh.id);
+  // A newer registration never displaces the binding, whatever order the inventory arrives in.
+  assert.equal(selectRuntime([pi, piNewer, dsh], id(1), 'pi').id, pi.id);
+  assert.equal(selectRuntime([piNewer, pi, dsh], id(1), 'pi').id, pi.id);
+  // A tie on `created_at` breaks on `id`, so the selection is deterministic.
+  assert.equal(selectRuntime([{ ...piNewer, created_at: pi.created_at }, pi], id(1), 'pi').id, pi.id);
   assert.throws(() => selectRuntime([piOffline, dsh, codex, foreign], id(1), 'pi'), /No online pi runtime/);
-  assert.throws(() => selectRuntime([pi, { ...pi, id: id(7) }], id(1), 'pi'), /Multiple online pi runtimes/);
   assert.throws(() => selectRuntime([pi], id(1)), /No required runtime provider/);
 });
 

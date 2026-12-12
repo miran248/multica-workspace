@@ -21,7 +21,7 @@ export function planFile(parts, { root = ROOT, template } = {}) {
   const parent = String(parts.parent ?? '').trim();
   const owner = String(parts.owner ?? '').trim();
   const repository = String(parts.repository ?? '').trim();
-  const kind = String(parts.kind ?? 'delivery').trim();
+  const kind = String(parts.kind ?? '').trim();
   const stage = Number(parts.stage);
   if (!title) throw new Error('file: --title is required; a created ticket is named');
   if (!parent) throw new Error('file: --parent is required; a ticket that is not a child of the ticket that created it is unreachable (ADR-0049)');
@@ -31,6 +31,8 @@ export function planFile(parts, { root = ROOT, template } = {}) {
   // ignored: a body that could name a base would let a delivery pull request land on `main`.
   if (parts.branch !== undefined && parts.branch !== null)
     throw new Error("file: --branch is retired; a child's base is derived from its `Kind:` and its parent epic's key, so no body names a base");
+  if (!kind)
+    throw new Error(`file: --kind is required; it is one of ${KINDS.join(', ')} and a child's base is derived from it, never defaulted`);
   if (!KINDS.includes(kind))
     throw new Error(`file: --kind is one of ${KINDS.join(', ')}; a child's base is derived from it and there is no fallback`);
   if (!Number.isInteger(stage) || stage < 1)
@@ -85,19 +87,19 @@ export function fileText(plan) {
 }
 
 const USAGE = `file --title <text> --parent <ticket> --stage <n> --owner <seat> --repo <owner/name>
-      [--kind delivery|release|verification] [--goal <text>] [--acceptance <text>]... [--trap <text>]...
+      --kind <spec|delivery|release|verification> [--goal <text>] [--acceptance <text>]... [--trap <text>]...
       [--non-goal <text>]... [--dry-run]
 
 The only creator of a ticket: it renders ${ISSUE_TEMPLATE} with its budgets enforced and creates the
 ticket as a child of --parent at --stage, in the parent's project, assigned to --owner and in backlog.
---kind defaults to delivery and is the body's Kind: line; the pull request's base is derived from it —
-the parent epic's key for a delivery child, main for the release — so --branch is refused. A missing
-parent or stage is refused before any read of the platform, and a body over budget before any write.
---dry-run prints the derived base, the bytes it would create and the one call.`;
+--kind is required and is the body's Kind: line; the pull request's base is derived from it — the
+parent epic's key for a spec or a delivery child, main for the release — so --branch is refused. A
+missing parent or stage is refused before any read of the platform, and a body over budget before any
+write. --dry-run prints the derived base, the bytes it would create and the one call.`;
 
 /** The recipe refuses before the workspace read: `planFile` is the whole offline check, and it runs
  *  first, so `main` cannot reach the platform with a loose ticket. */
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     title: { type: 'string' }, parent: { type: 'string' }, stage: { type: 'string' }, owner: { type: 'string' },
     repo: { type: 'string' }, kind: { type: 'string' }, branch: { type: 'string' }, goal: { type: 'string' },

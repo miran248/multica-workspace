@@ -11,7 +11,7 @@ import { buildPlan } from './deployment.js';
 const USAGE = `sync [--app-url URL] [--keep-unmanaged] [--dry-run]
 
 Resolves workspace identity, owners, the bound runtime of each role (a role may pin its own
-provider family; otherwise it binds the single online runtime of the catalog's required
+provider family; otherwise it binds the oldest online runtime of the catalog's required
 provider), this checkout's origin and the issue-link base (--app-url or MULTICA_APP_URL,
 default https://multica.ai), then reconciles the catalog by name. --dry-run prints the plan
 without writing anything.`;
@@ -23,7 +23,7 @@ export function sync(options = {}) {
   return { ...resolved, result };
 }
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'app-url': { type: 'string' },
     'keep-unmanaged': { type: 'boolean', default: false },

@@ -73,7 +73,7 @@ export function renderGuide(root = ROOT, { write = true } = {}) {
   return { workflow, path, before, after, changed: before !== after };
 }
 
-export function main() {
+function main() {
   const check = process.argv.includes('--check');
   const { changed } = renderGuide(ROOT, { write: !check });
   if (check && changed) {

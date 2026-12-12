@@ -1,26 +1,26 @@
 /** The frontier is a lookup, not a judgement: the lowest open stage that still holds a `delivery`
  *  child, and every child of it still in `backlog` takes the `promoted` row — a pair child only while
- *  every `delivery` child under the epic is terminal, so a pair published above an open work stage
- *  waits and names the stage it waits on. A rerun applies nothing, because the children it promoted
- *  are no longer in `backlog`. */
+ *  every `delivery` child under the epic is terminal, so every open pair child outside the frontier,
+ *  published above an open work stage or left below one, waits and is named with the stage it waits
+ *  on. A rerun applies nothing, because the children it promoted are no longer in `backlog`. */
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { planRoute, planText, applyPlan, loadTable, startedBy, KINDS, kindOf } from './route.js';
+import { planRoute, planText, applyPlan, loadTable, startedBy, kindOf } from './route.js';
 import { resolveOwners } from './workspace.js';
 
-// The kind is the body's carrier, so its vocabulary and its reader live with the template in
-// `route.js`; `promote` reads the pair through the same two names the creator writes.
-export { KINDS, kindOf };
+// The kind is the body's carrier, so its reader lives with the template in `route.js`; `promote`
+// reads the frontier's children through it rather than carrying a vocabulary of its own.
 
 export const TERMINAL = new Set(['done', 'cancelled']);
 const PAIR = new Set(['release', 'verification']);
 
 const OPEN = child => !TERMINAL.has(child?.status);
 const inStageOrder = children => [...(children?.stages ?? [])].sort((a, b) => a.stage - b.stage);
-/** The `delivery` children of one stage that are still open. */
-const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && !PAIR.has(kindOf(child)));
+/** The `delivery` children of one stage that are still open: the work a pair's turn waits on. A
+ *  `spec` child's stage is the spec run's own, and the pair is not work, so neither is read here. */
+const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && kindOf(child) === 'delivery');
 
 /** `issue children` groups by stage. The frontier is the lowest open stage that still holds a
  *  `delivery` child — the work a pair's turn waits on, so a pair staged above an open work stage
@@ -37,17 +37,9 @@ export function workStage(children) {
   return inStageOrder(children).find(stage => workOf(stage).length) ?? null;
 }
 
-/** The promotion's order is the opposite of a route's: the position and the owner are written with
- *  `--no-start`, and the record whose one mention starts the child's run is posted last, because a
- *  run dispatched before that write reads the position the row found and its `claimed` row is then
- *  refused. `just route` keeps the record first for its own refusal path; this is the one reversal. */
-export function positionFirst(plan) {
-  const record = plan.writes.filter(write => write.content);
-  return { ...plan, writes: [...plan.writes.filter(write => !write.content), ...record] };
-}
-
 /** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it. */
+ *  mention of the child's planned owner starts it — the one order `just route` writes too, so there
+ *  is no reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };
@@ -57,22 +49,24 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
   const plans = [];
   const skipped = [];
   // A child still in `backlog` is skipped for the work stage it waits on; any other is named by the
-  // position it already holds.
-  const skip = child => skipped.push({ identifier: child.identifier,
-    reason: child.status === 'backlog' ? waits : `already ${child.status}` });
-  // A stage below the frontier holds no open `delivery` child, so the open children it still has are
-  // pair children that lost their turn: named with the work stage they wait on, never promoted.
-  for (const earlier of inStageOrder(children)) {
-    if (earlier.stage >= stage.stage) break;
-    for (const child of earlier.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child);
+  // position it already holds, unless the caller names the wait itself.
+  const skip = (child, reason = child.status === 'backlog' ? waits : `already ${child.status}`) =>
+    skipped.push({ identifier: child.identifier, reason });
+  // Every stage outside the frontier is named for the open pair children it still holds: below it a
+  // pair that lost its turn, above it one whose turn has not come. Both wait on the work stage, and
+  // the naming is read only while that string holds — a pair-close epic has no work stage to name,
+  // so an unguarded line there would print `null` for the pair above the frontier.
+  if (waits) for (const other of inStageOrder(children)) {
+    if (other.stage === stage.stage) continue;
+    for (const child of other.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child, waits);
   }
   for (const child of stage.issues ?? []) {
     if (child.status !== 'backlog' || (PAIR.has(kindOf(child)) && waiting)) {
       skip(child);
       continue;
     }
-    plans.push(positionFirst(planRoute(
-      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child }, run: executing }, options)));
+    plans.push(planRoute(
+      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child }, run: executing }, options));
   }
   return { stage: stage.stage, plans, skipped };
 }
@@ -96,7 +90,7 @@ of the child's planned owner starts it. A \`release\` or \`verification\` child,
 skipped with the work stage it waits on. It names every child it skipped and why, a second run makes
 no write, and --dry-run prints the stage, the writes and the rendered bytes.`;
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
