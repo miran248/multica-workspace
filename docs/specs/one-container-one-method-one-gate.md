@@ -21,7 +21,7 @@ tickets, MIR-622 and MIR-623, for two findings the retro itself had produced. Th
 its five `wayfinder:*` labels were read by no role, its decision tickets carried no acceptance (a
 `## Question` body draws body-lint drift), and the decisions it produced had to be folded into this epic
 by hand — which is this page. `skills/wayfinder/` also keeps the loop epic's *decision ticket* and
-*crossroads* vocabulary alive (`roles/planner.md:66,69-70`, `GLOSSARY.md:331,351-356`,
+*crossroads* vocabulary alive (`roles/planner.md:66,69-70`, `GLOSSARY.md:330-331,351-356`,
 ADR-0035:35,41), two terms that describe machinery no seat has run since.
 
 **Retro is a second copy of a rule that already has its home.** `skills/retro/SKILL.md` tells an agent
@@ -245,8 +245,8 @@ undeclared label is a permanent `just audit` line (`scripts/audit.js:226-229`). 
 and the **crossroads** leave `roles/planner.md`, `GLOSSARY.md`, `docs/factory.md` and ADR-0035 (amended
 in place, § The four ADR amendments), and the drill's loop behaviours lose the crossroads with them.
 
-The loop's body section is renamed **charter** — already its name in `tests/contracts.test.js:610`,
-`docs/specs/loop-epic.md` and `docs/factory.md:441` — and `map` leaves the planner contract and the
+The loop's body section is renamed **charter** — already its name in `tests/contracts.test.js:608-610`,
+`docs/specs/loop-epic.md` and `docs/factory.md:438` — and `map` leaves the planner contract and the
 glossary with it. The six sections and their order do not change.
 
 ### D6 — The gate is one rule at three acts
@@ -353,9 +353,9 @@ amendments names the clause each one changes; nothing is restated here.
 | the planner's `wayfinder` binding | `templates/default.json` `planner.skills` | `epic` | 3 |
 | `NOTICE:33-34`'s `wayfinder, retro` | `NOTICE` | the fork list's remaining names | 3 |
 | the five `wayfinder:*` label definitions | `templates/default.json`; pinned at `tests/labels.test.js:29-30`, `tests/parity.test.js:56-61` | none: no role reads them (ADR-0010). Retired at zero usage — `scripts/deployment.js:314-317` | 3 |
-| the **decision ticket** | `roles/planner.md:66,69`, `docs/factory.md:391,412-419`, `GLOSSARY.md:331`, ADR-0035:35,41 | D4: a decision is an iteration whose tickets are documentation; the dispatch rule names child epics only | 3 |
+| the **decision ticket** | `roles/planner.md:66,69`, `docs/factory.md:391,412-419`, `GLOSSARY.md:330-331`, ADR-0035:35,41 | D4: a decision is an iteration whose tickets are documentation; the dispatch rule names child epics only | 3 |
 | the **crossroads** | `GLOSSARY.md:351-356`, `roles/planner.md:70`, `docs/factory.md:416-419`, `tests/contracts.test.js:611`, the drill's loop behaviours (`GLOSSARY.md:247`) | nothing: a stage holds a child epic, and a lone decision is an iteration like any other | 3 |
-| the loop's **`map`** noun | `roles/planner.md:48`, `docs/factory.md:405,441`, `GLOSSARY.md:328` | the **charter**, the same six sections in the same order (D5) | 3 |
+| the loop's **`map`** noun | `roles/planner.md:48`, `docs/factory.md:418,424`, `GLOSSARY.md:326-328` | the **charter**, the same six sections in the same order (D5) | 3 |
 | grilling's root ceremony — the packet, the mode labels, the `human` readback | `skills/grilling/SKILL.md:36-46` | the `epic` skill's root-only placement (D1) | 3 |
 | the mode menu — "apply the chosen mode labels" | `skills/grilling/SKILL.md:42`, `GLOSSARY.md:200-211` (`handoff gate`) | one question, **which acts does the human own?**, answered by the three labels (D6) | 3 |
 | the exit rule's unconditional spec-PR bullet | `skills/code-review/SKILL.md:58-60`, ADR-0014's fourth bullet | the same bullet conditional on `has-human-spec`; absent means the Reviewer's `merged` at the reviewed head (D6) | 3 |
@@ -377,7 +377,7 @@ clause, not the rule, is named here; the rule is stated in the decision and in t
 | [0006](../adr/0006-comment-first-merge-last.md) | Decision bullet 1 ("The comment is the handoff. The status move (or the merge) is the last action"), and the Consequences bullets on stalling and on the offline matrix | A route writes `status --no-start` → `assign --no-start` → `property` → the record, the record's one mention being the only starter; a merge keeps comment-then-merge. Ordering is still not atomic: the residual is a platform refusal of the record after the first write, the position landing alone, and **the repair is the human lane re-posting the record** — no compensating revert, no `--record-only` mode | this page; stage 5 ships the code |
 | [0014](../adr/0014-the-merge-exit-is-read-at-the-pass.md) | Decision bullets 1-4 and the `awaiting_merge` consequence | One rule at three acts, read at the PASS and never cached: `has-human-implementer` (implement), `has-human-spec` (merge the spec), `has-human-release` (merge `main`); **absent means the agent**. A spec PR takes `pass` — the member gate — only under `has-human-spec`, and `merged` at the reviewed head without it. The label set is read from the epic, the base from the pull request, and nothing else | this page; stage 3 ships the skill |
 | [0035](../adr/0035-the-loop-epic-runs-its-own-iterations.md) | Decision bullet 1's dispatch rule and bullet 2's started-creation line, bullet 5's "The body is the map", the drill bullet's behaviour list, and the Consequences paragraph on the five terms | The container's children are **child epics only**; the body is the **charter**, the same six sections; the loop drill proves five behaviours, the crossroads gone; and the charter's `Standing constraints` carries the programme's posture — **spec agent, release human** (D7) | this page; stage 3 ships the prose |
-| [0055](../adr/0055-the-closing-pair-is-a-kind.md) | Decision's "Publication" bullet and the Alternatives-rejected entry "A label or a property for the kind" | The kinds are **four** — `spec`, `delivery`, `release`, `verification` — read from one required body line with no fallback. A `select` property for the kind is refused **for now**: a second new value, or a saved view that needs it, makes the property the carrier | this page; stages 2 and 3 ship the code and prose |
+| [0055](../adr/0055-the-closing-pair-is-a-kind.md) | the Decision's opening pair rule (`just file` renders the kinds) and the Alternatives-rejected entry "A label or a property for the kind" | The kinds are **four** — `spec`, `delivery`, `release`, `verification` — read from one required body line with no fallback, and the pair is the two children whose kind is `release` or `verification`. A `select` property for the kind is refused **for now**: a second new value, or a saved view that needs it, makes the property the carrier | this page; stages 2 and 3 ship the code and prose |
 
 `docs/adr/README.md`'s immutability rule gains the exception it now has to describe: a record is amended
 in place **only** where an approved spec names the clause, and the amendment is visible as the
