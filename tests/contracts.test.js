@@ -981,6 +981,44 @@ test('the close is one promotion and one ledger edit, and the run posts no comme
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('\n## The close\n', '\n## Closing\n') }), []);
 });
 
+// A ticket's state is one call (A5): the guide and the seat briefs name the read as `just ticket`,
+// and the layout is `scripts/ticket.js`'s one home — a carrier that restates it is a second copy of a
+// format the recipe renders, and a brief that names the platform read by hand is the four reads the
+// call exists to replace.
+const TICKET_CALL = /`just ticket </;
+const TICKET_READ = /\bmultica issue (?:get|children|comment list|pull-requests)\b/;
+const TICKET_LAYOUT = /`kind:`|`stage:`|`parent:`|\bfrontier {2}stage\b|`head [A-Z]+-\d+ →|[A-Z]+-\d+ {2}(?:backlog|todo|in_progress|in_review|blocked|done|cancelled) {2}/;
+const BRIEF_FILES = ['general', 'implementer', 'planner', 'release', 'reviewer'];
+const briefs = () => Object.fromEntries(BRIEF_FILES.map(name => [`roles/${name}.md`, read(`roles/${name}.md`)]));
+
+function ticketCallViolations({ guide, briefs: carried }) {
+  const violations = [];
+  const routeTable = section(guide, '## The route table');
+  if (!TICKET_CALL.test(routeTable)) violations.push('docs/factory.md: the route table names no `just ticket <key>` call');
+  for (const [path, text] of Object.entries(carried)) {
+    if (TICKET_LAYOUT.test(text)) violations.push(`${path}: restates the layout`);
+    if (TICKET_READ.test(text) && !TICKET_CALL.test(text)) violations.push(`${path}: names a platform read with no \`just ticket\` call`);
+  }
+  return violations;
+}
+
+test('a ticket is one call, and no carrier restates the layout it renders', () => {
+  const contract = { guide: read('docs/factory.md'), briefs: briefs() };
+  assert.deepEqual(ticketCallViolations(contract), []);
+  // The guide names the call where it names the reads; a section without it is the four reads back.
+  assert.notDeepEqual(ticketCallViolations({ ...contract,
+    guide: contract.guide.replace('`just ticket <key>` prints the state line', 'the ticket\'s state') }), []);
+  // A brief that reads the platform by hand is the call unstated, on either read it replaces.
+  for (const command of ['`multica issue get <ticket>`', '`multica issue children <epic>`'])
+    assert.notDeepEqual(ticketCallViolations({ ...contract, briefs: { ...contract.briefs,
+      'roles/planner.md': contract.briefs['roles/planner.md'].replace('`just ticket <epic>`', command) } }), []);
+  // And the layout stays the recipe's: a brief that names its fields or quotes a rendered line is
+  // the second carrier, whichever brief carries it.
+  for (const quote of ['prints `kind:`, `stage:` and `parent:`', 'MIR-644  in_progress  implementer  kind: delivery'])
+    assert.notDeepEqual(ticketCallViolations({ ...contract, briefs: { ...contract.briefs,
+      'roles/implementer.md': `${contract.briefs['roles/implementer.md']}\n- ${quote}\n` } }), []);
+});
+
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:
 // a verification has no base and no merge, so a fifth bullet would ask every PASS a question that
 // does not apply.

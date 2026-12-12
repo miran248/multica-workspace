@@ -12,6 +12,7 @@ import {
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText } from '../scripts/promote.js';
+import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -1000,6 +1001,103 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
+});
+
+// D4: one call answers where a ticket stands, and the layout is bounded by a number the budget file
+// declares. The fixture is maximal by construction — every declared event, an open link and an open
+// frontier — so the layout's own ceiling is what the budget holds, and no fact is shortened to fit.
+const eventRow = event => ({ event, from: { status: 'todo', role: 'implementer' }, to: 'in_review' });
+const maximalComments = () => [
+  // One event twice, the older first: only the latest record per event renders.
+  comment(line(eventRow('claimed')), '2026-12-01T00:00:00Z'),
+  ...table.events.map((event, index) =>
+    comment(line(eventRow(event)), `2026-12-12T20:${String(index).padStart(2, '0')}:00.000000Z`)),
+];
+const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+
+/** The maximal ticket the budget is read against: a delivery child with every event recorded, an
+ *  open link and an open frontier, so each block of the layout is present at its widest. */
+const maximal = () => ({
+  ticket: ticket({ id: id(510), identifier: 'MIR-644', status: 'in_progress', stage: 4,
+    parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' }),
+  parent: ticket({ id: id(600), identifier: 'MIR-640', status: 'todo', assignee_id: agentId('planner'), description: '' }),
+  comments: maximalComments(),
+  links: [{ number: 169, branch: 'MIR-644', state: 'open' }],
+  children: { stages: [{ stage: 5, issues: [
+    child({ id: id(611), identifier: 'MIR-645', status: 'backlog', description: 'Kind: delivery' }),
+    child({ id: id(612), identifier: 'MIR-646', status: 'backlog', description: 'Kind: delivery' }),
+  ] }] },
+  agents,
+});
+
+test('just ticket answers in one call, inside the line budget the file declares', () => {
+  const parts = maximal();
+  const text = renderTicket(parts);
+  const lines = text.trimEnd().split('\n');
+  // The budget is the layout's own count — one identity line, one per declared event, one open link
+  // and one frontier line — declared, not slack: a layout that grows a line fails here first, and a
+  // budget below it refuses the render rather than shortening a fact.
+  assert.equal(budgets.ticket_lines, 1 + table.events.length + 1 + 1);
+  assert.equal(lines.length, budgets.ticket_lines);
+  assert.throws(() => renderTicket(parts, { budget: budgets.ticket_lines - 1 }), /a fact is never truncated to fit/);
+  // The facts are all there and none is shortened: the state line's five fields, the latest record
+  // per event, the link with its head and the base its `Kind:` derives, and the frontier's children.
+  assert.ok(lines[0].startsWith('MIR-644  in_progress  implementer  kind: delivery  stage: 4  parent: MIR-640'), lines[0]);
+  for (const event of table.events) assert.equal(lines.filter(row => row.startsWith(`${event}  `)).length, 1, event);
+  assert.ok(lines.includes('pr  #169  head MIR-644 → MIR-640  open'), text);
+  assert.ok(lines.includes('frontier  stage 5  MIR-645 backlog, MIR-646 backlog'), text);
+  // The latest record per event, never the older duplicate: the fixture carries two `claimed` lines.
+  assert.ok(lines.includes('claimed  todo/implementer → in_review  2026-12-12T20:01Z'), text);
+  assert.doesNotMatch(text, /2026-12-01T00:00Z/, text);
+
+  // A ticket with no record and no link renders its one line and no empty block.
+  const bare = renderTicket({ ticket: ticket({ id: id(520), identifier: 'MIR-700', status: 'todo',
+    stage: null, description: 'Repo: r\nKind: delivery\n' }), agents });
+  assert.equal(bare, 'MIR-700  todo  implementer  kind: delivery  stage: none  parent: none\n');
+  // A container carries no `Kind:`, so its state line states the absence and its base-less link is
+  // named `none` rather than read as `main` (ADR-0055).
+  const container = renderTicket({ ticket: ticket({ id: id(530), identifier: 'MIR-640', status: 'todo',
+    stage: null, description: 'Repo: r\n' }), parent: null, agents });
+  assert.ok(container.startsWith('MIR-640  todo  implementer  kind: none  stage: none  parent: none'), container);
+
+  // The refusals, each before anything is printed: a second open link is the state ADR-0020 forbids
+  // and one line cannot state, a record that begins as one and does not parse is refused rather
+  // than skipped, an unreadable seat is refused rather than printed as an id, and a ticket the
+  // platform does not answer is the platform's refusal (A4).
+  assert.throws(() => renderTicket({ ...parts, links: [...parts.links, { number: 170, branch: 'MIR-644', state: 'open' }] }),
+    /ADR-0020 allows one/);
+  assert.throws(() => renderTicket({ ...parts, comments: [...parts.comments, comment('**delivered** · `in_progress/implementer` → `nowhere`')] }),
+    /not one of the seven positions/);
+  assert.throws(() => renderTicket({ ...parts, agents: [] }), /not a live catalogue agent/);
+  assert.throws(() => executeTicket({ runner: platformDouble().runner, workspace: 'w', reference: id(999) }), /Missing issue/);
+  // A closed or merged link is history, not the open one the handoff reads: it renders no line.
+  assert.doesNotMatch(renderTicket({ ...parts, links: [{ number: 166, branch: 'MIR-644', state: 'merged' }] }), /^pr  #/m);
+
+  // The read set (A3): the four reads a seat makes today — the ticket, its comments, its linked pull
+  // requests and its children — plus the parent whose key the state line and the base need and the
+  // roster a seat's name is read from; each read once, and no write at all.
+  const double = platformDouble({ issue: parts.ticket, comments: parts.comments, links: parts.links,
+    children: parts.children, parent: parts.parent });
+  const called = executeTicket({ runner: double.runner, workspace: 'w', reference: parts.ticket.id });
+  assert.deepEqual(called.calls.map(args => args.join(' ')), [
+    `issue get ${parts.ticket.id}`, `issue comment list ${parts.ticket.id}`, `issue pull-requests ${parts.ticket.id}`,
+    `issue children ${parts.ticket.id}`, `issue get ${parts.parent.id}`, 'agent list']);
+  assert.equal(called.text, text);
+  assert.deepEqual(double.writes(), []);
+  // A ticket on the member seat reads no roster: the line names the seat `human`, and the roster
+  // name is a mention's fact, not this line's.
+  const member = readTicket({ runner: platformDouble({ issue: ticket({ assignee_type: 'member', assignee_id: human }) }).runner,
+    workspace: 'w', reference: ticket({ assignee_type: 'member', assignee_id: human }).id });
+  assert.deepEqual(member.calls.map(args => args.join(' ')), [
+    `issue get ${id(500)}`, `issue comment list ${id(500)}`, `issue pull-requests ${id(500)}`, `issue children ${id(500)}`]);
+  // --dry-run prints the reads and renders nothing: the call writes nothing either way, so the
+  // receipt is the calls themselves (A6).
+  const dry = executeTicket({ runner: platformDouble({ issue: parts.ticket, comments: parts.comments, links: parts.links,
+    children: parts.children, parent: parts.parent }).runner, workspace: 'w', reference: parts.ticket.id, dryRun: true });
+  const receipts = dry.text.split('\n');
+  assert.equal(receipts.length, dry.calls.length);
+  for (const row of receipts) assert.match(row, /^read: multica /);
+  assert.doesNotMatch(dry.text, /MIR-644  in_progress/);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
