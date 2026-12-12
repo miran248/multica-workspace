@@ -198,8 +198,7 @@ that agent's run, and the member mention notifies and starts nothing. No seat wr
 position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,
 never the epic's; the link is read back (`multica issue pull-requests`) and the move waits until
 the PR is listed. The link goes first and the record last, so the run the mention starts reads the
-record. An empty read is the operator's fix and a `blocked` move, never a started lane. The PR body
-is optional, and an empty body is not a finding.
+record. An empty read is the operator's fix and a `blocked` move, never a started lane.
 
 **handoff gate** — the one question that ends the kickoff and starts the factory: **which acts does
 the human own?** The packet is the destination, the slice outline and that answer, and the answer
