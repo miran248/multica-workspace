@@ -5,6 +5,10 @@
   the Consequences bullet on the offline matrix, and a new Consequences bullet for the one order;
   they now state the route's position-first order, its residual and its exemption, approved by the
   merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-12, MIR-641 — the first Decision bullet, the Consequences bullet on stalling and
+  the Consequences bullet on the offline matrix, which now state the dispatch-conditional order, the
+  platform wake a `none` row's position starts and the residual read in both directions, approved by
+  the merge of [the spec](../specs/the-deterministic-row.md) into `MIR-640`.
 - Refines: ADR-0004 (the merge is the transition)
 
 ## Context
@@ -33,15 +37,19 @@ second merge authority that bypasses the human gate.
 
 ## Decision
 
-- The comment is the handoff, and **the position is written before it**. `just route` writes
-  `status --no-start` → `assign --no-start` → `property` → the record: every position and role
-  write suppressed where the flag is accepted — a `role: none` row's `--unassign` is bare, because
-  the CLI refuses `--unassign --no-start` and an unassign starts nothing on its own — the record
-  last, and the record's one mention the only starter (ADR-0052).
-  The defect this record's Context measured does not return, because the handler is started by the
-  mention and never by the move, so it always reads a record that exists and a position already
-  written. A merge is not a row and keeps the opposite order: the verdict at the reviewed head,
-  then the merge.
+- The comment is the handoff, and **the row's starter is its last write**, because the row's
+  `dispatch` says what starts the next run. A `mention` row writes `status --no-start` →
+  `assign --no-start` → `property` → the record, and the record's one mention is its starter
+  (ADR-0052). A `none` row writes the record first, then the role and the property, then the
+  position, whose bare write is its starter — the platform's own sub-issue wake (ADR-0026), which
+  starts the parent's assignee when a child reaches a terminal position, or one run for the seat
+  the ticket already holds where the parent is not this row's reader. Every write is suppressed
+  where the flag is accepted — a `role: none` row's `--unassign` is bare, because the CLI refuses
+  `--unassign --no-start` and an unassign starts nothing on its own — and the starter alone is
+  bare; `claimed`, whose run is already live, keeps both its writes suppressed and starts nothing.
+  The defect this record's Context measured does not return on either row, because the run a row
+  starts always reads a position and a record that already exist. A merge is not a row and keeps
+  the opposite order: the verdict at the reviewed head, then the merge.
 - A delivery PASS is a direct merge after the verdict at the reviewed head — squash, delete the
   branch. No column enables auto-merge. `in_review` and `human_review` declare no next status:
   the merge completes the ticket, so a hand move to `done` would close work nobody merged.
@@ -56,18 +64,23 @@ second merge authority that bypasses the human gate.
 
 - The next handler's run now starts with the handoff already on the ticket; the 25s (Planner)
   and 15–25s (Reviewer) windows are gone.
-- A move without its record stalls the ticket: the position landed and no record names the seat
-  that is to read it. The row already refuses before its first write when it can name no placement
-  or the board moved (`declaredParent`, `assertUnmoved`), so what remains is a platform refusal of
-  the record after the first write — the position lands alone, and **the repair is the human lane
-  re-posting the record**: no compensating revert, no `--record-only` mode, and no seat
-  self-starts to fix it.
+- A row that stops between its writes never dispatches, and it leaves one of two states: on a
+  `mention` row a position with no record, whose reader was never started, and on a `none` row a
+  record with no position, whose starter never fired. The row already refuses before its first
+  write when it can name no placement or the board moved (`declaredParent`, `assertUnmoved`), so
+  what remains is a platform refusal mid-row, and **the repair is the human lane completing the row
+  once** — the record re-posted, or the position written: no compensating revert, no
+  `--record-only` or position-only mode, and no seat self-starts to fix it. `just audit` names
+  either state: a `promoted` record whose position never landed, and a ticket whose latest record
+  states a `to` its live position does not hold.
 - Ordering cannot be atomic: there is no single call that writes a position and posts a record.
-  One table-driven pin asserts the order over every row of `routes/table.json` —
-  `[status, assign, (property), comment]`, the record last, exactly one mention, the placement the
-  row declares, and `--no-start` on every write that can take it, a `role: none` row's bare
-  `--unassign` being the exemption it names — and a deliberately reversed plan fails it, so a later
-  row cannot take a second order.
+  One table-driven pin asserts the order `dispatch` derives over every row of `routes/table.json` —
+  `[status, assign, (property), comment]` on a `mention` row and `[comment, assign, (property),
+  status]` on a `none` one, the starter last, exactly one mention where the row owes one and none
+  where it does not, the placement the row declares, and `--no-start` on every write that can take
+  it, a `role: none` row's bare `--unassign` being the exemption it names — and a deliberately
+  reversed plan, and a `none` row that writes its position before its record, both fail it, so a
+  later row cannot take a third order.
 - `positionFirst` is deleted: `just route` and `just promote` write one order, and the promotion's
   private reversal is gone.
 - A Reviewer PASS now merges immediately instead of arming a deferred merge. The required check
