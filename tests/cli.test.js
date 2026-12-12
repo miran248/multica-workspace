@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
 import { declaredFloor } from './support/platform.js';
@@ -79,6 +79,8 @@ const REACHED_HERE = [
   { name: 'file', refusal: ['bogus'] },
   { name: 'epic', refusal: ['bogus'] },
   { name: 'audit', refusal: ['bogus'] },
+  { name: 'ticket', refusal: [] },
+  { name: 'pr', refusal: [] },
 ];
 
 const invokeRecipe = (name, args) =>
@@ -95,6 +97,31 @@ for (const recipe of REACHED_HERE) test(`the ${recipe.name} recipe runs through 
   assert.equal(refused.status, 1, `${recipe.name}: a refused invocation exits ${refused.status}: ${refused.stderr}`);
   assert.equal(refused.stdout, '');
   assert.equal(refused.stderr.trim(), usage, `${recipe.name}: the refusal does not print the usage it documents`);
+});
+
+// The pull request's body is the run's prose in a file: an inline body is refused, the file is
+// required, and a file with nothing in it is refused too — each before any read, and each naming
+// the reason rather than the flag parser's own message.
+test('the pr recipe requires the description as a non-empty file and refuses an inline body', () => {
+  const refused = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request', '--body', 'The detail the diff cannot say.']);
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.match(refused.stderr, /--body is refused/);
+  assert.match(refused.stderr, /routes\/pr\.md/);
+
+  const absent = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request']);
+  assert.equal(absent.status, 1, absent.stdout);
+  assert.match(absent.stderr, /--body-file is required/);
+
+  const empty = join(ROOT, '.local', 'cli-pr-empty.md');
+  mkdirSync(dirname(empty), { recursive: true });
+  writeFileSync(empty, '\n  \n');
+  try {
+    const blank = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request', '--body-file', empty]);
+    assert.equal(blank.status, 1, blank.stdout);
+    assert.match(blank.stderr, /is empty/);
+  } finally {
+    rmSync(empty, { force: true });
+  }
 });
 
 // One entrypoint and one guard: the exit code, the printed usage and the writes belong to a `main`
@@ -121,6 +148,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/config.js',
     'node --test',
     'node scripts/file.js "$@"',
+    'node scripts/pr.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
   ]) assert.ok(justfile.includes(command), `justfile lost: ${command}`);

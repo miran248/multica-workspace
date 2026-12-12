@@ -365,7 +365,7 @@ function readBackViolations({ shared, guide, catalog }) {
   if (!/move or merge[^.]*only when listed/.test(handoffs)) violations.push('shared Handoffs: the move does not wait for the listing');
   if (!/`blocked` move/.test(handoffs)) violations.push('shared Handoffs: an empty read does not move to blocked');
   if (!/Linked PR is the handoff/.test(handoffs)) violations.push('shared Handoffs: the linked PR is not the handoff');
-  if (!/empty body not a finding/.test(handoffs)) violations.push('shared Handoffs: an empty body became a finding');
+  if (!/the body is the run's prose/i.test(handoffs)) violations.push('shared Handoffs: the body is not the run\'s prose');
   if (!/linked pull requests[^.]*moves?\s+only when the PR is listed/.test(guide))
     violations.push('docs/factory.md: the handoff section does not describe the read-back');
   // The unlink subcommand is a different operation from the read-back; strip it before the scan.
@@ -935,6 +935,140 @@ test('the planner reads the release plus its verification beside the promote rec
   assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
+// The close is one promotion, and at an iteration close one bounded ledger edit (A1, A2): the run's
+// calls are the contract, so a comment step among them is the closing narrative the promotion already
+// wrote. The two carriers are the Planner contract's close section and the guide's iteration passage;
+// a spec child filed on any class but `defect` is a new iteration after a pass.
+const CLOSE_CALL = /`((?:just|multica) [^`]+)`/g;
+const CLOSE_COMMENT = /\b(?:posts?|writes?|replies|replied|states?)\b\s+(?!no\b)[^.]*?\bcomments?\b/i;
+
+function closeContractViolations({ planner, guide }) {
+  const violations = [];
+  const close = section(planner, '## The close');
+  const passage = section(guide, '## An iteration is the unit of change');
+  if (!close) violations.push('roles/planner.md: no `## The close` section');
+  for (const [path, text] of [['roles/planner.md', close], ['docs/factory.md', passage]]) {
+    const calls = [...text.matchAll(CLOSE_CALL)].map(([, call]) => call);
+    if (!calls.some(call => /^just promote\b/.test(call))) violations.push(`${path}: the close names no \`just promote <epic>\` call`);
+    if (!calls.some(call => /^multica issue edit-description\b/.test(call))) violations.push(`${path}: the iteration close names no ledger edit`);
+    for (const call of calls.filter(call => /^multica issue comment (?:add|reply)\b/.test(call)))
+      violations.push(`${path}: the close names a comment step (${call})`);
+    if (CLOSE_COMMENT.test(flat(text))) violations.push(`${path}: the close states a comment to post`);
+    if (!/only on a `defect` verdict/.test(flat(text))) violations.push(`${path}: the spec child is filed whatever the verdict`);
+  }
+  if (!/and nothing else/.test(flat(close))) violations.push('roles/planner.md: the stage close is not one call and nothing else');
+  return violations;
+}
+
+test('the close is one promotion and one ledger edit, and the run posts no comment', () => {
+  const planner = read('roles/planner.md');
+  const guide = read('docs/factory.md');
+  const contract = { planner, guide };
+  assert.deepEqual(closeContractViolations(contract), []);
+  // The second carrier beside the promotion is the narrative the records already wrote, on either
+  // carrier: a comment step named among the run's calls fails, and so does prose that posts one.
+  const step = '- Post `multica issue comment add <epic>` with the stage summary.\n\n';
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('## The close\n\n', `## The close\n\n${step}`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('## An iteration is the unit of change\n\n', `## An iteration is the unit of change\n\n${step}`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('so the run posts no comment', 'so the run posts the stage summary as a comment') }), []);
+  // A spec child filed on every class is a new iteration after a pass, on either carrier.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('only on a `defect` verdict', 'on any verdict') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, guide: guide.replace('only on a `defect` verdict', 'on any verdict') }), []);
+  // A stage close that adds its own act is the second call the promotion already made.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('and nothing else', 'and its own records') }), []);
+  // And a Planner contract without the section is the close unstated.
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('\n## The close\n', '\n## Closing\n') }), []);
+});
+
+// A ticket's state is one call (A5): the guide and the seat briefs name the read as `just ticket`,
+// and the layout is `scripts/ticket.js`'s one home — a carrier that restates it is a second copy of a
+// format the recipe renders, and a brief that names the platform read by hand is the four reads the
+// call exists to replace.
+const TICKET_CALL = /`just ticket </;
+const TICKET_READ = /\bmultica issue (?:get|children|comment list|pull-requests)\b/;
+const TICKET_LAYOUT = /`kind:`|`stage:`|`parent:`|\bfrontier {2}stage\b|`head [A-Z]+-\d+ →|[A-Z]+-\d+ {2}(?:backlog|todo|in_progress|in_review|blocked|done|cancelled) {2}/;
+const BRIEF_FILES = ['general', 'implementer', 'planner', 'release', 'reviewer'];
+const briefs = () => Object.fromEntries(BRIEF_FILES.map(name => [`roles/${name}.md`, read(`roles/${name}.md`)]));
+
+function ticketCallViolations({ guide, briefs: carried }) {
+  const violations = [];
+  const routeTable = section(guide, '## The route table');
+  if (!TICKET_CALL.test(routeTable)) violations.push('docs/factory.md: the route table names no `just ticket <key>` call');
+  for (const [path, text] of Object.entries(carried)) {
+    if (TICKET_LAYOUT.test(text)) violations.push(`${path}: restates the layout`);
+    if (TICKET_READ.test(text) && !TICKET_CALL.test(text)) violations.push(`${path}: names a platform read with no \`just ticket\` call`);
+  }
+  return violations;
+}
+
+test('a ticket is one call, and no carrier restates the layout it renders', () => {
+  const contract = { guide: read('docs/factory.md'), briefs: briefs() };
+  assert.deepEqual(ticketCallViolations(contract), []);
+  // The guide names the call where it names the reads; a section without it is the four reads back.
+  assert.notDeepEqual(ticketCallViolations({ ...contract,
+    guide: contract.guide.replace('`just ticket <key>` prints the state line', 'the ticket\'s state') }), []);
+  // A brief that reads the platform by hand is the call unstated, on either read it replaces.
+  for (const command of ['`multica issue get <ticket>`', '`multica issue children <epic>`'])
+    assert.notDeepEqual(ticketCallViolations({ ...contract, briefs: { ...contract.briefs,
+      'roles/planner.md': contract.briefs['roles/planner.md'].replace('`just ticket <epic>`', command) } }), []);
+  // And the layout stays the recipe's: a brief that names its fields or quotes a rendered line is
+  // the second carrier, whichever brief carries it.
+  for (const quote of ['prints `kind:`, `stage:` and `parent:`', 'MIR-644  in_progress  implementer  kind: delivery'])
+    assert.notDeepEqual(ticketCallViolations({ ...contract, briefs: { ...contract.briefs,
+      'roles/implementer.md': `${contract.briefs['roles/implementer.md']}\n- ${quote}\n` } }), []);
+});
+
+// A pull request is one call (A5): the guide names `just pr` where it names the title, the base and
+// the link read-back, and the implementer brief names it where it names the pull request. The
+// recipe's rules stay the recipe's — a carrier that restates the base's mapping is the second copy
+// D5 retires, because the call derives what the sentence would pin.
+const PR_CALL = /`just pr(?![a-z])/;
+const PR_RESTATED = [/its parent epic's key for a delivery child/, /`main` only for the release/,
+  /the PR body carries the detail/];
+const PR_CARRIERS = [
+  ['## Commits', 'the title'],
+  ['## Who moves what', 'the base'],
+  ['## The handoff is proved', 'the link read-back'],
+];
+
+function prCallViolations({ guide, implementer }) {
+  const violations = [];
+  for (const [heading, fact] of PR_CARRIERS)
+    if (!PR_CALL.test(flat(section(guide, heading)))) violations.push(`docs/factory.md ${heading}: names no \`just pr\` call for ${fact}`);
+  if (!PR_CALL.test(flat(implementer))) violations.push('roles/implementer.md: names no `just pr` call');
+  for (const pattern of PR_RESTATED) {
+    if (pattern.test(flat(section(guide, '## Who moves what')))) violations.push('docs/factory.md ## Who moves what: restates the base the recipe derives');
+    if (pattern.test(flat(implementer))) violations.push('roles/implementer.md: restates what the recipe derives');
+  }
+  return violations;
+}
+
+test('a pull request is one call, and no carrier restates what it derives', () => {
+  const guide = read('docs/factory.md');
+  const implementer = read('roles/implementer.md');
+  const contract = { guide, implementer };
+  assert.deepEqual(prCallViolations(contract), []);
+  // Each of the three facts is a place a run types an identifier by hand, so a section that names
+  // it without the call is the hand-composition the recipe replaces.
+  const strip = text => text.replace(/`just pr(?![a-z])[^`]*`/g, 'the recipe');
+  const withoutCall = (text, headings) => headings.length
+    ? headings.reduce((mutated, heading) => {
+      const original = section(mutated, heading);
+      return mutated.replace(original, strip(original));
+    }, text)
+    : strip(text);
+  for (const [heading] of PR_CARRIERS)
+    assert.notDeepEqual(prCallViolations({ ...contract, guide: withoutCall(guide, [heading]) }), [], heading);
+  // The base's mapping is the recipe's reading of `Kind:`, and a carrier that states it is the
+  // second copy — whichever phrasing it uses.
+  for (const mapping of ['its parent epic\'s key for a delivery child', '`main` only for the release'])
+    assert.notDeepEqual(prCallViolations({ ...contract,
+      guide: guide.replace('the call derives the base from the kind', `branch from the base the kind derives — ${mapping} —`) }), [], mapping);
+  // And a brief that loses the call keeps the ritual it replaces.
+  assert.notDeepEqual(prCallViolations({ ...contract, implementer: withoutCall(implementer, []) }), []);
+});
+
 // The review asks the goal's three questions before the verdict, and the exit rule is not edited:
 // a verification has no base and no merge, so a fifth bullet would ask every PASS a question that
 // does not apply.
@@ -1181,7 +1315,7 @@ test('a delivery pull request on `main` and a live `Branch:` line each print one
 // hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
 // any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
 // are injected, so the read never reaches GitHub.
-const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
+const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...args) => {
   const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
   const [entity, action, third] = args;
   if (entity === 'workflow' && action === 'get')
@@ -1197,6 +1331,7 @@ const fixtureRead = ({ issues, timelines = {} }) => (workspace, ...args) => {
   }
   if (entity === 'issue' && action === 'wakeup') return [];
   if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
+  if (entity === 'issue' && action === 'runs') return runs[args[2]] ?? [];
   throw new Error(`the audit reached for ${args.join(' ')}`);
 };
 const fixtureLines = (state) => {
@@ -1215,6 +1350,10 @@ const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'd
 const promotedRecord = (created_at, from = 'backlog/implementer', to = 'todo') => ({ type: 'comment', created_at,
   content: `**promoted** · \`${from}\` → \`${to}\` · [@implementer](mention://agent/00000000-0000-4000-8000-000000000010)` });
 const positionMove = (from, to, created_at) => ({ type: 'activity', action: 'status_changed', created_at, details: { from, to } });
+const mergedRecord = (created_at) => ({ type: 'comment', created_at, content: '**merged** · `in_review/reviewer` → `done`' });
+const claimedRecord = (created_at) => ({ type: 'comment', created_at, content: '**claimed** · `todo/implementer` → `in_progress`' });
+const run = (overrides = {}) => ({ id: 'run-1', kind: 'comment', status: 'completed',
+  created_at: '2026-12-12T20:55:10Z', started_at: '2026-12-12T20:55:10Z', completed_at: '2026-12-12T20:56:40Z', ...overrides });
 
 test('a fixture read prints the closed container, the stalled promotion and the unfiled child', () => {
   const state = { issues: [
@@ -1303,6 +1442,62 @@ test('a work child is measured against the pair in play, not one that has alread
     fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
     fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
   ] }), []);
+});
+
+// The residual is one state read in three directions, and each direction has a fixture: the
+// `promoted` record above, the record written before a position that never followed it, and a run
+// that ended without writing a record at all.
+test('the residual reads in three directions, and each has its fixture', () => {
+  // A `none` row writes its record before its position, so a position that never followed the record
+  // leaves the board at the position the record named as its `from`: the mirror of the stalled
+  // promotion, named with the record's timestamp and the target it announced.
+  const mirror = { issues: [
+    fixtureEpic('MIR-90'),
+    fixtureChild('MIR-90', 'MIR-91', 1, { status: 'in_review' }),
+    fixtureChild('MIR-90', 'MIR-92', 1, { status: 'in_progress' }),
+  ], timelines: {
+    'MIR-91-id': [mergedRecord('2026-12-12T20:58:02Z')],
+    // The third state's fact is the run: the ticket's last comment-started run ended inside this
+    // window and posted no record, so the row it held was never applied.
+    'MIR-92-id': [],
+  }, runs: { 'MIR-92-id': [run()] } };
+  assert.deepEqual(fixtureLines(mirror), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+    'MIR-92: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still in_progress)',
+  ]);
+  // A record written inside the run's own window is the row landing: no line.
+  assert.deepEqual(fixtureLines({ ...mirror, timelines: {
+    'MIR-91-id': [mergedRecord('2026-12-12T20:58:02Z')],
+    'MIR-92-id': [claimedRecord('2026-12-12T20:55:20Z')],
+  } }), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+  ]);
+  // A record behind the position is the row landed: the record's `to` is the position the board
+  // holds, so the mirror is silent.
+  assert.deepEqual(fixtureLines({ ...mirror, issues: [
+    fixtureEpic('MIR-90'),
+    fixtureChild('MIR-90', 'MIR-91', 1, { status: 'done' }),
+    fixtureChild('MIR-90', 'MIR-92', 1, { status: 'in_progress' }),
+  ] }), ['MIR-92: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still in_progress)']);
+  // A run still in flight has not ended, so it owes no record yet; a run of another kind is not one
+  // a row started; and a run the platform cannot place in a window is not read at all.
+  for (const silence of [
+    { runs: { 'MIR-92-id': [run({ status: 'running', completed_at: null })] } },
+    { runs: { 'MIR-92-id': [run({ kind: 'assignment' })] } },
+    { runs: { 'MIR-92-id': [run({ started_at: null, created_at: null })] } },
+  ]) assert.deepEqual(fixtureLines({ ...mirror, ...silence }), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+  ], JSON.stringify(silence.runs));
+  // The `Kind:` is the row editor's ticket shape: a container's body carries none, so its runs are
+  // not read as rows that went missing.
+  assert.deepEqual(fixtureLines({ issues: [{ ...fixtureEpic('MIR-93', 'in_progress'), assignee_type: 'member' }],
+    runs: { 'MIR-93-id': [run()] } }), []);
+  // The latest comment-started run is the one read: an older silent run behind a run that recorded
+  // the row is history, not a missing row.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-94'), fixtureChild('MIR-94', 'MIR-95', 1)],
+    timelines: { 'MIR-95-id': [positionMove('backlog', 'todo', '2026-12-12T20:59:00Z'), promotedRecord('2026-12-12T20:59:02Z')] },
+    runs: { 'MIR-95-id': [run(), run({ id: 'run-2', created_at: '2026-12-12T20:58:50Z',
+      started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
 });
 
 test('the declared wake set is the same three names in the contract and in the audit', () => {
