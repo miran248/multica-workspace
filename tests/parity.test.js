@@ -466,6 +466,66 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   /carries no mention/);
 });
 
+// The order is data, and the test reads every row: a plan writes `status`, `assign`, the property
+// where the row declares one, and the record last, suppressed everywhere the flag is accepted — a
+// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention, the
+// resolved seat, and the placement the row was given. A deliberately reversed plan must fail it, so
+// no later row can take a second order (ADR-0006).
+const PLACEMENT = id(950);
+const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
+const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
+
+/** One row, planned from a ticket in its own `from` position: the event, the role, the property and
+ *  the dispatch are the table's, and nothing here restates a row. */
+function planForRow(route) {
+  const issue = ticket({ status: [route.from].flat()[0], assignee_id: agentId('implementer') });
+  return planRoute({ table, ticket: issue, event: route.event, parent: PLACEMENT,
+    // Only the row that declares the property takes its value, and only the row that sends the
+    // ticket back to its author takes a finding.
+    hold: route.property?.op === 'set' ? 'external' : undefined,
+    evidence: route.role === 'author' ? ['P2 — a finding.'] : undefined,
+    context: contextFor(issue, parsed(DELIVERED, STUCK)) });
+}
+
+/** The plan's order, its suppression, its one mention and its placement, as violations so a mutation
+ *  can drive the same check the rows' own assertions read. */
+function orderViolations(plan) {
+  const violations = [];
+  const shape = plan.writes.map(write => (write.content ? 'comment' : write.command[1]));
+  const wanted = ['status', 'assign', ...(plan.property ? ['property'] : []), 'comment'];
+  if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
+  for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
+    if (!write.command.includes('--no-start')) violations.push(`the status write ${write.command.join(' ')} is not suppressed`);
+  const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
+  const exempt = plan.seat.kind === 'none';
+  if (exempt ? !(assign.includes('--unassign') && !assign.includes('--no-start')) : !assign.includes('--no-start'))
+    violations.push(`the role write ${assign.join(' ')} is not the suppressed write its row takes`);
+  const record = plan.writes.at(-1);
+  if (!record?.content) {
+    violations.push('the record is not last');
+    return violations;
+  }
+  if (!record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
+    violations.push('the record is not placed where the row declared');
+  const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
+  if (plan.route.dispatch === 'mention') {
+    if (mentions.length !== 1) violations.push(`${plan.route.event}: ${mentions.length} mentions on a mention row`);
+    else if (mentions[0] !== mentionLine(plan.seat)) violations.push(`${plan.route.event}: the mention is not the resolved seat`);
+  } else if (mentions.length) violations.push(`${plan.route.event}: ${mentions.length} mentions on a none row`);
+  return violations;
+}
+
+test('every row writes the position, the role, the property and the record last', () => {
+  for (const route of table.routes)
+    assert.deepEqual(orderViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
+  // The negative: the record first is the order this recipe shipped before MIR-629, and reversing
+  // any row's plan must fail the pin that now holds the one order.
+  for (const route of table.routes) {
+    const plan = planForRow(route);
+    assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}: a reversed plan passed`);
+  }
+});
+
 test('the recipe resolves the row from the live status and applies it with suppressed writes', () => {
   const issue = ticket({ status: 'in_progress', description: 'repo: miran248/multica-workspace\nkind: delivery\n\n## GOAL\n\nLand the table.\n' });
   const double = platformDouble({ issue });
@@ -473,8 +533,9 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.equal(plan.status, 'in_review');
   assert.equal(double.state.issue.status, 'in_review');
   assert.equal(double.state.issue.assignee_id, agentId('reviewer'));
-  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  // The order is the table-driven pin's; this one holds that the row makes exactly these writes.
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   for (const write of double.writes().filter(([, action]) => ['status', 'assign'].includes(action)))
     assert.ok(write.includes('--no-start'), write.join(' '));
   const posted = double.state.comments.at(-1).content;
@@ -529,17 +590,19 @@ test('the recipe resolves the row from the live status and applies it with suppr
   assert.deepEqual(late.writes(), []);
 });
 
-// The record is the starter, so a row that cannot post it has handed off nothing: the placement is
-// the row's declared input, and the record is written first, so the platform's refusal of a
-// top-level comment from a comment-triggered run leaves the position and the role untouched.
-test('a row posts its record under the declared comment before it moves anything', () => {
+// The record is the starter, so a row that cannot place it has handed off nothing: the placement is
+// the row's declared input, and the record carries it. The plan-time refusals — a blank placement, a
+// comment-started run that cannot name its trigger — cost nothing, while a platform refusal of the
+// record arrives after the first write and is the residual ADR-0006 states.
+test('a row places its record under the declared comment', () => {
   const trigger = id(904);
   const issue = ticket({ status: 'in_progress' });
   const plan = planRoute({ table, ticket: issue, event: 'delivered', parent: trigger, context: contextFor(issue) });
   assert.equal(plan.parent, trigger);
-  assert.deepEqual(plan.writes[0].command,
+  assert.deepEqual(plan.writes.map(write => write.command[1]).sort(), ['assign', 'comment', 'status']);
+  const record = plan.writes.find(write => write.command[1] === 'comment');
+  assert.deepEqual(record.command,
     ['issue', 'comment', 'add', issue.id, '--content-file', RECORD, '--parent', trigger]);
-  assert.deepEqual(plan.writes.map(write => write.command[1]), ['comment', 'status', 'assign']);
   // The reply is the same record: one mention of the row's own seat, on its first line.
   assert.deepEqual([...plan.comment.matchAll(MENTION)].map(([link]) => link), [mentionLine(agentSeat('reviewer'))]);
   assert.ok(plan.comment.split('\n')[0].endsWith(plan.comment.match(MENTION)[0]));
@@ -555,20 +618,20 @@ test('a row posts its record under the declared comment before it moves anything
     /--parent names no comment/);
 
   // The platform's own refusal, driven by the double: a comment-triggered run that declares no
-  // parent makes no write at all, and the same row with the placement declared completes in one
-  // call — the record, then the position and the role.
+  // parent is refused when the record is written, after the position and the role have landed.
   const refused = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
   assert.throws(() => executeRoute({ runner: refused.runner, workspace: 'w', ticket: refused.state.issue.id, event: 'delivered' }),
     /comment-triggered tasks cannot create top-level comments/);
-  assert.deepEqual(refused.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add'],
-    'the refused record moved the position or the role');
-  assert.equal(refused.state.issue.status, 'in_progress');
-  assert.equal(refused.state.issue.assignee_id, agentId('implementer'));
+  assert.deepEqual(refused.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['status', 'assign', 'comment add']);
+  assert.deepEqual(refused.state.comments, [], 'the refused record was posted anyway');
+  assert.equal(refused.state.issue.status, 'in_review');
+  assert.equal(refused.state.issue.assignee_id, agentId('reviewer'));
 
   const applied = platformDouble({ issue: ticket({ status: 'in_progress' }), commentTriggered: true });
   executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', parent: trigger });
-  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
   assert.equal(parseRecord(applied.state.comments.at(-1).content, table).to, 'in_review');
@@ -585,13 +648,13 @@ test('a comment-started run replies under its trigger and writes the row it comp
   const issue = ticket({ status: 'in_progress' });
 
   // No placement declared: the run's own trigger is where the record goes, and the row completes in
-  // one call — the record, then the position and the role, both of which land.
+  // one call — the position, the role and the record, all of which land.
   const applied = platformDouble({ issue, commentTriggered: true, runs: started });
   const plan = executeRoute({ runner: applied.runner, workspace: 'w', ticket: applied.state.issue.id, event: 'delivered', task });
   assert.equal(plan.parent, trigger);
   assert.ok(planText(plan).includes(`placement: reply under ${trigger}`), 'the dry run does not print the placement');
-  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(applied.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(applied.state.comments.at(-1).parent_id, trigger);
   assert.equal(applied.state.issue.status, 'in_review');
   assert.equal(applied.state.issue.assignee_id, agentId('reviewer'));
@@ -637,8 +700,8 @@ test('a row that sends the ticket back to its author carries the finding', () =>
   const [first, , bullet] = plan.comment.split('\n');
   assert.match(first, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · /);
   assert.equal(bullet, `- ${finding}`);
-  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
-    ['comment add', 'status', 'assign']);
+  assert.deepEqual(withFinding.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(),
+    ['assign', 'comment add', 'status']);
   assert.equal(withFinding.state.issue.status, 'in_progress');
   assert.equal(withFinding.state.issue.assignee_id, agentId('implementer'));
   // A hand-off nobody reworks takes no finding, and the evidence is refused before any write.
@@ -670,7 +733,7 @@ test('a plan the board has moved past is refused before the first write', () => 
   // The board's current row applies: the same plan, at the revision it read.
   const current = platformDouble({ issue: { ...snapshot } });
   applyPlan(planRoute({ table, ticket: snapshot, event: 'delivered', context: contextFor(snapshot) }), { runner: current.runner, workspace: 'w', root: ROOT });
-  assert.deepEqual(current.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['comment add', 'status', 'assign']);
+  assert.deepEqual(current.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)).sort(), ['assign', 'comment add', 'status']);
 });
 
 test('the audit reports one line per drift and writes nothing', () => {

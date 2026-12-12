@@ -190,8 +190,9 @@ ticket outside `blocked` carries any; the `stuck` row sets it and `cleared` unse
 is exclusive and filterable where a label is additive, so the retired `needs-info` label's
 vocabulary lives here instead.
 
-**handoff** — the record and its one mention, after the linked pull request exists. The record is
-posted first, and the mention of the resolved seat is the only starter: an agent mention starts
+**handoff** — the record and its one mention, after the linked pull request exists. Its write order,
+its `--no-start` suppression and its one residual are ADR-0006's, and the mention of the resolved
+seat is the only starter: an agent mention starts
 that agent's run, and the member mention notifies and starts nothing. A status write alone
 dispatches nothing, which is why every write the recipe makes is suppressed and no seat writes a
 position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,

@@ -80,14 +80,14 @@ no step of its own, and it keeps accepting every status it is handed.
   mention notifies and starts nothing. A `none` row carries no mention and starts nothing.
 - **`property`** is absent, or the route's `hold-reason` operation.
 
-`just route <ticket> <event>` resolves the row from the ticket's live position and posts the
-record — one line, `**event**` · `from` → `to` · the resolved seat's mention, with a note below it
-only when there is one — then, unless `--dry-run`, writes the position and the role with
-`--no-start`. The record is the comment's first line, and the line's one mention is the starter.
-Every write is suppressed: a record that would carry a second mention, one of a seat the row did
-not resolve to, or any mention on a `none` row is refused before anything is written, and the
-ticket's revision is read again before the record is posted, so a board that already moved is
-refused with nothing written.
+`just route <ticket> <event>` resolves the row from the ticket's live position and, unless
+`--dry-run`, applies it: the writes and their order, its `--no-start` suppression and its one
+residual are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
+mention, with a note below it only when there is one; it is the comment's first line, and its one
+mention is the starter. A record that would carry a second mention, one of a seat the row did not
+resolve to, or any mention on a `none` row is refused before anything is written, and the ticket's
+revision is read again before the first write, so a board that already moved is refused with
+nothing written.
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
 the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
