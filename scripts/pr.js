@@ -1,10 +1,11 @@
 /** One call opens the delivering ticket's pull request and reads the link back. The run types the
  *  subject and the recipe types the identifiers: the title is `type(scope): summary, KEY` with the
  *  ticket's key appended, the head is that key (ADR-0022), the base is the one the body's `Kind:`
- *  derives (ADR-0055), and the body is `routes/pr.md`'s render — the composed subject, the head and
- *  the base, the branch's commits against the base, its diffstat and a checks line, with the
- *  ticket's workspace link as a reference. Every slot is filled from git and the platform, so the
- *  body is self-sufficient outside the workspace and a run still types no prose into it.
+ *  derives (ADR-0055), and the body is the run's own description of the change: `routes/pr.md`
+ *  renders its `{{body}}` slot from `--body-file` and closes with the ticket's workspace link.
+ *  GitHub already renders the branch's commits and its diff, so the body restates neither; it says
+ *  what the change is, why it exists and how it was verified, for a reader who cannot open the
+ *  ticket. The refs are resolved from `origin`, so the prose describes the branch that was pushed.
  *
  *  Three facts are refused before anything is created, because each one is a link the platform
  *  would make differently from the one the ticket reads: a title that already carries a key of this
@@ -20,7 +21,7 @@
  *  that would have applied `delivered` must not. The recipe never merges and never arms a merge: the
  *  exit rule stays `code-review`'s. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_APP_URL, ROOT, readAsset } from './config.js';
@@ -94,43 +95,33 @@ export function prBase(ticket, parent) {
   return base;
 }
 
-/** The body is the template's render and every slot carries a fact: the composed subject, the head
- *  and the base, the commits the base does not carry, the diffstat they add, the ticket's key and
- *  the ticket's workspace link as the reference line. A slot the recipe could not fill is refused
- *  rather than dropped, because a body that silently loses its commits is the empty handoff the
- *  link alone was — and the run still has no prose input, so the render cannot disagree with git. */
-export function renderPr({ ticket, workspaceUrl, subject, head, base, facts }, { root = ROOT, template = readAsset(PR_TEMPLATE, root) } = {}) {
+/** The body is the author's prose and the ticket's reference, and nothing the page already shows:
+ *  the render puts `{{body}}` first and `{{link}}` last, so a reader outside the workspace has the
+ *  change in words and a way back to the ticket. Both slots are facts the recipe holds — the prose
+ *  comes from the run's `--body-file`, the link from the workspace — and an empty one is refused
+ *  rather than dropped, because a body that loses its description is the dead link this replaces. */
+export function renderPr({ ticket, workspaceUrl, body }, { root = ROOT, template = readAsset(PR_TEMPLATE, root) } = {}) {
   const key = String(ticket?.identifier ?? '');
   if (!key) throw new Error('The pull request body names the ticket and the ticket carries no identifier');
   if (!workspaceUrl) throw new Error('The pull request body names the ticket\'s workspace link and no workspace origin was read');
-  for (const [slot, value] of Object.entries({ subject, head, base, commits: facts?.commits, files: facts?.files }))
-    if (!String(value ?? '').trim()) throw new Error(`The pull request body renders \`{{${slot}}}\` and nothing filled it`);
-  return renderTemplate(template, {
-    subject: String(subject), head: String(head), base: String(base), key,
-    commits: String(facts.commits), files: String(facts.files),
-    link: `[${key}](${workspaceUrl}/issues/${key})`,
-  });
+  const prose = String(body ?? '').trim();
+  if (!prose) throw new Error('The pull request body renders `{{body}}` and nothing filled it; the description is the run\'s `--body-file`');
+  return renderTemplate(template, { body: prose, link: `[${key}](${workspaceUrl}/issues/${key})` });
 }
 
-/** The pushed branch's own facts, read from git: the commits the base does not carry and the
- *  diffstat they add. The refs are the remote's, so the body describes what the reviewer fetches —
- *  an unpushed local commit in the body would be a fact only this checkout holds. The body is
- *  rendered before the pull request exists, so nothing about the create is read here. */
+/** The pushed refs, resolved before anything is created: the prose describes the branch the
+ *  reviewer fetches, and an unpushed head or base is refused by name rather than described from a
+ *  checkout only this run can see. Nothing here is rendered — GitHub shows the commits and the
+ *  diff, so the recipe only proves the change exists on the remote. */
 export function readBranch({ head, base }, { cwd = ROOT, git = gitText } = {}) {
   const remote = ref => {
     try {
       return String(git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${ref}`], { cwd })).trim();
     } catch {
-      throw new Error(`pr: origin/${ref} is not in this checkout; the body renders the pushed branch, so it is pushed before the recipe runs`);
+      throw new Error(`pr: origin/${ref} is not in this checkout; the body describes the pushed branch, so it is pushed before the recipe runs`);
     }
   };
-  remote(head);
-  remote(base);
-  const commits = String(git(['log', '--no-decorate', '--format=- %h %s', `origin/${base}..origin/${head}`], { cwd })).trim();
-  const files = String(git(['diff', '--stat', `origin/${base}...origin/${head}`], { cwd })).trim();
-  for (const [slot, value] of Object.entries({ commits, files }))
-    if (!value) throw new Error(`pr: origin/${head} carries no \`{{${slot}}}\` against origin/${base}; a body with an empty section is not the handoff`);
-  return { commits, files };
+  return { head: remote(head), base: remote(base) };
 }
 
 /** One git read, captured as text: the recipe reads the checkout it runs in, and a command that
@@ -165,17 +156,17 @@ export function readPr({ runner = run, workspace, reference }) {
 /** The plan is everything the create carries and nothing else: the title it composes, the head the
  *  ticket's key names, the base its `Kind:` derives, the body `routes/pr.md` renders, and the one
  *  call. Every refusal happens here, before a byte leaves the machine. */
-export function planPr({ ticket, parent, links, subject, workspaceUrl, facts }, { root = ROOT, git = gitText } = {}) {
+export function planPr({ ticket, parent, links, subject, workspaceUrl, body }, { root = ROOT, git = gitText } = {}) {
   const title = composeTitle(readSubject(subject), ticket);
   const head = String(ticket.identifier);
   const base = prBase(ticket, parent);
   const open = openLinks(links);
   if (open.length)
     throw new Error(`${head} already holds ${open.length === 1 ? 'an open linked pull request' : 'open linked pull requests'} (${open.map(link => `#${link.number}`).join(', ')}); ADR-0020 allows one, so a second is closed and relinked or the rework commits to the same head`);
-  const branch = facts ?? readBranch({ head, base }, { cwd: root, git });
-  const body = renderPr({ ticket, workspaceUrl, subject: title, head, base, facts: branch }, { root });
-  return { ticket: ticket.id, key: head, title, base, body,
-    write: { command: ['pr', 'create', '--title', title, '--head', head, '--base', base, '--body-file', BODY], content: body } };
+  readBranch({ head, base }, { cwd: root, git });
+  const content = renderPr({ ticket, workspaceUrl, body }, { root });
+  return { ticket: ticket.id, key: head, title, base, body: content,
+    write: { command: ['pr', 'create', '--title', title, '--head', head, '--base', base, '--body-file', BODY], content } };
 }
 
 /** The one `gh` call. The repository is the checkout's, so `--repo` is never typed and a run in the
@@ -209,13 +200,13 @@ export function applyPr(write, { github = gh, root = ROOT } = {}) {
  *  create — again while the platform's webhook catches up, which is why this waits rather than
  *  declaring the run's second step — and a pull request the platform never lists is the operator's
  *  fix stated where it is found, so the run that would have applied `delivered` now cannot. */
-export function executePr({ runner = run, workspace, reference, title, workspaceUrl, facts, root = ROOT, dryRun = false, github = gh, attempts = LINK_ATTEMPTS, pause = wait } = {}) {
+export function executePr({ runner = run, workspace, reference, title, workspaceUrl, body, root = ROOT, git = gitText, dryRun = false, github = gh, attempts = LINK_ATTEMPTS, pause = wait } = {}) {
   // The subject is the one input that needs no read at all, so it is judged first: a title the
   // recipe cannot compose costs no platform call. `planPr` reads it again, because that function is
   // the whole check for a caller that plans without this one.
   readSubject(title);
   const read = readPr({ runner, workspace, reference });
-  const plan = planPr({ ticket: read.ticket, parent: read.parent, links: read.links, subject: title, workspaceUrl, facts }, { root });
+  const plan = planPr({ ticket: read.ticket, parent: read.parent, links: read.links, subject: title, workspaceUrl, body }, { root, git });
   const calls = [...read.calls];
   if (dryRun) return { ...plan, calls, created: null };
   const created = applyPr(plan.write, { github, root });
@@ -250,16 +241,16 @@ export function prText(plan) {
 
 /* ---------------------------------------------------------------- the recipe */
 
-const USAGE = `pr <ticket> --title "type(scope): summary" [--dry-run]
+const USAGE = `pr <ticket> --title "type(scope): summary" --body-file <path> [--dry-run]
 
 Opens the delivering ticket's pull request and reads the link back in one call. The title is the
 subject with the ticket's key appended — a subject that already carries this workspace's key, a
 parenthesis-number or no \`type(scope):\` shape is refused — the head is the ticket's key, the base
 is the one its \`Kind:\` derives (the parent epic's key for a \`spec\` or a \`delivery\` child, \`main\`
 for the release, and a \`verification\` is refused because it opens none), and the body is
-${PR_TEMPLATE} rendered: the composed subject, the head and the base, the branch's commits against
-the base, its diffstat and a checks line, with the ticket's workspace link as a reference, so
---body is refused. A ticket
+${PR_TEMPLATE} rendered: the run's own prose from --body-file — what the change is, why it exists and
+how it was verified — closed by the ticket's workspace link as its last line. GitHub already renders
+the commits and the diff, so the body restates neither, and --body is refused. A ticket
 that already holds an open linked pull request is refused, and the create is proved by the same
 call — the ticket's links are read back until the new pull request is listed, and a link that never
 arrives fails loudly. The recipe never merges and never arms a merge. --dry-run prints the title,
@@ -267,18 +258,30 @@ the head, the base, the body and the one create, and writes nothing.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
-    title: { type: 'string' }, body: { type: 'string' }, 'app-url': { type: 'string' },
+    title: { type: 'string' }, body: { type: 'string' }, 'body-file': { type: 'string' },
+    'app-url': { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
   const [reference] = parsed.positionals;
   if (!reference || parsed.positionals.length > 1) throw new Error(USAGE);
-  // The body is the template's, so a run that types one is refused rather than ignored: the prose
-  // it would post is the ticket's second carrier.
+  // The description is the run's, written to a file so it survives the command line and reads as
+  // prose rather than as one shell argument; an inline body is refused because it is the same
+  // sentence, one quoting accident away from being silently mangled.
   if (parsed.values.body !== undefined)
-    throw new Error(`pr: --body is refused; the body is ${PR_TEMPLATE} rendered from the pushed branch — the subject, the head and base, the commits, the files and the ticket's link — so a run types no prose into it`);
+    throw new Error(`pr: --body is refused; the description is ${PR_TEMPLATE}'s \`{{body}}\` and the run writes it to a file handed over by --body-file`);
+  if (!parsed.values['body-file'])
+    throw new Error(`pr: --body-file is required; the body is the run's prose about the change and ${PR_TEMPLATE} has no other source for it`);
+  let body;
+  try {
+    body = readFileSync(parsed.values['body-file'], 'utf8');
+  } catch (error) {
+    throw new Error(`pr: --body-file ${JSON.stringify(parsed.values['body-file'])} cannot be read (${error.code ?? error.message}); the description is a file the run writes`);
+  }
+  if (!String(body).trim())
+    throw new Error(`pr: --body-file ${JSON.stringify(parsed.values['body-file'])} is empty; a pull request with no description is the dead link this replaces`);
   const workspace = run('', 'workspace', 'get');
-  const result = executePr({ workspace: workspace.id, reference, title: parsed.values.title,
+  const result = executePr({ workspace: workspace.id, reference, title: parsed.values.title, body,
     workspaceUrl: workspaceUrlOf(workspace, { appUrl: parsed.values['app-url'] }),
     dryRun: parsed.values['dry-run'] });
   console.log(parsed.values['dry-run'] ? prText(result) : result.created.url);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { ROOT } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
 import { declaredFloor } from './support/platform.js';
@@ -99,14 +99,29 @@ for (const recipe of REACHED_HERE) test(`the ${recipe.name} recipe runs through 
   assert.equal(refused.stderr.trim(), usage, `${recipe.name}: the refusal does not print the usage it documents`);
 });
 
-// The pull request's body is the template's: a run that types one is refused before any read — the
-// prose it would post is the ticket's second carrier — and the refusal names the reason rather than
-// the flag parser's own message.
-test('the pr recipe refuses a prose body before the first read', () => {
+// The pull request's body is the run's prose in a file: an inline body is refused, the file is
+// required, and a file with nothing in it is refused too — each before any read, and each naming
+// the reason rather than the flag parser's own message.
+test('the pr recipe requires the description as a non-empty file and refuses an inline body', () => {
   const refused = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request', '--body', 'The detail the diff cannot say.']);
   assert.equal(refused.status, 1, refused.stdout);
   assert.match(refused.stderr, /--body is refused/);
   assert.match(refused.stderr, /routes\/pr\.md/);
+
+  const absent = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request']);
+  assert.equal(absent.status, 1, absent.stdout);
+  assert.match(absent.stderr, /--body-file is required/);
+
+  const empty = join(ROOT, '.local', 'cli-pr-empty.md');
+  mkdirSync(dirname(empty), { recursive: true });
+  writeFileSync(empty, '\n  \n');
+  try {
+    const blank = invokeRecipe('pr', ['MIR-645', '--title', 'feat(pr): open the pull request', '--body-file', empty]);
+    assert.equal(blank.status, 1, blank.stdout);
+    assert.match(blank.stderr, /is empty/);
+  } finally {
+    rmSync(empty, { force: true });
+  }
 });
 
 // One entrypoint and one guard: the exit code, the printed usage and the writes belong to a `main`
