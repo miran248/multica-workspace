@@ -1,9 +1,10 @@
-/** One route row is data and one recipe call. The table is the only route vocabulary, the comment
- *  template is its only writer, and the record's one mention is the only thing that starts a run:
- *  every status write and every seat write carries `--no-start`, so a stray mention is the one way a
- *  route can start a run nobody asked for — which is why it is refused before anything is written.
- *  The one exception is a `none` seat's `--unassign`: the CLI refuses that pair ("--no-start cannot
- *  be used with --unassign") and an unassign starts nothing either way.
+/** One route row is data and one recipe call. The table is the only route vocabulary and the comment
+ *  template is its only writer; the record carries exactly one mention of the seat the row resolved,
+ *  so a stray mention is the one way a route can start a run nobody asked for — which is why it is
+ *  refused before anything is written. Which write starts a run — the record's mention, or a `none`
+ *  row's position — and the suppression that puts a starter last are the paragraph below and
+ *  ADR-0006's; a `none` seat's bare `--unassign` is the one write the CLI refuses to suppress
+ *  ("--no-start cannot be used with --unassign"), and an unassign starts nothing either way.
  *
  *  The order is the row's `dispatch`, and the starter is the row's last write (ADR-0006): a `mention`
  *  row writes the position, the role and the property with `--no-start`, then the record whose one

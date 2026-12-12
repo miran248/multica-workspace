@@ -143,10 +143,9 @@ export function recordEvents(timeline, table) {
 
 /** A `promoted` record whose announced move never appears in the ticket's activity is a promotion
  *  that never landed: the record's mention dispatched the child against a position the board does
- *  not hold, and the child sits where the record found it. The shipped recipe writes the position
- *  before the record, so the move is read on either side of it — "a move after the record" is the
- *  order the fix removed, and reading it that way would name every promotion the recipe makes
- *  correctly. */
+ *  not hold, and the child sits where the record found it. A `promoted` row is a `mention` row, so it
+ *  writes the position before its record: the move is read on either side of the record, because
+ *  reading it only after the record would name every promotion the row makes correctly. */
 export function stalledPromotion(issue, timeline, table) {
   const record = recordEvents(timeline, table).filter(entry => entry.event === 'promoted').at(-1);
   if (!record) return null;
