@@ -1,9 +1,10 @@
 # 0006 — Comment first, merge last
 
 - Status: Accepted, 2026-11-10
-- Amended: 2026-12-12, MIR-625 — the first Decision bullet and the Consequences bullets on stalling
-  and on the offline matrix now state the route's position-first order, approved by the merge of
-  [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-12, MIR-625 — the first Decision bullet, the Consequences bullet on stalling,
+  the Consequences bullet on the offline matrix, and a new Consequences bullet for the one order;
+  they now state the route's position-first order, its residual and its exemption, approved by the
+  merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Refines: ADR-0004 (the merge is the transition)
 
 ## Context
@@ -34,7 +35,9 @@ second merge authority that bypasses the human gate.
 
 - The comment is the handoff, and **the position is written before it**. `just route` writes
   `status --no-start` → `assign --no-start` → `property` → the record: every position and role
-  write suppressed, the record last, and the record's one mention the only starter (ADR-0052).
+  write suppressed where the flag is accepted — a `role: none` row's `--unassign` is bare, because
+  the CLI refuses `--unassign --no-start` and an unassign starts nothing on its own — the record
+  last, and the record's one mention the only starter (ADR-0052).
   The defect this record's Context measured does not return, because the handler is started by the
   mention and never by the move, so it always reads a record that exists and a position already
   written. A merge is not a row and keeps the opposite order: the verdict at the reviewed head,
@@ -61,9 +64,10 @@ second merge authority that bypasses the human gate.
   self-starts to fix it.
 - Ordering cannot be atomic: there is no single call that writes a position and posts a record.
   One table-driven pin asserts the order over every row of `routes/table.json` —
-  `[status, assign, (property), comment]`, the record last, exactly one mention, `--no-start`
-  everywhere, and the placement the row declares — and a deliberately reversed plan fails it, so a
-  later row cannot take a second order.
+  `[status, assign, (property), comment]`, the record last, exactly one mention, the placement the
+  row declares, and `--no-start` on every write that can take it, a `role: none` row's bare
+  `--unassign` being the exemption it names — and a deliberately reversed plan fails it, so a later
+  row cannot take a second order.
 - `positionFirst` is deleted: `just route` and `just promote` write one order, and the promotion's
   private reversal is gone.
 - A Reviewer PASS now merges immediately instead of arming a deferred merge. The required check

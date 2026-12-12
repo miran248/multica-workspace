@@ -1,9 +1,10 @@
 # 0055 — The closing pair is a kind, and a child's base comes from its ancestry
 
 - Status: Accepted 2026-12-11 (MIR-609; approved by its merge into the integration branch `MIR-608`)
-- Amended: 2026-12-12, MIR-625 — the Decision's publication rule now names four kinds with no
-  fallback, and the kind's property is refused for now instead of for good, approved by the merge of
-  [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-12, MIR-625 — the Decision's opening pair rule now names four kinds with no
+  fallback and the pair by its two kinds, and the Alternatives-rejected entry "A label or a property
+  for the kind" is narrowed to refuse the property for now instead of for good. Approved by the
+  merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: [0041-every-release-is-followed-by-a-verification.md](0041-every-release-is-followed-by-a-verification.md)'s
   **stage-ordinal reading** — the pair as "stage 3 release, stage 4 verification", and the release as
   "the child of the stage before the verification". ADR-0041's pair rule stands: a release is always

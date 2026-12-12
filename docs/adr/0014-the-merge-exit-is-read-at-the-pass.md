@@ -1,8 +1,10 @@
 # 0014 — The merge exit is read at the pass
 
 - Status: Accepted, 2026-11-18 (supersedes the gate-lane decision of ADR-0011)
-- Amended: 2026-12-12, MIR-625 — the Decision's four bullets are now one rule at three acts with
-  an absent label meaning the agent, approved by the merge of
+- Amended: 2026-12-12, MIR-625 — the Decision's four bullets are replaced by one ordered rule read
+  at the PASS, the paragraph below them on `awaiting_merge` is scoped to the column graph that
+  follows, and the Consequences bullets on the one copy and on the label set are amended; an absent
+  label means the agent. Approved by the merge of
   [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: the lane-per-mode graph in ADR-0011; ADR-0011's label renames and its release
   lane stand. It also narrows ADR-0012's seven reviewer-handled review columns to the four
@@ -32,25 +34,29 @@ its columns.
 
 The mode that changes who merges stays an epic label, but it is read at the PASS, once, in the
 one exit rule in `code-review`, the seat that acts on it. The labels name the **human's act**,
-never a seat other than the human one, and **an absent label means the agent acts**:
+never a seat other than the human one, and **an absent label means the agent acts**. One ordered
+rule, first match wins, so one pull request never has two exits:
 
-- `has-human-implementer` — implement: the human is the delivery tickets' planned owner, and no
-  merge changes;
-- `has-human-spec` — merge the spec: a spec PR takes `pass` and waits at the member gate; absent,
-  it takes `merged` at the reviewed head;
-- `has-human-release` — merge `main`: a `main` PR takes `pass` and waits at the member gate;
-  absent, it takes `merged`;
-- a PR whose base is the integration branch — the epic's key — takes `merged` at the reviewed head
-  in every state, because the only human act is the one that reaches `main`.
+1. the pull request's ticket carries `Kind: spec` — the act is the spec merge: under
+   `has-human-spec` it takes `pass` and waits at the member gate, and without the label it takes
+   `merged` at the reviewed head;
+2. its base is the integration branch — the epic's key — so the act is implementation and no merge
+   is the human's: it takes `merged` at the reviewed head, and `has-human-implementer` has already
+   chosen who implemented it;
+3. its base is `main` — the act is the release: under `has-human-release` it takes `pass` and
+   waits at the member gate, and without the label it takes `merged`.
 
-The rule's vocabulary is the live graph's: `in_review`'s pass row assigns the member seat and its
-merged row completes the ticket (`routes/table.json`). The column arithmetic below belongs to the
-slice that made this decision and stands as its record.
+The spec PR is the one whose ticket carries `Kind: spec`, not the one whose base is the
+integration branch: every delivery PR bases there too (ADR-0008, ADR-0055), so the base cannot
+tell the two apart and the kind is what does. The rule's vocabulary is the live graph's:
+`in_review`'s pass row assigns the member seat and its merged row completes the ticket
+(`routes/table.json`). The column arithmetic below belongs to the slice that made this decision and
+stands as its record.
 
-Every review column declares `awaiting_merge` as its `next`, so the unattended advance is the
-human and the merge is the handled exception. The graph goes from twenty-one columns to fifteen:
-the live twelve plus `epic_progress`, `release_progress` and `release_review`. There are no gate
-columns.
+Under that graph every review column declared `awaiting_merge` as its `next`, so the unattended
+advance was the human and the merge was the handled exception. The graph went from twenty-one
+columns to fifteen: the live twelve plus `epic_progress`, `release_progress` and
+`release_review`. There are no gate columns.
 
 ## Consequences
 

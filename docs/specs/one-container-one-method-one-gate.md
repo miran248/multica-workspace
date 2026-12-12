@@ -38,14 +38,19 @@ question at all. And nothing creates a container: `just file` refuses a ticket w
 (`scripts/file.js:27`, ADR-0049), so `just epic` has no twin and every epic's creation is a ritual a run
 performs by hand.
 
-**The gate is an exception, not a rule.** `skills/code-review/SKILL.md:58-60` bullet 4 shadows bullet 1
-(`docs/adr/0014-…:33-38` carries the same four bullets) so _every_ spec PR takes `pass` regardless of
-the epic's labels: a loop cannot run an iteration unattended, and there is no label that says it may.
+**The gate is an exception, not a rule.** `skills/code-review/SKILL.md:58-60` states the spec-PR exit
+unconditionally, and there it is the **first** of the four bullets; `docs/adr/0014-…:33-38` carries the
+same four with the unconditional spec exit **fourth**, which is where "bullet 4" comes from. Either
+reading makes _every_ spec PR take `pass` regardless of the epic's labels: a loop cannot run an
+iteration unattended, and there is no label that says it may.
 
 **The kind is a body line with a negative for the spec child.** `scripts/route.js:38` holds three
-values, `kindOf()` (`:300-305`) falls back to `delivery` when no line is present (`:302`), and the
-glossary defines the spec child _negatively_ — "spec child, no `Kind:` line" (`GLOSSARY.md:329`). Every
-gate and promote read is therefore a read of an absence, and an absence cannot fail loudly.
+values and `kindOf()` (`:300-305`) falls back to `delivery` when no line is present (`:302`). The
+glossary's `spec child` entry (`GLOSSARY.md:251-256`) names no kind at all, and `lintIssue`
+(`scripts/route.js:428`) refuses the absence — so a spec child cannot carry one until `spec` is a
+value. The one line that reads like a definition, "spec child, no `Kind:` line" (`:329`), is the **loop
+container's** exemption list, not the child's, which is how the defect survived a reading. Every gate
+and promote read is therefore a read of an absence, and an absence cannot fail loudly.
 
 **Two owed decisions are live and unbuilt.** MIR-622 and MIR-623 were interviewed and accepted on
 2026-12-12; their threads record the decisions in full, and their own tickets are being deleted with the
@@ -261,9 +266,10 @@ agent**:
 | merge `main` | `has-human-release` | the Reviewer's `merged` | the `pass` row: the member gate |
 
 `spec` is already the discriminator that a PR is a spec PR (`Kind:`, D8), so the rule needs no new fact.
-`skills/code-review/SKILL.md`'s exit rule becomes those three acts; bullet 4's unconditional "a spec PR
-always takes `pass`" becomes conditional on `has-human-spec`; `roles/reviewer.md:6`'s duplicate sentence
-is deleted, so the rule has one copy; ADR-0014 is amended in place. `has-human-spec` is a new label —
+`skills/code-review/SKILL.md`'s exit rule becomes those three acts: its **first** bullet (ADR-0014's
+fourth) stops being unconditional and becomes conditional on `has-human-spec`, and its base reads are
+replaced by the ordered rule ADR-0014 now states; `roles/reviewer.md:6`'s duplicate sentence is deleted,
+so the rule has one copy; ADR-0014 is amended in place. `has-human-spec` is a new label —
 `triage: false`, description `Epic flag: the human merges the spec PR after a pass.` — and nothing else
 in the label set moves.
 
@@ -281,19 +287,20 @@ the posture mid-programme is editing that line — not re-labelling live childre
 so an absent kind is a refusal, never a delivery (`scripts/route.js:298-305`); `lintIssue()`
 (`:423-439`) and `just audit` read the positive value; `baseOf()` (`:311-316`) sends `spec` and
 `delivery` to the parent epic's key and the release to `main`; `just file` requires `--kind` too
-(`scripts/file.js:24`), and `GLOSSARY.md`'s negative for the spec child (`:329`) becomes the four
-positive values with `spec` among them.
+(`scripts/file.js:24`). The glossary's `spec child` entry (`GLOSSARY.md:251-256`) gains the kind and its
+`ticket kind` entry (`:274-284`) states the four positive values, while the container's exemption list
+(`:326-334`) keeps its no-`Kind:` line: a container is not a ticket and carries none.
 
-A `select` property was measured and **refused for now**: it buys queryability and an enum comparison
-but costs a human-only definition step (ADR-0053), a `promote` dependency on the definitions map, and an
-option list whose `update --option` replaces the whole set — for one genuinely new value. When a second
-value or a saved view needs it, the property is the carrier; ADR-0055 is amended in place to say so.
+A `select` property was measured and refused **for now**. The reason and the condition that would bring
+it back are stated once, in ADR-0055's rejected alternatives, which this page amends (D12); they are not
+repeated here.
 
 ### D9 — The route writes the position before the record (MIR-622)
 
 `just route`'s writes become `status --no-start` → `assign --no-start` → `property` → **the record**,
-the record last. Every position and role write is suppressed and the record's one mention is the only
-starter; the merge keeps comment-then-merge, because a merge is not a row.
+the record last. Every position and role write is suppressed where the flag is accepted; the four
+`role: none` rows are the one exemption, stated below. The record's one mention is the only starter, and
+the merge keeps comment-then-merge, because a merge is not a row.
 
 The guarantee **narrows honestly**. `declaredParent` (`scripts/route.js:452-465`) and `assertUnmoved`
 (`:557-562`) already refuse at plan time with zero writes, so what remains is a platform failure of the
@@ -301,14 +308,21 @@ record after the first write: the position lands with no record. **The repair is
 re-posting the record** — no compensating revert, no `--record-only` mode, and no seat self-starts to
 fix it.
 
-Carriers cut to one: ADR-0006 amended in place, and `shared/instructions.md:22`, `docs/factory.md:83-90`,
-`GLOSSARY.md:191-196`, route's inline comment (`scripts/route.js:518-529`) and its usage (`:604-612`)
-cite it. `positionFirst` (`scripts/promote.js:44-47`) and its call site (`:74`) are deleted: there is one
-order, not two.
+Carriers cut to one rule: ADR-0006 amended in place, and `shared/instructions.md:22`,
+`docs/factory.md:83-90`, `GLOSSARY.md:191-196`, route's inline comment (`scripts/route.js:518-529`) and
+its usage (`:604-612`) cite it. Two older records state the same suppression —
+`docs/adr/0048-one-table-owns-every-transition.md:48,62,87` and
+`docs/adr/0050-the-record-states-the-transition-once.md:9` — and both are read through this exemption:
+neither is amended, and neither is cited as the order's carrier. `positionFirst`
+(`scripts/promote.js:44-47`) and its call site (`:74`) are deleted: there is one order, not two.
 
 The pin is **one table-driven test over every row of `routes/table.json`** that asserts
-`[status, assign, (property), comment]`, the record last, exactly one mention, `--no-start` everywhere,
-and the declared placement — and a deliberately reversed plan must fail it. The six order-bearing pins
+`[status, assign, (property), comment]`, the record last, exactly one mention, the declared placement,
+and `--no-start` on every position and role write **that can take it**. The four `role: none` rows write
+a bare `--unassign`, because the CLI refuses `--unassign --no-start` before any write
+(`scripts/route.js:523-526`, pinned at `tests/parity.test.js:427-429`) and an unassign starts nothing on
+its own; the pin asserts that exemption rather than the flag, so it is green on all twelve rows. A
+deliberately reversed plan must fail it. The six order-bearing pins
 (`tests/parity.test.js:468,533,562,585,632,664`) keep their other assertions and stop carrying the order.
 Shipped `promote` already writes `[status, assign, comment]` and keeps doing so.
 
@@ -358,30 +372,47 @@ amendments names the clause each one changes; nothing is restated here.
 | the loop's **`map`** noun | `roles/planner.md:48`, `docs/factory.md:418,424`, `GLOSSARY.md:326-328` | the **charter**, the same six sections in the same order (D5) | 3 |
 | grilling's root ceremony — the packet, the mode labels, the `human` readback | `skills/grilling/SKILL.md:36-46` | the `epic` skill's root-only placement (D1) | 3 |
 | the mode menu — "apply the chosen mode labels" | `skills/grilling/SKILL.md:42`, `GLOSSARY.md:200-211` (`handoff gate`) | one question, **which acts does the human own?**, answered by the three labels (D6) | 3 |
-| the exit rule's unconditional spec-PR bullet | `skills/code-review/SKILL.md:58-60`, ADR-0014's fourth bullet | the same bullet conditional on `has-human-spec`; absent means the Reviewer's `merged` at the reviewed head (D6) | 3 |
+| the exit rule's unconditional spec-PR bullet | `skills/code-review/SKILL.md:58-60` (the carrier's first bullet), ADR-0014's fourth bullet | the same bullet conditional on `has-human-spec`; absent means the Reviewer's `merged` at the reviewed head (D6) | 3 |
 | `roles/reviewer.md`'s duplicate of the exit rule | `roles/reviewer.md:6` | `code-review`'s one copy, cited and not restated | 3 |
 | the **decision size** | `docs/factory.md:119-123`, `GLOSSARY.md:98-101,113-114`, ADR-0054:68-70 | D4: the unit at two sizes; a decision is an iteration of documentation | 4 |
 | `positionFirst` | `scripts/promote.js:44-47,74` | the route's own order (D9) — one order, not two | 5 |
 | the record-first write order | `scripts/route.js:518-529`, `shared/instructions.md:22`, `docs/factory.md:83-90`, `GLOSSARY.md:191-196`, ADR-0006's first bullet | the position first, the record last, the merge still comment-then-merge (D9) | 5 |
 | `kindOf()`'s absent-means-`delivery` fallback | `scripts/route.js:298-305`; `scripts/file.js:24` (`--kind`'s `?? 'delivery'`) | four positive values and a refusal on absence (D8) | 2 |
-| the spec child's negative definition | `GLOSSARY.md:329` ("spec child, no `Kind:` line"), `GLOSSARY.md:251-257` | `Kind: spec` in the body, written by `just epic` and read by the frontier (D8) | 2 |
+| the spec child's absent kind | `GLOSSARY.md:251-256` (the entry names no kind) and `scripts/route.js:428` (`lintIssue` refuses the absence); the container's exemption list at `GLOSSARY.md:326-334` stays | `Kind: spec` in the body, written by `just epic` and read by the frontier (D8) | 2 |
 | `to-tickets`' `Branch:` template | `skills/to-tickets/SKILL.md` (the issue template and the verification's `Branch: main`) | `Kind:` alone, the base read from the parent — ADR-0055's rule, whose field this template still publishes | 2 |
 
 ## The four ADR amendments
 
-Each record keeps its sections and gains one `Amended: 2026-12-12, MIR-625` line under `Status`. The
-clause, not the rule, is named here; the rule is stated in the decision and in the carrier.
+Each record keeps its sections and gains one `Amended: 2026-12-12, MIR-625` line under `Status`, naming
+the clause set below. Each row names the clause and the decision in this page that states the rule; the
+rule is not written a third time here.
 
-| ADR | Clause it changes | What it reads after | Shipped in |
+**Why in place, and not a successor.** Each amendment corrects a clause of a decision that stays
+accepted, in the place that clause is read. A successor record would leave the amended sentence standing
+in the old text, so every reader would have to pair a number with a clause to know which sentence still
+holds — the two-carrier defect ADR-0010 names, at record level. That reasoning is what
+`docs/adr/README.md`'s new exception requires, per record:
+
+- **0006** — the order it states is the record's own decision and its Context holds the measurement; a
+  successor would leave the reversed order standing in the record four carriers cite.
+- **0014** — the exit is read from this record at every PASS, so two accepted records stating it is
+  precisely the second copy the record exists to remove.
+- **0035** — the container's five rules are read from this one record; a successor would make a reader
+  pair a number with each of five clauses to know what the container may do.
+- **0055** — the kinds and the base are one rule read by four recipes; a successor would leave the
+  three-kind read live in the record the glossary cites.
+
+| ADR | Clause it changes | Stated by | Shipped in |
 | --- | --- | --- | --- |
-| [0006](../adr/0006-comment-first-merge-last.md) | Decision bullet 1 ("The comment is the handoff. The status move (or the merge) is the last action"), and the Consequences bullets on stalling and on the offline matrix | A route writes `status --no-start` → `assign --no-start` → `property` → the record, the record's one mention being the only starter; a merge keeps comment-then-merge. Ordering is still not atomic: the residual is a platform refusal of the record after the first write, the position landing alone, and **the repair is the human lane re-posting the record** — no compensating revert, no `--record-only` mode | this page; stage 5 ships the code |
-| [0014](../adr/0014-the-merge-exit-is-read-at-the-pass.md) | Decision bullets 1-4 and the `awaiting_merge` consequence | One rule at three acts, read at the PASS and never cached: `has-human-implementer` (implement), `has-human-spec` (merge the spec), `has-human-release` (merge `main`); **absent means the agent**. A spec PR takes `pass` — the member gate — only under `has-human-spec`, and `merged` at the reviewed head without it. The label set is read from the epic, the base from the pull request, and nothing else | this page; stage 3 ships the skill |
-| [0035](../adr/0035-the-loop-epic-runs-its-own-iterations.md) | Decision bullet 1's dispatch rule and bullet 2's started-creation line, bullet 5's "The body is the map", the drill bullet's behaviour list, and the Consequences paragraph on the five terms | The container's children are **child epics only**; the body is the **charter**, the same six sections; the loop drill proves five behaviours, the crossroads gone; and the charter's `Standing constraints` carries the programme's posture — **spec agent, release human** (D7) | this page; stage 3 ships the prose |
-| [0055](../adr/0055-the-closing-pair-is-a-kind.md) | the Decision's opening pair rule (`just file` renders the kinds) and the Alternatives-rejected entry "A label or a property for the kind" | The kinds are **four** — `spec`, `delivery`, `release`, `verification` — read from one required body line with no fallback, and the pair is the two children whose kind is `release` or `verification`. A `select` property for the kind is refused **for now**: a second new value, or a saved view that needs it, makes the property the carrier | this page; stages 2 and 3 ship the code and prose |
+| [0006](../adr/0006-comment-first-merge-last.md) | Decision bullet 1, the Consequences bullet on stalling, the Consequences bullet on the offline matrix, and a new Consequences bullet for the one order | D9 | this page; stage 5 ships the code |
+| [0014](../adr/0014-the-merge-exit-is-read-at-the-pass.md) | the Decision's four bullets, replaced by one ordered rule; the Consequences bullets on the one copy and on the label set | D6 | this page; stage 3 ships the skill |
+| [0035](../adr/0035-the-loop-epic-runs-its-own-iterations.md) | Decision bullet 1's dispatch rule, bullet 2's started-creation line, bullet 5's body noun, the drill bullet's behaviour list, and the Consequences paragraph on the terms | D5, D7 | this page; stage 3 ships the prose |
+| [0055](../adr/0055-the-closing-pair-is-a-kind.md) | the Decision's opening pair rule, and the Alternatives-rejected entry for the kind's property | D8 | this page; stages 2 and 3 ship the code and prose |
 
 `docs/adr/README.md`'s immutability rule gains the exception it now has to describe: a record is amended
-in place **only** where an approved spec names the clause, and the amendment is visible as the
-`Amended:` line; everything else is superseded by a new number.
+in place **only** where an approved spec names the clause and says why in place rather than in a
+successor, and the amendment is visible as the `Amended:` line; everything else is superseded by a new
+number.
 
 ## Testing Decisions
 
@@ -417,11 +448,11 @@ evidence belongs on the ticket, never in this repository.
 | one container | `just epic` against the live workspace, with the stage-1 spec child | the container and its spec child exist in `backlog`, the spec child carries `Kind: spec`, and a rerun writes nothing |
 | one method | the skill set and the five seat briefs on the released catalogue | `wayfinder` and `retro` absent from `skills/`, the manifest, the planner binding and `NOTICE`; `grilling` states no container; `epic` names placement and the root ceremony |
 | one gate | a delivery PR and a spec PR under each label state | with `has-human-spec` the spec PR takes `pass`; without it `merged` at the reviewed head; `main` under `has-human-release` takes `pass`; absent, `merged` |
-| the order | a promoted child's and a routed ticket's timeline | the position write precedes the record, the record carries exactly one mention, every position write carries `--no-start` |
+| the order | a promoted child's and a routed ticket's timeline | the position write precedes the record, the record carries exactly one mention, every position and role write carries `--no-start` except a `role: none` row's bare `--unassign` |
 | the pair named | a fixture epic with an open work stage and a published pair | `just promote` names each open pair child with `pair waits on work stage N (…)`; the pair-close shape names none and prints no `null` |
 | the kind refused | a body with no `Kind:` line | `just audit` names it; `kindOf` refuses it; no reader treats it as `delivery` |
 | the labels | the live label set and two cleared tickets | `just audit` prints no undeclared label; MIR-433 and MIR-442 carry no `wayfinder:*` label |
-| the promote read | `just promote MIR-624 --dry-run` on the released head | prints `stage 2` first and writes nothing (see § Further notes for the read at this page's head) |
+| the promote read | `just promote MIR-624 --dry-run` on the released head | prints `stage 2` first and writes nothing (see § Further notes for the two readings and their causes) |
 
 ## Out of Scope
 
@@ -543,13 +574,14 @@ body names, and the open stage-1 spec child's absent `Kind:` (`scripts/route.js:
 retires at **stage 2**, not at stage 6 as the epic body's operator state assumed: by the time the refusal
 ships, MIR-625 is `done`, and `kindOf` is only read on open children (`scripts/promote.js:23`).
 
-**A4's `just promote` read is stage-1 at this page's head, and stage-2 after stage 6 ships.** Run at this
-sha, `just promote MIR-624 --dry-run` prints `stage 1`, then `nothing to promote`, then
-`skipped MIR-625: already in_progress`: the frontier is the lowest open stage holding a child that
-`kindOf` reads as work, and MIR-625 has no `Kind:` line. It writes nothing, which is the half of the
-check that holds here. Once stage 6's frontier read ships, the spec child's stage is no longer work, so
-the same command prints `stage 2` first and still writes nothing; **the verification child re-reads it
-there** and that read is A4's evidence.
+**A4's `just promote` read has two causes, and both readings belong here.** Run at this sha,
+`just promote MIR-624 --dry-run` prints `stage 1`, then `nothing to promote`, then
+`skipped MIR-625: already in_progress`: the frontier reads **open** stages only, and this run's own spec
+child is open. It writes nothing, which is the half of the check that holds now. The merge of this pull
+request completes MIR-625, so **the same command prints `stage 2` first and still writes nothing** as
+soon as the spec child is terminal — no later stage is needed for that reading, and the verification
+re-reads it there. The one thing stage 6 adds is the durable case: once the frontier reads `delivery`
+only, it prints `stage 2` while a spec child is still open in the next iteration.
 
 **The deletion of the three wayfinder tickets is the human lane's.** `multica issue delete` refused for a
 seat at 14:19Z on 2026-12-12 ("issue deletion is restricted to its creator, the creating agent's owner,

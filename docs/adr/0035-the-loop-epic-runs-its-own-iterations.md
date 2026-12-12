@@ -1,9 +1,10 @@
 # 0035 — The loop epic runs its own iterations
 
 - Status: Accepted, 2026-12-05 (approved in the MIR-426 spec)
-- Amended: 2026-12-12, MIR-625 — the dispatch and started-creation bullets, the body's noun and the
-  drill's behaviour list now read the charter and child epics only, approved by the merge of
-  [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-12, MIR-625 — Decision bullet 1's dispatch rule, bullet 2's started-creation
+  line, bullet 5's body noun, the drill bullet's behaviour list, and the Consequences paragraph on
+  the terms: they now read the charter and child epics only, five drill behaviours and four terms.
+  Approved by the merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: nothing. ADR-0026's platform wake is the boundary this decision rides, not a decision
   it amends, and ADR-0019's freeze, ADR-0020's one-ticket link and ADR-0021's live-data rule stand.
 
