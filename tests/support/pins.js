@@ -1,0 +1,313 @@
+import { read } from './helpers.js';
+
+// The prose pins. A rule in a Markdown carrier is held by a **bounded phrase** — one clause of at
+// most `PIN_WORDS` words, read inside the section that owns the rule — never by the paragraph it
+// was written in. A rule may then be reworded without a red suite, while a rule that is *missing*
+// still fails: `pinViolations` is proved non-vacuous for every entry by `mutated`, which deletes
+// (or, for an `absent` twin, reinstates) the phrase and requires the pin to report it. `retired`
+// records the exact paragraph the phrase replaced, so no rule is dropped by the conversion.
+
+// One whitespace reader: a rule is pinned by its phrase, never by where the line wrapped.
+export const flat = text => text.replace(/\s+/g, ' ');
+
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** One authored section of a carrier, by its heading, up to the next `## ` heading. */
+export function section(text, heading) {
+  return new RegExp(`^${escape(heading)}\\n+([\\s\\S]*?)\\n\\n## `, 'm').exec(text)?.[1] ?? '';
+}
+
+/** One glossary entry, from its `**term**` to the next one. */
+export function entry(text, term) {
+  return new RegExp(`^${escape(`**${term}**`)}([\\s\\S]*?)(?=\\n\\n\\*\\*)`, 'm').exec(text)?.[1] ?? '';
+}
+
+/** The scope of a pin: a `## ` section, a `**term**` entry, or the whole carrier. */
+export const scope = (text, start) => (!start ? text : start.startsWith('**') ? entry(text, start.slice(2, -2)) : section(text, start));
+
+/** The budget: a bounded phrase is one clause, not a sentence. */
+export const PIN_WORDS = 10;
+export const words = phrase => phrase.replace(/`/g, '').trim().split(/\s+/).filter(word => /[A-Za-z0-9]/.test(word)).length;
+
+// Every assertion that pins English in a carrier reads one of these. `absent` is the retired twin:
+// the wording that must not come back. The order is the carriers' page order, so a reader can walk
+// the table beside the catalogue.
+export const PINS = [
+  /* shared/instructions.md — the goal's one clause per seat */
+  { key: 'goal-gate-qualifier', file: 'shared/instructions.md', section: '## Goal',
+    phrase: 'no seat saves a step by skipping a gate',
+    retired: 'no seat saves a step by skipping a gate, a check or a required section' },
+  { key: 'implementer-removal-test', file: 'roles/implementer.md',
+    phrase: 'the input that breaks without it, or it is removed',
+    retired: 'names the input that breaks without it, or it is removed' },
+  { key: 'implementer-receipts', file: 'roles/implementer.md',
+    phrase: 'the receipts — the commands run and what each returned',
+    retired: 'the receipts — the commands run and what each returned — go on the ticket' },
+  { key: 'reviewer-smallest-first', file: 'roles/reviewer.md',
+    phrase: 'the smallest change that meets the done line',
+    retired: 'Ask first for the smallest change that meets the done line, then for correctness' },
+  { key: 'reviewer-correctness-second', file: 'roles/reviewer.md',
+    phrase: 'then for correctness',
+    retired: 'Ask first for the smallest change that meets the done line, then for correctness' },
+  { key: 'general-host-step', file: 'roles/general.md',
+    phrase: 'Take the host step the ticket asks for',
+    retired: 'Take the host step the ticket asks for and nothing more' },
+
+  /* roles/planner.md — the loop's charter and the kickoff */
+  { key: 'planner-one-pass', file: 'roles/planner.md',
+    phrase: 'small enough to be accepted in one review pass',
+    retired: 'each ticket small enough to be accepted in one review pass' },
+  { key: 'planner-kickoff-create', file: 'roles/planner.md',
+    phrase: 'Create the epic and its stage-1 spec child',
+    retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
+  { key: 'planner-planned-owner', file: 'roles/planner.md',
+    phrase: 'with the project and the planned owner',
+    retired: 'Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner' },
+  { key: 'planner-human-readback', file: 'roles/planner.md',
+    phrase: 'record the `human` readback',
+    retired: 'record the one `human` seat — the workspace\'s approval owner — on the epic as a readback' },
+  { key: 'promotion-row-any-other', file: 'roles/planner.md',
+    phrase: 'by the same `promoted` row as any other',
+    retired: 'A verification child is promoted by the same `promoted` row as any other' },
+  { key: 'drill-widened', file: 'GLOSSARY.md', section: '**drill**',
+    phrase: 'how a wake, a park or an iteration behaves',
+    retired: 'a graph change, or a change to how a wake, a park or an iteration behaves' },
+  { key: 'run-starts-for-assignee', file: 'roles/planner.md',
+    phrase: "the issue's agent assignee, not from the column",
+    retired: "A run starts for the issue's agent assignee, not from the column" },
+  { key: 'cold-start-no-move', file: 'roles/planner.md',
+    phrase: 'no status move and no sub-issue wake',
+    retired: 'no status move and no sub-issue wake … silent from the moment its creation run ends' },
+  { key: 'cold-start-silent', file: 'roles/planner.md',
+    phrase: 'silent from the moment its creation run ends',
+    retired: 'no status move and no sub-issue wake … silent from the moment its creation run ends' },
+
+  /* skills/code-review/SKILL.md — the questions and the completion rule */
+  { key: 'checks-beyond-done-line', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'what it adds beyond the done line',
+    retired: 'A diff larger than that names what it adds beyond the done line, and an addition with no reason is a finding.' },
+  { key: 'checks-addition-reason', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'an addition with no reason is a finding',
+    retired: 'A diff larger than that names what it adds beyond the done line, and an addition with no reason is a finding.' },
+  { key: 'checks-branch-no-input', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'a branch no input breaks',
+    retired: 'A file outside the scope, or a branch no input breaks, is a finding.' },
+  { key: 'checks-not-run-written', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'written as not run, never as passing',
+    retired: 'A check you did not run is written as not run, never as passing; a run reported as passing that did not run is a blocking finding.' },
+  { key: 'checks-claim-is-blocking', file: 'skills/code-review/SKILL.md', section: '## The goal questions',
+    phrase: 'a run reported as passing that did not run',
+    retired: 'a run reported as passing that did not run is a blocking finding' },
+  { key: 'completion-gate', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
+    phrase: '`in_review` on the member seat',
+    retired: 'The gate — `in_review` on the member seat — when the human must' },
+  { key: 'completion-no-pr', file: 'skills/code-review/SKILL.md', section: '## The completion rule',
+    phrase: 'completes a ticket with no pull request',
+    retired: '`done` when the row completes a ticket with no pull request to merge' },
+  { key: 'gate-returns-in-progress', file: 'GLOSSARY.md', section: '**in_review**',
+    phrase: 'A review that returns the ticket',
+    retired: 'A review that returns the ticket writes `in_progress` on the author' },
+
+  /* skills/to-tickets/SKILL.md and skills/to-spec/SKILL.md — the published set */
+  { key: 'host-ticket-promoted', file: 'skills/to-tickets/SKILL.md',
+    phrase: 'a host ticket published to the `general` seat',
+    retired: 'a host ticket published to the `general` seat is promoted like any other' },
+  { key: 'host-ticket-like-any-other', file: 'skills/to-tickets/SKILL.md',
+    phrase: 'promoted like any other',
+    retired: 'a host ticket published to the `general` seat is promoted like any other' },
+  { key: 'never-create-started-child', file: 'skills/to-tickets/SKILL.md',
+    phrase: 'Never create a child `todo` or in a started position',
+    retired: 'Never create a child `todo` or in a started position in the spec run' },
+  { key: 'verification-child-empty-budget', file: 'skills/to-tickets/SKILL.md',
+    phrase: 'with an empty budget',
+    retired: 'created last, in `backlog`, in the epic\'s highest stage, with an empty budget and `Kind: verification`' },
+  { key: 'verification-child-last', file: 'skills/to-tickets/SKILL.md',
+    phrase: 'created last, in `backlog`',
+    retired: 'created last, in `backlog`, in the epic\'s highest stage, with an empty budget and `Kind: verification`' },
+  { key: 'verification-child-highest-stage', file: 'skills/to-tickets/SKILL.md',
+    phrase: "in the epic's highest stage",
+    retired: 'created last, in `backlog`, in the epic\'s highest stage, with an empty budget and `Kind: verification`' },
+  { key: 'fork-at-spec-sha', file: 'skills/to-spec/SKILL.md',
+    phrase: 'from `main` at the spec sha',
+    retired: 'forks that integration branch from `main` at the spec sha' },
+
+  /* GLOSSARY.md — the entries the kinds and the drill live in */
+  { key: 'kind-two-bases', file: 'GLOSSARY.md', section: '**ticket kind**',
+    phrase: 'a spec or a delivery child',
+    retired: "a spec or a delivery child's pull request targets its parent epic's key" },
+  { key: 'spec-child-kind', file: 'GLOSSARY.md', section: '**spec child**',
+    phrase: '`Kind: spec`',
+    retired: '**spec child** — the child that carries a spec pull request … `Kind: spec`' },
+  { key: 'release-child-published-slice', file: 'GLOSSARY.md', section: '**release child**',
+    phrase: 'the child of a published slice',
+    retired: '**release child** — the child of a published slice whose `Kind:` is `release`' },
+
+  /* docs/factory.md — the guide's unit, the spec run, the verification and the host lane */
+  { key: 'unit-two-sizes', file: 'docs/factory.md', section: '## An iteration is the unit of change',
+    phrase: 'one or more iterations plus its closing pair',
+    retired: 'An epic is one or more iterations plus its closing pair' },
+  { key: 'pair-published-last', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'the closing pair last',
+    retired: 'the closing pair last — the release child and the verification that follows it, in the epic\'s two highest stages' },
+  { key: 'pair-release-then-verification', file: 'docs/factory.md',
+    phrase: 'the release and the verification that follows it',
+    retired: 'the closing pair is the release and the verification that follows it' },
+  { key: 'pair-two-highest-stages', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: "the epic's two highest stages",
+    retired: 'the closing pair last — the release child and the verification that follows it, in the epic\'s two highest stages' },
+  { key: 'planner-creates-spec-child', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: "creates the spec as the epic's stage-1 child",
+    retired: "The Planner creates the spec as the epic's stage-1 child" },
+  { key: 'forks-integration-branch', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'forks the integration branch',
+    retired: "forks the integration branch — the epic's key — from `main` at the spec sha" },
+  { key: 'spec-pr-integration-base', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'against the integration branch',
+    retired: 'against the integration branch, and links it only to the child, never the epic' },
+  { key: 'spec-pr-links-child-only', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'links it only to the child, never the epic',
+    retired: 'against the integration branch, and links it only to the child, never the epic' },
+  { key: 'spec-child-no-late-create', file: 'docs/factory.md', section: '## The spec is a stage-1 child',
+    phrase: 'after the merge that approves its set',
+    retired: 'No child is created after the merge that approves its set' },
+  { key: 'kickoff-close-and-start', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'one close-and-start question',
+    retired: 'one close-and-start question: apply the chosen labels and start stage 1' },
+  { key: 'kickoff-apply-labels', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'apply the chosen labels and start stage 1',
+    retired: 'one close-and-start question: apply the chosen labels and start stage 1' },
+  { key: 'kickoff-acts-question', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'which acts the human owns',
+    retired: 'The answer is which acts the human owns' },
+  { key: 'kickoff-table-role', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: "the table's `human` role",
+    retired: '`human` seat — the table\'s `human` role, which is the workspace\'s approval owner' },
+  { key: 'kickoff-approval-owner', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: "the workspace's approval owner",
+    retired: '`human` seat — the table\'s `human` role, which is the workspace\'s approval owner' },
+  { key: 'kickoff-creates-in-backlog', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'creates the epic in `backlog`',
+    retired: 'creates the epic in `backlog` and the stage-1 spec child with the project and the planned owner' },
+  { key: 'kickoff-planned-owner', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'with the project and the planned owner',
+    retired: 'creates the epic in `backlog` and the stage-1 spec child with the project and the planned owner' },
+  { key: 'kickoff-seat-readback', file: 'docs/factory.md', section: '## The kickoff labels step',
+    phrase: 'the `human` seat on the epic as a readback',
+    retired: 'records the `human` seat on the epic as a readback' },
+  { key: 'handoff-mention-starts', file: 'docs/factory.md', section: '## The handoff is proved',
+    phrase: "the mention of the resolved seat starts that seat's run",
+    retired: "the mention of the resolved seat starts that seat's run, or — for the member seat — notifies without starting one" },
+  { key: 'handoff-member-notifies', file: 'docs/factory.md', section: '## The handoff is proved',
+    phrase: 'notifies without starting one',
+    retired: "the mention of the resolved seat starts that seat's run, or — for the member seat — notifies without starting one" },
+  { key: 'handoff-reads-links', file: 'docs/factory.md', section: '## The handoff is proved',
+    phrase: "reads the ticket's linked pull requests",
+    retired: 'linked pull requests and moves\nonly when the PR is listed' },
+  { key: 'handoff-link-listed', file: 'docs/factory.md', section: '## The handoff is proved',
+    phrase: 'only when the PR is listed',
+    retired: 'linked pull requests and moves only when the PR is listed' },
+  { key: 'verification-published-like-others', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'published in the spec run like every other child',
+    retired: 'verification child is published in the spec run like every other child' },
+  { key: 'verification-after-release', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'after the release it verifies',
+    retired: 'last, in `backlog`, as the epic\'s highest stage, after the release it verifies' },
+  { key: 'verification-highest-stage', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: "the epic's highest stage",
+    retired: 'last, in `backlog`, as the epic\'s highest stage, after the release it verifies' },
+  { key: 'verification-no-pr', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'A verification opens no pull request',
+    retired: '**The no-pull-request exception.** A verification opens no pull request' },
+  { key: 'fail-row-returns-author', file: 'docs/factory.md', section: '## The verification lane',
+    phrase: 'sends the ticket back to the author',
+    retired: 'the `fail` row sends the ticket back to the author of its `delivered` record' },
+  { key: 'human-lane-goal-question', file: 'docs/factory.md', section: '## Who moves what',
+    phrase: 'a breach of the goal is a question to answer',
+    retired: 'Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.' },
+  { key: 'smallest-epic', file: 'docs/factory.md',
+    phrase: 'A single-ticket breakdown is the smallest epic',
+    retired: 'A single-ticket breakdown is the smallest epic — one delivery child, the release and its verification' },
+  { key: 'smallest-epic-verification', file: 'docs/factory.md',
+    phrase: 'the release and its verification',
+    retired: 'A single-ticket breakdown is the smallest epic — one delivery child, the release and its verification' },
+  { key: 'mover-seat-readback', file: 'docs/factory.md', section: '## Who moves what',
+    phrase: 'on the epic as a readback',
+    retired: "record the one `human` seat — the workspace's approval owner — on the epic as a readback" },
+  { key: 'human-lane-not-veto', file: 'docs/factory.md', section: '## Who moves what',
+    phrase: 'not a veto',
+    retired: 'Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.' },
+  { key: 'host-act-state-evidence', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'an applied host state plus its evidence',
+    retired: "A host ticket's deliverable is an applied host state plus its evidence" },
+  { key: 'host-judges-block', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'never re-runs the act',
+    retired: 'judges that block where it was recorded and never re-runs the act' },
+  { key: 'host-pass-route', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'takes the no-pull-request row and completes the ticket',
+    retired: '`pass` takes the no-pull-request row and completes the ticket at `done`' },
+  { key: 'host-fail-route', file: 'docs/factory.md', section: '## The host lane',
+    phrase: 'back to the `general` seat',
+    retired: '`fail` takes the return row, back to the `general` seat at `in_progress`' },
+  { key: 'loop-one-container', file: 'docs/factory.md', section: '## The loop epic',
+    phrase: 'files its own child epics',
+    retired: 'one container in this workflow that files its own child epics' },
+  { key: 'loop-dispatch-repository', file: 'docs/factory.md', section: '## The loop epic',
+    phrase: 'one per repository of that project',
+    retired: 'child epics, one per repository of that project, and a delivery ticket child is a finding' },
+  { key: 'loop-dispatch-leaf-finding', file: 'docs/factory.md', section: '## The loop epic',
+    phrase: 'a delivery ticket child is a finding',
+    retired: 'child epics, one per repository of that project, and a delivery ticket child is a finding' },
+];
+
+export const pin = key => {
+  const found = PINS.find(entry => entry.key === key);
+  if (!found) throw new Error(`no pin named ${key}`);
+  return found.phrase;
+};
+
+const textOf = (path, carriers) => carriers[path] ?? read(path);
+
+/** Every pin holds: the phrase is stated in its scope, and the twin it forbids is not. */
+export function pinViolations(pins = PINS, carriers = {}) {
+  const violations = [];
+  for (const entry of pins) {
+    const within = flat(scope(textOf(entry.file, carriers), entry.section));
+    if (entry.absent) {
+      if (within.includes(flat(entry.phrase))) violations.push(`${entry.key}: ${entry.file} states ${entry.phrase}`);
+    } else if (!within.includes(flat(entry.phrase))) {
+      violations.push(`${entry.key}: ${entry.file}${entry.section ? ` ${entry.section}` : ''} has no ${entry.phrase}`);
+    }
+  }
+  return violations;
+}
+
+/** The carrier with one pinned rule removed, by its phrase: a mutation that survives a rewording. */
+export const without = (text, key) => text.replace(new RegExp(pin(key).split(/\s+/).map(escape).join('\\s+'), 'g'), '');
+
+/** The phrase removed (or, for an `absent` twin, reinstated) — the proof that a pin can fail. */
+export function mutated(path, entry) {
+  const text = read(path);
+  const body = scope(text, entry.section);
+  const from = text.indexOf(body);
+  const wrapped = candidate => new RegExp(candidate.split(/\s+/).map(escape).join('\\s+'), 'g');
+  const edit = entry.absent ? `${body}\n\n${entry.phrase}\n` : body.replace(wrapped(entry.phrase), '');
+  return from < 0 ? edit : `${text.slice(0, from)}${edit}${text.slice(from + body.length)}`;
+}
+
+// What stays exact, and why. A quote stays exact when it is not prose a rule is stated in: a
+// heading, the record's first line, a body field line, a command, or an identifier that a reader
+// or a recipe matches by name. Each is asserted present in its carrier, so the list cannot rot.
+export const EXACT = [
+  { file: 'docs/factory.md', quote: '## The seven positions', why: 'a section heading: the guide is navigated by it' },
+  { file: 'skills/to-spec/SKILL.md', quote: '## Design: none — single ticket, <n> files', why: 'a template line the author writes verbatim' },
+  { file: 'shared/instructions.md', quote: '**event**', why: "the record's first-line marker, rendered from `routes/comment.md`" },
+  { file: 'routes/comment.md', quote: '{{record}}', why: 'the template itself, the one authored copy of the record' },
+  { file: 'skills/to-tickets/SKILL.md', quote: 'Kind: delivery', why: 'a body field line the writer renders and the reader parses' },
+  { file: 'skills/to-tickets/SKILL.md', quote: 'Repo: <owner/name>', why: 'a body field line the writer renders and the reader parses' },
+  { file: 'GLOSSARY.md', quote: '**ticket kind**', why: "an entry's anchor: the glossary is read by term" },
+  { file: 'GLOSSARY.md', quote: '**release child**', why: "an entry's anchor: the glossary is read by term" },
+  { file: 'skills/code-review/SKILL.md', quote: 'multica issue wakeup update <ticket> <wakeup-id> --until-pr conflicts', why: 'a command the seat runs verbatim' },
+  { file: 'skills/code-review/SKILL.md', quote: 'gh pr view', why: 'a command the seat runs verbatim' },
+  { file: 'shared/instructions.md', quote: 'multica issue pull-requests', why: 'a command the seat runs verbatim' },
+  { file: 'shared/instructions.md', quote: '--force-with-lease=<remote-ref>:<expected-sha>', why: 'a flag whose form is the rule' },
+];

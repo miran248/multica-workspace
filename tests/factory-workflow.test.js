@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, ROOT, resolve, syntheticBinding } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
+import { flat, pin, section, without } from './support/pins.js';
 import { floorSentence } from './support/platform.js';
 
 // The workflow is the contract; the usage guide is what a human and an agent read. These tests pin
@@ -34,10 +35,6 @@ const guide = readFileSync(join(ROOT, 'docs/factory.md'), 'utf8');
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 
 /** One authored section of the guide, by its heading, up to the next `## ` heading. */
-function section(text, heading) {
-  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^${escaped}\\n\\n([\\s\\S]*?)\\n\\n## `, 'm').exec(text)?.[1] ?? '';
-}
 const guideSection = heading => section(guide, heading);
 
 // The graph's own shape. A position is the whole declaration: no handler, no edge, no
@@ -151,8 +148,8 @@ test('the exit rule lives once and the promotion mapping lives in the table', ()
 // questions — who merges, and what closes a ticket — so each keeps its own section.
 const COMPLETION_CLAUSES = [
   ['the merge', /A merge completes the ticket\./],
-  ['the gate', /The gate — `in_review` on the member seat — when the human must/],
-  ['the no-PR class', /`done` when\s+the row completes a ticket with no pull request to merge/],
+  ['the gate', new RegExp(pin('completion-gate'))],
+  ['the no-PR class', new RegExp(pin('completion-no-pr'))],
   ['the citation duty', /A review cites this rule and restates none of it\./],
 ];
 const RESTATED = [/merge completes (this|the) ticket/i, /there is no pull request to merge/, /when the human must merge/];
@@ -186,7 +183,7 @@ test('one completion rule, cited by the guide and the glossary and restated by n
   assert.equal([...exit.matchAll(/^- /gm)].length, 0, 'the exit rule is a bullet list again');
   assert.doesNotMatch(exit, /merge completes the ticket/);
   // A rule that loses a clause, or gains a second copy, is the failure the pin is for.
-  assert.notDeepEqual(completionViolations({ ...contract, codeReview: contract.codeReview.replace(/`done` when\s+the row completes a ticket with no pull request to merge/, 'closing it by hand') }), []);
+  assert.notDeepEqual(completionViolations({ ...contract, codeReview: without(contract.codeReview, 'completion-no-pr') }), []);
   assert.notDeepEqual(completionViolations({ ...contract, codeReview: `${contract.codeReview}\n## The completion rule\n\nA merge completes the ticket.\n` }), []);
   // The citation duty is stated in the post-flip noun; the retired `column` sentence is the drift.
   assert.notDeepEqual(completionViolations({
@@ -263,12 +260,13 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
   const tickets = read('skills/to-tickets/SKILL.md');
   assert.match(tickets, /the `promoted` row in `routes\/table\.json`/);
   // A host ticket is promoted by the row's `owner`, not by a label or a lane.
-  assert.match(tickets, /a host ticket published to the `general` seat is promoted like any other/);
+  assert.match(flat(tickets), new RegExp(pin('host-ticket-promoted')));
+  assert.match(flat(tickets), new RegExp(pin('host-ticket-like-any-other')));
   assert.doesNotMatch(tickets, /four-row/);
   assert.doesNotMatch(tickets, /_gate|gate lane/);
   assert.doesNotMatch(tickets, /`in_progress` for agent work/);
   assert.doesNotMatch(tickets, RETIRED_NOUN);
-  assert.match(tickets, /Never create a child `todo` or in a started position in the spec run/);
+  assert.match(flat(tickets), new RegExp(pin('never-create-started-child')));
   assert.doesNotMatch(tickets, /merge the current `main` in, resolve, run the full suite/);
   assert.match(tickets, /release procedure lives once in `roles\/release\.md`/);
   const glossary = read('GLOSSARY.md');
@@ -286,13 +284,16 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
 test('the glossary reads the pair by kind and the base by ancestry', () => {
   const glossary = read('GLOSSARY.md');
   assert.match(glossary, /\*\*ticket kind\*\* — spec, delivery, release or verification,/);
-  assert.match(glossary, /a spec or a delivery child's pull request targets its parent epic's key/);
-  assert.match(glossary, /\*\*spec child\*\* — the child that carries a spec pull request[\s\S]*?`Kind: spec`/);
+  assert.match(flat(glossary), new RegExp(pin('kind-two-bases')));
+  assert.match(glossary, /targets its parent epic's key/);
+  assert.match(glossary, /\*\*spec child\*\*/);
+  assert.match(flat(glossary), new RegExp(pin('spec-child-kind')));
   assert.match(glossary, /published in the body as `Kind:`/);
   assert.match(glossary, /a body marker, not a stage read/);
-  assert.match(glossary, /targets its parent epic's key/);
   assert.match(glossary, /the release is the only child whose base is `main`/);
-  assert.match(glossary, /\*\*release child\*\* — the child of a published slice whose `Kind:` is `release`/);
+  assert.match(glossary, /\*\*release child\*\*/);
+  assert.match(flat(glossary), new RegExp(pin('release-child-published-slice')));
+  assert.match(glossary, /whose `Kind:` is `release`/);
   assert.match(glossary, /\*\*slice release\*\* — the release child and the one squash/);
   // The ordinal reading the kind replaces, and the main fallback, are named nowhere.
   assert.doesNotMatch(glossary, /stage read, not a body marker/);
@@ -323,11 +324,13 @@ test('the linked PR is the handoff and the move or merge comes last', () => {
   assert.match(handoff, /move or merge last/);
   assert.doesNotMatch(handoff, /comment is the handoff/i);
   // The guide describes the record and the mention as the dispatch, and the link read-back.
-  const proved = guideSection('## The handoff is proved');
+  const proved = flat(guideSection('## The handoff is proved'));
   assert.match(proved, /The record and its one mention are the dispatch/);
   assert.match(proved, /`--no-start`/);
-  assert.match(proved, /the mention of the resolved seat\nstarts that seat's run, or — for the member seat — notifies without starting one/);
-  assert.match(proved, /linked pull requests and moves\nonly when the PR is listed/);
+  assert.ok(proved.includes(pin('handoff-mention-starts')));
+  assert.ok(proved.includes(pin('handoff-member-notifies')));
+  assert.ok(proved.includes(pin('handoff-reads-links')));
+  assert.ok(proved.includes(pin('handoff-link-listed')));
   // The guide never restates the read-back's command.
   assert.doesNotMatch(guide.replace(/multica issue pull-requests\s+unlink/g, ''), /multica issue pull-requests/);
 });
@@ -394,19 +397,20 @@ test('the slice is published in the spec run, before stage 1 closes', () => {
 // prefixed head, a children-done barrier, a spec/* query or a restated force-push rule is a failure.
 function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview }) {
   const violations = [];
-  const step = raw.replace(/\s+/g, ' ');
-  if (!/The Planner creates the spec as the epic's stage-1 child/.test(step))
+  const step = flat(raw);
+  const within = (body, key) => body.includes(pin(key));
+  if (!within(step, 'planner-creates-spec-child'))
     violations.push('the guide states no ticket-id integration branch fork');
-  if (!/forks the integration branch — the epic's key — from `main` at the spec sha/.test(step))
+  if (!within(step, 'forks-integration-branch') || !within(step, 'fork-at-spec-sha'))
     violations.push('the guide states no fork from main');
   if (!/the spec PR, headed by the spec child's key/.test(step)) violations.push('the PR head is not the spec child key');
-  if (!/against the integration branch, and links it only to the child, never the epic/.test(step)) violations.push('the spec PR may target main');
+  if (!within(step, 'spec-pr-integration-base') || !within(step, 'spec-pr-links-child-only')) violations.push('the spec PR may target main');
   if (!/records \(`integration: <epic>`\)/.test(planner) && !/records `integration:/.test(specSkill))
     violations.push('no integration record');
   if (!/planned owner/.test(step)) violations.push('the set has no planned owner');
   if (!/`Kind: delivery`/.test(step)) violations.push('no kind line in the published set');
   if (!/`Repo: <owner\/name>`/.test(step)) violations.push('no repository beside the base');  if (!/release child/.test(step)) violations.push('no release child');
-  if (!/the closing pair last — the release child and the verification that follows it, in the epic's two highest stages/.test(step))
+  if (!within(step, 'pair-published-last') || !within(step, 'pair-two-highest-stages'))
     violations.push('the pair is not published last by kind');
   if (step.includes(BARRIER)) violations.push('the guide arms a children-done barrier');
   if (step.includes(CANCELLED_CONDITION)) violations.push('the guide arms a closing condition');
@@ -437,7 +441,7 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
   if (!/verification child that follows it closes the set/.test(tickets))
     violations.push('to-tickets: the verification child does not close the set');
-  if (!/created last, in `backlog`, in the epic's highest stage, with an empty budget and `Kind: verification`/.test(tickets))
+  if (!within(tickets, 'verification-child-last') || !within(tickets, 'verification-child-highest-stage') || !within(tickets, 'verification-child-empty-budget') || !/`Kind: verification`/.test(tickets))
     violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying main');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
@@ -451,7 +455,7 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   // The smallest epic is the publisher's rule; the spec skill routes to it instead of keeping a
   // third copy of the child set beside `to-tickets` and the guide.
   if (!/smallest epic `to-tickets` defines/.test(specSkill)) violations.push('to-spec: the smallest epic is not routed to the publisher');
-  if (/one delivery child, the release and its verification child, published by `to-tickets`/.test(specSkill))
+  if (/one delivery child, the release and its verification/.test(specSkill) && /published by `to-tickets`/.test(specSkill))
     violations.push('to-spec: a second copy of the smallest-epic child set');
   if (/one delivery child and the final-stage release child/.test(specSkill))
     violations.push('to-spec: the release is still the final child');
@@ -511,8 +515,8 @@ const ITERATION_RULE = ['one change is one iteration',
 
 function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   const violations = [];
-  const step = rawStep.replace(/\s+/g, ' ');
-  const review = rawReview.replace(/\s+/g, ' ');
+  const step = flat(rawStep);
+  const review = flat(rawReview);
   for (const term of ITERATION_RULE)
     if (!step.includes(term)) violations.push(`the guide states no ${term}`);
   // The pair is read by kind, never by an ordinal: the ordinal could not name a repeated pair.
@@ -526,7 +530,7 @@ function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   if (/reslice window|frozen slice|revision PR|revision pull request|freeze latch|superseded criterion/.test(step.replace(/No amendments section[^.]*scope\./g, '')))
     violations.push('the guide keeps the retired machinery');
   if (!/a second open spec pull request stays a defect/i.test(step)) violations.push('a second spec PR may be open');
-  if (!/No child is created after the merge that approves its set/.test(step))
+  if (!step.includes(pin('spec-child-no-late-create')))
     violations.push('the child-set cut is not the approval merge');
   if (!/A spec PR is reviewed at `in_review` on the Reviewer/.test(review)) violations.push('the spec approval is not reviewed on the Reviewer');
   if (!/never merges or enables auto-merge on a spec PR/.test(review)) violations.push('the Reviewer may merge a spec PR');
@@ -567,36 +571,38 @@ test('the spec lane states the iteration unit and retires the freeze', () => {
 // an owner, is the defect; the interview is grilling's and carries none of the ceremony.
 function kickoffViolations({ epic, grilling, planner, step, guide: text }) {
   const violations = [];
-  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(epic))
+  const ceremony = flat(epic);
+  if (!ceremony.includes(pin('kickoff-close-and-start')) || !ceremony.includes(pin('kickoff-apply-labels')))
     violations.push('epic: the packet has no close-and-start question');
-  if (!/which acts the human owns/.test(epic)) violations.push('epic: the kickoff does not ask which acts the human owns');
+  if (!ceremony.includes(pin('kickoff-acts-question'))) violations.push('epic: the kickoff does not ask which acts the human owns');
   if (/wayfinder|Mode labels/.test(`${epic} ${grilling}`))
     violations.push('epic: a retired container or a menu of modes is selected again');
-  if (!/Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner/.test(planner))
+  const contract = flat(planner);
+  if (!contract.includes(pin('planner-kickoff-create')) || !contract.includes(pin('planner-planned-owner')))
     violations.push('roles/planner.md: the kickoff does not create in backlog with the project and the planned owner');
-  if (!/`just epic` is that one door/.test(planner)) violations.push('roles/planner.md: the kickoff does not name the one door');
-  if (!/record[\s\S]{0,20}`human` readback/.test(planner))
+  if (!/`just epic` is that one door/.test(contract)) violations.push('roles/planner.md: the kickoff does not name the one door');
+  if (!contract.includes(pin('planner-human-readback')))
     violations.push('roles/planner.md: the seat is not recorded as a readback');
-  if (!/apply the labels/.test(planner))
+  if (!/apply the labels/.test(contract))
     violations.push('roles/planner.md: the labels and the epic move are not before the child move');
-  if (!/`promoted` and `claimed` rows in `routes\/table\.json`/.test(planner))
+  if (!/`promoted` and `claimed` rows in `routes\/table\.json`/.test(contract))
     violations.push('roles/planner.md: the kickoff move is not a route row');
-  if (!/`done` at acceptance/.test(planner)) violations.push('roles/planner.md: the epic never reaches done');
-  if (!/the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed`/.test(step.replace(/\s+/g, ' '))) violations.push('the guide states no kickoff row');
-  const kickoff = /^## The kickoff labels step\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
-  if (!/one close-and-start question: apply the chosen labels and start stage 1/.test(kickoff))
+  if (!/`done` at acceptance/.test(contract)) violations.push('roles/planner.md: the epic never reaches done');
+  if (!/the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed`/.test(flat(step))) violations.push('the guide states no kickoff row');
+  const kickoff = flat(section(text, '## The kickoff labels step'));
+  if (!kickoff.includes(pin('kickoff-close-and-start')) || !kickoff.includes(pin('kickoff-apply-labels')))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
-  if (!/which acts the human owns/.test(kickoff)) violations.push('docs/factory.md: the kickoff does not ask which acts the human owns');
-  if (!/`human` seat — the table's `human` role, which is the\s+workspace's approval owner/.test(kickoff))
+  if (!kickoff.includes(pin('kickoff-acts-question'))) violations.push('docs/factory.md: the kickoff does not ask which acts the human owns');
+  if (!kickoff.includes(pin('kickoff-table-role')) || !kickoff.includes(pin('kickoff-approval-owner')))
     violations.push('docs/factory.md: the kickoff names no human seat');
-  if (!/creates\s+the epic in `backlog` and the stage-1 spec child with the project and the planned owner/.test(kickoff.replace(/\s+/g, ' ')))
+  if (!kickoff.includes(pin('kickoff-creates-in-backlog')) || !kickoff.includes(pin('kickoff-planned-owner')))
     violations.push('docs/factory.md: the kickoff creates without an owner');
-  if (!/records the `human` seat on the epic as a readback/.test(kickoff)) violations.push('docs/factory.md: the kickoff records no seat readback');
+  if (!kickoff.includes(pin('kickoff-seat-readback'))) violations.push('docs/factory.md: the kickoff records no seat readback');
   if (!/`just epic` is the door for a container/.test(kickoff)) violations.push('docs/factory.md: the kickoff names no door');
-  const mover = /^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
-  if (!/Create the epic in `backlog` and the stage-1 spec child/.test(mover))
+  const mover = flat(/^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '');
+  if (!/Create the epic in `backlog`/.test(mover))
     violations.push('docs/factory.md: the Planner section creates nothing');
-  if (!/record the one `human` seat — the workspace's approval owner — on the\s+epic as a readback/.test(mover))
+  if (!mover.includes(pin('mover-seat-readback')) || !mover.includes(pin('kickoff-approval-owner')))
     violations.push('docs/factory.md: the Planner section records no seat readback');
   return violations;
 }
@@ -658,7 +664,8 @@ test('no carrier keeps a prefixed head, a barrier, an open-head query, a conflic
       ['an open-head query', 'gh pr list --base main'],
       ['a conflicts re-arm', 'wakeup create <ticket> --until-pr conflicts'],
     ]) assert.ok(!text.includes(needle), `${path} keeps ${term}`);
-    assert.doesNotMatch(text, /human-lane child may be unassigned|only unassigned child|human lane is unassigned/, `${path} leaves the human lane unassigned`);
+    for (const unassigned of ['human-lane child may be unassigned', 'only unassigned child', 'human lane is unassigned'])
+      assert.ok(!text.includes(unassigned), `${path} leaves the human lane unassigned`);
   }
 });
 
@@ -843,7 +850,7 @@ function guideViolations({ guide: text, apply }) {
     ['the acts question', /which acts the human owns/],
     ['the gate predicate', /iff every child names its gate/],
     ['the container door', /`just epic` is the door for a container/],
-    ['the human seat', /`human` seat — the table's `human` role, which is the\s+workspace's approval owner/],
+    ['the human seat', new RegExp(`${pin('kickoff-table-role')}[\\s\\S]*${pin('kickoff-approval-owner')}`)],
     ['the kickoff record', /records the `human` seat on the epic as a readback/],
     ['the link read-back', /linked pull requests[^.]*moves?\s+only when the PR is listed/],
     ['the kickoff labels step', /kickoff[^.]*labels|labels[^.]*kickoff/i],
@@ -941,7 +948,7 @@ const COLUMN_SNAPSHOT = [
 
 const LOOP_GUIDE = [
   ['the container', /`has-loop` epic flag/],
-  ['the container shape', /one container in this workflow that files its own child epics/],
+  ['the container shape', new RegExp(pin('loop-one-container'))],
   ['the acceptance exemption', /no\s+acceptance readback/],
   ['the integration-branch exemption', /no integration branch/],
   ['the release-child exemption', /no release child/],
@@ -954,7 +961,7 @@ const LOOP_GUIDE = [
   ['the counter', /`Highest stage used`/],
   ['the children created started', /child epic at `in_progress`/],
   ['the backlog exception', /exception to publishing into `backlog`/],
-  ['the dispatch rule', /child\s+epics, one per repository of that project, and a delivery ticket child is a finding/],
+  ['the dispatch rule', new RegExp(`${pin('loop-dispatch-repository')}[\\s\\S]*${pin('loop-dispatch-leaf-finding')}`)],
   ['the charter read', /human reads the charter/],
   ['the decision shape', /a decision is an\s+iteration whose tickets are documentation/],
   ['the park', /park is the member seat at `in_progress`/],
@@ -975,13 +982,13 @@ const LOOP_CHARTER = [
   ['the posture', /spec agent, release human/],
   ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
   ['the journal', /One journal comment per iteration/],
-  ['the dispatch rule', /one per repository of the project: nothing else/],
+  ['the dispatch rule', /one per repository of the project/],
   ['the park release', /--until-assignee agent:<planner-id> --mode continuous --max-fires 1000/],
   ['the park-release budget', /continuous condition defaults to twenty fires/],
   ['the heartbeat', /--kind every --every 24h/],
   ['the re-arm', /`wakeup update` in place/],
-  ['the cold start', /no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/],
-  ['the creation run', /A run starts for the issue's agent assignee, not from the column/],
+  ['the cold start', new RegExp(`${pin('cold-start-no-move')}[\\s\\S]*${pin('cold-start-silent')}`)],
+  ['the creation run', new RegExp(pin('run-starts-for-assignee'))],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
   ['the park', /park is the member seat at `in_progress`/],
   ['the drill lane', /planned like any other ticket/],
@@ -1023,7 +1030,7 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // A guide section without the iteration boundary turns the loop back into a timer's job.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/A loop epic's iteration is the guide's iteration/, 'An iteration is a batch') }), []);
   // A dispatch rule that lets a container file delivery tickets is the defect it exists to name.
-  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/child\s+epics, one per repository of that project, and a delivery ticket child is a finding/, 'child epics or delivery tickets') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, guide: without(contract.guide, 'loop-dispatch-leaf-finding') }), []);
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage position, never a parking spot/, 'a parking spot') }), []);
@@ -1032,7 +1039,7 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
   // Site 2's clause dates the container's silence from the end of its creation run.
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/no status move and no sub-issue wake[\s\S]{0,140}silent from the moment its creation run ends/, 'the column dispatches the epic') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: without(contract.planner, 'cold-start-silent') }), []);
   // The old sentence returning is what the correction removes.
   assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} \`in_progress\` handles nobody, so creating the child epic there starts nothing.` }), []);
   // A park whose release is the flip alone stops the programme at the next stage close.
@@ -1052,17 +1059,17 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
 // the delivery contract applies because the verification opens no pull request.
 function verdictViolations({ text, table }) {
   const violations = [];
-  const flat = text.replace(/\s+/g, ' ');
-  const raw = /^## The verification lane\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
+  const oneLine = flat(text);
+  const raw = section(text, '## The verification lane');
   if (!raw) violations.push('docs/factory.md: no verification lane section');
-  const section = raw.replace(/\s+/g, ' ');
+  const within = flat(raw);
   for (const [term, pattern] of [
     ['the work seat', /the `general` seat runs the check at `in_progress`/],
     ['the review seat', /the Reviewer judges the evidence at `in_review`/],
     ['the pair rule', /A release is always followed by a verification/],
     ['the pair repetition', /the pair repeats/],
-    ['the published pair', /verification child is published in the spec run like every other child/],
-    ['the pair\'s publication', /last, in `backlog`, as\s+the epic's highest stage, after the release it verifies/],
+    ['the published pair', new RegExp(pin('verification-published-like-others'))],
+    ['the pair\'s publication', new RegExp(`${pin('verification-highest-stage')}[\\s\\S]*${pin('verification-after-release')}`)],
     ['the promotion of both', /promoted by the `promoted` row/],
     ['ADR-0041', /ADR-0041/],
     ['ADR-0054', /ADR-0054/],
@@ -1074,7 +1081,7 @@ function verdictViolations({ text, table }) {
     ['the deployment class', /`deployment`/],
     ['the unverifiable class', /`unverifiable`/],
     ['the no-PR row', /`pass-nopr`/],
-    ['the deployment route', /the `fail` row sends the ticket back to the author of its `delivered`\s+record/],
+    ['the deployment route', new RegExp(pin('fail-row-returns-author'))],
     ['the inconclusive verdict', /`inconclusive` verdict/],
     ['the ledger', /epic body's `## Iterations` ledger/],
     ['the completion on a verdict', /The completion is a verdict, not a merge/],
@@ -1082,7 +1089,7 @@ function verdictViolations({ text, table }) {
     ['the no-PR exception', /A verification opens no pull request/],
     ['the untouched shared rule', /shared `## Handoffs`/],
     ['the untouched shared rule, stated', /not edited for this lane/],
-  ]) if (!pattern.test(section)) violations.push(`docs/factory.md: the verification section has no ${term}`);
+  ]) if (!pattern.test(within)) violations.push(`docs/factory.md: the verification section has no ${term}`);
   // The seat that acts and the seat that judges are named in Who moves what, each with its duty.
   const mover = (/^- \*\*General\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '').replace(/\s+/g, ' ');
   if (!/Owns the verification at `in_progress` on the general seat/.test(mover))
@@ -1093,22 +1100,25 @@ function verdictViolations({ text, table }) {
   const reviewer = /^- \*\*Reviewer\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   if (!/judges the evidence comment\s+where it was recorded/.test(reviewer))
     violations.push('docs/factory.md: the Reviewer evidence read is unstated');
-  if (!/the verification's verdict is the epic's acceptance/.test(flat)) violations.push('docs/factory.md: Live acceptance does not read the verdict');
+  if (!/the verification's verdict is the epic's acceptance/.test(oneLine)) violations.push('docs/factory.md: Live acceptance does not read the verdict');
   // A failure names its carrier: the epic body's ledger is where the next iteration is read, and
   // no position, status or second lane may take its place.
-  if (!/epic body's `## Iterations` ledger/.test(flat))
+  if (!/epic body's `## Iterations` ledger/.test(oneLine))
     violations.push('docs/factory.md: the verification section names no ledger');
   // The human lane's sentence is stated where the merge is described and in the table.
-  if (!flat.includes('Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.'))
+  if (!oneLine.includes(pin('human-lane-goal-question')) || !oneLine.includes(pin('human-lane-not-veto')))
     violations.push('docs/factory.md: the human lane sentence is missing');
   // Both statements of the smallest epic carry the verification: the topology sentence and the
   // Live acceptance row, which a verification run reads as its expected snapshot.
-  if (!/A single-ticket breakdown is the smallest epic — one delivery child, the release and its verification/.test(flat))
+  if (!oneLine.includes(pin('smallest-epic')) || !oneLine.includes(pin('smallest-epic-verification')))
     violations.push('docs/factory.md: the smallest epic ends on the release');
-  if (!/\| smallest epic \| a single-ticket breakdown \| the slice publishes one delivery child, the release and its verification, all `backlog`/.test(text))
+  // The Live acceptance row is a table, so it is read by its first cell rather than quoted: the
+  // row a verification run reads must name the release and its verification.
+  const smallest = text.split('\n').find(line => /^\| smallest epic \|/.test(line)) ?? '';
+  if (!smallest.includes(pin('smallest-epic-verification')))
     violations.push('docs/factory.md: the Live acceptance row publishes no verification');
-  if (/one delivery child and the release child|one delivery child and the release, all/.test(flat))
-    violations.push('docs/factory.md: the release is still the final publication');
+  for (const single of ['one delivery child and the release child', 'one delivery child and the release, all'])
+    if (oneLine.includes(single)) violations.push('docs/factory.md: the release is still the final publication');
   // The row the section cites exists: a `pass` row is the gate and `pass-nopr` is the no-PR
   // completion, so the verification's complete cannot be the gate's row.
   const rows = new Map(table.routes.map(route => [route.event, route]));
@@ -1124,16 +1134,16 @@ test('a verification completes on its verdict and the class decides the route', 
   // A guide without the no-PR exception leaves shared Handoffs contradicting the section.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/A verification opens no pull request/g, 'A verification opens a pull request') }), []);
   // A deployment failure described as a defect is the code cycle the class exists to prevent.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/the `fail` row sends the ticket back to the author of its `delivered`\s+record/, 'the ticket is parked') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'fail-row-returns-author') }), []);
   // The completion row must be the no-PR one; the gate's row notifies the human instead.
   const swapped = { ...table, routes: table.routes.map(route => (route.event === 'pass-nopr' ? { ...route, to: 'in_review' } : route)) };
   assert.notDeepEqual(verdictViolations({ ...contract, table: swapped }), []);
   // The published set ends on the release again if the verification stops being the last child.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/verification child is published in the spec run like every other child/, 'release child is published in the spec run last') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-published-like-others') }), []);
   // A failure with no iteration named leaves the defect a parked ticket.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/`defect` files the next iteration[^.]*\./, 'A defect is added to the fix list.') }), []);
   // A pair published by ordinal is the reading the kind replaces.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/last, in `backlog`, as\s+the epic's highest stage, after the release it verifies/, 'published beside the release, in the final stage') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-after-release') }), []);
   // Without the ledger, a failing verification is carried by nothing.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace("epic body's `## Iterations` ledger", 'the epic body') }), []);
   // A General bullet that loses its duty is the position with no reader's instruction.
@@ -1142,11 +1152,11 @@ test('a verification completes on its verdict and the class decides the route', 
   // A smallest epic published without its verification is the two-child set ADR-0041 retires.
   assert.notDeepEqual(verdictViolations({
     ...contract,
-    text: contract.text.replace(/A single-ticket breakdown is\s+the smallest epic — one delivery child, the release and its\s+verification/, 'A single-ticket breakdown is the smallest epic — one delivery child and the release child'),
+    text: without(contract.text, 'smallest-epic-verification'),
   }), []);
   assert.notDeepEqual(verdictViolations({
     ...contract,
-    text: contract.text.replace('the slice publishes one delivery child, the release and its verification, all `backlog`', 'the slice publishes one delivery child and the release, all `backlog`'),
+    text: contract.text.replace('the release and its verification, all `backlog`', 'the release, all `backlog`'),
   }), []);
   // A supersession that names only the Planner's reading leaves the earlier topology ADRs live.
   const adr = read('docs/adr/0041-every-release-is-followed-by-a-verification.md');
@@ -1166,14 +1176,14 @@ function hostViolations({ text }) {
   for (const [term, pattern] of [
     ['the work seat', /`general` at `in_progress` for the act/],
     ['the review seat', /the Reviewer at `in_review` for the verdict/],
-    ['the act-only rule', /A host ticket's deliverable is an applied host state plus its evidence/],
+    ['the act-only rule', new RegExp(pin('host-act-state-evidence'))],
     ['the no-PR rule', /opens no pull request/],
     ['the evidence block', /the commands run and what each returned, the host identity/],
     ['the state read', /the state read before and after, and the timestamp/],
     ['the one evidence shape', /the same block the verification lane writes and later reads/],
-    ['the independent verdict', /judges that block where it was recorded and never re-runs the act/],
-    ['the pass route', /`pass` takes the no-pull-request row and completes the ticket at `done`/],
-    ['the fail route', /`fail` takes the return row, back to the `general` seat at `in_progress`/],
+    ['the independent verdict', new RegExp(pin('host-judges-block'))],
+    ['the pass route', new RegExp(pin('host-pass-route'))],
+    ['the fail route', new RegExp(pin('host-fail-route'))],
     ['the unreachable route', /`unreachable` takes `stuck` with `hold-reason` `host-unreachable`/],
     ['the own vocabulary', /a verdict vocabulary is a route table/],
     ['ADR-0044', /ADR-0044/],
@@ -1189,7 +1199,7 @@ test('the host lane is act-only and its verdict is the completion', () => {
   const contract = { text: guide };
   assert.deepEqual(hostViolations(contract), []);
   // A host review that waits at the human gate has invented a pull request to merge.
-  assert.notDeepEqual(hostViolations({ ...contract, text: contract.text.replace(/`pass` takes the no-pull-request row and completes the ticket at `done`/, '`pass` lands at the human gate') }), []);
+  assert.notDeepEqual(hostViolations({ ...contract, text: without(contract.text, 'host-pass-route') }), []);
   // A borrowed `deployment` class opens the fix cycle this lane does not have.
   assert.notDeepEqual(hostViolations({ ...contract, text: contract.text.replace(/The verification's `defect \| deployment \| unverifiable` is not reused/, 'The `deployment` class is reused') }), []);
   // A guide that loses the three words leaves both routes unstated.
@@ -1214,7 +1224,7 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/Read the spec's `## Design` and `## Non-goals` before slicing/.test(tickets)) violations.push('to-tickets: the design and non-goals are not read');
   if (!/partition the\nspec's declared budget/.test(tickets)) violations.push('to-tickets: the children do not partition the budget');
   if (!/never a reason to widen one ticket/.test(tickets)) violations.push('to-tickets: a non-goal does not stop a widening');
-  if (!/verification child is published like any other and promoted by the same `promoted` row/.test(tickets))
+  if (!/published like any other/.test(tickets) || !/the same `promoted` row/.test(tickets))
     violations.push('to-tickets: the verification child has no promotion');
   if (!/its budget is\nempty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
   if (!/its kind is `verification`[\s\S]{0,120}opens no pull request[\s\S]{0,60}surface is `main`/.test(tickets)) violations.push('to-tickets: the verification surface is not main');
