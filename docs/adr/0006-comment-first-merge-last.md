@@ -1,6 +1,9 @@
 # 0006 — Comment first, merge last
 
 - Status: Accepted, 2026-11-10
+- Amended: 2026-12-12, MIR-625 — the first Decision bullet and the Consequences bullets on stalling
+  and on the offline matrix now state the route's position-first order, approved by the merge of
+  [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Refines: ADR-0004 (the merge is the transition)
 
 ## Context
@@ -29,9 +32,13 @@ second merge authority that bypasses the human gate.
 
 ## Decision
 
-- The comment is the handoff. The status move (or the merge) is the last action: publish the
-  handoff or verdict, then move. A work column comments and moves; a review column posts the
-  verdict and then moves or merges; a Planner promotion note precedes the promotions.
+- The comment is the handoff, and **the position is written before it**. `just route` writes
+  `status --no-start` → `assign --no-start` → `property` → the record: every position and role
+  write suppressed, the record last, and the record's one mention the only starter (ADR-0052).
+  The defect this record's Context measured does not return, because the handler is started by the
+  mention and never by the move, so it always reads a record that exists and a position already
+  written. A merge is not a row and keeps the opposite order: the verdict at the reviewed head,
+  then the merge.
 - A delivery PASS is a direct merge after the verdict at the reviewed head — squash, delete the
   branch. No column enables auto-merge. `in_review` and `human_review` declare no next status:
   the merge completes the ticket, so a hand move to `done` would close work nobody merged.
@@ -46,11 +53,19 @@ second merge authority that bypasses the human gate.
 
 - The next handler's run now starts with the handoff already on the ticket; the 25s (Planner)
   and 15–25s (Reviewer) windows are gone.
-- A comment without its move stalls the ticket. The per-review `task.failed` and the 90m review
-  check remain the only guard, and the move is still the only dispatch.
-- Ordering cannot be atomic: there is no single call that posts and moves. The offline matrix
-  pins the wording in the shared contract, the roles, the handoff template and every workflow
-  step, so a later edit that returns to move-first fails CI.
+- A move without its record stalls the ticket: the position landed and no record names the seat
+  that is to read it. The row already refuses before its first write when it can name no placement
+  or the board moved (`declaredParent`, `assertUnmoved`), so what remains is a platform refusal of
+  the record after the first write — the position lands alone, and **the repair is the human lane
+  re-posting the record**: no compensating revert, no `--record-only` mode, and no seat
+  self-starts to fix it.
+- Ordering cannot be atomic: there is no single call that writes a position and posts a record.
+  One table-driven pin asserts the order over every row of `routes/table.json` —
+  `[status, assign, (property), comment]`, the record last, exactly one mention, `--no-start`
+  everywhere, and the placement the row declares — and a deliberately reversed plan fails it, so a
+  later row cannot take a second order.
+- `positionFirst` is deleted: `just route` and `just promote` write one order, and the promotion's
+  private reversal is gone.
 - A Reviewer PASS now merges immediately instead of arming a deferred merge. The required check
   is already green at the verdict, so the merge is the intended act; a deferred merge is gone by
   design, not accident.

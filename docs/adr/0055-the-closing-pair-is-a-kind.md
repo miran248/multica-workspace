@@ -1,6 +1,9 @@
 # 0055 — The closing pair is a kind, and a child's base comes from its ancestry
 
 - Status: Accepted 2026-12-11 (MIR-609; approved by its merge into the integration branch `MIR-608`)
+- Amended: 2026-12-12, MIR-625 — the Decision's publication rule now names four kinds with no
+  fallback, and the kind's property is refused for now instead of for good, approved by the merge of
+  [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
 - Supersedes: [0041-every-release-is-followed-by-a-verification.md](0041-every-release-is-followed-by-a-verification.md)'s
   **stage-ordinal reading** — the pair as "stage 3 release, stage 4 verification", and the release as
   "the child of the stage before the verification". ADR-0041's pair rule stands: a release is always
@@ -36,9 +39,11 @@ identifier is the branch.
 
 ## Decision
 
-**The closing pair is a kind, published in the body.** `just file` renders `Kind: delivery`,
-`Kind: release` or `Kind: verification` — the glossary's three kinds, which the epic's labels and the
-planner already select between — and the pair is the two children whose kind is not `delivery`.
+**The closing pair is a kind, published in the body.** `just file` renders `Kind: spec`,
+`Kind: delivery`, `Kind: release` or `Kind: verification` — four kinds, which the epic's labels and
+the planner already select between — and the pair is the two children whose kind is `release` or
+`verification`. An absent `Kind:` is refused, never read as the default `delivery`, because a kind
+with a fallback cannot fail loudly.
 
 - **Location.** The release and its verification are the epic's two highest stages, filed last by the
   spec run of the iteration they close. When a later work stage is filed under a pair that is already
@@ -89,6 +94,10 @@ recognised and where it sits.
 - **Reading the kind from a title prefix** (`Release: …`). Titles are prose an author types and a
   rename in a body edit changes a route.
 - **A label or a property for the kind.** The kind is not a route and not a triage fact, and the
-  workspace's labels and properties are the modes' and the hold reason's (ADR-0011, ADR-0048).
+  workspace's labels and properties are the modes' and the hold reason's (ADR-0011, ADR-0048). A
+  `select` property was measured and **refused for now**: it buys queryability and an enum
+  comparison, and costs a human-only definition step (ADR-0053), a `promote` dependency on the
+  definitions map, and an option list whose `update --option` replaces the whole set — for one
+  genuinely new value. When a second value or a saved view needs it, the property is the carrier.
 - **A new table row for the pair.** The pair is promoted by `promoted` like every other child; only
   the read of the frontier changes, and the table already owns every transition (ADR-0048).
