@@ -7,14 +7,18 @@
  *  human seat owns is exempt, because that lane is pulled by the person and not by a promotion. A
  *  wakeup rule outside the declared set is a line naming the rule, because a seat invented a second
  *  starter every time a mention did not fire. A live body goes through the writer's own lint, so the
- *  writer and the detector cannot disagree about what a valid body is. "Inert" is not a check: a
+ *  writer and the detector cannot disagree about what a valid body is, and a live body that still
+ *  carries the retired `Branch:` line is a line of its own. A pull request is read from the
+ *  repository, because the platform links it to a ticket but stores no base: a delivery pull request
+ *  based on `main` landed outside the epic's branch, and the audit names it. "Inert" is not a check: a
  *  ticket may sit quietly for a good reason, so the report names the cause a reader can act on. */
+import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { ROOT, canonical, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
-import { ISSUE_HEADINGS, loadTable, lintIssue } from './route.js';
+import { ISSUE_HEADINGS, kindOf, loadTable, lintIssue } from './route.js';
 
 const HOLD = 'hold-reason';
 /** The label a loop epic carries; its two wakes are the one container the set declares by name. */
@@ -99,6 +103,26 @@ function heldProperties(issue, names) {
     .map(([key]) => names.get(key) ?? key);
 }
 
+/** An open pull request as the audit reads it: the head is the delivering ticket's key and the base
+ *  is where it will land. The platform links a pull request to a ticket but carries no base, so the
+ *  repository is the reader — and a read that fails is the audit's own failure, never a silent pass. */
+export function openPulls(root = ROOT) {
+  const text = execFileSync('gh', ['pr', 'list', '--state', 'open', '--limit', '200',
+    '--json', 'number,headRefName,baseRefName,url,title'],
+  { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return text.trim() ? JSON.parse(text) : [];
+}
+
+/** The body's `Branch:` line is the field ADR-0055 retires: `Kind:` is the base's carrier, and a
+ *  live body that still names a base is read as the drift it is. */
+export const carriesBranch = issue => /^Branch:\s*\S/m.test(String(issue?.description ?? ''));
+
+/** The ticket's kind, or `null` when the body's value is not one of the three: that is the body
+ *  lint's line, so this check reports the base it found, never the crash of an unreadable kind. */
+function readKind(issue) {
+  try { return kindOf(issue); } catch { return null; }
+}
+
 /** One line per drift, `<carrier or ticket>: <expected> ≠ <observed>`, in a stable order. */
 export function drift({ table, catalog, live }) {
   const lines = [];
@@ -147,6 +171,13 @@ export function drift({ table, catalog, live }) {
       const lint = lintIssue(issue);
       if (lint) add(line(carrier, 'body lint', lint));
     }
+    // A base is not a field: a live body that still carries `Branch:` is the retirement's drift,
+    // and the readers take the base from the body's `Kind:`.
+    if (open(issue) && carriesBranch(issue)) add(line(carrier, 'no Branch: line', 'Branch: present'));
+    // A delivery pull request lands on the epic's branch, and only the release crosses into `main`:
+    // the head is the delivering ticket's key, so the ticket's kind names the base it must carry.
+    const onMain = (live.pulls ?? []).filter(pull => pull.headRefName === carrier && pull.baseRefName === 'main');
+    if (onMain.length && readKind(issue) === 'delivery') add(line(carrier, 'base the epic branch', 'main'));
     // A parentless ticket an agent seat owns has no parent and no promotion: nothing reaches it.
     // A container is exempt, because a container is a root by construction — `just file` requires a
     // parent and a stage, so it can only emit a child, and every epic therefore has no parent. The
@@ -171,8 +202,9 @@ export function drift({ table, catalog, live }) {
 }
 
 /** The live reads the audit compares. Each is one call, and no write is in it: the per-ticket
- *  wakeup read is the only one the platform offers, so it runs once per open ticket. */
-export function collect(workspace, runner = run) {
+ *  wakeup read is the only one the platform offers, so it runs once per open ticket, and the open
+ *  pull requests are the repository's. */
+export function collect(workspace, runner = run, { pulls = openPulls() } = {}) {
   const workflow = runner(workspace, 'workflow', 'get', 'factory');
   const labels = unpack(runner(workspace, 'label', 'list', '--resource-type', 'issue'), 'labels').map(label => label.name);
   const properties = unpack(runner(workspace, 'property', 'list'), 'properties') ?? [];
@@ -187,15 +219,16 @@ export function collect(workspace, runner = run) {
   }
   const wakes = {};
   for (const issue of issues.filter(open)) wakes[issue.id] = runner(workspace, 'issue', 'wakeup', 'list', issue.id) ?? [];
-  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes };
+  return { workflow: workflow.name ?? 'Factory', steps: workflow.steps ?? [], labels, properties, issues, wakes, pulls };
 }
 
 const USAGE = `audit [--dry-run]
 
-Reads the live workflow, the label set, the property definitions, the open tickets and their
-wakeup rules, and prints one \`<carrier or ticket>: <expected> ≠ <observed>\` line per drift. The
-three ticket checks are parentless, undeclared wakeup and body lint. It writes nothing and exits
-non-zero on any line; --dry-run is the same report.`;
+Reads the live workflow, the label set, the property definitions, the open tickets, their wakeup
+rules and the repository's open pull requests, and prints one
+\`<carrier or ticket>: <expected> ≠ <observed>\` line per drift. The ticket checks are parentless,
+undeclared wakeup, body lint, a live body still carrying \`Branch:\` and a delivery pull request
+based on \`main\`. It writes nothing and exits non-zero on any line; --dry-run is the same report.`;
 
 export function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {

@@ -7,25 +7,15 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { planRoute, planText, applyPlan, loadTable, startedBy } from './route.js';
+import { planRoute, planText, applyPlan, loadTable, startedBy, KINDS, kindOf } from './route.js';
 import { resolveOwners } from './workspace.js';
 
+// The kind is the body's carrier, so its vocabulary and its reader live with the template in
+// `route.js`; `promote` reads the pair through the same two names the creator writes.
+export { KINDS, kindOf };
+
 export const TERMINAL = new Set(['done', 'cancelled']);
-
-/** The body's `Kind:` line is the pair's one carrier: `delivery`, `release` or `verification`, and
- *  `delivery` when the line is absent, which is the kind `just file` publishes by default. A value
- *  outside the three is refused, because an unreadable kind would read as work and promote a release
- *  as a delivery child. */
-export const KINDS = ['delivery', 'release', 'verification'];
 const PAIR = new Set(['release', 'verification']);
-
-export function kindOf(child) {
-  const kind = /^Kind:\s*(\S+)\s*$/mi.exec(child?.description ?? '')?.[1]?.toLowerCase();
-  if (!kind) return 'delivery';
-  if (!KINDS.includes(kind))
-    throw new Error(`${child.identifier ?? child?.id}: \`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
-  return kind;
-}
 
 const OPEN = child => !TERMINAL.has(child?.status);
 const inStageOrder = children => [...(children?.stages ?? [])].sort((a, b) => a.stage - b.stage);

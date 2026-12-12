@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, resolve, syntheticBinding } from '../scripts/config.js';
+import { ROLES, ROOT, resolve, syntheticBinding } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
 import { floorSentence } from './support/platform.js';
 
@@ -278,15 +278,20 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
   assert.match(glossary, /has-human-release/);
 });
 
-test('the glossary reads the verification as the final-stage child', () => {
+test('the glossary reads the pair by kind and the base by ancestry', () => {
   const glossary = read('GLOSSARY.md');
   assert.match(glossary, /\*\*ticket kind\*\* — delivery, release or verification,/);
-  assert.match(glossary, /the release ticket is the child of the\s+stage before the final one/);
-  assert.match(glossary, /the verification ticket is the final-stage child/);
+  assert.match(glossary, /published in the body as `Kind:`/);
+  assert.match(glossary, /a body marker, not a stage read/);
+  assert.match(glossary, /targets its parent epic's key/);
+  assert.match(glossary, /the release is the only child whose base is `main`/);
   assert.match(glossary, /\*\*release child\*\* — the child of a published slice's release stage/);
   assert.match(glossary, /\*\*slice release\*\* — the release child and the one squash/);
+  // The ordinal reading the kind replaces, and the main fallback, are named nowhere.
+  assert.doesNotMatch(glossary, /stage read, not a body marker/);
+  assert.doesNotMatch(glossary, /stage before the final one|the final-stage child/);
+  assert.doesNotMatch(glossary, /absent means `main`/);
   assert.doesNotMatch(glossary, /final-stage child is the\s+release ticket/);
-  assert.doesNotMatch(glossary, /the final-stage child of a published slice/);
   assert.doesNotMatch(glossary, /\*\*slice release\*\* — the final-stage child/);
 });
 
@@ -393,8 +398,7 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
     violations.push('no integration record');
   if (!/planned owner/.test(step)) violations.push('the set has no planned owner');
   if (!/`Branch: <epic-key>` base/.test(step)) violations.push('no ticket-id Branch line');
-  if (!/`Repo: <owner\/name>`/.test(step)) violations.push('no repository beside the base');
-  if (!/release child/.test(step)) violations.push('no release child');
+  if (!/`Repo: <owner\/name>`/.test(step)) violations.push('no repository beside the base');  if (!/release child/.test(step)) violations.push('no release child');
   if (!/verification child last, in the final stage/.test(step))
     violations.push('the verification child is not the final publication');
   if (step.includes(BARRIER)) violations.push('the guide arms a children-done barrier');
@@ -413,21 +417,21 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/final child is release/.test(planner)) violations.push('roles/planner.md: no release-kind read');
   // The publisher writes the integration branch and every planned owner; the release writes main.
   const body = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(tickets)?.[1] ?? '';
-  if (!/^Branch: <epic-key>/m.test(body)) violations.push('to-tickets: no ticket-id Branch line in the template');
+  if (!/^Kind: delivery/m.test(body)) violations.push('to-tickets: no kind line in the template');
   if (!/^Repo: <owner\/name>/m.test(body)) violations.push('to-tickets: no repository line in the template');
-  if (!/above `Branch:`/.test(body)) violations.push('to-tickets: the repository is not above the base');
-  if (!/always present/.test(body)) violations.push('to-tickets: the Branch line is conditional');
-  if (!/release child writes `Branch: main`/.test(body)) violations.push('to-tickets: the release child base is not main');
+  if (!/above `Kind:`/.test(body)) violations.push('to-tickets: the repository is not above the kind');
+  if (!/always present/.test(body)) violations.push('to-tickets: the Kind line is conditional');
+  if (!/release child writes `Kind: release`/.test(body)) violations.push('to-tickets: the release child base is not main');
   if (!/same `Repo:`/.test(body)) violations.push('to-tickets: the release child repository is not the epic\'s');
   if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: the publish step does not write the repository');
-  if (!/its body writes `Branch: main`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
-  if (!/release child's line is `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
+  if (!/writes `Kind: release`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
+  if (!/the release child is `Kind: release` and its PR targets `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
   if (!/verification child that follows it is the final publication/.test(tickets))
     violations.push('to-tickets: the verification child is not the final publication');
-  if (!/created last, in `backlog`, in the final stage, with an empty budget and `Branch: main`/.test(tickets))
-    violations.push('to-tickets: the verification child is not last, backlog, final stage, empty and main');
+  if (!/created last, in `backlog`, in the final stage, with an empty budget and `Kind: verification`/.test(tickets))
+    violations.push('to-tickets: the verification child is not last, backlog, final stage, empty and verifying main');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
@@ -462,7 +466,7 @@ test('the spec run forks, records and targets the integration branch', () => {
   // prefixed head, a barrier, a main query, a restated lease and an ownerless child.
   const mainOnly = { ...contract, step: contract.step.replace('against the integration branch', 'against `main`') };
   assert.notDeepEqual(specRunViolations(mainOnly), []);
-  const noBase = { ...contract, tickets: contract.tickets.replace(/^Branch: <epic-key>.*$/m, '') };
+  const noBase = { ...contract, tickets: contract.tickets.replace(/^Kind: delivery.*$/m, '') };
   assert.notDeepEqual(specRunViolations(noBase), []);
   // A ticket body with no repository leaves a two-repository project to a guess.
   const noRepo = { ...contract, tickets: contract.tickets.replace(/^Repo: <owner\/name>.*$/m, '') };
@@ -487,7 +491,7 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(restated), []);
   const unassigned = { ...contract, tickets: contract.tickets.replace(/no child is unassigned/g, 'the human lane may be unassigned') };
   assert.notDeepEqual(specRunViolations(unassigned), []);
-  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("release child's line is `main`", "release child's line is the integration branch") };
+  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("and its PR targets `main`", "and its PR targets the integration branch") };
   assert.notDeepEqual(specRunViolations(wrongBase), []);
 });
 
@@ -664,13 +668,19 @@ test('no catalog surface names the deleted topology', () => {
 // The delivery contract lives once in shared; the seats cite it and the guide names the record that
 // dispatches. A brief that restates the base, the scope or the lease, or a run that writes a
 // position by hand, is the failure this matrix catches.
-function deliveryViolations({ shared, implementer, reviewer, guide: text, codeReview }) {
+function deliveryViolations({ shared, implementer, reviewer, guide: text, codeReview, briefs = {} }) {
   const violations = [];
-  if (!/`Branch:`/.test(shared)) violations.push('shared: no body-derived branch');
-  if (!/absen[ct]e? means `main`/.test(shared)) violations.push('shared: main is not the default base');
-  if (!/Base: the ticket's `Branch:`/.test(shared)) violations.push('shared: the PR is not targeted at the base');
-  if (!/[Mm]erge the base in before review/.test(shared)) violations.push('shared: the base is not merged before review');
+  if (!/read the body's `Kind:`/.test(shared)) violations.push('shared: the base is not read from the kind');
+  if (!/parent epic's key/.test(shared)) violations.push('shared: the delivery base is not the parent epic\'s key');
+  if (!/`release` is the only child\s+whose base is `main`/.test(shared)) violations.push('shared: the release is not the only main base');
+  if (/absent means `main`|`Branch:`/.test(shared)) violations.push('shared: the retired base field or its fallback remains');
+  // The five briefs render this paragraph from shared, so the derived base is what `just sync` deploys.
+  for (const [role, instructions] of Object.entries(briefs)) {
+    if (!/parent epic's key/.test(instructions)) violations.push(`${role} brief: no derived base`);
+    if (/absent means `main`|`Branch:`/.test(instructions)) violations.push(`${role} brief: the retired base field or its fallback remains`);
+  }
   if (!/`## NON-GOALS`/.test(shared)) violations.push('shared: does not keep to Non-goals:');
+  if (!/[Mm]erge the base in before review/.test(shared)) violations.push('shared: the base is not merged before review');
   for (const [name, body] of [['roles/implementer.md', implementer], ['roles/reviewer.md', reviewer]])
     for (const phrase of ['`Branch:`', '`## NON-GOALS`', 'Conventional Commits', 'squash', 'A rework commits to the same head'])
       if (body.includes(phrase)) violations.push(`${name}: repeats the delivery contract: ${phrase}`);
@@ -695,6 +705,7 @@ test('the delivery contract, the base and the label read each have one home', ()
     reviewer: read('roles/reviewer.md'),
     guide,
     codeReview: read('skills/code-review/SKILL.md'),
+    briefs: Object.fromEntries(ROLES.map(role => [role, resolve(syntheticBinding(), ROOT).agents[role].instructions])),
   };
   assert.deepEqual(deliveryViolations(contract), []);
   // A seated brief that repeats the shared base rule is the duplication the contract removes.
@@ -1183,7 +1194,7 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/verification child is published like any other and promoted by the same `promoted` row/.test(tickets))
     violations.push('to-tickets: the verification child has no promotion');
   if (!/its budget is\nempty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
-  if (!/`Branch:` line is `main`/.test(tickets)) violations.push('to-tickets: the verification surface is not main');
+  if (!/its kind is `verification`[\s\S]{0,120}opens no pull request[\s\S]{0,60}surface is `main`/.test(tickets)) violations.push('to-tickets: the verification surface is not main');
   return violations;
 }
 
