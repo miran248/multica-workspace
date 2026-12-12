@@ -1,5 +1,5 @@
 Repo: {{repository}}
-Branch: {{branch}}
+Kind: {{kind}}
 
 ## GOAL
 

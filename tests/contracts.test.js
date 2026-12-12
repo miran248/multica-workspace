@@ -14,11 +14,15 @@ const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/
 // One whitespace reader: a rule is pinned by its sentence, never by where the line wrapped.
 const flat = text => text.replace(/\s+/g, ' ');
 
-test('a ticket body is Repo: over Branch: plus Goal, Acceptance and Non-goals', () => {
+test('a ticket body is Repo: over Kind: plus Goal, Acceptance and Non-goals', () => {
   assert.match(ticket, /^Repo: <owner\/name>/m);
-  assert.match(ticket, /^Branch: <epic-key>/m);
-  // The repository sits above the base: the pair is read as one selector, the repo first.
-  assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Branch: '), 'the repository is not above the base');
+  assert.match(ticket, /^Kind: delivery/m);
+  // The repository sits above the kind: the pair is read as one selector, the repo first.
+  assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Kind: '), 'the repository is not above the kind');
+  // The kind is the base's one carrier, and the retired field is named nowhere: a body that could
+  // still spell a base is the fallback the derivation exists to remove.
+  assert.doesNotMatch(ticket, /^Branch:/m);
+  assert.match(ticket, /the release child writes `Kind: release`/);
   assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
   assert.doesNotMatch(ticket, /^## Parent$/m);
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
@@ -942,17 +946,18 @@ test('the glossary defines the goal once and no cap returns to the carriers', ()
 // live label set, and the `hold-reason` definition, so a case adds only tickets and rules.
 const auditTable = loadTable(ROOT);
 const auditCatalog = loadTemplate();
-const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', branch: 'MIR-600', goal: 'A goal.',
+const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
   acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
-const auditLive = (issues, wakes = {}) => ({
+const auditLive = (issues, wakes = {}, pulls = []) => ({
   workflow: 'Factory',
   steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
   labels: Object.values(auditCatalog.labels).map(label => label.name),
   properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: auditCatalog.properties['hold-reason'].options.map((name, index) => ({ id: `option-${index}`, name, color: '#6b7280' })) } }],
   issues,
   wakes,
+  pulls,
 });
-const auditLines = (issues, wakes) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes) });
+const auditLines = (issues, wakes, pulls) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes, pulls) });
 const auditTicket = (overrides = {}) => ({ id: 'ticket-1', identifier: 'MIR-10', status: 'todo', status_category: 'todo', description: ticketBody(), properties: {}, ...overrides });
 
 test('a parentless ticket an agent seat owns is a line, and the human seat\'s own is not', () => {
@@ -1006,6 +1011,28 @@ test('a live body the writer refuses is a line by key, and legacy bodies are not
   // The epic's keyed allowance is named rather than hidden, so a closed one still reports.
   assert.match(auditLines([auditTicket({ identifier: 'MIR-592', status: 'done', status_category: 'done', assignee_type: 'agent', parent_issue_id: 'parent', description: missing })])[0],
     /^MIR-592: body lint ≠ /);
+});
+
+test('a delivery pull request on `main` and a live `Branch:` line each print one line', () => {
+  const live = { status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent', parent_issue_id: 'parent' };
+  const delivery = auditTicket({ ...live, identifier: 'MIR-20' });
+  // The head is the delivering ticket's key and the kind names the base it must carry: a delivery
+  // pull request lands on the epic's branch, so `main` is the line.
+  assert.deepEqual(auditLines([delivery], {}, [{ headRefName: 'MIR-20', baseRefName: 'main' }]),
+    ['MIR-20: base the epic branch ≠ main']);
+  // The epic's key is the rule working, and the release is the one child whose base is `main`.
+  assert.deepEqual(auditLines([delivery], {}, [{ headRefName: 'MIR-20', baseRefName: 'MIR-608' }]), []);
+  const release = auditTicket({ ...live, identifier: 'MIR-30', description: ticketBody().replace('Kind: delivery', 'Kind: release') });
+  assert.deepEqual(auditLines([release], {}, [{ headRefName: 'MIR-30', baseRefName: 'main' }]), []);
+  // A live body that still carries the retired field is named once, and a closed body is history.
+  const stale = auditTicket({ ...live, identifier: 'MIR-21',
+    description: ticketBody().replace(/^Kind: delivery$/m, 'Kind: delivery\nBranch: MIR-608') });
+  assert.deepEqual(auditLines([stale]), ['MIR-21: no Branch: line ≠ Branch: present']);
+  assert.deepEqual(auditLines([{ ...stale, status: 'done', status_category: 'done' }]), []);
+  // A body that carries neither line is two facts, each printed: the kind the lint needs and the
+  // field the retirement removed.
+  const missing = auditTicket({ ...live, identifier: 'MIR-22', description: ticketBody().replace(/^Kind: delivery$/m, 'Branch: MIR-608') });
+  assert.deepEqual(auditLines([missing]), ['MIR-22: body lint ≠ Kind: is absent', 'MIR-22: no Branch: line ≠ Branch: present']);
 });
 
 test('the declared wake set is the same three names in the contract and in the audit', () => {

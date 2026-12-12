@@ -250,12 +250,14 @@ the commits themselves must not remain, on your own PR head, after a fetch, with
 `--mirror`, a `+` refspec, `main` or the integration branch. The lease, not a review, is what
 stops a rewrite from replacing a head another run pushed in between.
 
-**ticket kind** — delivery, release or verification, the Planner's second read beside the epic's
-labels. It is a stage read, not a body marker: the release ticket is the child of the
-stage before the final one, the verification ticket is the final-stage child, and every other
-child is delivery; a drill epic's kinds are its own table's, since its diagnostic stage sits above
-the release. ADR-0039, ADR-0041. Whose turn each kind belongs to is the `promoted` row's `owner`,
-not the kind itself.
+**ticket kind** — delivery, release or verification, published in the body as `Kind:` by
+`just file` and read from it by every seat and recipe. It is a body marker, not a stage read: the
+number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later iteration
+changes it without changing the kind. The kind carries the base: a delivery child's pull request
+targets its parent epic's key, the release is the only child whose base is `main`, and the
+verification opens no pull request and its surface is `main`; nothing falls back to `main`. ADR-0039,
+ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not the kind
+itself.
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
 branch; the epic's `done` means the release squash is on `main`, and only the Planner's acceptance
@@ -330,7 +332,7 @@ surface. The same class on two consecutive cycles parks the epic on the member s
 **loop epic** — the `has-loop` container in the Factory workflow: one epic that files its own child
 epics, one iteration at a time, from the map it keeps in its own body. It is a container, so it is
 exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
-spec child, no `Branch:` line — and from nothing else: it enters the workflow, reaches `done` or
+spec child, no `Kind:` line — and from nothing else: it enters the workflow, reaches `done` or
 `cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
 Its children are child epics, one per repository of the project, or `wayfinder:*` decision
 tickets; a delivery ticket child is a finding. `done` retires the programme; `cancelled` runs the
