@@ -299,9 +299,13 @@ this is a recipe and not four reads in a brief.
   `Kind:` by the same derivation promotion and review already read (ADR-0055): `spec` and `delivery`
   target the parent epic's key, `release` targets `main`, and `verification` is refused because it
   opens no pull request.
-- **Body.** `routes/pr.md`, rendered by the recipe, carries the ticket's workspace link and nothing
-  else; the run has no prose input, so what the PR body says the ticket cannot contradict. A run with
-  more to say edits the ticket.
+- **Body.** `routes/pr.md`, rendered by the recipe from the pushed branch through the declared slots
+  `{{subject}}`, `{{head}}`, `{{base}}`, `{{commits}}`, `{{files}}`, `{{key}}` and `{{link}}`, carries
+  the composed subject, the head and the base, the branch's commits against the base, its diffstat
+  and a checks line, with the ticket's workspace link as the reference line; the run has no prose
+  input, so what the PR body says the ticket cannot contradict, and `--body` is refused. Amended in
+  place at MIR-646's gate (2026-12-12): a workspace link alone is unreadable outside the workspace,
+  so the body is self-sufficient and the link only cites the ticket.
 - **One link.** A ticket that already holds an open linked pull request is refused (ADR-0020).
 - **The read-back, in the same call.** The recipe reads `issue pull-requests` after the create and
   fails loudly when the new pull request is not listed — the empty read is the operator's fix (shared

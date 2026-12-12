@@ -324,7 +324,7 @@ test('the linked PR is the handoff and the move or merge comes last', () => {
   const handoff = read('shared/instructions.md');
   assert.match(handoff, /^## Handoffs$/m);
   assert.match(handoff, /Linked PR is the handoff/);
-  assert.match(handoff, /empty body not a finding/);
+  assert.match(handoff, /The body is rendered, never written/);
   assert.match(handoff, /move or merge last/);
   assert.doesNotMatch(handoff, /comment is the handoff/i);
   // The guide describes the record and the mention as the dispatch, and the link read-back.

@@ -365,7 +365,7 @@ function readBackViolations({ shared, guide, catalog }) {
   if (!/move or merge[^.]*only when listed/.test(handoffs)) violations.push('shared Handoffs: the move does not wait for the listing');
   if (!/`blocked` move/.test(handoffs)) violations.push('shared Handoffs: an empty read does not move to blocked');
   if (!/Linked PR is the handoff/.test(handoffs)) violations.push('shared Handoffs: the linked PR is not the handoff');
-  if (!/empty body not a finding/.test(handoffs)) violations.push('shared Handoffs: an empty body became a finding');
+  if (!/the body is rendered, never written/i.test(handoffs)) violations.push('shared Handoffs: the body is written, not rendered');
   if (!/linked pull requests[^.]*moves?\s+only when the PR is listed/.test(guide))
     violations.push('docs/factory.md: the handoff section does not describe the read-back');
   // The unlink subcommand is a different operation from the read-back; strip it before the scan.

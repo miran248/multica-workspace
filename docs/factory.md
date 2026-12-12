@@ -552,8 +552,11 @@ link the ticket does not list. An empty read is the operator's fix — the wrong
 the repository integration — and a `blocked` move, never a started lane. A ticket holds one open
 linked PR: a second open link, or a link to a ticket the PR does not deliver, is a blocking finding
 at review. Nothing advances a ticket when a run ends, so the seat that holds it makes the next
-move; the link, the record and its mention are the whole handoff. The body is `routes/pr.md`'s
-render, the ticket's link and nothing else, so a run with more to say edits the ticket.
+move; the link, the record and its mention are the whole handoff. The body is rendered, never
+written: `just pr` fills `routes/pr.md`'s slots from the pushed branch — the composed subject, the
+head and the base, the commits against the base, the diffstat and a checks line — and the ticket's
+workspace link is the reference line, so a reader outside the workspace still has the change and a
+run with prose to add edits the ticket.
 
 ## Commits
 
@@ -565,8 +568,9 @@ request number to the squash, `(#42)`; that is the only parenthesis in the subje
 types it. Never use a merge commit and never rewrite the squash subject. The run types the
 subject and `just pr` types the two identifiers: the call appends the key, derives the base from
 the body's `Kind:` and reads the link back, so the subject's rule is this section's and the
-recipe's refusals are its own. The body is `routes/pr.md`'s render, the ticket's link and nothing
-else, so the subject carries the two identifiers and nothing else.
+recipe's refusals are its own. The body is `routes/pr.md`'s render — the commits, the files and a
+checks line beside the composed subject, with the ticket's link as the reference — so the subject
+carries the two identifiers and nothing else.
 
 ## Edge cases
 
