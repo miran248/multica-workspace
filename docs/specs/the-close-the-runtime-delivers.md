@@ -222,9 +222,8 @@ decision because the other reading was taken and disagreed:
   is the record shape `**event** · `from` → `to`` ; everything else is **prose**, which is the
   reader's definition because the catalogue's own templates write the record line.
 - **Characters** are the length of the prose comments' content; **calls per run** is the total over
-  the runs the counter could read, so the two sets are never one: the block prints that count beside
-  the quotient — this epic's 52.8 is 1,902 over the 36 runs carrying a log, and 38 stays the run
-  count.
+  the runs the counter could read, and the block prints that count beside the quotient: this epic's
+  52.8 is 1,902 over the 36 runs carrying a log, while 38 stays the run count.
 
 **The fixture, and the second method.** A synthetic run log holds three `tool_use` entries under two
 shell commands. The recipe's counter must read three; a counting function that reads commands must
@@ -257,9 +256,10 @@ a pass the lane cannot earn. A live row that needs a create is not a live row.
 
 The rest of iteration 1's table stays and is re-executed, and every row of it that this iteration
 still runs is named in the live-acceptance table: the ledger's row was already there, and the
-placement's and the residual's are added, because a row the verification must run is a row the table
-names. The order still reads on real timelines and the read is still one call. The new rows are this
-iteration's: the runtime's delivery, the close's line, the close's order and the measurement.
+placement's, the residual's and the missing row's are added, because a row the verification must run
+is a row the table names. The order still reads on real timelines and the read is still one call. The
+new rows are this iteration's: the runtime's delivery, the close's line, the close's order and the
+measurement.
 
 ### D6 — Carriers
 
@@ -330,6 +330,7 @@ the evidence belongs on the ticket, never in this repository.
 | the ledger | the same iteration close | live | the `## Iterations` row is edited in place; the edit adds no comment |
 | the placement | a comment-started epic run promoting a child | live | the child's record is top-level on the child; the run's own row still replies under its trigger |
 | the residual | a row whose position write is refused after its record landed | live | `just audit` names the record, its timestamp and the position the ticket still holds |
+| the missing row | a comment-started run that ends without applying the row it holds | live | `just audit` names the ticket, the position it still holds and the run, after the run's terminal state |
 | the measurement | `just measure` on this epic and on MIR-624 | live | the block; MIR-624 reads 57 / 2,761 / 127 and this epic reads the ledger's set |
 | the one read | `just ticket` and `just pr`'s refusals at the merged head | live | unchanged from `a659a1e`; the close's recipe and the measure recipe add none of their reads |
 | the create | `just pr`'s create, link read-back and the second-open-link refusal | pinned | the suite at the merged head; the verdict names the limit, not a pass |
