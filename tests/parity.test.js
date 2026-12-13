@@ -8,10 +8,11 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { planPromotion, promotionText } from '../scripts/promote.js';
+import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
+import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
 import { drift } from '../scripts/audit.js';
@@ -1009,6 +1010,107 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
+});
+
+// D2, A1–A3: the close is one call, its answer is its one line, and the promotion it applies is
+// `promote.js`'s plan. The line is read from the recipe's own render, the budget from the file that
+// declares it, and the record shape from the parser `just ticket` reads through.
+test('close prints one line, applies promote\'s plan, and writes nothing under --dry-run', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  const epic = child({ id: id(700), identifier: 'MIR-640', status: 'todo', assignee_id: null, description: 'Repo: r' });
+  const children = { stages: [
+    stage(8, [child({ id: id(701), identifier: 'MIR-663', status: 'done', description: 'Kind: spec' })]),
+    stage(9, [child({ id: id(702), identifier: 'MIR-665', status: 'backlog', description: 'Kind: delivery' })]),
+  ] };
+  const line = 'close: stage 8 → stage 9 · MIR-665';
+  // The dry run prints the stage, the placement, the writes and the line — and makes no write at all.
+  const dry = platformDouble({ issue: epic, children });
+  const planned = executeClose({ runner: dry.runner, workspace: id(1), epic: epic.identifier, dryRun: true, task: null });
+  assert.deepEqual(dry.writes(), []);
+  assert.match(planned.text, /^stage 9\n/, planned.text);
+  assert.match(planned.text, /placement: top-level comment/);
+  assert.match(planned.text, /write: multica issue status/);
+  assert.equal(planned.text.split('\n').at(-1), line);
+  // The live run applies that plan: the child's three writes in the row's order, and the epic untouched.
+  const liveChildren = structuredClone(children);
+  const live = platformDouble({ issue: epic, children: liveChildren });
+  const applied = executeClose({ runner: live.runner, workspace: id(1), epic: epic.identifier, task: null });
+  assert.equal(applied.answer.trimEnd(), line);
+  assert.equal(applied.text.split('\n').filter(Boolean).length, 1);
+  assert.deepEqual(live.writes().map(call => call[1]), ['status', 'assign', 'comment']);
+  for (const write of live.writes().slice(0, 2)) assert.ok(write.includes('--no-start'));
+  assert.equal(liveChildren.stages[1].issues[0].status, 'todo');
+  assert.equal(live.state.issue.status, 'todo');
+  // One promotion for the close: no call of this process moves the frontier a second time.
+  assert.ok(!live.calls.some(call => call.some(argument => /promote/.test(String(argument)))));
+  // A close that promotes nothing still names the stage it started; an epic with no open stage names
+  // none. A rerun of the same frontier is the first shape: it writes nothing and says so.
+  const spent = { stages: children.stages.map(item => ({ ...item,
+    issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)) })) };
+  assert.equal(renderClose({ children: spent, stage: 9, plans: [] }).trimEnd(), 'close: stage 8 → stage 9 · nothing to promote');
+  assert.equal(renderClose({ children: spent, stage: null, plans: [] }).trimEnd(), 'close: stage 9 → none · nothing to promote');
+  assert.equal(closedStage(children, 9), 8);
+  // A2: the line is prose. The parser that `just ticket` reads a ticket through opens nothing on it, so
+  // an epic whose close has landed still renders its one read.
+  const answer = renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] });
+  assert.equal(beginsAsRecord(answer), false);
+  assert.deepEqual(recordHistory([{ id: 'c1', content: answer, created_at: '2026-12-13T00:00:00Z' }], table), []);
+  const rendered = renderTicket({ ticket: epic,
+    comments: [{ id: 'c1', content: answer, created_at: '2026-12-13T00:00:00Z' }], links: [], children, parent: null, agents });
+  assert.match(rendered, /^MIR-640 {2}todo {2}none {2}kind: none {2}stage: none {2}parent: none$/m);
+  assert.match(rendered, /^frontier {2}stage 9 {2}MIR-665 backlog$/m);
+  // A3: the budget is the file's, and a fact that carries a second line fails rather than wraps.
+  assert.equal(budgets.close_lines, 1);
+  const split = { stages: [...children.stages.slice(0, 1), stage(9, [
+    { ...children.stages[1].issues[0], identifier: 'MIR-665\nand a narrative' }])] };
+  assert.throws(() => renderClose({ children: split, stage: 9, plans: [{ ticket: id(702) }] }),
+    /a fact is never truncated to fit/);
+  assert.throws(() => renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] }, { budget: 0 }),
+    /close_lines is not a positive integer/);
+  // A7: a close's last act is the promotion, so the frontier it leaves holds no `backlog` child. The
+  // reading is promote.js's own frontier — the mapping the close imports — and the fixture a close
+  // that files the next iteration's child and stops leaves behind is the child still at the frontier.
+  const left = scope => (frontier(structuredClone(scope))?.issues ?? [])
+    .filter(issue => issue.status === 'backlog').map(issue => issue.identifier);
+  const promotion = planPromotion({ table, children, context });
+  const moved = new Set(promotion.plans.map(plan => String(plan.ticket)));
+  const after = { stages: children.stages.map(item => ({ ...item, issues: item.issues.map(issue =>
+    (moved.has(String(issue.id)) ? { ...issue, status: 'todo' } : issue)) })) };
+  assert.deepEqual(left(children), ['MIR-665']);
+  assert.deepEqual(left(after), []);
+  // The container refusal lands before any write: a ticket that publishes a `Kind:` is a child.
+  const leaf = child({ id: id(703), identifier: 'MIR-666', description: 'Repo: r\nKind: delivery' });
+  const refused = platformDouble({ issue: leaf, children: { stages: [] } });
+  assert.throws(() => executeClose({ runner: refused.runner, workspace: id(1), epic: leaf.identifier, task: null }),
+    /a child is not a container/);
+  assert.deepEqual(refused.writes(), []);
+});
+
+// A1: the close imports promote's plan and holds no mapping of its own, and no second promotion is
+// called beside it. The vocabulary of a mapping is a status or a kind compared in this file, which is
+// what `promote.js` owns; the pin reads the source, and a copied mapping fails it.
+const CLOSE_MAPPING = /\bTERMINAL\b|\bPAIR\b|\bworkStage\b|\bkindOf\b|\.status\s*[!=]==|\bjust promote\b|\bchild_process\b|\bexecFileSync\b|\bspawnSync\b|\bexecSync\b/;
+const closeSourceViolations = source => {
+  const violations = [];
+  if (!/import \{[^}]*\bplanPromotion\b[^}]*\} from '\.\/promote\.js'/.test(source))
+    violations.push('scripts/close.js does not import promote.js\'s plan');
+  if (!/planPromotion\(/.test(source)) violations.push('scripts/close.js computes no promotion');
+  for (const [, token] of source.matchAll(new RegExp(CLOSE_MAPPING, 'g')))
+    violations.push(`scripts/close.js holds a mapping of its own (${token})`);
+  return violations;
+};
+
+test('close imports the frontier mapping and calls nothing that moves it twice', () => {
+  const source = readFileSync(join(ROOT, 'scripts/close.js'), 'utf8');
+  assert.deepEqual(closeSourceViolations(source), []);
+  // A copied mapping, a second promotion call and a shelled-out recipe each fail the pin.
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst TERMINAL = new Set(['done', 'cancelled']);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst PAIR = new Set(['release']);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst skipped = child.status === 'backlog';\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nexecFileSync('just', ['promote', epic]);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(source.replace("import { planPromotion, promotionText } from './promote.js';\n", '')), []);
 });
 
 // D4: one call answers where a ticket stands, and the layout is bounded by a number the budget file

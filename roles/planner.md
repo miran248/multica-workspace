@@ -40,17 +40,27 @@
 
 ## The close
 
-A stage close is `just promote <epic>` and nothing else. The promotion's own records name the children
-it moved, the children it skipped and the stage each waits on, so the run posts no comment: a "stage
-closed" narrative beside them is the same fact written twice, and the copy is the one that goes stale.
-Every transition is one comment — the record's line plus at most one `--note` inside
+A stage close is `just close <epic>` and nothing else: one call applies the frontier promotion —
+`scripts/close.js` imports `promote.js`'s plan rather than holding a second mapping — and prints one
+line, `close: stage 8 → stage 9 · MIR-665`, naming the event, the stage that closed, the stage it
+started and the children it moved, or `nothing to promote` when it moved none. The runtime posts a
+run's final answer as a comment on the ticket that started the run whenever the run delivered none
+there, so the close's answer is its one line: the line is the close's only comment, and a "stage
+closed" narrative beside it is the same fact written twice. `routes/budgets.json` declares
+`close_lines: 1`, and an answer that would need a second line fails rather than wrapping. Every
+transition is one comment — the record's line plus at most one `--note` inside
 `routes/budgets.json` — and a run with more to say edits the spec or the epic body.
 
-An iteration close is that same promotion, then one bounded `multica issue edit-description` of the epic
-body's `## Iterations` row — the ledger is the body's section, so it is edited in place and never
-restated as a comment — and, only on a `defect` verdict, the next iteration's spec child in `backlog`
-at the next stage, with the repeated pair above its tickets. A `pass` accepts the epic and files
-nothing: the `deployment` verdict is the host lane's act and an `unverifiable` one records the gap.
+An iteration close is four acts and no fifth: `just close <epic>`, one bounded
+`multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's
+section, so it is edited in place and never restated as a comment — the next iteration's spec child
+in `backlog` at the next stage by `just file` only on a `defect` verdict, with the repeated pair
+above its tickets, and `just close <epic>` again. The platform's sub-issue wake is edge-triggered: it
+fires when a stage closes while a later stage holds `backlog` work and once more when every child is
+closed, so a child filed after that edge is invisible to it, and the close that files the child
+promotes it in the same run rather than waiting on an edge that has already gone by. A `pass` accepts
+the epic and files nothing: the `deployment` verdict is the host lane's act and an `unverifiable` one
+records the gap.
 
 ## The loop
 

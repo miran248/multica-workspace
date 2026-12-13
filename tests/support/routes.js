@@ -46,16 +46,21 @@ const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
 export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [], children = { stages: [] }, links = [], parent = null } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
+  // The epic's children are the promotion's own targets: a close writes each child's row, so the
+  // double answers a child's `issue get` and moves that child rather than the epic it was read from.
+  const childIssues = () => (children?.stages ?? []).flatMap(stage => stage.issues ?? []).concat(children?.unstaged ?? []);
+  const held = reference => [state.issue, parent, ...childIssues()].find(item => item && [item.id, item.identifier].includes(reference));
+  const bump = item => { item.revision = Number(item.revision ?? 0) + 1; };
   // Every write moves the ticket, as the platform's does: the row reads the revision before it
   // posts, so a stale plan is refused rather than half-applied.
-  const moved = () => { state.issue.revision = Number(state.issue.revision ?? 0) + 1; };
+  const moved = () => bump(state.issue);
   const runner = (workspace, ...args) => {
     calls.push(args);
     const [entity, action, sub] = args;
     const flag = name => { const index = args.indexOf(`--${name}`); return index < 0 ? null : args[index + 1]; };
     if (entity === 'issue' && action === 'get') {
-      if ([state.issue.id, state.issue.identifier].includes(sub)) return { ...state.issue };
-      if (parent && [parent.id, parent.identifier].includes(sub)) return { ...parent };
+      const found = held(sub);
+      if (found) return { ...found };
       throw new Error(`Missing issue ${sub}`);
     }
     if (entity === 'issue' && action === 'runs') return runs;
@@ -72,18 +77,20 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
       return { id: posted.id };
     }
     if (entity === 'issue' && action === 'status') {
-      state.issue.status = args[3];
-      moved();
-      return { ...state.issue };
+      const target = held(args[2]) ?? state.issue;
+      target.status = args[3];
+      bump(target);
+      return { ...target };
     }
     if (entity === 'issue' && action === 'assign') {
-      if (args.includes('--unassign')) { state.issue.assignee_id = null; state.issue.assignee_type = null; }
+      const target = held(args[2]) ?? state.issue;
+      if (args.includes('--unassign')) { target.assignee_id = null; target.assignee_type = null; }
       else {
-        state.issue.assignee_id = flag('to-id');
-        state.issue.assignee_type = agents.some(agent => agent.id === flag('to-id')) ? 'agent' : 'member';
+        target.assignee_id = flag('to-id');
+        target.assignee_type = agents.some(agent => agent.id === flag('to-id')) ? 'agent' : 'member';
       }
-      moved();
-      return { ...state.issue };
+      bump(target);
+      return { ...target };
     }
     if (entity === 'issue' && action === 'property') {
       if (sub === 'set') state.properties[flag('name')] = flag('value');

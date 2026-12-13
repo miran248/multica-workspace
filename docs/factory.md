@@ -152,7 +152,7 @@ carries a change of scope.
 
 The closing pair is the release and the verification that follows it, filed last by the spec run of
 the iteration they close, as the epic's two highest stages. It is recognised by its `Kind:` and never
-by a stage number: `just promote` takes the lowest open stage and promotes a pair stage only when
+by a stage number: the promotion takes the lowest open stage and promotes a pair stage only when
 every `delivery` child under the epic is terminal, so a pair staged above an open work stage waits
 and names the work stage it waits on. When a later work stage is filed above a published pair, the
 Planner re-stages the pair's two children above it — `issue update --stage` on those two tickets, no
@@ -161,15 +161,18 @@ The number is bookkeeping for the barrier; the kind is what every seat and every
 
 The verdict is acceptance, not the merge, so a `defect` does not close the epic. The verification
 completes, every child of the epic is then terminal, and the platform's own sub-issue wake starts
-the Planner. A stage close is `just promote <epic>` and nothing else: the promotion's records name
-the children it moved and the ones it skipped, so the run posts no comment. An iteration close is
-that same promotion, then one bounded `multica issue edit-description` of the epic body's
+the Planner. A stage close is `just close <epic>` and nothing else: the promotion's records name the
+children it moved and the ones it skipped, and the close's answer is its one line. The runtime posts
+a run's final answer as a comment on the ticket that started the run whenever the run delivered none
+there, so that line is the close's only comment; a narrative beside it is the same fact written
+twice, and the copy is the one that goes stale. An iteration close also edits the epic body's
 `## Iterations` section — the ledger the kickoff opened, edited in place and never restated as a
-comment — and, only on a `defect` verdict, the next iteration's spec child in `backlog` at the next
-stage, with the repeated pair above that iteration's tickets. The epic stays where it is: no status,
-no second lane and no amendments section carries a failure. A `deployment` verdict is the host lane's
-act and an `unverifiable` one records the gap; neither files an iteration, and the verification lane
-below carries each class and its row.
+comment by one bounded `multica issue edit-description` — and files the next iteration's spec child
+in `backlog` at the next stage only on a `defect` verdict, with the repeated pair above that
+iteration's tickets.
+The epic stays where it is: no status, no second lane and no amendments section carries a failure. A
+`deployment` verdict is the host lane's act and an `unverifiable` one records the gap; neither files
+an iteration, and the verification lane below carries each class and its row.
 
 The spec records the rule, the named exceptions and the expected snapshot; acceptance is the
 executed set. A live-data delta that leaves the rule, the exceptions and the acceptance unchanged is

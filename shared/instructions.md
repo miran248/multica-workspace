@@ -37,6 +37,9 @@
   resolved seat's one mention, exactly as `routes/comment.md` renders it — with the prose below it;
   the rows it records are `routes/table.json`; one-line findings `P2 — file:line: trigger;
   consequence; fix`.
+- A stage close is not a transition and takes no row: `just close <epic>` promotes the frontier, and
+  `roles/planner.md`'s `## The close` carries what the runtime does with a run's final answer and the
+  close's one line. Cite it; restate neither.
 
 ## Scope and evidence
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
