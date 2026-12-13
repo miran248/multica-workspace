@@ -14,7 +14,7 @@ import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
 import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
-import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
+import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
@@ -1454,6 +1454,78 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   const source = readAsset('scripts/pr.js');
   assert.doesNotMatch(source, /gh pr merge|--auto\b|auto-merge/);
   assert.doesNotMatch(readAsset('routes/pr.md'), /merge|arm/i);
+});
+
+// D1–D2: a pull request's body is a link field, so the rendered body is scanned in `planPr` before
+// the branch is read and before anything is created. A closing keyword followed by a key that is
+// not the head's is refused with the four facts a rerun needs; the head's own key, a bare mention
+// and a body naming no key pass, and the pattern is narrowable so each looseness is proved.
+test('the body closes only its own ticket', () => {
+  const head = prTicket().identifier;
+  // The four forms, each refused at the epic's key and accepted at the head's: between them they
+  // witness the case fold (`Closes`, `Resolved`), the optional colon (`close:`) and the other two
+  // families (`fixes`, `Resolved`).
+  const forms = ['Closes MIR-640', 'close: MIR-640', 'fixes MIR-640', 'Resolved MIR-640'];
+  for (const body of forms) {
+    assert.deepEqual(closingReferences(body, head), [{ phrase: body, key: 'MIR-640' }]);
+    assert.doesNotThrow(() => readBody(body.replace('MIR-640', head), head));
+  }
+  // What must not change: a bare mention links nothing, a token like `UTF-8` is not a key, the
+  // head's own key is the feature kept, and a body with no keyword is the eight of nine that pass.
+  for (const body of ['the epic MIR-640 and the head MIR-645', 'resolved UTF-8 parsing', 'Closes MIR-645', ''])
+    assert.deepEqual(closingReferences(body, head), []);
+  // The gap is `\s+`, not a space: markdown's soft break is one sentence to a reader and one link
+  // to the platform, so a keyword at the end of a line still names the key that starts the next.
+  assert.deepEqual(closingReferences('close\nMIR-640', head), [{ phrase: 'close MIR-640', key: 'MIR-640' }]);
+
+  // The message names the phrase, the key, the head and the count of further occurrences, so one
+  // rerun fixes every phrase the body holds.
+  assert.throws(() => readBody('Closes MIR-640 and fixes MIR-636', head), error => {
+    for (const fact of ['"Closes MIR-640"', 'MIR-640', head, '1 more phrase'])
+      assert.ok(error.message.includes(fact), `${fact} is not in ${error.message}`);
+    return true;
+  });
+  assert.throws(() => readBody('Closes MIR-640', head), /no other phrase in the body does the same/);
+
+  // The pattern is a parameter, and that is the seam: a case-sensitive copy, one without the colon
+  // and one naming a single family each leave their own row open unnoticed, so the looseness the
+  // recipe keeps — and the hole each narrowing would leave — is proved rather than asserted.
+  const FAMILY = '(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)';
+  const caseSensitive = prefix => new RegExp(`\\b${FAMILY}(?::)?\\s+${prefix}-\\d+\\b`, 'g');
+  const colonless = prefix => new RegExp(`\\b${FAMILY}\\s+${prefix}-\\d+\\b`, 'gi');
+  const oneFamily = prefix => new RegExp(`\\b(?:close[sd]?)(?::)?\\s+${prefix}-\\d+\\b`, 'gi');
+  assert.deepEqual(closingReferences('Closes MIR-640', head, { pattern: caseSensitive }), []);
+  assert.deepEqual(closingReferences('close: MIR-640', head, { pattern: colonless }), []);
+  assert.deepEqual(closingReferences('fixes MIR-640', head, { pattern: oneFamily }), []);
+  assert.deepEqual(closingReferences('Resolved MIR-640', head, { pattern: oneFamily }), []);
+  assert.equal(closingReferences('Closes MIR-640', head).length, 1, 'the default pattern is not the narrow one');
+  assert.deepEqual(closingReferences('Closes MIR-640', head, { pattern: CLOSING }), [{ phrase: 'Closes MIR-640', key: 'MIR-640' }]);
+
+  // The scan reads the rendered body, so the template's own link line is scanned too — and it is a
+  // bare mention, which never trips the rule. A refused body costs no git call: the refusal sits
+  // after the render and before `readBranch`, which is the order the run pays for.
+  const rendered = renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: 'One refusal, before the create.' });
+  assert.equal(readBody(rendered, head), rendered);
+  const noGit = () => { throw new Error('the branch was read before the body was scanned'); };
+  assert.throws(() => planPr(prParts({ body: 'The receipt: `just close MIR-640 --dry-run` prints it.' }), { git: noGit }),
+    /closing keyword followed by MIR-640, which is not the head's/);
+  assert.throws(() => planPr(prParts({ body: 'Closes MIR-640' }), { git: gitStub }),
+    /the merge would complete MIR-640 and not MIR-645/);
+
+  // Through the recipe's own entry: a dry run prints the refusal and creates nothing, so the plan
+  // never reaches the create and no platform write is made (A3).
+  const refused = prParts({ body: 'Closes MIR-640' });
+  const platform = prPlatform({ ticket: refused.ticket, parent: refused.parent });
+  const gh = ghDouble();
+  assert.throws(() => executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
+    title: refused.subject, workspaceUrl: WORKSPACE_URL, body: refused.body, git: gitStub, dryRun: true,
+    github: gh.github }), /closing keyword followed by MIR-640/);
+  assert.equal(gh.calls.length, 0, 'a refused body reached the create');
+  // The head's own key in the same position plans and creates nothing under --dry-run, so the
+  // refusal is the key's and not the keyword's.
+  assert.equal(executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
+    title: refused.subject, workspaceUrl: WORKSPACE_URL, body: 'Closes MIR-645', git: gitStub, dryRun: true })
+    .created, null);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
