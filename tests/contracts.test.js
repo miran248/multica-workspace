@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
 import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
+import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
 import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, unheldTokens, without, words } from './support/pins.js';
 
@@ -935,50 +936,140 @@ test('the planner reads the release plus its verification beside the promote rec
   assert.notDeepEqual(plannerPairViolations(planner.replace('a route, never a hand edit', 'a request for permission')), []);
 });
 
-// The close is one promotion, and at an iteration close one bounded ledger edit (A1, A2): the run's
-// calls are the contract, so a comment step among them is the closing narrative the promotion already
-// wrote. The two carriers are the Planner contract's close section and the guide's iteration passage;
-// a spec child filed on any class but `defect` is a new iteration after a pass.
+// The close is one call whose answer is its one line (A1, A2, A4, A5, A6). The runtime posts a run's
+// final answer on the ticket that started it, so a contract that only forbids a comment is the
+// narrative the platform writes anyway: the close ends with the line `just close` prints, and that
+// line is what the reader gets. The promotion is `promote.js`'s plan, so a second call that moves the
+// frontier is the order this epic removes. The iteration close's order is stated once, in the Planner
+// contract; the guide's passage carries the delivery and the line, and shared `## Handoffs` cites the
+// section instead of restating either. A spec child filed on any class but `defect` is a new
+// iteration after a pass.
 const CLOSE_CALL = /`((?:just|multica) [^`]+)`/g;
-const CLOSE_COMMENT = /\b(?:posts?|writes?|replies|replied|states?)\b\s+(?!no\b)[^.]*?\bcomments?\b/i;
+// A comment a *run* posts is the narrative; the runtime's own delivery of the answer is required, so
+// the guard names the actor: `the runtime posts a run's final answer as a comment` passes.
+const CLOSE_RUN_COMMENT = /\b(?:the|a) run\b[^.]{0,80}?\b(?:posts?|writes?|adds?|replies\s+(?:with|to))\b[^.]{0,40}?\bcomments?\b/i;
+const CLOSE_CITE = /`roles\/planner\.md`'s `## The close`/g;
+const closeCalls = text => [...text.matchAll(CLOSE_CALL)].map(([, call]) => call);
 
-function closeContractViolations({ planner, guide }) {
+function closeContractViolations({ planner, guide, shared }) {
   const violations = [];
   const close = section(planner, '## The close');
   const passage = section(guide, '## An iteration is the unit of change');
+  const handoffs = section(shared, '## Handoffs');
   if (!close) violations.push('roles/planner.md: no `## The close` section');
+  if (!handoffs) violations.push('shared/instructions.md: no `## Handoffs` section');
   for (const [path, text] of [['roles/planner.md', close], ['docs/factory.md', passage]]) {
-    const calls = [...text.matchAll(CLOSE_CALL)].map(([, call]) => call);
-    if (!calls.some(call => /^just promote\b/.test(call))) violations.push(`${path}: the close names no \`just promote <epic>\` call`);
+    const calls = closeCalls(text);
+    if (!calls.some(call => /^just close\b/.test(call))) violations.push(`${path}: the close names no \`just close <epic>\` call`);
     if (!calls.some(call => /^multica issue edit-description\b/.test(call))) violations.push(`${path}: the iteration close names no ledger edit`);
     for (const call of calls.filter(call => /^multica issue comment (?:add|reply)\b/.test(call)))
       violations.push(`${path}: the close names a comment step (${call})`);
-    if (CLOSE_COMMENT.test(flat(text))) violations.push(`${path}: the close states a comment to post`);
+    // A second call that moves the frontier writes the stage twice: the plan is `promote.js`'s.
+    for (const call of calls.filter(call => /^just promote\b/.test(call)))
+      violations.push(`${path}: the close names a second promotion call (${call})`);
+    if (CLOSE_RUN_COMMENT.test(flat(text))) violations.push(`${path}: the close states a comment the run posts`);
     if (!/only on a `defect` verdict/.test(flat(text))) violations.push(`${path}: the spec child is filed whatever the verdict`);
+    // A4's two statements, one carrier each and both of them in both carriers.
+    if (!/the runtime posts a run's final answer[^.]{0,80}\bcomment/i.test(flat(text)))
+      violations.push(`${path}: what the runtime does with a final answer is not stated`);
+    if (!/the close's answer is its one line/.test(flat(text)))
+      violations.push(`${path}: the close's answer is not stated as its one line`);
   }
   if (!/and nothing else/.test(flat(close))) violations.push('roles/planner.md: the stage close is not one call and nothing else');
+  // A6: the order is stated once. The Planner contract carries the four acts in their order; the
+  // guide's passage names the acts it owes without restating the order the run ends on, and its
+  // next-iteration row agrees that the child it files is promoted.
+  const acts = [close.indexOf('`just close <epic>`'), close.indexOf('`multica issue edit-description`'),
+    close.indexOf('`just file`'), close.lastIndexOf('`just close <epic>`')];
+  if (acts.some(at => at < 0) || acts.some((at, index) => index > 0 && at <= acts[index - 1]))
+    violations.push('roles/planner.md: the iteration close is not close, ledger, file, close again in that order');
+  if ([...passage.matchAll(/`just close <epic>`/g)].length !== 1)
+    violations.push('docs/factory.md: the close\'s order is restated, not carried by the Planner contract');
+  if (!/\| next iteration \|[^\n]*filed `backlog` and promoted/.test(guide))
+    violations.push('docs/factory.md: the next-iteration row does not agree that the filed child is promoted');
+  // The seats' own list of acts cannot carry a second promotion for the stage close: a Planner who
+  // reads `just promote <epic>` where the stage closes ends its run with a narrative, not the line.
+  const moves = section(guide, '## Who moves what');
+  if (!moves.includes('`just close <epic>`'))
+    violations.push('docs/factory.md: the Planner\'s stage close names no `just close <epic>`');
+  if (moves.includes('`just promote <epic>`'))
+    violations.push('docs/factory.md: the seats name `just promote <epic>` where a stage closes');
+  // A4: shared cites the close once, names its call, and restates neither statement.
+  const cited = [...handoffs.matchAll(CLOSE_CITE)].length;
+  if (cited !== 1) violations.push(`shared/instructions.md: Handoffs cites the close ${cited} times, not once`);
+  if (!/`just close <epic>`/.test(handoffs)) violations.push('shared/instructions.md: Handoffs does not name the close\'s one call');
+  if (/the runtime posts|the close's answer is|close: stage/i.test(flat(handoffs)))
+    violations.push('shared/instructions.md: Handoffs restates the close contract');
   return violations;
 }
 
-test('the close is one promotion and one ledger edit, and the run posts no comment', () => {
+// The line's own fixture, read from the recipe: the render is the line's one home, so a close whose
+// promotion moved `MIR-665` prints its key and nothing else — and an answer that adds prose after it
+// is the narrative the runtime would post on the run's behalf.
+const closeChild = (key, status, identity) => ({ id: identity, identifier: key, status, description: 'Kind: delivery' });
+const closeParts = () => ({
+  children: { stages: [
+    { stage: 8, issues: [closeChild('MIR-663', 'done', 'c-663')] },
+    { stage: 9, issues: [closeChild('MIR-665', 'backlog', 'c-665')] },
+  ] },
+  stage: 9,
+  plans: [{ ticket: 'c-665' }],
+});
+const CLOSE_LINE = 'close: stage 8 → stage 9 · MIR-665';
+
+test('the close is one call whose answer is its line, and the runtime delivers that line', () => {
   const planner = read('roles/planner.md');
   const guide = read('docs/factory.md');
-  const contract = { planner, guide };
+  const shared = read('shared/instructions.md');
+  const contract = { planner, guide, shared };
   assert.deepEqual(closeContractViolations(contract), []);
-  // The second carrier beside the promotion is the narrative the records already wrote, on either
-  // carrier: a comment step named among the run's calls fails, and so does prose that posts one.
+  // The second carrier beside the close is the narrative the runtime already delivers, on either
+  // carrier: a comment step named among the run's calls fails, and so does prose that has a run post
+  // one. The runtime's own delivery is the statement the contract exists for, and it passes.
   const step = '- Post `multica issue comment add <epic>` with the stage summary.\n\n';
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('## The close\n\n', `## The close\n\n${step}`) }), []);
   assert.notDeepEqual(closeContractViolations({ ...contract,
     guide: guide.replace('## An iteration is the unit of change\n\n', `## An iteration is the unit of change\n\n${step}`) }), []);
-  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('so the run posts no comment', 'so the run posts the stage summary as a comment') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('The runtime posts a', 'The run posts a') }), []);
+  // A second call that moves the frontier is the order this epic removes.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    planner: planner.replace('one call applies the frontier promotion —', 'one call runs `just promote <epic>` —') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('A stage close is `just close <epic>` and nothing else', 'A stage close is `just promote <epic>` and nothing else') }), []);
   // A spec child filed on every class is a new iteration after a pass, on either carrier.
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('only on a `defect` verdict', 'on any verdict') }), []);
   assert.notDeepEqual(closeContractViolations({ ...contract, guide: guide.replace('only on a `defect` verdict', 'on any verdict') }), []);
   // A stage close that adds its own act is the second call the promotion already made.
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('and nothing else', 'and its own records') }), []);
+  // Nor is the answer the line alone if the contract says the close posts a narrative instead.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace("and the close's answer is its one line", 'and the close posts a stage summary') }), []);
+  // A6: the order is stated once, so a guide that closes again after filing restates it.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('A stage close is `just close <epic>` and nothing else', 'A stage close is `just close <epic>` and nothing else; after filing the child, `just close <epic>` again') }), []);
+  // And a Planner contract whose last act is the filing, not the promotion, has lost the order.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    planner: planner.replace('and `just close <epic>` again', 'and stop there') }), []);
+  // A seat section that closes the stage with `just promote <epic>` is the narrative back, because
+  // that run's answer is not the close's line.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('Close the stage with `just close <epic>`,', 'Close the stage with `just promote <epic>`,') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('the next spec child is filed `backlog` and promoted', 'the next spec child is filed `backlog`') }), []);
   // And a Planner contract without the section is the close unstated.
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('\n## The close\n', '\n## Closing\n') }), []);
+  // A4: shared cites the section once and restates neither statement it carries.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    shared: shared.replace("`roles/planner.md`'s `## The close`", 'the planner contract') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    shared: shared.replace('- A stage close is not a transition', '- The runtime posts the answer as a comment.\n- A stage close is not a transition') }), []);
+  // A5: the rendering half is a fixture over the recipe's own render — the line alone passes, and one
+  // line of prose under it is the answer the runtime would post becoming a narrative again.
+  const answer = renderClose(closeParts());
+  assert.equal(closeAnswer(answer), CLOSE_LINE);
+  assert.equal(renderClose(closeParts()).trimEnd(), CLOSE_LINE);
+  assert.throws(() => closeAnswer(`${answer}\nClosed the epic; the next iteration is filed.`), /one line/);
+  assert.throws(() => closeAnswer(`${answer}Verified on the fixture epic.`), /one line/);
 });
 
 // A ticket's state is one call (A5): the guide and the seat briefs name the read as `just ticket`,

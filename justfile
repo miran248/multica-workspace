@@ -24,6 +24,10 @@ route *args:
 promote *args:
     node scripts/promote.js "$@"
 
+# Close a stage: promote the frontier and print the one line the runtime delivers as its comment.
+close *args:
+    node scripts/close.js "$@"
+
 # Answer where a ticket stands in one call: its state line, the latest record per event, the open link and, for a container, the frontier.
 ticket *args:
     node scripts/ticket.js "$@"

@@ -722,7 +722,7 @@ function deliveryViolations({ shared, implementer, reviewer, guide: text, codeRe
   const mover = /^## Who moves what\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
   if (HAND_WRITTEN.test(mover)) violations.push('docs/factory.md: Who moves what writes a position or an assignee by hand');
   if (!/the row the exit rule chooses/.test(mover)) violations.push('docs/factory.md: the Reviewer does not choose a row');
-  if (!/`just promote <epic>`/.test(mover)) violations.push('docs/factory.md: the Planner promotes by hand');
+  if (!/`just close <epic>`/.test(mover)) violations.push('docs/factory.md: the Planner closes the stage by hand');
   return violations;
 }
 
@@ -746,7 +746,7 @@ test('the delivery contract, the base and the label read each have one home', ()
   const noLookup = { ...contract, codeReview: contract.codeReview.replace(/`gh pr view <pr> --json baseRefName`/, 'the base') };
   assert.notDeepEqual(deliveryViolations(noLookup), []);
   // A guide passage that writes a position or assigns a seat by hand is the write the recipe owns.
-  const handWrite = { ...contract, guide: contract.guide.replace('Promote the frontier with `just promote <epic>`,', 'Promote the frontier with `multica issue status`,') };
+  const handWrite = { ...contract, guide: contract.guide.replace('Close the stage with `just close <epic>`,', 'Close the stage with `multica issue status`,') };
   assert.notDeepEqual(deliveryViolations(handWrite), []);
 });
 
@@ -816,7 +816,7 @@ test('the usage guide names the seven positions, the labels and the table', () =
   for (const label of ['has-human-implementer', 'has-human-release']) assert.ok(guide.includes(`\`${label}\``), `docs/factory.md does not name ${label}`);
   for (const label of ['human-assigned', 'manual-merge']) assert.ok(!guide.includes(`\`${label}\``), `docs/factory.md still names ${label}`);
   assert.match(guide, /routes\/table\.json/);
-  assert.match(guide, /`just route`, `just promote` and `just audit`/);
+  assert.match(guide, /`just route`, `just promote`, `just close` and `just audit`/);
   assert.doesNotMatch(guide, /four-row|four rows/);
   assert.match(guide, /`skills\/code-review\/`/);
   for (const mode of ['autonomous', 'human']) assert.ok(guide.toLowerCase().includes(mode), `docs/factory.md has no ${mode} mode`);
