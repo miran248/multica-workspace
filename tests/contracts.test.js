@@ -401,6 +401,43 @@ test('the linked PR is read back before the move, once in shared Handoffs', () =
   assert.notDeepEqual(readBackViolations(silentGuide), []);
 });
 
+// A receipt is quoted bare, because a key beside a closing keyword is a link the merge completes:
+// the body's one carrier states the shape and cites the record, and no other page of the catalogue
+// states it again. The receipts are the run's own evidence, so the carrier is the handoff's, not the
+// implementer's — a spec, a release and a verification body reach shared too.
+const RECEIPT = ['A receipt quotes the command bare', 'names a target as `<epic>`', "is ADR-0018's"];
+
+function receiptViolations({ shared, guide, catalog }) {
+  const violations = [];
+  const handoffs = flat(section(shared, '## Handoffs'));
+  for (const phrase of RECEIPT) if (!handoffs.includes(phrase)) violations.push(`shared Handoffs: no ${phrase}`);
+  if (!/`<epic>` where the command needs one/.test(handoffs))
+    violations.push('shared Handoffs: the receipt names no placeholder for a command that needs a target');
+  // The link rule stays the record's: a carrier that restates it is the second copy this clause
+  // replaces with a citation.
+  for (const [path, text] of Object.entries(catalog))
+    if (path !== 'shared/instructions.md' && flat(text).includes(RECEIPT[0]))
+      violations.push(`${path}: second copy of the receipt`);
+  if (flat(guide).includes(RECEIPT[0])) violations.push('docs/factory.md: second copy of the receipt');
+  return violations;
+}
+
+test('a receipt is quoted bare, stated once in shared Handoffs', () => {
+  const contract = { shared: read('shared/instructions.md'), guide: read('docs/factory.md'), catalog: catalogText() };
+  assert.deepEqual(receiptViolations(contract), []);
+  // A contract that loses the clause leaves every seat's body writing the shape that closed two
+  // epics, and the recipe's refusal becomes an act nobody was told to avoid.
+  assert.notDeepEqual(receiptViolations({
+    ...contract, shared: contract.shared.replace(/A receipt quotes the command bare[^.]*\./g, ''),
+  }), []);
+  // A brief that repeats the shape is the second carrier the clause's citation removes.
+  assert.notDeepEqual(receiptViolations({ ...contract, catalog: { ...contract.catalog,
+    'roles/implementer.md': `${contract.catalog['roles/implementer.md']} A receipt quotes the command bare.` } }), []);
+  // The guide restating it is the same second copy, one page away from the handoff.
+  assert.notDeepEqual(receiptViolations({ ...contract,
+    guide: `${contract.guide}\nA receipt quotes the command bare — \`just close\`.` }), []);
+});
+
 // One open PR per delivering ticket is the link invariant: stated once in shared `## Delivery`,
 // read by the code-review check before the verdict, and never restated in a role or skill.
 const LINK_RULE = ['one open PR per delivering ticket'];
