@@ -29,3 +29,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [one-container-one-method-one-gate.md](one-container-one-method-one-gate.md) | One container, one method, one gate |
 | [the-deterministic-row.md](the-deterministic-row.md) | The deterministic row: its order, its one comment and its one call |
 | [the-close-the-runtime-delivers.md](the-close-the-runtime-delivers.md) | The close the runtime delivers: its one line, its order and the measurement's one method |
+| [the-closing-keyword-names-the-right-ticket.md](the-closing-keyword-names-the-right-ticket.md) | The closing keyword names the right ticket: the body's refusal and the receipt's one shape |
