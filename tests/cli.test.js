@@ -76,6 +76,8 @@ const REACHED_ELSEWHERE = ['config.js', 'render-factory.js', 'schedule.js', 'syn
 const REACHED_HERE = [
   { name: 'route', refusal: [] },
   { name: 'promote', refusal: [] },
+  { name: 'close', refusal: [] },
+  { name: 'measure', refusal: [] },
   { name: 'file', refusal: ['bogus'] },
   { name: 'epic', refusal: ['bogus'] },
   { name: 'audit', refusal: ['bogus'] },
@@ -148,6 +150,8 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/config.js',
     'node --test',
     'node scripts/file.js "$@"',
+    'node scripts/close.js "$@"',
+    'node scripts/measure.js "$@"',
     'node scripts/pr.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',

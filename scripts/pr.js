@@ -7,11 +7,13 @@
  *  what the change is, why it exists and how it was verified, for a reader who cannot open the
  *  ticket. The refs are resolved from `origin`, so the prose describes the branch that was pushed.
  *
- *  Three facts are refused before anything is created, because each one is a link the platform
- *  would make differently from the one the ticket reads: a title that already carries a key of this
+ *  Four facts are refused before anything is created, because each one is a link the platform would
+ *  make differently from the one the ticket reads: a title that already carries a key of this
  *  workspace's shape (the recipe appends the ticket's, and a second key is a second link), a
- *  parenthesis-number (GitHub's own suffix, which nobody types), and a subject with no
- *  `type(scope):` shape. A ticket that already holds an open linked pull request is refused too
+ *  parenthesis-number (GitHub's own suffix, which nobody types), a subject with no
+ *  `type(scope):` shape, and a rendered body whose closing keyword is followed by a key that is not
+ *  the head's — the platform links that key, so the merge would complete that ticket and not this
+ *  one (ADR-0018). A ticket that already holds an open linked pull request is refused too
  *  (ADR-0020), and a `verification` is refused outright because it opens no pull request at all.
  *
  *  The create is one `gh pr create`, and the read-back is the same call: the ticket's linked pull
@@ -50,6 +52,49 @@ const SHAPE = /^[a-z][a-z0-9-]*\([a-z0-9][a-z0-9-]*\): \S/;
 /** GitHub appends the pull request number to the squash subject, and that is the only parenthesis
  *  the subject carries: a title that already has one would squash as two. */
 const PAREN_NUMBER = /\(\s*#\d+\s*\)/;
+
+/** The platform's closing keywords, and the link a body makes without meaning to: `close[sd]?`,
+ *  `fix(e[sd])?` and `resolve[sd]?` in any case the platform folds, then an optional colon and any
+ *  whitespace before the key. The whitespace is `\s+` and not a space, because markdown's soft
+ *  break is one sentence to a reader and one link to the platform. The key's prefix is the head's
+ *  own, exactly as `composeTitle` reads it, so a body that says `resolved UTF-8 parsing` names a
+ *  token and not a ticket. The builder is a parameter's default so a fixture can run the same rows
+ *  against a narrower copy — case-sensitive, without the colon, one family — and require the hole
+ *  each one leaves to be visible: a pattern nothing can narrow is a rule nothing can prove. */
+export const CLOSING = prefix => new RegExp(
+  `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?::)?\\s+${prefix}-\\d+\\b`, 'gi');
+
+/** The forbidden phrases a body carries: every closing keyword followed by a key of the head's
+ *  prefix that is not the head's own. `pattern` is a builder from that prefix to a global regular
+ *  expression, `CLOSING` by default; the pairs are `{ phrase, key }`, so a refusal can name the
+ *  sentence it found and the ticket that sentence would complete. Only the key beside the keyword
+ *  is the link rule — a body's own bare mention of a key links nothing and is not read here. */
+export function closingReferences(body, key, { pattern = CLOSING } = {}) {
+  const head = String(key ?? '');
+  const prefix = /^([A-Za-z][A-Za-z0-9]*)-\d+$/.exec(head)?.[1];
+  if (!prefix) return [];
+  const found = [];
+  for (const match of String(body ?? '').matchAll(pattern(prefix))) {
+    const named = new RegExp(`\\b${prefix}-\\d+\\b`, 'i').exec(match[0])?.[0] ?? '';
+    if (!named || named.toUpperCase() === head.toUpperCase()) continue;
+    found.push({ phrase: match[0].replace(/\s+/g, ' ').trim(), key: named });
+  }
+  return found;
+}
+
+/** The body the render produced, or the refusal: the one seam `planPr` calls, beside the reads it
+ *  already refuses on. The message carries the four facts a rerun needs — the phrase, the key it
+ *  names, the head it does not name, and how many further phrases the body still holds — so one
+ *  edit fixes all of them, and the escape it prints is the one shared `## Handoffs` states. */
+export function readBody(body, key, { pattern = CLOSING } = {}) {
+  const text = String(body ?? '');
+  const found = closingReferences(text, key, { pattern });
+  if (!found.length) return text;
+  const [{ phrase, key: named }] = found;
+  const further = found.length === 1 ? 'no other phrase in the body does the same'
+    : `${found.length - 1} more phrase${found.length === 2 ? '' : 's'} in the body ${found.length === 2 ? 'does' : 'do'} the same`;
+  throw new Error(`pr: the body reads ${JSON.stringify(phrase)} — a closing keyword followed by ${named}, which is not the head's; the platform links it, so the merge would complete ${named} and not ${key}. Quote the command bare (\`just close\`), or name its target as \`just close <epic>\`; ${further}`);
+}
 
 /** The subject the run types, or a refusal naming what makes the title unreadable: the run types
  *  `type(scope): summary` and the recipe appends the key, so a subject that carries its own
@@ -163,8 +208,10 @@ export function planPr({ ticket, parent, links, subject, workspaceUrl, body }, {
   const open = openLinks(links);
   if (open.length)
     throw new Error(`${head} already holds ${open.length === 1 ? 'an open linked pull request' : 'open linked pull requests'} (${open.map(link => `#${link.number}`).join(', ')}); ADR-0020 allows one, so a second is closed and relinked or the rework commits to the same head`);
+  // The render is pure, so it sits ahead of the git read: the bytes the create would carry are what
+  // the platform reads, and a body that cannot pass costs no call of any kind.
+  const content = readBody(renderPr({ ticket, workspaceUrl, body }, { root }), head);
   readBranch({ head, base }, { cwd: root, git });
-  const content = renderPr({ ticket, workspaceUrl, body }, { root });
   return { ticket: ticket.id, key: head, title, base, body: content,
     write: { command: ['pr', 'create', '--title', title, '--head', head, '--base', base, '--body-file', BODY], content } };
 }
@@ -250,11 +297,13 @@ is the one its \`Kind:\` derives (the parent epic's key for a \`spec\` or a \`de
 for the release, and a \`verification\` is refused because it opens none), and the body is
 ${PR_TEMPLATE} rendered: the run's own prose from --body-file — what the change is, why it exists and
 how it was verified — closed by the ticket's workspace link as its last line. GitHub already renders
-the commits and the diff, so the body restates neither, and --body is refused. A ticket
-that already holds an open linked pull request is refused, and the create is proved by the same
-call — the ticket's links are read back until the new pull request is listed, and a link that never
-arrives fails loudly. The recipe never merges and never arms a merge. --dry-run prints the title,
-the head, the base, the body and the one create, and writes nothing.`;
+the commits and the diff, so the body restates neither, and --body is refused. A closing keyword
+followed by a key that is not the head's is refused, because the platform links it and the merge
+would complete that ticket: quote the command bare (\`just close\`) or name its target as
+\`just close <epic>\`. A ticket that already holds an open linked pull request is refused, and the
+create is proved by the same call — the ticket's links are read back until the new pull request is
+listed, and a link that never arrives fails loudly. The recipe never merges and never arms a merge.
+--dry-run prints the title, the head, the base, the body and the one create, and writes nothing.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
