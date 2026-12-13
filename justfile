@@ -24,6 +24,14 @@ route *args:
 promote *args:
     node scripts/promote.js "$@"
 
+# Close a stage: promote the frontier and print the one line the runtime delivers as its comment.
+close *args:
+    node scripts/close.js "$@"
+
+# Print an epic's five numbers in one block: runs, tool calls, comments, prose characters and calls per run.
+measure *args:
+    node scripts/measure.js "$@"
+
 # Answer where a ticket stands in one call: its state line, the latest record per event, the open link and, for a container, the frontier.
 ticket *args:
     node scripts/ticket.js "$@"

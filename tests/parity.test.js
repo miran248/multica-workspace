@@ -8,12 +8,14 @@ import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { planPromotion, promotionText } from '../scripts/promote.js';
+import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
+import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
-import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
+import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
+import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -1011,6 +1013,176 @@ test('promote refuses the pair while a work child is open, and writes the positi
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
 });
 
+// D2, A1–A3: the close is one call, its answer is its one line, and the promotion it applies is
+// `promote.js`'s plan. The line is read from the recipe's own render, the budget from the file that
+// declares it, and the record shape from the parser `just ticket` reads through.
+test('close prints one line, applies promote\'s plan, and writes nothing under --dry-run', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  const epic = child({ id: id(700), identifier: 'MIR-640', status: 'todo', assignee_id: null, description: 'Repo: r' });
+  const children = { stages: [
+    stage(8, [child({ id: id(701), identifier: 'MIR-663', status: 'done', description: 'Kind: spec' })]),
+    stage(9, [child({ id: id(702), identifier: 'MIR-665', status: 'backlog', description: 'Kind: delivery' })]),
+  ] };
+  const line = 'close: stage 8 → stage 9 · MIR-665';
+  // The dry run prints the stage, the placement, the writes and the line — and makes no write at all.
+  const dry = platformDouble({ issue: epic, children });
+  const planned = executeClose({ runner: dry.runner, workspace: id(1), epic: epic.identifier, dryRun: true, task: null });
+  assert.deepEqual(dry.writes(), []);
+  assert.match(planned.text, /^stage 9\n/, planned.text);
+  assert.match(planned.text, /placement: top-level comment/);
+  assert.match(planned.text, /write: multica issue status/);
+  assert.equal(planned.text.split('\n').at(-1), line);
+  // The live run applies that plan: the child's three writes in the row's order, and the epic untouched.
+  const liveChildren = structuredClone(children);
+  const live = platformDouble({ issue: epic, children: liveChildren });
+  const applied = executeClose({ runner: live.runner, workspace: id(1), epic: epic.identifier, task: null });
+  assert.equal(applied.answer.trimEnd(), line);
+  assert.equal(applied.text.split('\n').filter(Boolean).length, 1);
+  assert.deepEqual(live.writes().map(call => call[1]), ['status', 'assign', 'comment']);
+  for (const write of live.writes().slice(0, 2)) assert.ok(write.includes('--no-start'));
+  assert.equal(liveChildren.stages[1].issues[0].status, 'todo');
+  assert.equal(live.state.issue.status, 'todo');
+  // One promotion for the close: no call of this process moves the frontier a second time.
+  assert.ok(!live.calls.some(call => call.some(argument => /promote/.test(String(argument)))));
+  // A close that promotes nothing still names the stage it started; an epic with no open stage names
+  // none. A rerun of the same frontier is the first shape: it writes nothing and says so.
+  const spent = { stages: children.stages.map(item => ({ ...item,
+    issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)) })) };
+  assert.equal(renderClose({ children: spent, stage: 9, plans: [] }).trimEnd(), 'close: stage 8 → stage 9 · nothing to promote');
+  assert.equal(renderClose({ children: spent, stage: null, plans: [] }).trimEnd(), 'close: stage 9 → none · nothing to promote');
+  assert.equal(closedStage(children, 9), 8);
+  // A2: the line is prose. The parser that `just ticket` reads a ticket through opens nothing on it, so
+  // an epic whose close has landed still renders its one read.
+  const answer = renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] });
+  assert.equal(beginsAsRecord(answer), false);
+  assert.deepEqual(recordHistory([{ id: 'c1', content: answer, created_at: '2026-12-13T00:00:00Z' }], table), []);
+  const rendered = renderTicket({ ticket: epic,
+    comments: [{ id: 'c1', content: answer, created_at: '2026-12-13T00:00:00Z' }], links: [], children, parent: null, agents });
+  assert.match(rendered, /^MIR-640 {2}todo {2}none {2}kind: none {2}stage: none {2}parent: none$/m);
+  assert.match(rendered, /^frontier {2}stage 9 {2}MIR-665 backlog$/m);
+  // A3: the budget is the file's, and a fact that carries a second line fails rather than wraps.
+  assert.equal(budgets.close_lines, 1);
+  const split = { stages: [...children.stages.slice(0, 1), stage(9, [
+    { ...children.stages[1].issues[0], identifier: 'MIR-665\nand a narrative' }])] };
+  assert.throws(() => renderClose({ children: split, stage: 9, plans: [{ ticket: id(702) }] }),
+    /a fact is never truncated to fit/);
+  assert.throws(() => renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] }, { budget: 0 }),
+    /close_lines is not a positive integer/);
+  // A7: a close's last act is the promotion, so the frontier it leaves holds no `backlog` child. The
+  // reading is promote.js's own frontier — the mapping the close imports — and the fixture a close
+  // that files the next iteration's child and stops leaves behind is the child still at the frontier.
+  const left = scope => (frontier(structuredClone(scope))?.issues ?? [])
+    .filter(issue => issue.status === 'backlog').map(issue => issue.identifier);
+  const promotion = planPromotion({ table, children, context });
+  const moved = new Set(promotion.plans.map(plan => String(plan.ticket)));
+  const after = { stages: children.stages.map(item => ({ ...item, issues: item.issues.map(issue =>
+    (moved.has(String(issue.id)) ? { ...issue, status: 'todo' } : issue)) })) };
+  assert.deepEqual(left(children), ['MIR-665']);
+  assert.deepEqual(left(after), []);
+  // The container refusal lands before any write: a ticket that publishes a `Kind:` is a child.
+  const leaf = child({ id: id(703), identifier: 'MIR-666', description: 'Repo: r\nKind: delivery' });
+  const refused = platformDouble({ issue: leaf, children: { stages: [] } });
+  assert.throws(() => executeClose({ runner: refused.runner, workspace: id(1), epic: leaf.identifier, task: null }),
+    /a child is not a container/);
+  assert.deepEqual(refused.writes(), []);
+});
+
+// A1: the close imports promote's plan and holds no mapping of its own, and no second promotion is
+// called beside it. The vocabulary of a mapping is a status or a kind compared in this file, which is
+// what `promote.js` owns; the pin reads the source, and a copied mapping fails it.
+const CLOSE_MAPPING = /\bTERMINAL\b|\bPAIR\b|\bworkStage\b|\bkindOf\b|\.status\s*[!=]==|\bjust promote\b|\bchild_process\b|\bexecFileSync\b|\bspawnSync\b|\bexecSync\b/;
+const closeSourceViolations = source => {
+  const violations = [];
+  if (!/import \{[^}]*\bplanPromotion\b[^}]*\} from '\.\/promote\.js'/.test(source))
+    violations.push('scripts/close.js does not import promote.js\'s plan');
+  if (!/planPromotion\(/.test(source)) violations.push('scripts/close.js computes no promotion');
+  for (const [, token] of source.matchAll(new RegExp(CLOSE_MAPPING, 'g')))
+    violations.push(`scripts/close.js holds a mapping of its own (${token})`);
+  return violations;
+};
+
+test('close imports the frontier mapping and calls nothing that moves it twice', () => {
+  const source = readFileSync(join(ROOT, 'scripts/close.js'), 'utf8');
+  assert.deepEqual(closeSourceViolations(source), []);
+  // A copied mapping, a second promotion call and a shelled-out recipe each fail the pin.
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst TERMINAL = new Set(['done', 'cancelled']);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst PAIR = new Set(['release']);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nconst skipped = child.status === 'backlog';\n`), []);
+  assert.notDeepEqual(closeSourceViolations(`${source}\nexecFileSync('just', ['promote', epic]);\n`), []);
+  assert.notDeepEqual(closeSourceViolations(source.replace("import { planPromotion, promotionText } from './promote.js';\n", '')), []);
+});
+
+// D4, A1–A4: one block of five facts, and its method is this file's counter — a tool call is a
+// `tool_use` entry in a run's own message log, never a command counted in a transcript. The fixture
+// holds three entries under two shell commands, so the habit that produced 1,697 against 1,902 reads
+// two and fails it. The block is read at its own bytes: five lines, each one fact, no padding.
+const bashCall = command => ({ type: 'tool_use', tool: 'bash', input: { command } });
+
+test('measure counts a tool_use per entry and prints five facts inside its budget', () => {
+  const log = [bashCall('just test'), bashCall('just test'), bashCall('multica issue get MIR-1'),
+    { type: 'text', content: 'two shell commands, three calls' },
+    { type: 'tool_result', content: 'ok' }];
+  assert.equal(countToolCalls(log), 3);
+  // The second method, on the same fixture: it reads the commands a transcript names, and it is not
+  // the count this recipe publishes. A counter that reads commands cannot pass this test.
+  const byCommand = log.filter(message => /^just /.test(String(message?.input?.command ?? ''))).length;
+  assert.equal(byCommand, 2);
+  assert.notEqual(byCommand, countToolCalls(log));
+  const record = line({ event: 'promoted', from: { status: 'backlog', role: 'planner' }, to: 'todo' });
+  const counted = summarize({ targets: [
+    { kind: 'epic', runs: [{ id: 'run-1' }, { id: 'run-2' }], logs: [log, []],
+      comments: [comment(record), comment('A narrative.')] },
+    // A run the platform holds no log for is still a run: it contributes no calls and it is not the
+    // divisor the quotient carries.
+    { kind: 'child', runs: [{ id: 'run-3' }], logs: [[bashCall('just test')]], comments: [] },
+  ] });
+  assert.deepEqual(counted, { runs: 3, epic: 2, child: 1, calls: 4, logged: 2, comments: 2,
+    records: 1, prose: 1, chars: 'A narrative.'.length, perRun: '2.0' });
+  assert.equal(counted.chars, 'A narrative.'.length);
+  assert.deepEqual(renderMeasure(counted).trimEnd().split('\n'), [
+    'runs             3  (epic 2, child 1)',
+    'tool calls       4',
+    'comments         2  (records 1, prose 1)',
+    'prose chars     12',
+    'calls/run      2.0  (4 / 2 logged)',
+  ]);
+  // A4: the budget is the file's, and an over-budget render fails rather than shortening a fact.
+  assert.equal(budgets.measure_lines, 5);
+  assert.throws(() => renderMeasure(counted, { budget: 4 }), /a fact is never truncated to fit/);
+  assert.throws(() => renderMeasure(counted, { budget: 0 }), /measure_lines is not a positive integer/);
+  // A7: an epic with no run, no comment and no terminal child renders its five facts and no empty
+  // line — and a quotient it cannot take prints `none` rather than a division by nothing.
+  const quiet = renderMeasure(summarize({ targets: [{ kind: 'child', runs: [], logs: [], comments: [] }] }))
+    .trimEnd().split('\n');
+  assert.equal(quiet.length, budgets.measure_lines);
+  assert.deepEqual(quiet.filter(text => !text.trim()), []);
+  assert.equal(quiet.at(-1), 'calls/run     none  (0 / 0 logged)');
+  // A1: the reads are the epic, its children, every run on each, each run's own log and each
+  // ticket's comments — the adapter's own calls, made once and nothing by a seat.
+  const epic = ticket({ id: id(710), identifier: 'MIR-640', status: 'todo', description: 'Repo: r' });
+  const open = { ...ticket({ id: id(711), status: 'backlog', description: 'Kind: delivery' }), identifier: 'MIR-667' };
+  const measured = platformDouble({
+    issue: epic,
+    children: { stages: [{ stage: 13, issues: [open] }] },
+    runs: reference => (reference === epic.id ? [{ id: 'run-1' }, { id: 'run-2' }] : [{ id: 'run-3' }]),
+    messages: { 'run-1': log, 'run-3': [bashCall('just test')] },
+  });
+  const live = executeMeasure({ runner: measured.runner, workspace: id(1), epic: epic.identifier });
+  assert.deepEqual(measured.calls, [
+    ['issue', 'get', 'MIR-640'],
+    ['issue', 'children', epic.id],
+    ['issue', 'runs', epic.id], ['issue', 'run-messages', 'run-1'], ['issue', 'run-messages', 'run-2'],
+    ['issue', 'comment', 'list', epic.id],
+    ['issue', 'runs', open.id], ['issue', 'run-messages', 'run-3'], ['issue', 'comment', 'list', open.id],
+  ]);
+  assert.equal(live.numbers.calls, 4);
+  assert.equal(live.numbers.logged, 2);
+  assert.equal(live.numbers.runs, 3);
+  assert.equal(live.text.trimEnd().split('\n').length, budgets.measure_lines);
+});
+
 // D4: one call answers where a ticket stands, and the layout is bounded by a number the budget file
 // declares. The fixture is maximal by construction — every declared event, an open link and an open
 // frontier — so the layout's own ceiling is what the budget holds, and no fact is shortened to fit.
@@ -1282,6 +1454,78 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   const source = readAsset('scripts/pr.js');
   assert.doesNotMatch(source, /gh pr merge|--auto\b|auto-merge/);
   assert.doesNotMatch(readAsset('routes/pr.md'), /merge|arm/i);
+});
+
+// D1–D2: a pull request's body is a link field, so the rendered body is scanned in `planPr` before
+// the branch is read and before anything is created. A closing keyword followed by a key that is
+// not the head's is refused with the four facts a rerun needs; the head's own key, a bare mention
+// and a body naming no key pass, and the pattern is narrowable so each looseness is proved.
+test('the body closes only its own ticket', () => {
+  const head = prTicket().identifier;
+  // The four forms, each refused at the epic's key and accepted at the head's: between them they
+  // witness the case fold (`Closes`, `Resolved`), the optional colon (`close:`) and the other two
+  // families (`fixes`, `Resolved`).
+  const forms = ['Closes MIR-640', 'close: MIR-640', 'fixes MIR-640', 'Resolved MIR-640'];
+  for (const body of forms) {
+    assert.deepEqual(closingReferences(body, head), [{ phrase: body, key: 'MIR-640' }]);
+    assert.doesNotThrow(() => readBody(body.replace('MIR-640', head), head));
+  }
+  // What must not change: a bare mention links nothing, a token like `UTF-8` is not a key, the
+  // head's own key is the feature kept, and a body with no keyword is the eight of nine that pass.
+  for (const body of ['the epic MIR-640 and the head MIR-645', 'resolved UTF-8 parsing', 'Closes MIR-645', ''])
+    assert.deepEqual(closingReferences(body, head), []);
+  // The gap is `\s+`, not a space: markdown's soft break is one sentence to a reader and one link
+  // to the platform, so a keyword at the end of a line still names the key that starts the next.
+  assert.deepEqual(closingReferences('close\nMIR-640', head), [{ phrase: 'close MIR-640', key: 'MIR-640' }]);
+
+  // The message names the phrase, the key, the head and the count of further occurrences, so one
+  // rerun fixes every phrase the body holds.
+  assert.throws(() => readBody('Closes MIR-640 and fixes MIR-636', head), error => {
+    for (const fact of ['"Closes MIR-640"', 'MIR-640', head, '1 more phrase'])
+      assert.ok(error.message.includes(fact), `${fact} is not in ${error.message}`);
+    return true;
+  });
+  assert.throws(() => readBody('Closes MIR-640', head), /no other phrase in the body does the same/);
+
+  // The pattern is a parameter, and that is the seam: a case-sensitive copy, one without the colon
+  // and one naming a single family each leave their own row open unnoticed, so the looseness the
+  // recipe keeps — and the hole each narrowing would leave — is proved rather than asserted.
+  const FAMILY = '(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)';
+  const caseSensitive = prefix => new RegExp(`\\b${FAMILY}(?::)?\\s+${prefix}-\\d+\\b`, 'g');
+  const colonless = prefix => new RegExp(`\\b${FAMILY}\\s+${prefix}-\\d+\\b`, 'gi');
+  const oneFamily = prefix => new RegExp(`\\b(?:close[sd]?)(?::)?\\s+${prefix}-\\d+\\b`, 'gi');
+  assert.deepEqual(closingReferences('Closes MIR-640', head, { pattern: caseSensitive }), []);
+  assert.deepEqual(closingReferences('close: MIR-640', head, { pattern: colonless }), []);
+  assert.deepEqual(closingReferences('fixes MIR-640', head, { pattern: oneFamily }), []);
+  assert.deepEqual(closingReferences('Resolved MIR-640', head, { pattern: oneFamily }), []);
+  assert.equal(closingReferences('Closes MIR-640', head).length, 1, 'the default pattern is not the narrow one');
+  assert.deepEqual(closingReferences('Closes MIR-640', head, { pattern: CLOSING }), [{ phrase: 'Closes MIR-640', key: 'MIR-640' }]);
+
+  // The scan reads the rendered body, so the template's own link line is scanned too — and it is a
+  // bare mention, which never trips the rule. A refused body costs no git call: the refusal sits
+  // after the render and before `readBranch`, which is the order the run pays for.
+  const rendered = renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: 'One refusal, before the create.' });
+  assert.equal(readBody(rendered, head), rendered);
+  const noGit = () => { throw new Error('the branch was read before the body was scanned'); };
+  assert.throws(() => planPr(prParts({ body: 'The receipt: `just close MIR-640 --dry-run` prints it.' }), { git: noGit }),
+    /closing keyword followed by MIR-640, which is not the head's/);
+  assert.throws(() => planPr(prParts({ body: 'Closes MIR-640' }), { git: gitStub }),
+    /the merge would complete MIR-640 and not MIR-645/);
+
+  // Through the recipe's own entry: a dry run prints the refusal and creates nothing, so the plan
+  // never reaches the create and no platform write is made (A3).
+  const refused = prParts({ body: 'Closes MIR-640' });
+  const platform = prPlatform({ ticket: refused.ticket, parent: refused.parent });
+  const gh = ghDouble();
+  assert.throws(() => executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
+    title: refused.subject, workspaceUrl: WORKSPACE_URL, body: refused.body, git: gitStub, dryRun: true,
+    github: gh.github }), /closing keyword followed by MIR-640/);
+  assert.equal(gh.calls.length, 0, 'a refused body reached the create');
+  // The head's own key in the same position plans and creates nothing under --dry-run, so the
+  // refusal is the key's and not the keyword's.
+  assert.equal(executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
+    title: refused.subject, workspaceUrl: WORKSPACE_URL, body: 'Closes MIR-645', git: gitStub, dryRun: true })
+    .created, null);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
