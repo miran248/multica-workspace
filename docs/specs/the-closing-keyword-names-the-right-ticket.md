@@ -1,12 +1,15 @@
 # The closing keyword names the right ticket
 
 `integration: MIR-640` — the epic's branch, at `8e023e9` (MIR-666's merge) when this page was
-written. `issue: MIR-669` — the epic's stage-11 spec child, iteration 2 of MIR-640: the addendum
-MIR-666's close filed from the delivery's own finding, because the finder saw the hole and had no
-ticket to put it on. The merge of this page's pull request into that branch approves this record and
-the set at the end. The set: this child in stage 11, one delivery child — MIR-675 — in stage 12,
-filed by this run, and the closing pair — the release in stage 13 and its verification in stage 14 —
-already published `backlog` with their planned owners.
+written. `issue: MIR-669` — the epic's stage-11 spec child, iteration 2 of MIR-640, and the addendum
+the epic's ledger calls the delivery's finding. It was filed at `16:59:32Z` by the planner seat, in
+the same minute the closing pair was re-staged above it (MIR-667 `11 → 13` at `16:59:24Z`, MIR-668
+`12 → 14` at `16:59:25Z`) and the epic's `## Iterations` row was rewritten at `16:59:49Z` — thirteen
+minutes before MIR-666 was promoted at `17:12:25Z`, so it is no close run's child. The merge of this
+page's pull request into that branch approves this record and the set at the end. The set: this child
+in stage 11, one delivery child — MIR-675 — in stage 12, filed by this run, and the closing pair —
+the release in stage 13 and its verification in stage 14 — already published `backlog` with their
+planned owners.
 
 `deployed-surface: none`. The artefact is the catalogue on `main` at the release's merge sha: the
 `pr` recipe's body refusal with its fixture, the receipt's one sentence in shared `## Handoffs`, and
@@ -50,17 +53,19 @@ closing keyword in it. The habit that produced #173 is the habit the catalogue t
 *the commands run and what each returned*, and a command's evidence reads naturally as the command
 with its subject. Writing down what you ran is exactly the act this defect punishes.
 
-**Three carriers each said a true thing, and together they left the field unread.** ADR-0018 measured
-the link field as the title and the head branch and stated its consequence outright: *a PR can
-complete only the ticket it names*. It can — #173 named MIR-640 and MIR-636, neither of which it
-delivered. `planPr` guards the title (any key of the ticket's own prefix is refused) and the head
-(the ticket's key, always), so the two fields the record named are covered; the body is the third
-field, and no recipe reads it. And the receipt rule — *the receipts go on the ticket* — sent the
-commands to the ticket's timeline, which is why #173's `MIR-665` row is clean and its body is not.
+**The record named the trigger; its guard read the other two.** ADR-0018's Context names all three
+link fields outright: *the platform links a PR to an issue when its title or branch contains a
+routable key, or when the body puts a key after a closing keyword; a bare body mention links
+nothing.* Its Consequences then asserts that *a PR can complete only the ticket it names*. It can —
+#173 named MIR-640 and MIR-636, neither of which it delivered. The Decision prescribed the title and
+the head branch, `planPr` implements exactly those two, and the body — the one field the record named
+and no recipe read — went out unguarded. So the defect is not a missing fact; it is a fact with two
+carriers and no reader, which is the drift this epic exists to remove. The receipt rule compounds it:
+*the receipts go on the ticket* sent the commands to the ticket's timeline, which is why #173's
+`MIR-665` row is clean and its body is not.
 
 So the defect is not that a run typed a key. It is that a pull request's body is a link field, the
-platform reads it for anything shaped like a closing reference, and the catalogue's own check reads
-three fields of four.
+record names it, and the catalogue's own check reads two of the three fields the record names.
 
 ## Solution
 
@@ -78,8 +83,9 @@ command bare, `` `just close` ``, and a placeholder where a command needs a targ
 what the sentence prevents is the refusal.
 
 **The record that claimed too much is corrected in place.** ADR-0018's consequence was falsified on
-the live surface by one body, and its Context named two link fields out of three. It gains the
-measured vector, the refusal that closes it, and the consequence written so it can hold.
+the live surface by one body, and the trigger its Context names had no reader. It gains the measured
+instance, the guard, and the consequence written so it can hold — and the trigger stays where it
+already is, cited rather than restated.
 
 ## Destination
 
@@ -139,7 +145,7 @@ further occurrences so one rerun fixes them all:
 
 ```text
 pr: the body reads "Closes MIR-640" — a closing keyword followed by a key that is not the head's;
-GitHub links it, so the merge would complete MIR-640 and not MIR-669. Quote the command bare
+the platform links it, so the merge would complete MIR-640 and not MIR-669. Quote the command bare
 (`just close`), or name its target as `just close <epic>`; 1 more phrase in the body does the same.
 ```
 
@@ -151,10 +157,12 @@ template adds unscanned; scanning the render is scanning what the platform reads
 
 ### D2 — The refusal in `planPr`, and nothing created (A1, A3)
 
-The scan is a function of the body and the head — `closingReferences(body, key, { pattern })` returns
-the offending `{ phrase, key }` pairs, and `readBody` throws on a non-empty list — and `planPr` is
-where it becomes a refusal, beside the ones that function already carries, in the order a plan can
-fix them:
+The scan is two functions of the body and the head, and `planPr` calls the second: the pure
+`closingReferences(body, key, { pattern })` returns the offending `{ phrase, key }` pairs, and
+`readBody(body, key, { pattern })` is the throwing seam — it returns the body the render produced or
+throws the message below. Both take `CLOSING` as the pattern's default, and `scripts/pr.js` exports
+all three, which is exactly what MIR-675's A1 names. `planPr` is where the refusal lands, beside the
+ones that function already carries, in the order a plan can fix them:
 
 1. the title's three — a key of the ticket's prefix, a parenthesis-number, no `type(scope):` shape;
 2. the base the `Kind:` derives, and the parent it needs;
@@ -168,8 +176,8 @@ prints.
 Nothing here reads the platform and nothing here writes, so a run that passes a bad body creates no
 pull request, links nothing and completes nothing — the refusal is the whole cost.
 
-**The pattern is a parameter, and that is the seam.** `readBody` takes the pattern with `CLOSING` as
-its default, so the fixture can run the same rows against a narrowed copy — case-sensitive, or without
+**The pattern is a parameter, and that is the seam.** `closingReferences` and `readBody` take it with
+`CLOSING` as the default, so the fixture can run the same rows against a narrowed copy — case-sensitive, or without
 the optional colon — and require the epic-key row to pass unnoticed. A pattern no test can narrow is a
 pattern nobody can prove is the one that closed MIR-636.
 
@@ -196,30 +204,33 @@ survive the refusal it describes, or the rule is one its author could not obey.
 
 ### D4 — ADR-0018, amended in place
 
-The record's claim is falsified by the measurement above, and its Context names two link fields where
-the platform reads three. Amending a merged record is this epic's precedent (ADR-0006 carries four
-amendment lines), and a new ADR for a third field would leave the falsified sentence standing in the
-one place a reader looks for the link rule. The amendment, in three places:
+The record's claim is falsified by the measurement above, and the trigger its Context already names
+had no reader. Amending a merged record is this epic's precedent (ADR-0006 carries four amendment
+lines), and a new ADR would leave the falsified sentence standing in the one place a reader looks for
+the link rule. The amendment, in four places:
 
 - **the header** gains one `Amended:` line naming this page, the merge that approves it, and the
-  three paragraphs below;
-- **the Context** gains the measured vector: one body, #173, merged `14:59:30Z`, two epics completed
-  at `14:59:32Z`, one of them from `backlog`;
-- **the Decision** gains one bullet: the body is a third link field, `planPr` refuses a
-  keyword-adjacent key that is not the head's before any platform write, and the receipt's shape is
-  shared `## Handoffs`' clause, cited and not restated;
+  paragraphs that follow;
+- **the Context** gains the measured instance and nothing about the rule: one body, #173, merged
+  `14:59:30Z`, two epics completed at `14:59:32Z`, one of them from `backlog` — the case the
+  sentences above it predicted;
+- **the Decision** gains one bullet that *cites* the Context's trigger instead of restating it: the
+  recipe refuses a keyword-adjacent key that is not the head's, before any platform write, so the
+  body field the Context names is finally read; the receipt's shape is shared `## Handoffs`' clause,
+  cited and not restated;
 - **the Consequences** bullet that reads *a PR can complete only the ticket it names* is rewritten to
   the claim that now holds — only the ticket the recipe proved it names: the title's key, the head,
   and a key after a closing keyword that is the same key, and nothing else.
 
-No other ADR is touched, and the record keeps its `Accepted` status: an amendment is not a new
-decision.
+The record already carried the trigger, so the amendment adds no second statement of it: what it
+lacked was a reader, and a consequence the live surface keeps. No other ADR is touched, and the
+record keeps its `Accepted` status — an amendment is not a new decision.
 
 ### D5 — Carriers
 
 | fact | carrier after this page | pinned by |
 | --- | --- | --- |
-| what the platform links from a body | ADR-0018's Context and Decision, once | nothing offline can prove the platform's trigger; the live row reads the recipe |
+| what the platform links from a body | ADR-0018's Context, already: the trigger stays there and the Decision cites it | nothing offline can prove the platform's trigger; the live row reads the recipe |
 | the pattern and its scope | `scripts/pr.js`'s exported `CLOSING` | the fixture's narrowed copies |
 | the refusal and its order | `scripts/pr.js`'s `planPr`, with the docstring and the usage | the same fixture |
 | the receipt's shape | shared `## Handoffs`' body bullet, once | the phrase pin, its deletion and a second-copy scan |
@@ -315,8 +326,9 @@ Facts measured while writing this page, so the next run reads them rather than r
 
 **The incident, in four timestamps.** #173 merged `2026-12-13T14:59:30Z` (`1f4a31e`); MIR-640 and
 MIR-636 completed at `14:59:32Z` with `source: pr_automation` and `pull_requests: #173`; the repair
-began `15:22:59Z` and finished `15:23:11Z`; MIR-666's close filed this ticket at `16:59:32Z`. The
-body's two receipts are its lines 32 and 33.
+began `15:22:59Z` and finished `15:23:11Z`; this ticket was created at `16:59:32Z`, and not by a
+close run — MIR-666 was promoted at `17:12:25Z`, thirteen minutes later. The body's two receipts are
+its lines 32 and 33.
 
 **The prevalence, counted.** Nine pull requests on this epic (#166 spec, #167 route, #168 close, #169
 `just ticket`, #170 `just pr`, #171 release, #172 spec, #173 close, #174 measure): one body carries
