@@ -356,6 +356,9 @@ The spec declares `deployed-surface: <url | package | none>`, and `none` is a va
 surface rather than an exemption: the artefact is consumable on `main` at the release merge sha, so
 a slice that deploys nothing still has its last check.
 
+The evidence's numbers are one call's: `just measure <epic>` prints the epic's runs, tool calls,
+comments, prose characters and calls per run, and that block is what the evidence cites (ADR-0010).
+
 The verdict names one of three classes, and the class decides the row:
 
 - `defect` — the code does not do what the spec promises. The verification completes with the

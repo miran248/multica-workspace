@@ -6,5 +6,6 @@
   "non_goals_bullets": 6,
   "note_words": 25,
   "ticket_lines": 15,
-  "close_lines": 1
+  "close_lines": 1,
+  "measure_lines": 5
 }

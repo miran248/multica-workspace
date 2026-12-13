@@ -1088,6 +1088,7 @@ function verdictViolations({ text, table }) {
     ['the deployment route', new RegExp(pin('fail-row-returns-author'))],
     ['the inconclusive verdict', /`inconclusive` verdict/],
     ['the ledger', /epic body's `## Iterations` ledger/],
+    ['the measurement call', /`just measure <epic>`/],
     ['the completion on a verdict', /The completion is a verdict, not a merge/],
     ['the epic acceptance', /The \*\*epic's\*\* acceptance reads that verdict/],
     ['the no-PR exception', /A verification opens no pull request/],
