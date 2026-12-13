@@ -16,6 +16,12 @@ Accepted 2026-12-13. Approval is the merge of this page's pull request into `MIR
 approves the spec and the published set together. Nothing here is edited after that merge; a
 changed decision is the next iteration's spec.
 
+Amended 2026-12-13 at the third iteration's spec (MIR-694's
+[page](the-close-names-the-stage-it-moved.md)): the calibration passage and the ledger-mirror
+paragraph cite `just measure <epic>` and the epic body's `## Iterations` row and quote no set, the
+block example renders the block's shape, and the live table's runtime's-delivery row names the stage
+close alone. A reading and a row are retired; no decision moves.
+
 ## Problem Statement
 
 Iteration 1's verdict, [MIR-647](https://multica.ai/miran248/issues/MIR-647) at `a659a1e`, found
@@ -199,15 +205,17 @@ states.
 ### D4 — `just measure <epic>`: one method, five numbers (A4, A5)
 
 ```text
-runs            38  (epic 7, child 31)
-tool calls    1902
-comments        78  (records 37, prose 41)
-prose chars 126489
-calls/run     52.8  (1902 / 36 logged)
+runs             n  (epic n, child n)
+tool calls       n
+comments         n  (records n, prose n)
+prose chars      n
+calls/run      n.n  (n / n logged)
 ```
 
 One call over the epic and its children prints that block, bounded by `measure_lines` in
-`routes/budgets.json` — five facts, one line each, no truncation.
+`routes/budgets.json` — five facts, one line each, no truncation. That is the block's shape and no
+reading of it: five labels, one fact each, the parenthesis naming the split or the divisor the
+quotient divides by.
 
 **The method, pinned.** It is the method that reproduced MIR-624 to the unit, and each clause is a
 decision because the other reading was taken and disagreed:
@@ -230,12 +238,12 @@ shell commands. The recipe's counter must read three; a counting function that r
 fail the same fixture. That is the negative A4 asks for: the method is not a habit a run happens to
 hold, because a second habit fails before a number is published.
 
-**The calibrated numbers, cited and not restated as a rule.** MIR-624: 57 runs, 2,761 calls, 127
-comments, 62 prose at ≈248,000 characters, 48.4 calls per run. This epic at `a659a1e`, corrected by
-the verdict and carried by the epic body's ledger row: **38 runs, 1,902 calls, 78 comments, 41 prose,
-126,489 characters, 52.8 calls per run**. The next verification carries that set as its comparison
-and MIR-647's verdict as its source; the numbers live on the epic's ledger and in the verdict, and
-this page cites them once (ADR-0010: a rule has one carrier or one reader).
+**The calibrated numbers are cited, and never restated by this page.** The counter reproduces
+MIR-624's baseline to the unit, and both readings — the baseline's and this epic's — live on the
+epic body's `## Iterations` row, written by `just measure <epic>` on both epics in the closing run
+and labelled with the head it was read at. This page names the call and the row and quotes no set:
+the next verification re-takes the reading by the same call and reads the delta off that line
+(ADR-0010: a rule has one carrier or one reader). Amended by the third iteration's spec (MIR-694).
 
 ### D5 — The live table the verification can execute (A3)
 
@@ -259,7 +267,9 @@ still runs is named in the live-acceptance table: the ledger's row was already t
 placement's, the residual's and the missing row's are added, because a row the verification must run
 is a row the table names. The order still reads on real timelines and the read is still one call. The
 new rows are this iteration's: the runtime's delivery, the close's line, the close's order and the
-measurement.
+measurement. The runtime's delivery is the stage close and nothing else: the iteration close is not
+a row, because it is this epic's acceptance — a row naming it would ask the verification for the run
+its own verdict wakes.
 
 ### D6 — Carriers
 
@@ -324,14 +334,14 @@ the evidence belongs on the ticket, never in this repository.
 
 | Scenario | Shape | Kind | Expected evidence |
 | --- | --- | --- | --- |
-| the runtime's delivery | a stage close on a fixture epic, and this epic's own iteration close | live | the epic gains exactly one comment from that run, and it is the close's line with no prose |
+| the runtime's delivery | a stage close, read on a live epic's own close (a throwaway project carries no stage-close wake: the limit) | live | the epic gains exactly one comment from that run, and it is the close's line with no prose |
 | the close's line | `just close <epic> --dry-run`, then the live close | live | one line naming the event, the closed stage, the started stage and the child; nothing else |
 | the order | an iteration close on a fixture epic | live | the next spec child is filed in `backlog` and promoted in the same run, and the epic's frontier holds no `backlog` child when the run ends |
 | the ledger | the same iteration close | live | the `## Iterations` row is edited in place; the edit adds no comment |
 | the placement | a comment-started epic run promoting a child | live | the child's record is top-level on the child; the run's own row still replies under its trigger |
 | the residual | a row whose position write is refused after its record landed | live | `just audit` names the record, its timestamp and the position the ticket still holds |
 | the missing row | a comment-started run that ends without applying the row it holds | live | `just audit` names the ticket, the position it still holds and the run, after the run's terminal state |
-| the measurement | `just measure` on this epic and on MIR-624 | live | the block; MIR-624 reads 57 / 2,761 / 127 and this epic reads the ledger's set |
+| the measurement | `just measure <epic>` on the baseline epic and on this epic | live | the block, and the epic body's `## Iterations` row the two readings write, with the head it was read at |
 | the one read | `just ticket` and `just pr`'s refusals at the merged head | live | unchanged from `a659a1e`; the close's recipe and the measure recipe add none of their reads |
 | the create | `just pr`'s create, link read-back and the second-open-link refusal | pinned | the suite at the merged head; the verdict names the limit, not a pass |
 
@@ -406,11 +416,13 @@ characters, and the two most recent are the ones that obeyed.
 `2026-12-12T23:31:36Z`; MIR-663 promoted `2026-12-13T14:13:23Z` — 14 hours 41 minutes in `backlog`
 after an iteration close that had already decided to file it.
 
-**The corrected numbers, with their method.** The verdict counted `tool_use` entries across the 36
-terminal runs it could read and got 1,902, having reproduced MIR-624's 2,761 with the same function;
-the deliverer's 1,697 came from a different habit. The per-act delta the ledger carries: runs 57 → 38,
-calls 2,761 → 1,902 (−31%), calls per run 48.4 → 52.8, comments 127 → 78 (−39%), prose 62 → 41,
-characters ≈248,000 → 126,489 (−49%).
+**The numbers are one call's, and their home is the ledger row.** The counter is the one that
+reproduced MIR-624's baseline to the unit — a `tool_use` entry in a run's own message log, never a
+command counted in a transcript — and the per-act delta the epic body's `## Iterations` row carries
+is arithmetic over two `just measure <epic>` readings taken in the run that writes the line, the
+baseline epic's and this epic's, labelled with the head they were read at. This paragraph keeps the
+method's claim and cites the call and the row, and quotes neither reading. Amended by the third
+iteration's spec (MIR-694).
 
 **`just promote`'s frontier is unchanged.** It reads the lowest open stage holding a `delivery` child
 and names every open pair child outside the frontier with the work stage it waits on; `just close`
