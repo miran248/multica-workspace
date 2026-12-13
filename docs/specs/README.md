@@ -28,3 +28,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [iteration-is-the-change.md](iteration-is-the-change.md) | Every change is an iteration, and only the release reaches `main` |
 | [one-container-one-method-one-gate.md](one-container-one-method-one-gate.md) | One container, one method, one gate |
 | [the-deterministic-row.md](the-deterministic-row.md) | The deterministic row: its order, its one comment and its one call |
+| [the-close-the-runtime-delivers.md](the-close-the-runtime-delivers.md) | The close the runtime delivers: its one line, its order and the measurement's one method |
