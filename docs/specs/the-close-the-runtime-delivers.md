@@ -60,14 +60,13 @@ construction and the verdict had to record a limit where the table promised a pa
 
 Three facts move out of a run's judgment.
 
-**The close's one comment is its record, and the runtime is what posts it.** What the platform does
+**The close's one comment is its line, and the runtime is what posts it.** What the platform does
 is now a stated fact: a run that delivered no comment on the ticket that started it has its final
 answer posted there. So the close stops trying to post nothing. It ends with the line `just close`
-printed and nothing else, and the comment the runtime writes *is* the close's record — one line, the
-event and the stage it moved — never the narrative the old contract was trying to remove. The task
-MIR-663 asked for is exactly this: name the delivery, then name the act that leaves nothing to
-deliver. The act is the delivered comment; the close gets it without spending a call, because its
-answer is the record.
+printed and nothing else, and the comment the runtime writes *is* that line — the event and the
+stage it moved — never the narrative the old contract was trying to remove. The task MIR-663 asked
+for is exactly this: name the delivery, then name the act that leaves nothing to deliver. The act is
+the delivered comment; the close gets it without spending a call, because its answer is the line.
 
 **The close cannot leave the frontier in `backlog`.** Filing the next iteration's spec child and
 promoting it are one order, in one run: promote, edit the ledger, file the child, promote again. The
@@ -85,9 +84,9 @@ The live table loses the two rows a verification cannot execute and names them a
 
 ## Destination
 
-A close costs one call, lands one record-shaped comment, and starts what it files before it ends. One
-recipe turns a family of tickets into the five numbers the ledger carries, and a method that is not
-the pinned one fails before it can publish a sign.
+A close costs one call, lands one comment — the line it printed — and starts what it files before it
+ends. One recipe turns a family of tickets into the five numbers the ledger carries, and a method
+that is not the pinned one fails before it can publish a sign.
 
 ## Non-goals
 
@@ -117,21 +116,21 @@ had `result.output` posted on their behalf. A run that posts its own comment on 
 started on is therefore the run that leaves the runtime nothing to deliver.
 
 **The close's choice.** The close does not spend that call. Its last act is the promotion, and its
-final answer is the close's record — the one line `just close` prints — so the comment the runtime
-writes is the record and the narrative is gone at no cost. The alternative, a `multica issue comment
-add` of the same line, buys the identical comment for one call and one more place for the line to be
-typed by hand; it stays available to a run that has something the record does not say, which is the
-verdict and the finding and is what "one comment per event" already allows.
+final answer is the one line `just close` prints, so the comment the runtime writes is that line and
+the narrative is gone at no cost. The alternative, a `multica issue comment add` of the same line,
+buys the identical comment for one call and one more place for the line to be typed by hand; it stays
+available to a run that has something the line does not say, which is the verdict and the finding and
+is what "one comment per event" already allows.
 
 **The contract sentence, once.** `roles/planner.md` § The close and `docs/factory.md`'s iteration
 passage each make the same two statements — what the runtime does with a final answer, and that the
-close's answer is its record — and shared `## Handoffs` cites the close where it describes a
+close's answer is the line it prints — and shared `## Handoffs` cites the close where it describes a
 transition's one comment, rather than restating either. One carrier per statement, per ADR-0010.
 
 **The pin, and why it is a fixture.** The negative cannot be read off the brief: the run cannot see
 what the runtime gives the reader. So the pin reads the *rendered answer*: `scripts/close.js` exports
-its render, and the fixture fails an answer that carries prose after the record line and passes an
-answer that is the line alone. That is the close-contract pin's negative half; its positive half — a
+its render, and the fixture fails an answer that carries anything after the line and passes an answer
+that is the line alone. That is the close-contract pin's negative half; its positive half — a
 close naming a comment step among its calls — stays exactly as iteration 1 pinned it.
 
 ### D2 — `just close <epic>`: one call, one line (A1, A7)
@@ -141,19 +140,25 @@ close <epic> [--dry-run]
 ```
 
 One call reads the epic and its live children, applies the promotion the epic's frontier owes, prints
-the close's record line and nothing else. Three refusals before any write: an epic that cannot be
-read, a ticket that is not a container, and an answer that would need a second line.
+the close's one line and nothing else. Three refusals before any write: an epic that cannot be read, a
+ticket that is not a container, and an answer that would need a second line.
 
 - **The mapping is `promote.js`'s, cited.** `close.js` imports the plan `promote` already builds —
   the lowest open stage whose predecessors are terminal, the `promoted` row on each child still in
   `backlog`, the skipped pair named with the stage it waits on. A copy of that mapping inside
   `close.js` would be a second order for the frontier, which is the drift this whole epic exists to
   remove. `just promote` keeps its command and its usage; `just close` is `just promote` plus the
-  record, in the same process.
-- **The line.** `**close** · `stage 8` → `stage 9` · MIR-664` — the event, the stage that closed, the
-  stage it started, and the child(ren) the promotion moved, comma-separated when a stage holds
-  several. When the promotion moves nothing: `**close** · `stage 12` → `none` · nothing to promote`.
-  Bare keys, no workspace link: the catalogue is anonymous and this line is on the epic's own page.
+  line, in the same process.
+- **The line.** `close: stage 8 → stage 9 · MIR-665` — the event, the stage that closed, the stage it
+  started, and the child(ren) the promotion moved, comma-separated when a stage holds several. When
+  the promotion moves nothing: `close: stage 12 → none · nothing to promote`. Bare keys, no workspace
+  link: the catalogue is anonymous and this line is on the epic's own page.
+- **Why the line is prose, and not a record.** `recordHistory` opens a record on any first line shaped
+  like one — `**event** · …` — and refuses one whose event or pair the table does not hold
+  (`scripts/route.js`), while `just ticket` renders a ticket through it (`scripts/ticket.js`): a close
+  line in that shape ends the epic's one read as soon as the line lands. The catalogue has no `close`
+  event and this page adds none (Non-goals), so the render is shaped so no parser opens it, and the
+  measurement counts it with the prose, D4.
 - **The budget is one line.** `routes/budgets.json` gains `close_lines: 1`, and the recipe fails
   rather than wrapping a fact onto a second line: the answer is one line because the runtime delivers
   one comment, and a line that needs two has become the narrative again.
@@ -198,7 +203,7 @@ runs            38  (epic 7, child 31)
 tool calls    1902
 comments        78  (records 37, prose 41)
 prose chars 126489
-calls/run     52.8
+calls/run     52.8  (1902 / 36 logged)
 ```
 
 One call over the epic and its children prints that block, bounded by `measure_lines` in
@@ -212,12 +217,14 @@ decision because the other reading was taken and disagreed:
 - **A tool call** is a `tool_use` entry in a run's own message log, inside that run's window. It is
   never a command counted in a transcript, never a `just` occurrence, never a prose total: those are
   the habits that produced 1,697 against 1,902 on one epic. A run with no message log contributes
-  none and is counted as a run.
+  none and is still counted as a run.
 - **A comment** is every comment on the epic and each child. It is a **record** when its first line
   is the record shape `**event** · `from` → `to`` ; everything else is **prose**, which is the
   reader's definition because the catalogue's own templates write the record line.
-- **Characters** are the length of the prose comments' content, and **calls per run** is the total
-  over the run count, printed to one decimal.
+- **Characters** are the length of the prose comments' content; **calls per run** is the total over
+  the runs the counter could read, so the two sets are never one: the block prints that count beside
+  the quotient — this epic's 52.8 is 1,902 over the 36 runs carrying a log, and 38 stays the run
+  count.
 
 **The fixture, and the second method.** A synthetic run log holds three `tool_use` entries under two
 shell commands. The recipe's counter must read three; a counting function that reads commands must
@@ -248,10 +255,11 @@ verification keeps its no-pull-request NON-GOALS, and its acceptance says "every
 executed; the two rows marked *pinned* are read at the suite and named as limits" instead of claiming
 a pass the lane cannot earn. A live row that needs a create is not a live row.
 
-The rest of iteration 1's table stays and is re-executed: the order can still be read on real
-timelines, the read is still one call, the placement, the residual and the ledger are still live. The
-new rows are this iteration's: the runtime's delivery, the close's line, the close's order and the
-measurement.
+The rest of iteration 1's table stays and is re-executed, and every row of it that this iteration
+still runs is named in the live-acceptance table: the ledger's row was already there, and the
+placement's and the residual's are added, because a row the verification must run is a row the table
+names. The order still reads on real timelines and the read is still one call. The new rows are this
+iteration's: the runtime's delivery, the close's line, the close's order and the measurement.
 
 ### D6 — Carriers
 
@@ -260,7 +268,7 @@ One fact, one home, and the pins read the home:
 | fact | carrier after this page | pinned by |
 | --- | --- | --- |
 | what the runtime does with a final answer | `roles/planner.md` § The close, and the guide's iteration passage, once each | the close-contract pin's rendering fixture |
-| the close's one line | `scripts/close.js`'s render | the same fixture, prose-after-record failing |
+| the close's one line | `scripts/close.js`'s render | the same fixture, prose-after-the-line failing |
 | the frontier's mapping | `scripts/promote.js`, imported by `close.js` | the promotion pin that already exists |
 | the iteration close's order | `roles/planner.md` § The close, once | the frontier fixture, plus `docs.test.js`'s section and the guide's row agreeing |
 | the close's budget | `routes/budgets.json`'s `close_lines` | the render's refusal |
@@ -283,7 +291,7 @@ this page. A record that is amended for a sentence would be the second carrier t
 
 | Retired | Carrier today | Replaced by | Stage |
 | --- | --- | --- | --- |
-| "the run posts no comment" as the whole close contract | `roles/planner.md` § The close, `docs/factory.md`'s iteration passage | the runtime's delivery stated, and the close's answer as its record, D1 | 9 |
+| "the run posts no comment" as the whole close contract | `roles/planner.md` § The close, `docs/factory.md`'s iteration passage | the runtime's delivery stated, and the close's answer as its one line, D1 | 9 |
 | the stage close as `just promote <epic>` | the same two carriers, and the run's own habit | `just close <epic>`, one call, one line, D2 | 9 |
 | the spec child filed and left for the wake | the same two carriers, the guide's `next iteration` matrix row | file then promote, in one run, D3 | 9 |
 | the live `the one call` row | iteration 1's live-acceptance table | a pinned row with the limit named, D5 | 8, this page |
@@ -298,7 +306,7 @@ verification child is the only place it is read live.
 - **Good tests here compare behaviour a reader can see**: the line a close prints, the writes its plan
   carries, the frontier it leaves, the block a measurement prints. Never private helpers, never a page
   quoted back.
-- **Every guard gets a negative**: an answer with prose after the record, a close plan whose last act
+- **Every guard gets a negative**: an answer with prose after the line, a close plan whose last act
   leaves a `backlog` child at the frontier, a counter that reads shell commands instead of `tool_use`
   entries, a block one line over its budget.
 - **The new seams are two fixtures and no more**: the close plan's render and the measure counter, both
@@ -316,10 +324,12 @@ the evidence belongs on the ticket, never in this repository.
 
 | Scenario | Shape | Kind | Expected evidence |
 | --- | --- | --- | --- |
-| the runtime's delivery | a stage close on a fixture epic, and this epic's own iteration close | live | the epic gains exactly one comment from that run, and it is the close's record line with no prose |
+| the runtime's delivery | a stage close on a fixture epic, and this epic's own iteration close | live | the epic gains exactly one comment from that run, and it is the close's line with no prose |
 | the close's line | `just close <epic> --dry-run`, then the live close | live | one line naming the event, the closed stage, the started stage and the child; nothing else |
 | the order | an iteration close on a fixture epic | live | the next spec child is filed in `backlog` and promoted in the same run, and the epic's frontier holds no `backlog` child when the run ends |
 | the ledger | the same iteration close | live | the `## Iterations` row is edited in place; the edit adds no comment |
+| the placement | a comment-started epic run promoting a child | live | the child's record is top-level on the child; the run's own row still replies under its trigger |
+| the residual | a row whose position write is refused after its record landed | live | `just audit` names the record, its timestamp and the position the ticket still holds |
 | the measurement | `just measure` on this epic and on MIR-624 | live | the block; MIR-624 reads 57 / 2,761 / 127 and this epic reads the ledger's set |
 | the one read | `just ticket` and `just pr`'s refusals at the merged head | live | unchanged from `a659a1e`; the close's recipe and the measure recipe add none of their reads |
 | the create | `just pr`'s create, link read-back and the second-open-link refusal | pinned | the suite at the merged head; the verdict names the limit, not a pass |
@@ -348,7 +358,7 @@ dependency, and the stage barrier is the only wait. `Blocked by` is empty for ev
 | stage | ticket | owner | delivers | check |
 | --- | --- | --- | --- | --- |
 | 8 | MIR-663 — Spec: the close the runtime delivers | planner | this page and the published set | this pull request merged on `MIR-640` |
-| 9 | MIR-665 — Close: the record is the run's answer | implementer | `scripts/close.js`, the `close` recipe, `close_lines`, the contract sentence in `roles/planner.md`, the guide and shared, the render fixture and the frontier fixture | `just test`; `just close <epic> --dry-run`; a prose-after-record answer and a frontier-left-in-backlog plan both fail |
+| 9 | MIR-665 — Close: the run's answer is its one line | implementer | `scripts/close.js`, the `close` recipe, `close_lines`, the contract sentence in `roles/planner.md`, the guide and shared, the render fixture and the frontier fixture | `just test`; `just close <epic> --dry-run`; a prose-after-the-line answer and a frontier-left-in-backlog plan both fail |
 | 10 | MIR-666 — Measure: one method for one number | implementer | `scripts/measure.js`, the `measure` recipe, `measure_lines`, the method's docstring, the calibration and the second-method fixture, the guide's verification-lane citation | `just test`; the block on this epic; a counter that reads commands fails the fixture |
 | 11 | MIR-667 — Release: the close the runtime delivers | release | the catalogue squashed onto `main`, the workspace reconciled | `just sync --dry-run` empty at the released head |
 | 12 | MIR-668 — Verify the close the runtime delivers | general | the live set on the released catalogue, the pinned limits named, the measurement against the ledger | a verdict at `in_review` on the general seat |
