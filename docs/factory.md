@@ -12,8 +12,8 @@ prose around those blocks stays authored and is pinned by `tests/factory-workflo
 routes themselves are data in `routes/table.json` and are pinned by `tests/parity.test.js`.
 
 **One table owns every transition.** `routes/table.json` maps `(status, event)` to
-`(status, role)`, and `just route`, `just promote` and `just audit` are its only executors. The
-decision is [ADR-0048](adr/0048-one-table-owns-every-transition.md), which supersedes
+`(status, role)`, and `just route`, `just promote`, `just close` and `just audit` are its only
+executors. The decision is [ADR-0048](adr/0048-one-table-owns-every-transition.md), which supersedes
 [ADR-0004](adr/0004-columns-carry-agent-decided-routes.md); the approval artifact is
 [ADR-0005](adr/0005-the-merged-spec-pr-is-the-approval.md); [ADR-0006](adr/0006-comment-first-merge-last.md)
 records the comment-first order and the auto-merge ban; [ADR-0007](adr/0007-publish-the-slice-in-the-spec-run.md)
@@ -507,12 +507,13 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   approves the set and wakes you to promote, not to slice: create no child after the merge that
   approves its set, file a change the delivery found as a ticket of the open iteration or the next
   iteration's spec, and new capability as a new epic. On a verdict, rewrite the epic body's
-  `## Iterations` ledger. Promote the frontier with `just promote <epic>`, which applies the
-  `promoted` row to each `backlog` child whose planned owner is the seat it starts; keep later
-  stages in `backlog`. Release order is the repository's up-to-date requirement and the Reviewer's
-  `mergeStateStatus`, so there is no open-head query and no park. Triage `blocked` with the
-  `cleared` row, accept the epic on evidence after the release merge with the release readback,
-  delete the integration branch, and run the cancelled sweep in the run that cancels the epic.
+  `## Iterations` ledger. Close the stage with `just close <epic>`, which applies the `promoted` row
+  to each `backlog` child whose planned owner is the seat it starts and prints the one line the
+  runtime delivers as the close's comment; keep later stages in `backlog`. Release order is the
+  repository's up-to-date requirement and the Reviewer's `mergeStateStatus`, so there is no open-head
+  query and no park. Triage `blocked` with the `cleared` row, accept the epic on evidence after the
+  release merge with the release readback, delete the integration branch, and run the cancelled sweep
+  in the run that cancels the epic.
 - **Reviewer.** Owns every `in_review` verdict on a ticket: one verdict at the exact head, evidence
   per criterion, then the row the exit rule chooses — `fail` or `changes` back to the author, `pass`
   to the gate, or `merged`/`pass-nopr` as the exit rule names. Post the verdict first, at the

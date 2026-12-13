@@ -987,6 +987,13 @@ function closeContractViolations({ planner, guide, shared }) {
     violations.push('docs/factory.md: the close\'s order is restated, not carried by the Planner contract');
   if (!/\| next iteration \|[^\n]*filed `backlog` and promoted/.test(guide))
     violations.push('docs/factory.md: the next-iteration row does not agree that the filed child is promoted');
+  // The seats' own list of acts cannot carry a second promotion for the stage close: a Planner who
+  // reads `just promote <epic>` where the stage closes ends its run with a narrative, not the line.
+  const moves = section(guide, '## Who moves what');
+  if (!moves.includes('`just close <epic>`'))
+    violations.push('docs/factory.md: the Planner\'s stage close names no `just close <epic>`');
+  if (moves.includes('`just promote <epic>`'))
+    violations.push('docs/factory.md: the seats name `just promote <epic>` where a stage closes');
   // A4: shared cites the close once, names its call, and restates neither statement.
   const cited = [...handoffs.matchAll(CLOSE_CITE)].length;
   if (cited !== 1) violations.push(`shared/instructions.md: Handoffs cites the close ${cited} times, not once`);
@@ -1043,6 +1050,10 @@ test('the close is one call whose answer is its line, and the runtime delivers t
   // And a Planner contract whose last act is the filing, not the promotion, has lost the order.
   assert.notDeepEqual(closeContractViolations({ ...contract,
     planner: planner.replace('and `just close <epic>` again', 'and stop there') }), []);
+  // A seat section that closes the stage with `just promote <epic>` is the narrative back, because
+  // that run's answer is not the close's line.
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('Close the stage with `just close <epic>`,', 'Close the stage with `just promote <epic>`,') }), []);
   assert.notDeepEqual(closeContractViolations({ ...contract,
     guide: guide.replace('the next spec child is filed `backlog` and promoted', 'the next spec child is filed `backlog`') }), []);
   // And a Planner contract without the section is the close unstated.
