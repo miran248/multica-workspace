@@ -18,7 +18,7 @@ test('the shared contract reaches every role and the linked PR owns the handoff'
     assert.match(text, /Conventional Commits `type\(scope\): summary, TICKET`/, role);
     assert.match(text, /summary, TICKET/, role);
     assert.match(text, /Linked PR is the handoff/, role);
-    assert.match(text, /empty body not a finding/, role);
+    assert.match(text, /The body is the run's prose/, role);
     assert.match(text, /move or merge last/, role);
     assert.doesNotMatch(text, /[Aa]rm auto-merge/, role);
   }

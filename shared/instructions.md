@@ -27,7 +27,7 @@
 - Conflict: merge the base, resolve inside `## NON-GOALS`, rerun the check. Lockfile/disjoint hunks: Implementer; changed meaning: stop for the human lane. Behind-but-clean never fires.
 
 ## Handoffs
-- Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane; empty body not a finding.
+- Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane. The body is the run's prose, written by the run: `just pr --body-file` renders `routes/pr.md`'s body slot — what the change is, why it exists and how it was verified — and closes it with the ticket's workspace link. GitHub already renders the commits and the diff, so the body restates neither, and an inline `--body` is refused.
 - A wakeup is only what wires tickets together, and three members are declared:
   cross-ticket conditions (a condition that names another ticket or a pull request),
   the loop epic's two (its park release and its heartbeat), and the reviewer's conflicts watch
