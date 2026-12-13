@@ -15,6 +15,7 @@ import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
 import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { executePr, planPr, prText, renderPr } from '../scripts/pr.js';
+import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift } from '../scripts/audit.js';
 import { id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
@@ -1111,6 +1112,75 @@ test('close imports the frontier mapping and calls nothing that moves it twice',
   assert.notDeepEqual(closeSourceViolations(`${source}\nconst skipped = child.status === 'backlog';\n`), []);
   assert.notDeepEqual(closeSourceViolations(`${source}\nexecFileSync('just', ['promote', epic]);\n`), []);
   assert.notDeepEqual(closeSourceViolations(source.replace("import { planPromotion, promotionText } from './promote.js';\n", '')), []);
+});
+
+// D4, A1–A4: one block of five facts, and its method is this file's counter — a tool call is a
+// `tool_use` entry in a run's own message log, never a command counted in a transcript. The fixture
+// holds three entries under two shell commands, so the habit that produced 1,697 against 1,902 reads
+// two and fails it. The block is read at its own bytes: five lines, each one fact, no padding.
+const bashCall = command => ({ type: 'tool_use', tool: 'bash', input: { command } });
+
+test('measure counts a tool_use per entry and prints five facts inside its budget', () => {
+  const log = [bashCall('just test'), bashCall('just test'), bashCall('multica issue get MIR-1'),
+    { type: 'text', content: 'two shell commands, three calls' },
+    { type: 'tool_result', content: 'ok' }];
+  assert.equal(countToolCalls(log), 3);
+  // The second method, on the same fixture: it reads the commands a transcript names, and it is not
+  // the count this recipe publishes. A counter that reads commands cannot pass this test.
+  const byCommand = log.filter(message => /^just /.test(String(message?.input?.command ?? ''))).length;
+  assert.equal(byCommand, 2);
+  assert.notEqual(byCommand, countToolCalls(log));
+  const record = line({ event: 'promoted', from: { status: 'backlog', role: 'planner' }, to: 'todo' });
+  const counted = summarize({ targets: [
+    { kind: 'epic', runs: [{ id: 'run-1' }, { id: 'run-2' }], logs: [log, []],
+      comments: [comment(record), comment('A narrative.')] },
+    // A run the platform holds no log for is still a run: it contributes no calls and it is not the
+    // divisor the quotient carries.
+    { kind: 'child', runs: [{ id: 'run-3' }], logs: [[bashCall('just test')]], comments: [] },
+  ] });
+  assert.deepEqual(counted, { runs: 3, epic: 2, child: 1, calls: 4, logged: 2, comments: 2,
+    records: 1, prose: 1, chars: 'A narrative.'.length, perRun: '2.0' });
+  assert.equal(counted.chars, 'A narrative.'.length);
+  assert.deepEqual(renderMeasure(counted).trimEnd().split('\n'), [
+    'runs             3  (epic 2, child 1)',
+    'tool calls       4',
+    'comments         2  (records 1, prose 1)',
+    'prose chars     12',
+    'calls/run      2.0  (4 / 2 logged)',
+  ]);
+  // A4: the budget is the file's, and an over-budget render fails rather than shortening a fact.
+  assert.equal(budgets.measure_lines, 5);
+  assert.throws(() => renderMeasure(counted, { budget: 4 }), /a fact is never truncated to fit/);
+  assert.throws(() => renderMeasure(counted, { budget: 0 }), /measure_lines is not a positive integer/);
+  // A7: an epic with no run, no comment and no terminal child renders its five facts and no empty
+  // line — and a quotient it cannot take prints `none` rather than a division by nothing.
+  const quiet = renderMeasure(summarize({ targets: [{ kind: 'child', runs: [], logs: [], comments: [] }] }))
+    .trimEnd().split('\n');
+  assert.equal(quiet.length, budgets.measure_lines);
+  assert.deepEqual(quiet.filter(text => !text.trim()), []);
+  assert.equal(quiet.at(-1), 'calls/run     none  (0 / 0 logged)');
+  // A1: the reads are the epic, its children, every run on each, each run's own log and each
+  // ticket's comments — the adapter's own calls, made once and nothing by a seat.
+  const epic = ticket({ id: id(710), identifier: 'MIR-640', status: 'todo', description: 'Repo: r' });
+  const open = { ...ticket({ id: id(711), status: 'backlog', description: 'Kind: delivery' }), identifier: 'MIR-667' };
+  const measured = platformDouble({
+    issue: epic,
+    children: { stages: [{ stage: 13, issues: [open] }] },
+    runs: reference => (reference === epic.id ? [{ id: 'run-1' }, { id: 'run-2' }] : [{ id: 'run-3' }]),
+    messages: { 'run-1': log, 'run-3': [bashCall('just test')] },
+  });
+  const live = executeMeasure({ runner: measured.runner, workspace: id(1), epic: epic.identifier });
+  assert.deepEqual(measured.calls, [
+    ['issue', 'get', 'MIR-640'],
+    ['issue', 'children', epic.id],
+    ['issue', 'runs', epic.id], ['issue', 'run-messages', 'run-1'], ['issue', 'run-messages', 'run-2'],
+    ['issue', 'comment', 'list', epic.id],
+    ['issue', 'runs', open.id], ['issue', 'run-messages', 'run-3'], ['issue', 'comment', 'list', open.id],
+  ]);
+  assert.equal(live.numbers.calls, 4);
+  assert.equal(live.numbers.logged, 2);
+  assert.equal(live.numbers.runs, 3);
+  assert.equal(live.text.trimEnd().split('\n').length, budgets.measure_lines);
 });
 
 // D4: one call answers where a ticket stands, and the layout is bounded by a number the budget file
