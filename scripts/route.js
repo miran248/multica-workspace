@@ -37,10 +37,11 @@ export const TASK = 'MULTICA_TASK_ID';
 import { resolveOwners } from './workspace.js';
 
 /** The four kinds a body publishes, and the base each derives (ADR-0055). `Kind:` is the base's
- *  only carrier: a `spec` and a `delivery` child target their parent epic's key, the release is the
- *  only child whose base is `main`, and the verification opens no pull request and its surface is
- *  `main`. A body with no line, or a value outside the four, is refused rather than read as work,
- *  because a kind with a fallback cannot fail loudly. */
+ *  only carrier: a `spec` and a `delivery` child target their parent container's key; the release
+ *  targets the branch its parent container descends from — its own parent container's key, or
+ *  `main` only at the root; and the verification opens no pull request and its surface is the
+ *  branch its release landed on. A body with no line, or a value outside the four, is refused
+ *  rather than read as work, because a kind with a fallback cannot fail loudly. */
 export const KINDS = ['spec', 'delivery', 'release', 'verification'];
 
 export const TABLE = 'routes/table.json';
@@ -327,14 +328,46 @@ export function childKind(child) {
  *  the promotion and the audit's slicing check both read this one set. */
 export const WORK_KINDS = new Set(['delivery', CONTAINER]);
 
-/** The base is derived from the kind, and there is no fallback: a `spec` and a `delivery` child's is
- *  its parent epic's key, and only the release crosses into `main` (the verification opens no pull
- *  request and its surface is `main`). An undeclared kind is refused, never read as a delivery
- *  child. */
-export function baseOf(kind, epicKey) {
+/** One refusal for a ticket whose base cannot be read from its parent's ancestry: an absent parent,
+ *  a parent with no key, or a nested parent whose own parent cannot be read is never read as a root
+ *  that would send a release or verification to `main`. */
+export const NO_BASE = "the ticket names no parent container it can read; its base is derived from the kind and the parent's ancestry and never falls back to `main`";
+
+/** The container chain a base is derived from, nearest first: the parent container's key and, when
+ *  that container is itself nested, its parent container's key. The ancestor read is made only for
+ *  the `release` and the `verification`, whose surface is the branch the parent container descends
+ *  from; a `spec` or `delivery` child stops at its parent container's key. A parent that cannot be
+ *  read is one refusal, never a fallback to `main`. */
+export function ancestryOf(kind, parent, readAncestor = () => null) {
   if (!KINDS.includes(kind))
     throw new Error(`\`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
-  return kind === 'spec' || kind === 'delivery' ? epicKey : 'main';
+  const key = parent?.identifier ?? parent?.id;
+  if (!key) throw new Error(NO_BASE);
+  if (kind === 'spec' || kind === 'delivery') return [key];
+  if (!parent.parent_issue_id) return [key];
+  let ancestor;
+  try {
+    ancestor = readAncestor(parent.parent_issue_id);
+  } catch (error) {
+    throw new Error(NO_BASE, { cause: error });
+  }
+  const ancestorKey = ancestor?.identifier ?? ancestor?.id;
+  if (!ancestorKey) throw new Error(NO_BASE);
+  return [key, ancestorKey];
+}
+
+/** The base is derived from the kind and the parent's ancestry, and there is no fallback: a `spec`
+ *  and a `delivery` child's is its parent container's key; the `release` targets the branch its
+ *  parent container descends from — its parent container's key when nested, `main` at the root —
+ *  and the `verification` opens no pull request and reads that same branch. An undeclared kind is
+ *  refused, never read as a delivery child, and an absent ancestry is the same one refusal. */
+export function baseOf(kind, ancestry) {
+  if (!KINDS.includes(kind))
+    throw new Error(`\`Kind: ${kind}\` is not one of ${KINDS.join(', ')}`);
+  if (!Array.isArray(ancestry) || !ancestry[0]) throw new Error(NO_BASE);
+  const [parent, ancestor] = ancestry;
+  if (kind === 'spec' || kind === 'delivery') return parent;
+  return ancestor ?? 'main';
 }
 
 export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEMPLATE, root) } = {}) {

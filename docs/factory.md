@@ -248,16 +248,17 @@ frontier once.
 
 ## One integration branch per epic
 
-Each epic forks its integration branch — the epic's key — from `main` at the first spec sha, before the
-spec PR exists: a branch needs a commit. The spec PR heads the spec child's key and targets that
-branch, and its merge approves the spec, its proposed breakdown and the published children
-exactly as before. Every published child opens its body with `Repo: <owner/name>` above its
-`Kind:` line — `spec` or `delivery` for a child whose pull request targets the epic's key,
-`release` for the one that targets `main`, `verification` for the child that opens none; those
-lines, not a promotion comment, are the repository, the kind and the base a fresh Implementer run
-reads. The repository is the epic's, written at publish, because an epic is single-repo by
-construction: one integration branch forked from one `main`, and every release child landing on
-that same `main`.
+Each container cuts its integration branch — its key — from its parent container's branch, `main`
+only at the root, at the first spec sha, before the spec PR exists: a branch needs a commit. The
+spec PR heads the spec child's key and targets that branch, and its merge approves the spec, its
+proposed breakdown and the published children exactly as before. Every published child opens its
+body with `Repo: <owner/name>` above its `Kind:` line — `spec` or `delivery` for a child whose pull
+request targets its container's key; `release` for the one that targets the branch its container
+descends from — its parent container's key, `main` only at the root; `verification` for the child
+that opens none and reads that branch; those lines, not a promotion comment, are the repository,
+the kind and the base a fresh Implementer run reads. The repository is the container's, written at
+publish, because a container is single-repo by construction: one integration branch cut from its
+parent's, and only a root container's release lands on `main`.
 
 Inside an epic the stage is the wait: the platform materialises the stage barrier as a blocker
 with `via: stage` on every later-stage child, and the catalog adds no manual intra-epic edge — a

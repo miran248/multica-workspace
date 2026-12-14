@@ -15,9 +15,10 @@
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
 - The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: read the body's `Kind:` and
-  merge the base in before review. The `release` is the only child whose base is `main`, and the
-  verification opens no pull request; a `spec` or a `delivery` child's pull request targets its
-  parent epic's key.
+  merge the base in before review. A `spec` or a `delivery` child's pull request targets its
+  parent container's key; the `release` targets the branch its parent container descends from —
+  the parent container's parent key, `main` only at the root — and the verification opens no pull
+  request and reads the branch its release landed on.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
 - A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
