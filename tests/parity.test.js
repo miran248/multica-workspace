@@ -16,6 +16,8 @@ import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { executeRelease, releaseText } from '../scripts/release.js';
+import { candidateLine, candidateOf, executeVerify } from '../scripts/verify.js';
+import { READBACK_FIELDS, readbackDecision } from '../scripts/readback.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
@@ -1794,31 +1796,48 @@ test('the body closes only its own ticket', () => {
     .created, null);
 });
 
-// D13: `just release <ticket>` gates a release target before a head exists. The five
-// preconditions are named, refused one line each, and nothing is composed or written; MIR-633's
-// state is the fixture: a clean head, an open pull request and a behind base refuse, and a
-// two-online workspace does not.
+// D13/MIR-805: `just release <ticket>` gates a release target before a head exists. The five
+// preconditions are named and refused one line each, and a new-order release gains the four
+// candidate preconditions: verified candidate, candidate tree, behind base and merge content. A
+// released-order container keeps the five and skips the four. Nothing is composed or written.
 const releaseTicket = overrides => ticket({ id: id(560), identifier: 'MIR-725', status: 'in_progress', stage: 16,
   parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: release\n', ...overrides });
 const releaseParent = (overrides = {}) => ticket({ id: id(600), identifier: 'MIR-640', status: 'todo',
   assignee_id: agentId('planner'), description: '', ...overrides });
+const releaseVerification = (overrides = {}) => ticket({ id: id(561), identifier: 'MIR-724', status: 'done', stage: 15,
+  parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: verification\n', ...overrides });
+const CANDIDATE_HEAD = 'a'.repeat(40);
+const VERIFIED_TREE = 'b'.repeat(40);
+const OTHER_TREE = 'c'.repeat(40);
 const RELEASE_FLOOR = declaredFloor();
 const releaseRuntimes = () => [
   { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
   { id: id(4), workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
 ];
+const releaseVerdict = (cls, note = 'the verification verdict') => {
+  const event = cls === 'deployment' ? 'fail' : 'pass-nopr';
+  const to = cls === 'deployment' ? 'in_progress' : 'done';
+  return comment(`${line({ event, from: { status: 'in_review', role: 'reviewer' }, to })}\n\nverdict class \`${cls}\`: ${note}`);
+};
+const candidateComments = ({ cls = 'pass', head = CANDIDATE_HEAD, tree = VERIFIED_TREE, evidence = true } = {}) => [
+  ...(evidence ? [comment(`Evidence gathered.\n\n${candidateLine({ head, tree })}`)] : []),
+  releaseVerdict(cls),
+];
 
-function releasePlatform({ ticket: issue, parent = null, ancestor = null, links = [], runtimes, cli = RELEASE_FLOOR } = {}) {
+function releasePlatform({ ticket: issue, parent = null, ancestor = null, links = [], runtimes, cli = RELEASE_FLOOR,
+  children = null, commentsFor = {} } = {}) {
   const calls = [];
   const state = { runtimes: runtimes ?? releaseRuntimes() };
   const runner = (workspace, ...args) => {
     calls.push(args);
-    const [entity, action] = args;
+    const [entity, action, sub] = args;
     if (entity === 'issue' && action === 'get') {
       const found = [issue, parent, ancestor].filter(Boolean).find(item => [item.id, item.identifier].includes(args[2]));
       if (!found) throw new Error(`Missing issue ${args[2]}`);
       return { ...found };
     }
+    if (entity === 'issue' && action === 'children') return structuredClone(children ?? { stages: [] });
+    if (entity === 'issue' && action === 'comment' && sub === 'list') return { comments: structuredClone(commentsFor[args[3]] ?? []) };
     if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };
     if (entity === 'workspace' && action === 'get') return { id: id(1), slug: 'fixture', name: 'Fixture' };
     if (entity === 'workspace' && action === 'member') return { members: [{ user_id: id(3), role: 'owner', name: 'miran' }] };
@@ -1829,12 +1848,19 @@ function releasePlatform({ ticket: issue, parent = null, ancestor = null, links 
   return { runner, calls, state };
 }
 
-function releaseGit({ refs = ['main', 'MIR-725'], behind = false } = {}) {
+function releaseGit({ refs = ['main', 'MIR-725'], behind = false, trees = {}, mergeTrees = {}, mergeError = null } = {}) {
   const calls = [];
+  const treeOf = name => trees[name] ?? VERIFIED_TREE;
   const git = args => {
     calls.push(args);
     if (args[0] === 'rev-parse') {
-      const name = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      const raw = String(args.at(-1));
+      const treeName = /^refs\/remotes\/origin\/(.+)\^\{tree\}$/.exec(raw)?.[1];
+      if (treeName) {
+        if (!refs.includes(treeName)) throw new Error(`unknown ref ${raw}`);
+        return `${treeOf(treeName)}\n`;
+      }
+      const name = /^refs\/remotes\/origin\/(.+)$/.exec(raw)?.[1];
       if (!name || !refs.includes(name)) throw new Error(`unknown ref ${args.at(-1)}`);
       return `${name.toLowerCase()}-sha\n`;
     }
@@ -1844,33 +1870,67 @@ function releaseGit({ refs = ['main', 'MIR-725'], behind = false } = {}) {
       if (behind || !refs.includes(base) || !refs.includes(head)) throw new Error('not an ancestor');
       return '';
     }
+    if (args[0] === 'merge-tree') {
+      if (mergeError) throw new Error(mergeError);
+      const base = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-2)))?.[1];
+      const head = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      if (!refs.includes(base) || !refs.includes(head)) throw new Error('unknown ref');
+      return `${mergeTrees[`${base}..${head}`] ?? treeOf(head)}\n`;
+    }
     throw new Error(`unexpected git ${args.join(' ')}`);
   };
   return { git, calls };
 }
 
+const releaseChildren = (issue = releaseTicket(), verification = releaseVerification()) => ({ stages: [
+  { stage: Number(verification?.stage ?? 15), issues: verification ? [verification] : [] },
+  { stage: Number(issue.stage ?? 16), issues: [issue] },
+] });
+
 const executeReleaseCase = ({ ticket: issue = releaseTicket(), parent = releaseParent(), ancestor = null,
-  links = [], runtimes, refs, behind = false, cli } = {}) => {
-  const platform = releasePlatform({ ticket: issue, parent, ancestor, links, runtimes, cli });
-  const git = releaseGit({ refs, behind });
+  links = [], runtimes, refs, behind = false, cli, children, commentsFor, trees, mergeTrees, mergeError } = {}) => {
+  const verification = releaseVerification();
+  const board = children ?? releaseChildren(issue, verification);
+  const platform = releasePlatform({ ticket: issue, parent, ancestor, links, runtimes, cli, children: board,
+    commentsFor: commentsFor ?? { [verification.id]: candidateComments() } });
+  const git = releaseGit({ refs, behind, trees, mergeTrees, mergeError });
   const result = executeRelease({ runner: platform.runner, workspace: 'w', reference: issue.id, git: git.git });
   return { result, platform, git, text: releaseText(result) };
 };
 
-test('just release prints ready when all five preconditions hold and writes nothing', () => {
+const noWrites = platform => {
+  for (const args of platform.calls) {
+    const commentRead = args[0] === 'issue' && args[1] === 'comment' && args[2] === 'list';
+    assert.ok(commentRead || !['status', 'assign', 'comment', 'property'].includes(args[1]) || args[0] === 'workspace',
+      `write reached: ${args.join(' ')}`);
+  }
+};
+
+test('just release prints ready when all five preconditions and the candidate gate hold and writes nothing', () => {
   const { result, platform, text } = executeReleaseCase();
   assert.equal(result.ok, true);
   assert.equal(text, 'ready');
   assert.equal(result.base, 'main');
   assert.equal(result.head, 'MIR-725');
+  assert.ok(platform.calls.some(args => args.join(' ') === `issue comment list ${id(561)}`), 'the gate did not read the candidate verification evidence');
   // A merged link is history, not an open pull request.
   assert.equal(executeReleaseCase({ links: [{ number: 169, branch: 'MIR-725', state: 'merged' }], refs: ['main', 'MIR-725'] }).text, 'ready');
   // The recipe writes nothing: every read is a platform or git read and no write endpoint is called.
   assert.ok(platform.calls.some(args => args[0] === 'issue' && args[1] === 'pull-requests'));
-  for (const args of platform.calls)
-    assert.ok(!['status', 'assign', 'comment', 'property'].includes(args[1]) || args[0] === 'workspace', `write reached: ${args.join(' ')}`);
+  noWrites(platform);
   const source = readAsset('scripts/release.js');
   assert.doesNotMatch(source, /gh pr (?:create|merge)|git (?:push|merge|commit)|issue status|issue assign|issue comment add/);
+});
+
+test('candidate PASS fixture opens the release gate on the verified tree and refuses a non-PASS candidate', () => {
+  const pass = executeReleaseCase();
+  assert.equal(pass.result.ok, true);
+  assert.equal(pass.text, 'ready');
+  const defect = executeReleaseCase({ commentsFor: { [id(561)]: candidateComments({ cls: 'defect' }) } });
+  assert.equal(defect.result.ok, false);
+  assert.match(defect.text, /^unmet verified candidate: unverified candidate: verification MIR-724 verdict class defect$/m);
+  const unclassed = executeReleaseCase({ commentsFor: { [id(561)]: candidateComments({ evidence: true, cls: 'unverifiable' }) } });
+  assert.match(unclassed.text, /^unmet verified candidate: unverified candidate: verification MIR-724 verdict class unverifiable$/m);
 });
 
 test('just release names each unmet precondition and MIR-633\'s state refuses before a head exists', () => {
@@ -1909,11 +1969,129 @@ test('just release names each unmet precondition and MIR-633\'s state refuses be
   const mir633 = executeReleaseCase({ refs: ['main', 'MIR-725'], behind: true,
     links: [{ number: 164, branch: 'MIR-725', state: 'open' }], runtimes: twoOnline });
   assert.equal(mir633.result.ok, false);
-  assert.deepEqual(mir633.result.unmet.map(item => item.key), ['base', 'pull-request']);
+  assert.deepEqual(mir633.result.unmet.map(item => item.key), ['base', 'pull-request', 'behind-base']);
   assert.doesNotMatch(mir633.text, /workspace/);
   const clean = executeReleaseCase({ refs: ['main', 'MIR-725'], runtimes: twoOnline });
   assert.equal(clean.result.ok, true);
   assert.equal(clean.text, 'ready');
+});
+
+test('tree-mismatch refusal: each candidate precondition prints one named line and composes nothing', () => {
+  const missingVerification = executeReleaseCase({ children: { stages: [{ stage: 16, issues: [releaseTicket()] }] } });
+  assert.equal(missingVerification.result.ok, false);
+  assert.match(missingVerification.text, /^unmet verified candidate: unverified candidate: no verification child sits below the release$/m);
+
+  const noCandidateLine = executeReleaseCase({ commentsFor: { [id(561)]: candidateComments({ evidence: false }) } });
+  assert.equal(noCandidateLine.result.ok, false);
+  assert.match(noCandidateLine.text, /^unmet verified candidate: unverified candidate: verification MIR-724 PASS names no `candidate: <head> tree <tree>` line$/m);
+
+  const pending = executeReleaseCase({ children: releaseChildren(releaseTicket(), releaseVerification({ status: 'in_progress' })) });
+  assert.equal(pending.result.ok, false);
+  assert.match(pending.text, /^unmet verified candidate: unverified candidate: verification MIR-724 is in_progress, not done with a PASS$/m);
+
+  const mismatch = executeReleaseCase({ trees: { 'MIR-725': OTHER_TREE } });
+  assert.equal(mismatch.result.ok, false);
+  assert.match(mismatch.text, /^unmet candidate tree: candidate tree mismatch: origin\/MIR-725 tree c+ ≠ verified tree b+$/m);
+  assert.equal(mismatch.text.match(/^unmet candidate tree:/gm)?.length, 1);
+
+  const behind = executeReleaseCase({ behind: true });
+  assert.equal(behind.result.ok, false);
+  assert.match(behind.text, /^unmet behind base: behind base: origin\/MIR-725 is behind origin\/main; merge the base into the head before the gate runs$/m);
+  assert.equal(behind.text.match(/^unmet behind base:/gm)?.length, 1);
+
+  const merge = executeReleaseCase({ mergeTrees: { 'main..MIR-725': OTHER_TREE } });
+  assert.equal(merge.result.ok, false);
+  assert.match(merge.text, /^unmet merge content: merge content changed: merging origin\/main and origin\/MIR-725 yields tree c+, verified tree b+$/m);
+  assert.equal(merge.text.match(/^unmet merge content:/gm)?.length, 1);
+
+  const conflict = executeReleaseCase({ mergeError: 'CONFLICT' });
+  assert.equal(conflict.result.ok, false);
+  assert.match(conflict.text, /^unmet merge content: merge content changed: merging origin\/main and origin\/MIR-725 could not be read; verified tree b+$/m);
+
+  for (const item of [missingVerification, noCandidateLine, pending, mismatch, behind, merge, conflict]) noWrites(item.platform);
+});
+
+test('released-order release exemption keeps the five preconditions and skips the four candidate ones', () => {
+  const release = releaseTicket({ stage: 16 });
+  const verificationAbove = releaseVerification({ stage: 17, status: 'backlog' });
+  const children = { stages: [
+    { stage: 16, issues: [release] },
+    { stage: 17, issues: [verificationAbove] },
+  ] };
+  const ready = executeReleaseCase({ children, commentsFor: {} });
+  assert.equal(ready.result.ok, true);
+  assert.equal(ready.text, 'ready');
+  assert.equal(ready.platform.calls.some(args => args[0] === 'issue' && args[1] === 'comment' && args[2] === 'list'), false,
+    'a released-order release read a candidate verification below it');
+  assert.deepEqual(ready.result.unmet, []);
+  // The four candidate preconditions are skipped outright: a head tree unlike any candidate and a
+  // skipped merge content still pass, leaving only the five existing preconditions in force.
+  const skipped = executeReleaseCase({ children, commentsFor: {}, trees: { 'MIR-725': OTHER_TREE } });
+  assert.equal(skipped.result.ok, true);
+  assert.equal(skipped.text, 'ready');
+  const fiveOnly = executeReleaseCase({ children, commentsFor: {}, behind: true });
+  assert.equal(fiveOnly.result.ok, false);
+  assert.deepEqual(fiveOnly.result.unmet.map(item => item.key), ['base']);
+  assert.doesNotMatch(fiveOnly.text, /^unmet (?:verified candidate|candidate tree|behind base|merge content):/m);
+  // Negative: the same board with verification below the release is new order and withholds.
+  const newOrder = executeReleaseCase({ children: releaseChildren(release, releaseVerification({ status: 'backlog' })),
+    commentsFor: { [id(561)]: [] } });
+  assert.equal(newOrder.result.ok, false);
+  assert.match(newOrder.text, /^unmet verified candidate: unverified candidate: verification MIR-724 is backlog, not done with a PASS$/m);
+});
+
+test('post-merge readback fixture pins the fields and accepts only equal trees with a converged catalogue', () => {
+  assert.deepEqual(READBACK_FIELDS, ['merge sha', 'merge tree', 'verified tree', 'verified tree equality',
+    'host candidate digest', 'installed digest', 'rollback target', 'catalogue sync']);
+  const evidence = { mergeSha: 'e'.repeat(40), mergeTree: VERIFIED_TREE, verifiedTree: VERIFIED_TREE, catalogue: 'converged' };
+  const accepted = readbackDecision(evidence);
+  assert.equal(accepted.accepted, true);
+  assert.equal(accepted.row, 'accepted');
+  for (const field of ['merge sha', 'merge tree', 'verified tree', 'verified tree equality', 'catalogue sync'])
+    assert.ok(accepted.block.includes(`${field}:`), `readback block has no ${field}`);
+  assert.match(accepted.block, /verified tree equality: equal/);
+  // A merge tree unlike the verified tree records both values and applies no accepted row.
+  const mismatch = readbackDecision({ ...evidence, mergeTree: OTHER_TREE });
+  assert.equal(mismatch.accepted, false);
+  assert.equal(mismatch.row, null);
+  assert.ok(mismatch.block.includes(`merge tree: ${OTHER_TREE}`));
+  assert.ok(mismatch.block.includes(`verified tree: ${VERIFIED_TREE}`));
+  assert.match(mismatch.block, /verified tree equality: differ/);
+  assert.ok(mismatch.findings.some(finding => /tree mismatch/.test(finding)));
+  // A catalogue delta is a disagreement too: no accepted row, the delta named.
+  const delta = readbackDecision({ ...evidence, catalogue: '2 operations pending' });
+  assert.equal(delta.accepted, false);
+  assert.equal(delta.row, null);
+  assert.match(delta.block, /catalogue sync: 2 operations pending/);
+});
+
+test('host candidate pin separation fixture keeps the default pin untouched and reads the installed digest back', () => {
+  const host = { isolated: true, candidateTag: 'candidate-tree-abc', candidateDigest: 'sha256:candidate',
+    defaultPin: 'sha256:previous', installedDigest: 'sha256:candidate', rollbackTarget: 'sha256:previous' };
+  const evidence = { mergeSha: 'e'.repeat(40), mergeTree: VERIFIED_TREE, verifiedTree: VERIFIED_TREE, catalogue: 'converged' };
+  const accepted = readbackDecision({ ...evidence, host });
+  assert.equal(accepted.accepted, true);
+  assert.match(accepted.block, /host candidate digest: sha256:candidate/);
+  assert.match(accepted.block, /installed digest: sha256:candidate/);
+  assert.match(accepted.block, /rollback target: sha256:previous/);
+  // Negative: the candidate shares the default pin and was not run in isolation.
+  const shared = readbackDecision({ ...evidence, host: { ...host, candidateTag: host.defaultPin } });
+  assert.equal(shared.accepted, false);
+  assert.equal(shared.row, null);
+  assert.ok(shared.findings.some(finding => /pin separation/.test(finding)));
+  const notIsolated = readbackDecision({ ...evidence, host: { ...host, isolated: false } });
+  assert.equal(notIsolated.accepted, false);
+  assert.equal(notIsolated.row, null);
+  assert.ok(notIsolated.findings.some(finding => /isolated sandbox/.test(finding)));
+  // Negative: an installed digest unlike the candidate records both digests and the rollback target.
+  const mismatch = readbackDecision({ ...evidence, host: { ...host, installedDigest: 'sha256:other' } });
+  assert.equal(mismatch.accepted, false);
+  assert.equal(mismatch.row, null);
+  assert.match(mismatch.block, /host candidate digest: sha256:candidate/);
+  assert.match(mismatch.block, /installed digest: sha256:other/);
+  assert.match(mismatch.block, /rollback target: sha256:previous/);
+  assert.ok(mismatch.findings.some(finding => /host pin mismatch/.test(finding)
+    && finding.includes('sha256:other') && finding.includes('sha256:candidate') && finding.includes('sha256:previous')));
 });
 
 test('a nested release reads its parent container\'s branch as its base', () => {
@@ -1928,6 +2106,68 @@ test('a nested release reads its parent container\'s branch as its base', () => 
     && args.includes('refs/remotes/origin/MIR-600') && args.includes('refs/remotes/origin/MIR-725')));
   assert.ok(nested.platform.calls.some(args => args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)),
     'the nested release did not read the parent ancestry');
+});
+
+test('just verify prints the candidate head, tree and verdict and refuses a non-verification or open work', () => {
+  const container = ticket({ id: id(700), identifier: 'MIR-60', status: 'in_progress', description: 'Repo: r' });
+  const verification = releaseVerification({ id: id(701), identifier: 'MIR-61', parent_issue_id: id(700), status: 'in_progress', stage: 3 });
+  const doneWork = ticket({ id: id(702), identifier: 'MIR-62', status: 'done', parent_issue_id: id(700), stage: 2, description: 'Kind: delivery' });
+  const openWork = ticket({ id: id(703), identifier: 'MIR-63', status: 'todo', parent_issue_id: id(700), stage: 2, description: 'Kind: delivery' });
+  const verifyPlatform = ({ issue = verification, parent = container, children = { stages: [{ stage: 2, issues: [doneWork] }] }, comments = candidateComments() } = {}) => {
+    const calls = [];
+    const runner = (workspace, ...args) => {
+      calls.push(args);
+      const [entity, action, sub] = args;
+      if (entity === 'issue' && action === 'get') {
+        const found = [issue, parent].find(item => item && [item.id, item.identifier].includes(args[2]));
+        if (found) return { ...found };
+        throw new Error(`Missing issue ${args[2]}`);
+      }
+      if (entity === 'issue' && action === 'children') return structuredClone(children);
+      if (entity === 'issue' && action === 'comment' && sub === 'list') return { comments: structuredClone(comments) };
+      throw new Error(`Unexpected command ${args.join(' ')}`);
+    };
+    return { runner, calls };
+  };
+  const verifyGit = () => {
+    const calls = [];
+    const git = args => {
+      calls.push(args);
+      if (args[0] !== 'rev-parse') throw new Error(`unexpected git ${args.join(' ')}`);
+      const raw = String(args.at(-1));
+      if (raw === 'refs/remotes/origin/MIR-60') return `${CANDIDATE_HEAD}\n`;
+      if (raw === 'refs/remotes/origin/MIR-60^{tree}') return `${VERIFIED_TREE}\n`;
+      throw new Error(`unknown ref ${raw}`);
+    };
+    return { git, calls };
+  };
+  const platform = verifyPlatform();
+  const git = verifyGit();
+  const result = executeVerify({ runner: platform.runner, workspace: 'w', reference: verification.id, git: git.git });
+  assert.equal(result.candidate.head, CANDIDATE_HEAD);
+  assert.equal(result.candidate.tree, VERIFIED_TREE);
+  assert.equal(result.verdict, 'pass');
+  assert.equal(result.text, `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}\nverdict: PASS`);
+  for (const args of platform.calls) assert.ok(!['comment', 'assign', 'property'].includes(args[1])
+    || (args[0] === 'issue' && args[1] === 'comment' && args[2] === 'list'), `write reached: ${args.join(' ')}`);
+  // A non-PASS verdict prints its class, and no completion record prints none.
+  assert.match(executeVerify({ runner: verifyPlatform({ comments: candidateComments({ cls: 'defect' }) }).runner,
+    workspace: 'w', reference: verification.id, git: git.git }).text, /verdict: defect$/m);
+  assert.match(executeVerify({ runner: verifyPlatform({ comments: [comment(candidateLine({ head: CANDIDATE_HEAD, tree: VERIFIED_TREE }))] }).runner,
+    workspace: 'w', reference: verification.id, git: git.git }).text, /verdict: none$/m);
+  // Refuses a ticket that is not Kind: verification and a container whose work is still open.
+  const delivery = ticket({ id: id(710), identifier: 'MIR-70', description: 'Repo: r\nKind: delivery\n' });
+  assert.throws(() => executeVerify({ runner: verifyPlatform({ issue: delivery }).runner, workspace: 'w',
+    reference: delivery.id, git: git.git }), /not a verification/);
+  const containerOnly = ticket({ id: id(711), identifier: 'MIR-71', description: 'Repo: r' });
+  assert.throws(() => executeVerify({ runner: verifyPlatform({ issue: containerOnly }).runner, workspace: 'w',
+    reference: containerOnly.id, git: git.git }), /not a verification/);
+  assert.throws(() => executeVerify({ runner: verifyPlatform({ children: { stages: [{ stage: 2, issues: [openWork] }] } }).runner,
+    workspace: 'w', reference: verification.id, git: git.git }), /has open work \(MIR-63\)/);
+  // The candidate line is one line and the one carrier: an inline mention is not evidence.
+  assert.deepEqual(candidateOf([comment(`Evidence\n\n${candidateLine({ head: CANDIDATE_HEAD, tree: VERIFIED_TREE })}`)]),
+    { head: CANDIDATE_HEAD, tree: VERIFIED_TREE });
+  assert.equal(candidateOf([comment(`We mention candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE} inline.`)]), null);
 });
 
 test('the release lane states the act order preconditions first and cites the recipe', () => {

@@ -41,6 +41,10 @@ ticket *args:
 pr *args:
     node scripts/pr.js "$@"
 
+# Print a verification ticket's candidate head, tree and recorded verdict; writes nothing.
+verify *args:
+    node scripts/verify.js "$@"
+
 # Gate a release ticket's preconditions before a head exists; writes nothing.
 release *args:
     node scripts/release.js "$@"
