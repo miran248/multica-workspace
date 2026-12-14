@@ -11,7 +11,8 @@
   kickoff applies `promoted` then `claimed` to the epic and its stage-1 spec child, so the container
   enters `in_progress` in that run and holds it while its children run. A container's positions are
   one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a
-  resting place. No seat writes a position or an assignee by hand.
+  resting place. No seat writes a position or an assignee by hand. The 0.15.1 alignment — the floor,
+  the adopted platform semantics and the trial's per-row refusal — is ADR-0057.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
   and its tickets published by that run. The pair is filed last, as the container's two highest
   stages; while the pair is unstarted a change the delivery finds is a ticket below it at a stage
@@ -115,7 +116,7 @@ A container that files child epics files them, one per repository of the project
 
 The park release is not re-armed by hand after each park — its continuous condition and its raised budget are the recipe's, so a rule that ran out is re-enabled by the recipe before the reassignment after it starts nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children close a stage; without its heartbeat it is silent from the moment its creation run ends: run `just wake <epic>` at creation, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run runs the recipe again.
 
-`just wake <epic>` also arms one spent terminal-run guard on every child ticket that is not a container — a container's terminal runs are its heartbeat's, never a guard's. The guard is one event rule on `task.completed`, `task.failed` and `task.cancelled`, `mode once`, carrying one instruction: if the ticket is open and its latest comment-started run ended without a record, apply `stuck` naming the run it read and why it left; otherwise write nothing and post nothing. It writes no row but `stuck` and is never a router. A spent guard is re-enabled in place by the heartbeat's `just wake <epic>`.
+`just wake <epic>` also arms one spent terminal-run guard on every child ticket that is not a container — a container's terminal runs are its heartbeat's, never a guard's. The guard is one event rule on `task.completed`, `task.failed` and `task.cancelled`, `mode once`, carrying one instruction: if the ticket is open and its latest comment-started run ended without a record, apply `stuck` naming the run it read and why it left; otherwise write nothing and post nothing. A comment-started run that ends `failed` on an abnormal ACP stop reason is the same missing-record case as a silent `completed` run: the guard reads the platform's run record, never the ticket's position, and names the run and its stop reason in the `stuck` note. It writes no row but `stuck` and is never a router. A spent guard is re-enabled in place by the heartbeat's `just wake <epic>`.
 
 The heartbeat may refill an iteration that filed nothing, park with the stall comment, run `just wake <epic>` to re-enable a paused or spent rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing. The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard, and so heals an idle ticket by starting the act its position was waiting for. The terminal-run guard is not that starter, because a ticket whose run wrote its record never reaches it.
 

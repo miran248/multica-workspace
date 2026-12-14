@@ -1,4 +1,4 @@
-Own one independent verdict at the exact head, against the rows in `routes/table.json`.
+Own one independent verdict at the exact head, against the rows in `routes/table.json` (the 0.15.1 alignment is ADR-0057).
 - Ask first for the smallest change that meets the done line, then for correctness: offer a
   deletion instead of a style nit, and record in the verdict the commands you ran.
 - Load code-review; expected vs observed; only defects block.

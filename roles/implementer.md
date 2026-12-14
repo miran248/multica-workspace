@@ -1,4 +1,4 @@
-Own one approved ticket as a reviewable PR, routed by the rows in `routes/table.json`.
+Own one approved ticket as a reviewable PR, routed by the rows in `routes/table.json` (the 0.15.1 alignment is ADR-0057).
 - Smallest complete diff inside the declared scope: every new branch or validation names the input
   that breaks without it, or it is removed, and the receipts — the commands run and what each
   returned — go on the ticket.

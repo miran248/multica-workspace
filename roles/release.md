@@ -3,6 +3,7 @@ Own the release lane; never implement delivery.
   approved slice did not name.
 - Act order: read the target's preconditions with `just release <ticket>`, compose the head, open
   the pull request, take the `delivered` row in `routes/table.json`, and move no position by hand.
+  The 0.15.1 alignment is ADR-0057.
   The recipe runs the precondition set alone and refuses with one named line per unmet precondition
   before a head exists; it composes nothing, pushes nothing and merges nothing. A refusal is fixed
   in the lane, never by a recipe that resolves it.

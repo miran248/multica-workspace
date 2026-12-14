@@ -73,8 +73,8 @@ decision. One ordered rule, first match wins, so one pull request never has two 
 The kind is what tells a spec PR from a delivery PR, never the base: every delivery PR bases there
 too, and a nested release targets its parent container's key rather than `main`. Post the PASS at
 the exact head before the move or the merge. Never enable auto-merge. The event the rule chooses is
-the row `routes/table.json` declares for it; a delivery ticket that opens no pull request at all
-takes `pass-nopr`.
+the row `routes/table.json` declares for it (ADR-0048; the 0.15.1 alignment is ADR-0057); a delivery
+ticket that opens no pull request at all takes `pass-nopr`.
 
 ## The completion rule
 
