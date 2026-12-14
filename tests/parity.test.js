@@ -11,13 +11,13 @@ import {
   holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
-import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
+import { planPromotion, promotionText, frontier, verdictOf } from '../scripts/promote.js';
 import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { executeRelease, releaseText } from '../scripts/release.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
-import { drift } from '../scripts/audit.js';
+import { drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
 
@@ -280,16 +280,20 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   // The base is a fact of the graph at any depth: a spec or delivery child targets its parent
   // container's key; the release targets the branch its parent container descends from — the
   // grandparent container's key when nested, `main` only at the root — and the verification opens
-  // no pull request and reads that same branch. An absent ancestry is the one refusal, never main.
+  // no pull request and reads its container's integration branch, the release candidate, never the
+  // branch its release landed on. An absent ancestry is the one refusal, never main.
   assert.equal(baseOf('delivery', ['MIR-600']), 'MIR-600');
   assert.equal(baseOf('spec', ['MIR-600']), 'MIR-600');
   assert.equal(baseOf('delivery', ['MIR-700', 'MIR-600']), 'MIR-700');
   assert.equal(baseOf('spec', ['MIR-700', 'MIR-600']), 'MIR-700');
   assert.equal(baseOf('release', ['MIR-600']), 'main');
-  assert.equal(baseOf('verification', ['MIR-600']), 'main');
   assert.equal(baseOf('release', ['MIR-700', 'MIR-600']), 'MIR-600');
-  assert.equal(baseOf('verification', ['MIR-700', 'MIR-600']), 'MIR-600');
   assert.notEqual(baseOf('release', ['MIR-700', 'MIR-600']), 'main', 'a nested release that falls back to main');
+  // The verification's surface is its container's integration branch — the candidate — not the
+  // branch its release landed on: `main` at the root, the nested container's own key at depth.
+  assert.equal(baseOf('verification', ['MIR-600']), 'MIR-600');
+  assert.equal(baseOf('verification', ['MIR-700', 'MIR-600']), 'MIR-700');
+  assert.notEqual(baseOf('verification', ['MIR-600']), 'main', 'the verification surface fell back to main');
   assert.throws(() => baseOf('release', []), /names no parent/);
   assert.throws(() => baseOf('releas', ['MIR-600']), /not one of spec, delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
@@ -304,6 +308,7 @@ test('the creator refuses a loose ticket before any read, and one call creates t
     calls.push(args);
     if (args[0] === 'issue' && args[1] === 'get')
       return { id: id(600), identifier: 'MIR-600', project_id: id(9), description: 'the parent body' };
+    if (args[0] === 'issue' && args[1] === 'children') return { stages: [] };
     if (args[0] === 'issue' && args[1] === 'create') {
       const body = readFileSync(args[args.indexOf('--description-file') + 1], 'utf8');
       return { id: id(601), identifier: 'MIR-601', title: parts.title, description: body };
@@ -364,6 +369,7 @@ test('the base follows the parent container ancestry at depth and refuses an unr
       if (!found) throw new Error(`Missing issue ${args[2]}`);
       return { ...found };
     }
+    if (args[0] === 'issue' && args[1] === 'children') return { stages: [] };
     throw new Error(`Unexpected command ${args.join(' ')}`);
   };
   // A nested release targets its parent container's parent key, never main — the negative fixture:
@@ -374,9 +380,12 @@ test('the base follows the parent container ancestry at depth and refuses an unr
   assert.equal(release.epic, 'MIR-640');
   assert.match(fileText(release), /^base: MIR-600$/m);
   assert.ok(calls.some(args => args.join(' ') === `issue get ${id(550)}`), 'the nested release did not read the parent ancestry');
-  // A nested verification's surface is the branch its release landed on.
+  // A nested verification's surface is its container's integration branch — the release candidate —
+  // not the branch its release landed on and never an ancestor read.
+  const beforeVerification = calls.length;
   const verification = executeFile(planFile({ ...parts, kind: 'verification' }), { runner, workspace: 'w', dryRun: true });
-  assert.equal(verification.base, 'MIR-600');
+  assert.equal(verification.base, 'MIR-640');
+  assert.ok(!calls.slice(beforeVerification).some(args => args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)), 'a verification read an ancestor its candidate surface does not derive from');
   // A nested delivery targets its parent container's key and needs no ancestor read.
   const deliveryCalls = [];
   const deliveryRunner = (workspace, ...args) => {
@@ -1126,15 +1135,21 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const opened = planPromotion({ table, children: { stages: [stage(1, spec)] }, context });
   assert.equal(opened.stage, 1);
   assert.deepEqual(opened.plans.map(plan => plan.ticket), [spec[0].id]);
-  // The same epic with every delivery child terminal falls through to the pair's own stage and
-  // promotes both pair children. A body with no `Kind:` is refused, never read as the delivery child
-  // the creator used to publish; a value outside the four is refused too, and `spec` is a kind.
+  // The same epic with every delivery child terminal falls through to the pair's own stage. A body
+  // with no `Kind:` is refused, never read as the delivery child the creator used to publish; a
+  // value outside the four is refused too, and `spec` is a kind.
   assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Repo: r\nBranch: b' })), /MIR-11: `Kind:` is absent/);
   assert.equal(kindOf(child({ identifier: 'MIR-12', description: 'Kind: spec' })), 'spec');
   assert.throws(() => kindOf(child({ identifier: 'MIR-11', description: 'Kind: releas' })), /MIR-11: `Kind: releas` is not one of/);
+  // The released-order bootstrap: the verification sits above the release, so the release is the
+  // ordinary frontier child — promoted without a PASS, with the verification waiting above it — and
+  // the verification promotes once the release is done.
   const terminal = [{ ...work[0], status: 'done' }];
-  const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
-  assert.deepEqual(promoted.plans.map(plan => plan.ticket), [pair[0].id, pair[1].id]);
+  const bootstrap = { stages: [stage(2, terminal), stage(3, release), stage(4, verification)] };
+  const promoted = planPromotion({ table, context, verdict: () => 'defect', children: bootstrap });
+  assert.equal(promoted.stage, 3);
+  assert.deepEqual(promoted.plans.map(plan => plan.ticket), [release[0].id]);
+  assert.deepEqual(promoted.skipped, []);
   // The write order: the position suppressed, the same-seat owner assign omitted as a no-op, then
   // the one write that starts the run.
   assert.deepEqual(promoted.plans[0].writes.map(write => write.command[1]), ['status', 'comment']);
@@ -1147,9 +1162,16 @@ test('promote refuses the pair while a work child is open, and writes the positi
   // With the record last, a comment-started run's promotion is placed on the child it writes: the
   // comment lives on the epic, and the child cannot carry it (the placement pin above reads it).
   const started = planPromotion({ table, context, run: { id: 'run-1', kind: 'comment', trigger: id(950), ticket: id(510) },
-    children: { stages: [stage(2, pair), stage(3, terminal)] } });
+    children: bootstrap, verdict: () => 'defect' });
   assert.equal(started.plans[0].parent, null);
   assert.ok(!started.plans[0].writes.at(-1).command.includes('--parent'));
+  // Once the release is done the verification above it promotes, still without a PASS read.
+  const afterRelease = { ...release[0], status: 'done' };
+  const next = planPromotion({ table, context, verdict: () => null,
+    children: { stages: [stage(2, terminal), stage(3, [afterRelease]), stage(4, verification)] } });
+  assert.equal(next.stage, 4);
+  assert.deepEqual(next.plans.map(plan => plan.ticket), [verification[0].id]);
+  assert.deepEqual(next.skipped, []);
   // A rerun promotes nothing, says so, and names each child it skipped with the reason.
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),
@@ -1322,7 +1344,7 @@ test('close imports the frontier mapping and calls nothing that moves it twice',
   assert.notDeepEqual(closeSourceViolations(`${source}\nconst PAIR = new Set(['release']);\n`), []);
   assert.notDeepEqual(closeSourceViolations(`${source}\nconst skipped = child.status === 'backlog';\n`), []);
   assert.notDeepEqual(closeSourceViolations(`${source}\nexecFileSync('just', ['promote', epic]);\n`), []);
-  assert.notDeepEqual(closeSourceViolations(source.replace("import { planPromotion, promotionText } from './promote.js';\n", '')), []);
+  assert.notDeepEqual(closeSourceViolations(source.replace("import { planPromotion, promotionText, verdictReader } from './promote.js';\n", '')), []);
 });
 
 // D4, A1–A4: one block of five facts, and its method is this file's counter — a tool call is a
@@ -2102,4 +2124,254 @@ test('P3 the guide cites the table and states no transition of its own', () => {
   // A stripped image of the guide — one that lost its generated blocks — still carries the prose,
   // so the exception is the rendering and not the rule.
   assert.deepEqual(guideViolations(text.replace(/<!-- factory:graph:start[\s\S]*?<!-- factory:graph:end -->/, '')), []);
+});
+
+// A1: just file publishes the closing pair verification below release and the release highest and
+// last; a new set is never published in the released order the bootstrap exemption is read in.
+test('just file publishes verification below release and refuses the released order', () => {
+  const epic = { id: id(1200), identifier: 'MIR-60', project_id: id(9), description: 'Repo: r' };
+  const parts = {
+    title: 'A pair child', parent: 'MIR-60', owner: 'implementer', repository: 'miran248/multica-workspace',
+    goal: 'The closing pair sits in the new order.', acceptance: ['The pair publishes verification first.'],
+    traps: ['A released-order pair is refused.'], non_goals: ['No new kind.'],
+  };
+  const board = stages => ({ stages });
+  const sibling = (identifier, kind, status = 'backlog') => ({
+    id: id(1300), identifier, status, description: `Repo: r\nKind: ${kind}\n`,
+  });
+  const runner = siblings => (workspace, ...args) => {
+    if (args[0] === 'issue' && args[1] === 'get' && args[2] === 'MIR-60') return { ...epic };
+    if (args[0] === 'issue' && args[1] === 'children') return structuredClone(siblings);
+    if (args[0] === 'issue' && args[1] === 'create') return { id: id(1400), identifier: 'MIR-61' };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  // Publishing in stage order: the verification at a stage below the release, then the release
+  // highest and last — both accepted, and the verification's surface is its container's branch.
+  const empty = board([]);
+  const filedVerification = executeFile(planFile({ ...parts, kind: 'verification', stage: '3' }),
+    { runner: runner(empty), workspace: 'w', dryRun: true });
+  assert.equal(filedVerification.base, 'MIR-60');
+  const withVerification = board([{ stage: 3, issues: [sibling('MIR-61', 'verification')] }]);
+  const filedRelease = executeFile(planFile({ ...parts, kind: 'release', stage: '4' }),
+    { runner: runner(withVerification), workspace: 'w', dryRun: true });
+  assert.equal(filedRelease.base, 'main');
+  // The released order is refused outright: a verification above an open release, and a release
+  // below or beside an open verification.
+  const withRelease = board([{ stage: 4, issues: [sibling('MIR-62', 'release')] }]);
+  assert.throws(() => executeFile(planFile({ ...parts, kind: 'verification', stage: '5' }),
+    { runner: runner(withRelease), workspace: 'w', dryRun: true }), /a verification child sits below its release/);
+  assert.throws(() => executeFile(planFile({ ...parts, kind: 'release', stage: '3' }),
+    { runner: runner(withVerification), workspace: 'w', dryRun: true }), /the release is the highest and last child/);
+  assert.throws(() => executeFile(planFile({ ...parts, kind: 'release', stage: '2' }),
+    { runner: runner(withVerification), workspace: 'w', dryRun: true }), /the release is the highest and last child/);
+  // The verification is the epic's second-highest stage, above every work child.
+  const withWork = board([{ stage: 3, issues: [sibling('MIR-63', 'delivery')] }]);
+  assert.throws(() => executeFile(planFile({ ...parts, kind: 'verification', stage: '3' }),
+    { runner: runner(withWork), workspace: 'w', dryRun: true }), /second-highest stage/);
+  // A terminal pair from an earlier iteration is history, not an open sibling: the next iteration's
+  // pair publishes in the new order above it.
+  const past = board([
+    { stage: 3, issues: [sibling('MIR-64', 'verification', 'done')] },
+    { stage: 4, issues: [sibling('MIR-65', 'release', 'done')] },
+  ]);
+  assert.equal(executeFile(planFile({ ...parts, kind: 'verification', stage: '5' }),
+    { runner: runner(past), workspace: 'w', dryRun: true }).kind, 'verification');
+  assert.equal(executeFile(planFile({ ...parts, kind: 'release', stage: '6' }),
+    { runner: runner(past), workspace: 'w', dryRun: true }).kind, 'release');
+});
+
+/** A verification's completion record: the row and the verdict class its note names. The Reviewer
+ *  posts the class in the note beside the row the lane applies — `pass-nopr` for a PASS, a `defect`
+ *  and an `unverifiable`, `fail` for a `deployment`. */
+const verdictRecord = (cls, note = 'the verification verdict') => {
+  const event = cls === 'deployment' ? 'fail' : 'pass-nopr';
+  const to = cls === 'deployment' ? 'in_progress' : 'done';
+  return `${line({ event, from: { status: 'in_review', role: 'reviewer' }, to })}\n\nverdict class \`${cls}\`: ${note}`;
+};
+
+test('the verdict class is the word a verification completion record names', () => {
+  const at = (content, created_at) => comment(content, created_at);
+  assert.equal(verdictOf([comment(verdictRecord('pass'))], table), 'pass');
+  assert.equal(verdictOf([comment(verdictRecord('defect'))], table), 'defect');
+  assert.equal(verdictOf([comment(verdictRecord('unverifiable'))], table), 'unverifiable');
+  assert.equal(verdictOf([comment(verdictRecord('deployment'))], table), 'deployment');
+  // The `fail` row is the deployment return even when the note names no class, while a `pass-nopr`
+  // note that names no class is not a PASS.
+  const bareFail = `${line({ event: 'fail', from: { status: 'in_review', role: 'reviewer' }, to: 'in_progress' })}\n\nA6 not met at the host`;
+  assert.equal(verdictOf([comment(bareFail)], table), 'deployment');
+  const unclassed = `${line({ event: 'pass-nopr', from: { status: 'in_review', role: 'reviewer' }, to: 'done' })}\n\nall criteria met`;
+  assert.equal(verdictOf([comment(unclassed)], table), null);
+  // A quoted record below the comment's first line is inert, an empty timeline has no class, and a
+  // later completion replaces an earlier one — a deployment retry that then PASSes is a PASS.
+  assert.equal(verdictOf([comment(`A narrative.\n\n${verdictRecord('pass')}`)], table), null);
+  assert.equal(verdictOf([], table), null);
+  assert.equal(verdictOf([at(verdictRecord('deployment'), '2026-12-10T00:00:00Z'), at(verdictRecord('pass'), '2026-12-10T01:00:00Z')], table), 'pass');
+});
+
+// A2, A5: the closing pair is candidate verification then the release. The verification promotes
+// once every work child is terminal and its PASS is the one fact that opens the release's stage; a
+// completed ticket with any other class withholds it, and the withheld release names the class.
+test('candidate PASS promotes the verification first and the release only on a PASS', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  const work = child({ id: id(1001), identifier: 'MIR-30', status: 'done', description: 'Kind: delivery' });
+  const verification = child({ id: id(1002), identifier: 'MIR-31', status: 'backlog', description: 'Kind: verification' });
+  const release = child({ id: id(1003), identifier: 'MIR-32', status: 'backlog', description: 'Kind: release' });
+  const board = (verificationStatus = 'backlog') => ({ stages: [
+    stage(2, [work]), stage(3, [{ ...verification, status: verificationStatus }]), stage(4, [release]),
+  ] });
+  // Work terminal: the frontier is the verification's stage — the release waits above it.
+  const first = planPromotion({ table, context, children: board() });
+  assert.equal(first.stage, 3);
+  assert.deepEqual(first.plans.map(plan => plan.ticket), [verification.id]);
+  assert.deepEqual(first.skipped, []);
+  // With the verification done and a PASS read, the release promotes.
+  const opened = planPromotion({ table, context, children: board('done'), verdict: () => 'pass' });
+  assert.equal(opened.stage, 4);
+  assert.deepEqual(opened.plans.map(plan => plan.ticket), [release.id]);
+  assert.deepEqual(opened.skipped, []);
+  // Completing the verification ticket is not a candidate PASS: a defect, an unverifiable and a
+  // deployment row promote no release, and the skipped line names the class.
+  for (const cls of ['defect', 'unverifiable', 'deployment']) {
+    const withheld = planPromotion({ table, context, children: board('done'), verdict: () => cls });
+    assert.equal(withheld.stage, 4);
+    assert.deepEqual(withheld.plans, []);
+    assert.deepEqual(withheld.skipped, [{ identifier: release.identifier, reason: `withheld: verification ${verification.identifier} verdict class ${cls}` }]);
+    assert.match(promotionText(withheld), new RegExp(`^skipped ${release.identifier}: withheld: verification ${verification.identifier} verdict class ${cls}$`, 'm'));
+  }
+  // A completed verification whose record names no class is not a PASS either, and a cancelled
+  // verification never opens the release.
+  assert.match(promotionText(planPromotion({ table, context, children: board('done'), verdict: () => null })),
+    /verdict class unrecorded/);
+  assert.deepEqual(planPromotion({ table, context, children: board('cancelled'), verdict: () => 'pass' }).plans, []);
+});
+
+test('just close withholds the release on a non-PASS verdict and names the class in its skipped line', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const epic = child({ id: id(1010), identifier: 'MIR-40', status: 'in_progress', assignee_id: null, description: 'Repo: r' });
+  const work = child({ id: id(1011), identifier: 'MIR-41', status: 'done', description: 'Kind: delivery' });
+  const verification = child({ id: id(1012), identifier: 'MIR-42', status: 'done', description: 'Kind: verification' });
+  const release = child({ id: id(1013), identifier: 'MIR-43', status: 'backlog', description: 'Kind: release' });
+  const children = { stages: [stage(2, [work]), stage(3, [verification]), stage(4, [release])] };
+  const defectComments = { [verification.id]: [comment(verdictRecord('defect', 'A2 not met'))] };
+  // The live close reads the verification's completion record through the platform: no release is
+  // promoted, the skipped line names the class, and the one-line answer stays one line.
+  const live = platformDouble({ issue: epic, children: structuredClone(children), commentsFor: defectComments });
+  const closed = executeClose({ runner: live.runner, workspace: id(1), epic: epic.identifier, task: null });
+  assert.deepEqual(live.writes(), []);
+  assert.deepEqual(closed.skipped, [{ identifier: 'MIR-43', reason: 'withheld: verification MIR-42 verdict class defect' }]);
+  assert.equal(closed.answer.trimEnd(), 'close: stage 3 → none · nothing to promote');
+  assert.ok(live.calls.some(args => args.join(' ') === `issue comment list ${verification.id}`), 'the close did not read the verification verdict');
+  // --dry-run prints the skipped line naming the class and the same one-line answer.
+  const dry = platformDouble({ issue: epic, children: structuredClone(children), commentsFor: defectComments });
+  const planned = executeClose({ runner: dry.runner, workspace: id(1), epic: epic.identifier, dryRun: true, task: null });
+  assert.match(planned.text, /^skipped MIR-43: withheld: verification MIR-42 verdict class defect$/m);
+  assert.equal(planned.text.split('\n').at(-1), 'close: stage 3 → none · nothing to promote');
+  assert.deepEqual(dry.writes(), []);
+  // A PASS promotes the release in the same one call, and nothing else is written.
+  const pass = platformDouble({ issue: epic, children: structuredClone(children),
+    commentsFor: { [verification.id]: [comment(verdictRecord('pass'))] } });
+  const promoted = executeClose({ runner: pass.runner, workspace: id(1), epic: epic.identifier, task: null });
+  assert.equal(promoted.answer.trimEnd(), 'close: stage 3 → stage 4 · MIR-43');
+  assert.deepEqual(promoted.plans.map(plan => plan.ticket), [release.id]);
+});
+
+test('a candidate defect reworks in the same iteration: no release until a fresh candidate PASSes', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  const work = child({ id: id(1101), identifier: 'MIR-50', status: 'done', description: 'Kind: delivery' });
+  const firstVerification = child({ id: id(1102), identifier: 'MIR-51', status: 'done', description: 'Kind: verification' });
+  const rework = child({ id: id(1103), identifier: 'MIR-52', status: 'backlog', description: 'Kind: delivery' });
+  const fresh = child({ id: id(1104), identifier: 'MIR-53', status: 'backlog', description: 'Kind: verification' });
+  const release = child({ id: id(1105), identifier: 'MIR-54', status: 'backlog', description: 'Kind: release' });
+  // The defect verdict withholds the release; the close promotes no release and names the class.
+  const stopped = planPromotion({ table, context, verdict: () => 'defect',
+    children: { stages: [stage(2, [work]), stage(3, [firstVerification]), stage(4, [release])] } });
+  assert.equal(stopped.stage, 4);
+  assert.deepEqual(stopped.plans, []);
+  assert.match(promotionText(stopped), /skipped MIR-54: withheld: verification MIR-51 verdict class defect/);
+  // The Planner's rework: a delivery child above the work and below the pair, a fresh verification
+  // above it, and the release re-staged above the fresh verification. The rework promotes first and
+  // the fresh verification follows; the release is still withheld until the fresh candidate PASSes.
+  const reworked = (reworkStatus, verificationStatus) => ({ stages: [
+    stage(2, [work]), stage(3, [firstVerification]), stage(4, [{ ...rework, status: reworkStatus }]),
+    stage(5, [{ ...fresh, status: verificationStatus }]), stage(6, [release]),
+  ] });
+  const reworkFirst = planPromotion({ table, context, verdict: () => 'defect', children: reworked('backlog', 'backlog') });
+  assert.equal(reworkFirst.stage, 4);
+  assert.deepEqual(reworkFirst.plans.map(plan => plan.ticket), [rework.id]);
+  const freshFirst = planPromotion({ table, context, verdict: () => 'defect', children: reworked('done', 'backlog') });
+  assert.equal(freshFirst.stage, 5);
+  assert.deepEqual(freshFirst.plans.map(plan => plan.ticket), [fresh.id]);
+  // The fresh verification's PASS is the one that opens the release; the earlier defect row does not
+  // block it, and the fresh defect withholds it again.
+  const opened = planPromotion({ table, context,
+    verdict: verification => (verification.id === fresh.id ? 'pass' : 'defect'), children: reworked('done', 'done') });
+  assert.equal(opened.stage, 6);
+  assert.deepEqual(opened.plans.map(plan => plan.ticket), [release.id]);
+  const withheldAgain = planPromotion({ table, context, verdict: () => 'defect', children: reworked('done', 'done') });
+  assert.deepEqual(withheldAgain.plans, []);
+  assert.match(promotionText(withheldAgain), /skipped MIR-54: withheld: verification MIR-53 verdict class defect/);
+});
+
+// A3: just audit reads the swapped pair in play: work above the pair is named against the lower
+// pair stage, a pair beside open work is named, a terminal pair is not the ruler, and the
+// released-order pair is the bootstrap exemption rather than drift.
+test('just audit reads the swapped pair in play and the released-order bootstrap exemption', () => {
+  const row = (identifier, stage, { parent = null, kind = null, status = 'backlog' } = {}) => ({
+    id: `${identifier}-id`, identifier, stage, status,
+    parent_issue_id: parent ? `${parent}-id` : null,
+    description: kind ? `Repo: r\nKind: ${kind}\n` : 'Repo: r\n',
+  });
+  const epic = (identifier, status = 'in_progress') => row(identifier, null, { status });
+  const linesOf = issues => [...slicingDrift(issues)].flatMap(([ticketId, entries]) => {
+    const key = issues.find(issue => issue.id === ticketId)?.identifier ?? ticketId;
+    return entries.map(([expected, observed]) => `${key}: ${expected} ≠ ${observed}`);
+  }).sort();
+  // The new order in play: verification below release with open work below it is the rule working.
+  assert.deepEqual(linesOf([
+    epic('MIR-50'), row('MIR-51', 2, { parent: 'MIR-50', kind: 'delivery', status: 'todo' }),
+    row('MIR-52', 3, { parent: 'MIR-50', kind: 'verification' }),
+    row('MIR-53', 4, { parent: 'MIR-50', kind: 'release' }),
+  ]), []);
+  // A work child above the open pair's leading stage — even when it shares the release's stage — is
+  // named, and the release beside it is the pair-beside-work line.
+  assert.deepEqual(linesOf([
+    epic('MIR-60'), row('MIR-61', 3, { parent: 'MIR-60', kind: 'verification' }),
+    row('MIR-62', 4, { parent: 'MIR-60', kind: 'delivery', status: 'todo' }),
+    row('MIR-63', 4, { parent: 'MIR-60', kind: 'release' }),
+  ]), [
+    'MIR-62: staged below the pair ≠ stage 4, pair at 3',
+    'MIR-63: staged above the open work ≠ stage 4, work at 4',
+  ]);
+  // A pair child sharing its stage with open work is named.
+  assert.deepEqual(linesOf([
+    epic('MIR-70'), row('MIR-71', 3, { parent: 'MIR-70', kind: 'verification' }),
+    row('MIR-72', 3, { parent: 'MIR-70', kind: 'delivery', status: 'todo' }),
+    row('MIR-73', 4, { parent: 'MIR-70', kind: 'release' }),
+  ]), ['MIR-71: staged above the open work ≠ stage 3, work at 3']);
+  // A terminal pair is not the ruler: the next iteration's work and its new pair above it are silent.
+  assert.deepEqual(linesOf([
+    epic('MIR-80'), row('MIR-81', 3, { parent: 'MIR-80', kind: 'verification', status: 'done' }),
+    row('MIR-82', 4, { parent: 'MIR-80', kind: 'release', status: 'done' }),
+    row('MIR-83', 5, { parent: 'MIR-80', kind: 'delivery', status: 'todo' }),
+    row('MIR-84', 6, { parent: 'MIR-80', kind: 'verification' }),
+    row('MIR-85', 7, { parent: 'MIR-80', kind: 'release' }),
+  ]), []);
+  // The released-order bootstrap reads as the exemption, never as an order drift line...
+  assert.deepEqual(linesOf([
+    epic('MIR-90'), row('MIR-91', 2, { parent: 'MIR-90', kind: 'delivery', status: 'todo' }),
+    row('MIR-92', 5, { parent: 'MIR-90', kind: 'release' }),
+    row('MIR-93', 6, { parent: 'MIR-90', kind: 'verification' }),
+  ]), []);
+  // ...and the exemption is the order only, not staging: a work child above the released-order pair
+  // is still named.
+  assert.deepEqual(linesOf([
+    epic('MIR-95'), row('MIR-96', 5, { parent: 'MIR-95', kind: 'release' }),
+    row('MIR-97', 6, { parent: 'MIR-95', kind: 'delivery', status: 'todo' }),
+    row('MIR-98', 7, { parent: 'MIR-95', kind: 'verification' }),
+  ]), ['MIR-97: staged below the pair ≠ stage 6, pair at 5']);
 });

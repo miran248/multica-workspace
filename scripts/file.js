@@ -1,14 +1,18 @@
 /** The only creator of a ticket (ADR-0049). It renders `routes/issue.md` with the budgets enforced,
  *  and a parent and a stage are not optional: a ticket that is not a child of the ticket that
  *  created it is not one `just promote` can reach. Every missing input is refused before any read
- *  of the platform, so a loose ticket cannot be planned, let alone written. */
+ *  of the platform, so a loose ticket cannot be planned, let alone written. A closing-pair child
+ *  reads its parent's open siblings and refuses the stage that would publish the pair in the
+ *  released order: candidate verification sits below the release, and the release is the highest
+ *  and last child — the released-order bootstrap exemption is the existing pair's, never a new
+ *  set's. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run } from './platform.js';
-import { ISSUE_TEMPLATE, KINDS, NO_BASE, ancestryOf, baseOf, renderIssue } from './route.js';
+import { ISSUE_TEMPLATE, KINDS, NO_BASE, WORK_KINDS, ancestryOf, baseOf, childKind, renderIssue } from './route.js';
 
 /** The resolved path the create carries until `applyFile` writes the body beside it. */
 export const BODY = '<body>';
@@ -44,6 +48,36 @@ export function planFile(parts, { root = ROOT, template } = {}) {
   return { title, parent, owner, repository, kind, stage, body };
 }
 
+const PAIR_KINDS = new Set(['release', 'verification']);
+const TERMINAL = new Set(['done', 'cancelled']);
+
+/** The closing pair is candidate verification below the release, the release the highest and last
+ *  child; a container whose verification sits above its release was published in the released order
+ *  and is the bootstrap exemption the recipes read from its staged pair — never the order a new set
+ *  is published in. Filing a pair child reads its parent's open siblings and returns the refusal
+ *  for the stage that would publish the retired order, or `null` when the stage is inside the
+ *  contract. A sibling whose kind cannot be read is the audit's line, not this refusal. */
+export function pairOrderViolation({ kind, stage }, children) {
+  if (!PAIR_KINDS.has(kind)) return null;
+  for (const item of children?.stages ?? []) {
+    const at = Number(item?.stage);
+    if (!Number.isFinite(at)) continue;
+    for (const sibling of item.issues ?? []) {
+      if (!sibling || TERMINAL.has(sibling.status)) continue;
+      let siblingKind;
+      try { siblingKind = childKind(sibling); } catch { continue; }
+      const key = sibling.identifier ?? sibling.id;
+      if (kind === 'release' && at >= stage)
+        return `file: the release is the highest and last child; ${key} is open at stage ${at}, so the release cannot sit at stage ${stage}`;
+      if (kind === 'verification' && siblingKind === 'release' && at < stage)
+        return `file: a verification child sits below its release; ${key} is open at stage ${at}, so the release is the highest and last child`;
+      if (kind === 'verification' && WORK_KINDS.has(siblingKind) && at >= stage)
+        return `file: the verification is the epic's second-highest stage, above every work child; ${key} is open at stage ${at}, so the verification cannot sit at stage ${stage}`;
+    }
+  }
+  return null;
+}
+
 /** One create, carrying the parent, the project that parent sits in, the stage, the planned owner
  *  and `backlog`: the ticket arrives reachable, owned and proposed, in a single call. The project is
  *  the parent's, because a ticket is created inside the container that created it; the base is
@@ -61,6 +95,11 @@ export function executeFile(plan, { runner = run, workspace, dryRun = false, roo
   const ancestry = ancestryOf(plan.kind, parent, reference => runner(workspace, 'issue', 'get', reference));
   const epic = ancestry[0];
   const base = baseOf(plan.kind, ancestry);
+  // A pair child reads its siblings: the pair is read by kind and the released order is refused at
+  // the door, so no new set is ever published in it.
+  const siblings = PAIR_KINDS.has(plan.kind) ? runner(workspace, 'issue', 'children', parent.id) : null;
+  const violation = pairOrderViolation(plan, siblings);
+  if (violation) throw new Error(violation);
   const write = {
     command: ['issue', 'create', '--title', plan.title, '--parent', parent.id, '--project', project,
       '--stage', String(plan.stage), '--assignee', plan.owner, '--status', 'backlog', '--description-file', BODY],
@@ -100,10 +139,13 @@ The only creator of a ticket: it renders ${ISSUE_TEMPLATE} with its budgets enfo
 ticket as a child of --parent at --stage, in the parent's project, assigned to --owner and in backlog.
 --kind is required and is the body's Kind: line; the pull request's base is derived from it and the
 parent container's ancestry — its parent container's key for a spec or delivery child, the branch
-its container descends from for the release and the verification, main only at the root — so
---branch is refused. A missing parent or stage is refused before any read of the platform, and a
-body over budget before any write. --dry-run prints the derived base, the bytes it would create and
-the one call.`;
+its container descends from for the release, main only at the root, and its container's integration
+branch — the release candidate — for the verification — so --branch is refused. A verification
+child is published below the release and the release highest and last; filing a pair child in the
+released order (verification above release) is refused, because that order is the bootstrap
+exemption the staged pair is read in and never a new set's. A missing parent or stage is refused
+before any read of the platform, and a body over budget before any write. --dry-run prints the
+derived base, the bytes it would create and the one call.`;
 
 /** The recipe refuses before the workspace read: `planFile` is the whole offline check, and it runs
  *  first, so `main` cannot reach the platform with a loose ticket. */

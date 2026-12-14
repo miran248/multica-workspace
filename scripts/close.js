@@ -1,10 +1,10 @@
 /** One call closes a stage: it reads the epic and its live children, applies the promotion the
  *  epic's frontier owes, and prints the close's one line. The promotion is `promote.js`'s plan —
  *  the lowest open stage whose predecessors are terminal, the `promoted` row on each child still in
- *  `backlog`, the skipped pair named with the stage it waits on — and this file holds no mapping of
- *  its own, because a second order for the frontier is the drift the recipe exists to remove. A
- *  second promotion beside it is refused for the same reason: two calls that both move the frontier
- *  write the same stage twice.
+ *  `backlog`, the skipped pair named with the stage it waits on or with the verdict class that
+ *  withholds a release — and this file holds no mapping of its own, because a second order for the
+ *  frontier is the drift the recipe exists to remove. A second promotion beside it is refused for
+ *  the same reason: two calls that both move the frontier write the same stage twice.
  *
  *  The line is the answer, and the answer is the whole comment. The platform posts a run's final
  *  answer on the ticket that started the run whenever the run delivered none there, so a close that
@@ -29,7 +29,7 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { planPromotion, promotionText } from './promote.js';
+import { planPromotion, promotionText, verdictReader } from './promote.js';
 import { applyPlan, loadBudgets, loadTable, startedBy } from './route.js';
 import { resolveOwners } from './workspace.js';
 
@@ -126,7 +126,9 @@ export function executeClose({ runner = run, workspace, epic, root = ROOT, dryRu
     records: [],
   };
   const started = startedBy({ runner, workspace, ticket, task });
-  const promotion = planPromotion({ table, children, context, run: started });
+  const promotion = planPromotion({
+    table, children, context, run: started, verdict: verdictReader({ runner, workspace, table }),
+  });
   const answer = renderClose({ children, ...promotion }, { root });
   if (!dryRun) for (const plan of promotion.plans) applyPlan(plan, { runner, workspace, root });
   return { ...promotion, children, answer, text: dryRun ? closeText({ children, ...promotion }, { root }) : answer };
@@ -141,7 +143,11 @@ epic owes — the lowest open work stage, and a pair child only once every work 
 is terminal — and prints the close's one line, \`close: stage 8 → stage 9 · MIR-665\`: the event,
 the stage that closed, the stage the promotion started and the children it moved, or
 \`close: stage 8 → none · nothing to promote\` when it moved none, because the destination is the
-plan's and an empty plan started no stage. The mapping is promote.js's plan and is imported, never
+plan's and an empty plan started no stage. The promotion is candidate verification then the release:
+the verification promotes first, and the release is withheld unless the verification child below it
+is \`done\` with a PASS, its skipped line naming the verdict class; a released-order container
+promotes its release as the ordinary frontier child and its verification once the release is done.
+The mapping is promote.js's plan and is imported, never
 copied, and no second promotion is called beside this one. The platform posts a run's final
 answer as a comment on the ticket that started the run when the run delivered none there, so this
 line is the close's only comment; routes/budgets.json declares \`close_lines: 1\` and the answer is

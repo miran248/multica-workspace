@@ -21,8 +21,11 @@
  *  wrote no record inside its own window is a run that applied no row at all — unless the guard's
  *  `stuck` record names that run in its note, which is the row the run wrote. A child staged outside
  *  its iteration — above the published pair, or beside open work — was filed into a set that had
- *  already moved on, and a mixed stage reads a container child as the work it is. A container child
- *  that names no gate — no label of the catalogue's `has-human-*` family — is the one illegal shape
+ *  already moved on, and a mixed stage reads a container child as the work it is. The pair is read by
+ *  kind and its published order from the two children's stages, so the swapped pair in play (candidate
+ *  verification below the release) is the ruler and a released-order pair is the bootstrap
+ *  exemption, not drift. A container child that names no gate — no label of the catalogue's
+ *  `has-human-*` family — is the one illegal shape
  *  a mixed stage has, and it is named by key. Nothing may be left idle: a ticket that is open,
  *  blocker-free, carries no run in flight and no armed rule, and holds a position no lane rests in is
  *  a line naming the fact that makes it idle, while `backlog` awaiting its promotion run, `in_review`
@@ -393,12 +396,16 @@ export function idleFact(issue, { byId, stages, runs, wakes, children = [], inFl
  *  A delivery child staged above the pair in play was filed into a set that pair had already closed,
  *  and a pair in play sharing its stage with an open work child was published beside work that is
  *  still running: both are a child outside the iteration it belongs to, named by ticket and by both
- *  stages. The pair in play is the open one, because a pair that has run is history — the next
- *  iteration's work sits above it by design, and a check that measured against the terminal pair
- *  would cry wolf for the whole of that iteration. A closed epic's staging is history too, so the
- *  container is read as open or the report is silent, and an epic with no open pair is measured
- *  against nothing. The result is keyed by ticket id, because the report's order is the ticket
- *  key's. */
+ *  stages. The pair is read by kind and its order from the two children's stages: the new order is
+ *  candidate verification below the release, and a container whose verification child sits above its
+ *  release is the released-order bootstrap exemption, read in that order — the pair in play's leading
+ *  stage is its lowest open pair child (the verification in the new order, the release on the
+ *  exemption), and the exemption is never an order drift line of its own. The pair in play is the
+ *  open one, because a pair that has run is history — the next iteration's work sits above it by
+ *  design, and a check that measured against the terminal pair would cry wolf for the whole of that
+ *  iteration. A closed epic's staging is history too, so the container is read as open or the report
+ *  is silent, and an epic with no open pair is measured against nothing. The result is keyed by
+ *  ticket id, because the report's order is the ticket key's. */
 export function slicingDrift(issues) {
   const found = new Map();
   const note = (issue, expected, observed) => {
@@ -422,9 +429,14 @@ export function slicingDrift(issues) {
   for (const [parent, kids] of children) {
     const container = issues.find(issue => issue.id === parent);
     if (!container || !open(container)) continue;
-    const stages = kids.filter(isOpenPair).map(stageOf).filter(Number.isFinite);
-    if (!stages.length) continue;
-    const firstPair = Math.min(...stages);
+    const openPair = kids.filter(isOpenPair).map(issue => ({ kind: kind.get(issue.id), stage: stageOf(issue) }))
+      .filter(entry => Number.isFinite(entry.stage));
+    if (!openPair.length) continue;
+    // The pair's leading stage in the order it was published: the verification's stage below its
+    // release in the new order, the release's stage on the released-order bootstrap exemption. In
+    // both it is the lowest open pair stage, so the order read changes no line — and a
+    // released-order pair is read as the exemption, never as drift.
+    const firstPair = Math.min(...openPair.map(entry => entry.stage));
     for (const kid of kids) {
       const at = stageOf(kid);
       if (!Number.isFinite(at)) continue;

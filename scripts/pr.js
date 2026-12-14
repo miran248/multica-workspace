@@ -126,10 +126,11 @@ export function composeTitle(subject, ticket) {
 }
 
 /** The base the body's `Kind:` derives from the parent container's ancestry, and the one kind a pull
- *  request is refused for: a verification's evidence is the ticket and it opens none. A `spec` or
- *  `delivery` child targets its parent container's key; the `release` targets the branch its parent
- *  container descends from, `main` only at the root. A ticket that names no readable parent is one
- *  refusal, never a base in `main`. */
+ *  request is refused for: a verification's evidence is the ticket, its surface is its container's
+ *  integration branch — the candidate — and it opens no pull request. A `spec` or `delivery` child
+ *  targets its parent container's key; the `release` targets the branch its parent container descends
+ *  from, `main` only at the root. A ticket that names no readable parent is one refusal, never a base
+ *  in `main`. */
 export function prBase(ticket, parent, readAncestor) {
   const key = ticket?.identifier ?? ticket?.id;
   const kind = kindOf(ticket);
@@ -187,10 +188,9 @@ export function workspaceUrlOf(workspace, { appUrl = process.env.MULTICA_APP_URL
 }
 
 /** The reads one call makes: the ticket, the parent whose ancestry the base is, the linked pull
- *  requests the one-link rule and the read-back read, and the lazy ancestor read a release or
- *  verification at depth needs — made only when the base asks for it, so no root ticket pays a
- *  second call. No comment and no child: a pull request is opened from a ticket's body and its
- *  links, never from its timeline. */
+ *  requests the one-link rule and the read-back read, and the lazy ancestor read a release at depth
+ *  needs — made only when the base asks for it, so no root ticket pays a second call. No comment and
+ *  no child: a pull request is opened from a ticket's body and its links, never from its timeline. */
 export function readPr({ runner = run, workspace, reference }) {
   const calls = [];
   const read = (...args) => {
