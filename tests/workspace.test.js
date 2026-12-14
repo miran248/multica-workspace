@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } 
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { resolveWorkspace, normalizeRepository, selectRuntime, resolveOwners } from '../scripts/workspace.js';
-import { deploy, stateDirectory, withWorkspaceLock, sourceIdentity } from '../scripts/deploy.js';
+import { buildPlan, deploy, stateDirectory, withWorkspaceLock, sourceIdentity } from '../scripts/deploy.js';
 import { ROLES, readJSON, resolve } from '../scripts/config.js';
 import { fixture, apply, writes, PI_RUNTIME, DSH_RUNTIME } from './support/helpers.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
@@ -55,6 +55,24 @@ test('a missing online runtime of a pinned provider refuses; a duplicate binds t
     id: id(8), created_at: '2026-12-12T00:00:00Z' });
   // A second registration of the same family is ignored, not a refusal: the older one already binds.
   assert.equal(resolveWorkspace({ root: duplicate.root, runner: runner(duplicate) }).binding.agent_runtimes[PINNED], DSH_RUNTIME);
+});
+
+test('the plan names the runtime each bound role took and the duplicate it ignored; zero online refuses first', t => {
+  const f = fixture(t);
+  const duplicate = { ...f.state.runtimes.find(runtime => runtime.provider === 'dsh'), id: id(8), created_at: '2026-12-12T00:00:00Z' };
+  f.state.runtimes.push(duplicate);
+  const plan = buildPlan(f.binding, f);
+  assert.equal(writes(f.state).length, 0, 'a dry run wrote to the platform');
+  assert.deepEqual(plan.runtimes.map(row => row.role).sort(), [...ROLES].sort());
+  assert.deepEqual(plan.runtimes.find(row => row.role === PINNED),
+    { role: PINNED, provider: 'dsh', runtime_id: DSH_RUNTIME, ignored: [duplicate.id] });
+  for (const row of plan.runtimes.filter(row => row.role !== PINNED))
+    assert.deepEqual(row, { role: row.role, provider: 'pi', runtime_id: PI_RUNTIME, ignored: [] });
+  // A zero-online inventory refuses in resolution, before buildPlan can print a line.
+  const zero = fixture(t);
+  zero.state.runtimes = zero.state.runtimes.map(runtime => ({ ...runtime, status: 'offline' }));
+  assert.throws(() => buildPlan(resolveWorkspace({ root: zero.root, runner: runner(zero) }).binding, zero), /No online dsh runtime/);
+  assert.equal(writes(zero.state).length, 0);
 });
 
 test('the floor covers every bound runtime and names the role, the runtime and its version', t => {

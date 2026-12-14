@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { resolve, ROOT, canonical, sha256, skillAsset, roleProviders } from './config.js';
+import { onlineRuntimes } from './workspace.js';
 
 import { unpack } from './platform.js';
 export { unpack };
@@ -130,9 +131,16 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
   const call = (...args) => runner(binding.workspace_id, ...args);
   const runtimes = unpack(call('runtime', 'list'), 'runtimes');
   // A role's binding is guarded against that role's provider: a pinned role is not a runtime
-  // outside the target once the catalog demands a different family from the default.
+  // outside the target once the catalog demands a different family from the default. One row
+  // per bound role carries the provider, the runtime the binding took and the duplicate online
+  // registrations of that family it ignored — a duplicate is named, never a refusal (ADR-0056).
   const providers = roleProviders(resolved.shared.catalog);
-  for (const [role, id] of Object.entries(binding.agent_runtimes)) if (!runtimes.some(r => r.id === id && r.workspace_id === binding.workspace_id && (r.provider ?? 'dsh') === providers[role])) throw new Error(`Runtime outside target workspace: ${role}; expected an online ${providers[role]} runtime`);
+  const runtimeRows = Object.entries(binding.agent_runtimes).map(([role, id]) => {
+    const online = onlineRuntimes(runtimes, binding.workspace_id, providers[role]);
+    if (!online.some(runtime => runtime.id === id)) throw new Error(`Runtime outside target workspace: ${role}; expected an online ${providers[role]} runtime`);
+    return { role, provider: providers[role], runtime_id: id,
+      ignored: online.filter(runtime => runtime.id !== id).map(runtime => runtime.id) };
+  });
   const members = unpack(call('workspace', 'member', 'list'), 'members');
   if (!members.some(m => (m.user_id ?? m.id) === binding.human_user_id)) throw new Error('Approval owner is not a member of the target workspace');
   const live = discover(call);
@@ -339,11 +347,11 @@ export function buildPlan(binding, { root = ROOT, runner, keepUnmanaged = false 
     }
   }
 
-  const plan = { version: 5, workspace_id: binding.workspace_id, platform_floor: resolved.platform_floor,
+  const plan = { version: 6, workspace_id: binding.workspace_id, platform_floor: resolved.platform_floor,
     shared_hash: resolved.shared_hash, binding_hash: resolved.binding_hash,
     ledger_hash: resolved.ledger_hash, sync_control: control ? 'configured' : 'absent',
     statuses: declaredStatuses(resolved.shared.workflows),
-    operations, checks };
+    runtimes: runtimeRows, operations, checks };
   return { ...plan, plan_hash: digest(plan) };
 }
 
