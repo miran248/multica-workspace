@@ -58,7 +58,7 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
   if (!/`stuck` record names/.test(blocked)) violations.push('blocked carrier: no triage route');
   if (/--until-issue/.test(blocked)) violations.push('blocked column: keeps the retired condition');
 
-  for (const phrase of ['`--blocked-by <dependency-epic>`', '`via: stage`', 'no manual intra-epic edge', 'release squash is on `main`'])
+  for (const phrase of ['`--blocked-by <dependency-epic>`', '`via: stage`', 'no manual intra-epic edge', 'release squash is on the branch the dependency descends from'])
     if (!guide.includes(phrase)) violations.push(`docs/factory.md: no ${phrase}`);
   if (!floorSentence().test(guide)) violations.push('docs/factory.md: no platform floor');
   if (!/refuses a lower version before any plan or write/.test(guide)) violations.push('docs/factory.md: no floor refusal');
