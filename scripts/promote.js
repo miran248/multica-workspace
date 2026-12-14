@@ -26,7 +26,6 @@ const PAIR = new Set(['release', 'verification']);
 /** The verdict vocabulary the verification lane names, and the completion rows it posts it on: the
  *  no-pull-request row for a PASS, a `defect` and an `unverifiable`, and the `fail` return row for a
  *  `deployment`. A completed ticket is not a PASS — only the class the note names opens a release. */
-export const VERDICT_CLASSES = ['pass', 'defect', 'deployment', 'unverifiable'];
 const COMPLETION = new Set(['pass-nopr', 'fail']);
 
 const OPEN = child => !TERMINAL.has(child?.status);

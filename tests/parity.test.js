@@ -2155,10 +2155,14 @@ test('just file publishes verification below release and refuses the released or
   const filedRelease = executeFile(planFile({ ...parts, kind: 'release', stage: '4' }),
     { runner: runner(withVerification), workspace: 'w', dryRun: true });
   assert.equal(filedRelease.base, 'main');
-  // The released order is refused outright: a verification above an open release, and a release
-  // below or beside an open verification.
+  // The released order is refused outright: a verification above or beside an open release, and a
+  // release below or beside an open verification. The same-stage case is a pair published in
+  // neither order, which leaves the release withheld forever (the gate reads only a lower
+  // verification), so the boundary is refused too.
   const withRelease = board([{ stage: 4, issues: [sibling('MIR-62', 'release')] }]);
   assert.throws(() => executeFile(planFile({ ...parts, kind: 'verification', stage: '5' }),
+    { runner: runner(withRelease), workspace: 'w', dryRun: true }), /a verification child sits below its release/);
+  assert.throws(() => executeFile(planFile({ ...parts, kind: 'verification', stage: '4' }),
     { runner: runner(withRelease), workspace: 'w', dryRun: true }), /a verification child sits below its release/);
   assert.throws(() => executeFile(planFile({ ...parts, kind: 'release', stage: '3' }),
     { runner: runner(withVerification), workspace: 'w', dryRun: true }), /the release is the highest and last child/);

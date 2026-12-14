@@ -55,8 +55,11 @@ const TERMINAL = new Set(['done', 'cancelled']);
  *  child; a container whose verification sits above its release was published in the released order
  *  and is the bootstrap exemption the recipes read from its staged pair — never the order a new set
  *  is published in. Filing a pair child reads its parent's open siblings and returns the refusal
- *  for the stage that would publish the retired order, or `null` when the stage is inside the
- *  contract. A sibling whose kind cannot be read is the audit's line, not this refusal. */
+ *  for the stage that would publish a pair outside the contract, or `null` when the stage is inside
+ *  it: the verification sits strictly below the release (so a sibling release's own stage is refused
+ *  too, where the pair would be published in neither order and the release withheld forever) and
+ *  above every open work child, and the release is strictly above every open sibling. A sibling
+ *  whose kind cannot be read is the audit's line, not this refusal. */
 export function pairOrderViolation({ kind, stage }, children) {
   if (!PAIR_KINDS.has(kind)) return null;
   for (const item of children?.stages ?? []) {
@@ -69,8 +72,8 @@ export function pairOrderViolation({ kind, stage }, children) {
       const key = sibling.identifier ?? sibling.id;
       if (kind === 'release' && at >= stage)
         return `file: the release is the highest and last child; ${key} is open at stage ${at}, so the release cannot sit at stage ${stage}`;
-      if (kind === 'verification' && siblingKind === 'release' && at < stage)
-        return `file: a verification child sits below its release; ${key} is open at stage ${at}, so the release is the highest and last child`;
+      if (kind === 'verification' && siblingKind === 'release' && at <= stage)
+        return `file: a verification child sits below its release; ${key} is open at stage ${at}, so the verification must sit at a lower stage and the release is the highest and last child`;
       if (kind === 'verification' && WORK_KINDS.has(siblingKind) && at >= stage)
         return `file: the verification is the epic's second-highest stage, above every work child; ${key} is open at stage ${at}, so the verification cannot sit at stage ${stage}`;
     }
