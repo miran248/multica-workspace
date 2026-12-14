@@ -72,13 +72,17 @@ function wakePlatform({ issue = container(), children = staged(), rules = [], ch
     const maxFires = flag(args, 'max-fires');
     const event = flag(args, 'event');
     const [assigneeType, assigneeId] = until ? until.split(':') : [null, null];
+    // The platform stores `--until-assignee` as an `issue_field`/`assignee` condition with the
+    // `issue.assignee_changed` event type. The double stores that live shape, so a fixture that
+    // reverts it to the old synthetic assignee condition fails the rerun, the refusal and the audit.
     return {
       id: ruleId, issue_id: issueId, agent_id: flag(args, 'agent-id'), kind, mode,
       enabled: true, disabled_at: null, paused_reason: null,
-      event_types: event ? String(event).split(',') : [], instruction: flag(args, 'instruction'),
+      event_types: event ? String(event).split(',') : until ? ['issue.assignee_changed'] : [],
+      instruction: flag(args, 'instruction'),
       interval_seconds: every ? secondsOf(every) : null, max_fires: maxFires === null ? null : Number(maxFires),
       fire_count: 0,
-      condition: until ? { type: 'assignee', assignee_type: assigneeType, assignee_id: assigneeId } : null,
+      condition: until ? { type: 'issue_field', field: 'assignee', assignee_type: assigneeType, assignee_id: assigneeId } : null,
     };
   };
   const runner = (workspace, ...args) => {
@@ -140,12 +144,15 @@ test('just wake creates the heartbeat and the park release once, and a rerun wri
   const park = platform.state.rules.find(rule => rule.condition);
   assert.deepEqual({
     agent_id: park.agent_id, kind: park.kind, mode: park.mode, max_fires: park.max_fires,
-    condition: park.condition, instruction: park.instruction, enabled: park.enabled,
+    event_types: park.event_types, condition: park.condition,
+    instruction: park.instruction, enabled: park.enabled,
   }, {
     agent_id: PLANNER, kind: 'event', mode: 'continuous', max_fires: 1000,
-    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: PLANNER },
+    event_types: ['issue.assignee_changed'],
+    condition: { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER },
     instruction: PARK_RELEASE_INSTRUCTION, enabled: true,
   });
+  const parkId = park.id;
   assert.match(platform.writes()[0].join(' '), /issue wakeup create .* --kind every --every 24h --agent-id .* --instruction /);
   assert.ok(platform.writes()[0].includes(HEARTBEAT_INSTRUCTION), 'the heartbeat does not carry the catalogue instruction');
   assert.match(platform.writes()[1].join(' '), /issue wakeup create .* --until-assignee agent:.* --mode continuous --max-fires 1000 --agent-id .* --instruction /);
@@ -158,6 +165,9 @@ test('just wake creates the heartbeat and the park release once, and a rerun wri
   assert.deepEqual(rerun.operations.map(operation => operation.action), ['noop', 'noop']);
   assert.equal(platform.writes().length, 0, 'the rerun wrote a rule');
   assert.equal(platform.state.rules.length, 2);
+  assert.equal(platform.state.rules.find(rule => rule.id === parkId).id, parkId, 'the rerun replaced the park release');
+  assert.equal(platform.state.rules.filter(rule => rule.condition?.type === 'issue_field' && rule.condition?.field === 'assignee').length, 1,
+    'the rerun created a second park release');
   assert.match(wakeText(rerun), /nothing to write/);
 });
 
@@ -366,10 +376,12 @@ test('a non-container refuses before reading rules or writing, and a duplicate p
   assert.equal(duplicate.state.rules.length, 2);
 
   const park = { id: 'wake-3', kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000, agent_id: PLANNER,
-    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: PLANNER } };
+    event_types: ['issue.assignee_changed'],
+    condition: { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER } };
   const doublePark = wakePlatform({ children: staged(childContainer()), rules: [park, { ...park, id: 'wake-4' }] });
   assert.throws(() => execute(doublePark), /2 park-release rules; one purpose has one rule/);
   assert.equal(doublePark.writes().length, 0);
+  assert.equal(doublePark.rulesOf(container().id).length, 2, 'a duplicate wrote a rule');
 });
 
 test('the rules the recipe writes are the declared set\'s, and just audit prints no line for them', () => {
@@ -464,11 +476,59 @@ test('a rule whose instruction is missing or differs is updated in place, and a 
     [[HEARTBEAT, 'update', 'hand-hb'], [PARK_RELEASE, 'update', 'hand-park']]);
   assert.equal(platform.rulesOf(root.id).length, 2, 'a mismatched rule was replaced instead of updated');
   assert.equal(platform.rulesOf(root.id)[0].instruction, HEARTBEAT_INSTRUCTION);
+  // The legacy synthetic assignee rule is updated in place to the platform's stored shape.
   assert.equal(platform.rulesOf(root.id)[1].instruction, PARK_RELEASE_INSTRUCTION);
+  assert.deepEqual(platform.rulesOf(root.id)[1].condition,
+    { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER });
+  assert.deepEqual(platform.rulesOf(root.id)[1].event_types, ['issue.assignee_changed']);
   platform.calls.length = 0;
   const rerun = execute(platform, root);
   assert.equal(rerun.writes.length, 0);
   assert.ok(rerun.operations.every(operation => operation.action === 'noop'));
+});
+
+test('a live park release whose condition or event type differs is updated in place under its id', () => {
+  const root = container();
+  const live = { id: 'hand-park', issue_id: root.id, agent_id: PLANNER, kind: 'event', mode: 'continuous',
+    enabled: true, max_fires: 1000, instruction: PARK_RELEASE_INSTRUCTION,
+    event_types: ['comment.created'],
+    condition: { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER } };
+  const platform = wakePlatform({ children: staged(childContainer()), rules: [live] });
+  const plan = execute(platform, root);
+  assert.deepEqual(plan.operations.map(operation => [operation.key, operation.action, operation.existing?.id ?? null]),
+    [[HEARTBEAT, 'create', null], [PARK_RELEASE, 'update', 'hand-park']]);
+  assert.equal(platform.rulesOf(root.id).length, 2, 'a mismatched live rule was replaced instead of updated');
+  const updated = platform.rulesOf(root.id).find(rule => rule.id === 'hand-park');
+  assert.deepEqual(updated.event_types, ['issue.assignee_changed']);
+  assert.deepEqual(updated.condition,
+    { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER });
+  assert.equal(updated.instruction, PARK_RELEASE_INSTRUCTION);
+  platform.calls.length = 0;
+  const rerun = execute(platform, root);
+  assert.equal(rerun.writes.length, 0);
+  assert.ok(rerun.operations.every(operation => operation.action === 'noop'));
+
+  // A live-shaped rule whose assignee is not this Planner is still the park-release purpose and is
+  // updated in place to the Planner's condition under the same id, never duplicated.
+  const foreign = { ...live, id: 'hand-foreign', event_types: ['issue.assignee_changed'],
+    condition: { ...live.condition, assignee_id: '00000000-0000-4000-8000-000000000099' } };
+  const foreignPlatform = wakePlatform({ children: staged(childContainer()), rules: [foreign] });
+  assert.deepEqual(execute(foreignPlatform, root).operations
+    .map(operation => [operation.key, operation.action, operation.existing?.id ?? null]),
+  [[HEARTBEAT, 'create', null], [PARK_RELEASE, 'update', 'hand-foreign']]);
+  assert.deepEqual(foreignPlatform.rulesOf(root.id).find(rule => rule.id === 'hand-foreign').condition,
+    { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER });
+
+  // The retired status-field condition is still the park purpose so an old rule is updated in place
+  // to the live shape instead of duplicated; the audit keeps printing it as drift until then.
+  const retired = { ...live, id: 'hand-retired', event_types: [],
+    condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } };
+  const retiredPlatform = wakePlatform({ children: staged(childContainer()), rules: [retired] });
+  assert.deepEqual(execute(retiredPlatform, root).operations
+    .map(operation => [operation.key, operation.action, operation.existing?.id ?? null]),
+  [[HEARTBEAT, 'create', null], [PARK_RELEASE, 'update', 'hand-retired']]);
+  assert.deepEqual(retiredPlatform.rulesOf(root.id).find(rule => rule.id === 'hand-retired').condition,
+    { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: PLANNER });
 });
 
 test('the wake recipe is registered beside the creator it reconciles', () => {
