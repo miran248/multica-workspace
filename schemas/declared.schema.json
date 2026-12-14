@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The declared catalogue table",
+  "description": "One file for the facts the catalogue declares about tickets: the retired rules and the exact phrases that instruct them, the graph predicate behind a container that files child epics, and the declared wake set. Every set is closed; a retired row names measured terms and a replacement by path and section, a wake names its shape as data, and no member is guessed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "retired", "containers", "wakes"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "retired": {
+      "type": "array",
+      "description": "One row per retired rule. A row names the rule, the exact normalised phrases measured in live carriers, and the record that replaced it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "terms", "replaced_by"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          "terms": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "replaced_by": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "section"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "section": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "containers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files_child_epics"],
+      "properties": {
+        "files_child_epics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "has_child"],
+          "description": "The graph predicate for a container whose children include a container.",
+          "properties": {
+            "description": { "type": "string", "minLength": 1 },
+            "has_child": { "const": "container" }
+          }
+        }
+      }
+    },
+    "wakes": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The declared wake set. Each member names its shape as data: a rule is inside the set when any of its match alternatives holds.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "matches"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "scope": { "enum": ["container", "ticket"] },
+          "instruction": { "type": "string", "minLength": 1, "description": "The instruction the catalogue attaches to this member's rule; a live rule whose instruction differs is outside the member's shape." },
+          "matches": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": { "pattern": "^[a-z_]+(?:\\.[a-z_]+)*$" },
+              "additionalProperties": {
+                "oneOf": [
+                  { "type": "string", "minLength": 1 },
+                  { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

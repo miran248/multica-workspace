@@ -15,9 +15,10 @@
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
 - The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: read the body's `Kind:` and
-  merge the base in before review. The `release` is the only child whose base is `main`, and the
-  verification opens no pull request; a `spec` or a `delivery` child's pull request targets its
-  parent epic's key.
+  the parent's ancestry, and merge the base in before review. A `spec` or a `delivery` child's pull
+  request targets its parent container's key; the `release` targets the branch its parent container
+  descends from — the parent container's parent key, `main` only at the root — and the verification
+  opens no pull request and reads the branch its release landed on.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
 - A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
@@ -28,11 +29,12 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane. The body is the run's prose, written by the run: `just pr --body-file` renders `routes/pr.md`'s body slot — what the change is, why it exists and how it was verified — and closes it with the ticket's workspace link. GitHub already renders the commits and the diff, so the body restates neither, and an inline `--body` is refused. A receipt quotes the command bare — `just close` — and names a target as `<epic>` where the command needs one; what a key after a closing keyword links is ADR-0018's.
-- A wakeup is only what wires tickets together, and three members are declared:
-  cross-ticket conditions (a condition that names another ticket or a pull request),
-  the loop epic's two (its park release and its heartbeat), and the reviewer's conflicts watch
-  (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with its
-  mention, or routed again — never re-armed.
+- A wakeup is only what wires tickets together, and four members are declared in
+  `templates/declared.json`: cross-ticket conditions (a condition that names another ticket or a pull
+  request), the loop epic's two (its park release and its heartbeat), the terminal-run guard (one
+  spent rule per child ticket, its instruction the missing-record check), and the reviewer's conflicts
+  watch (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with
+  its mention, or routed again — never re-armed.
 - Verdict, finding: one comment whose first line is the record — `**event**` · `from` → `to` · the
   resolved seat's one mention, exactly as `routes/comment.md` renders it — with the prose below it;
   the rows it records are `routes/table.json`; one-line findings `P2 — file:line: trigger;
@@ -42,6 +44,8 @@
   close's one line. Cite it; restate neither.
 
 ## Scope and evidence
+- The toolchain is read from `.tool-versions`: pass no version literal, export no
+  `ASDF_<plugin>_VERSION`, and probe inside the checkout.
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
 - A bare path in this brief is a path in `{{repository_slug}}` — the repository the closing
   `Configuration source:` line names — at its default branch: read it with

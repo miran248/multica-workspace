@@ -1,38 +1,44 @@
-/** The frontier is a lookup, not a judgement: the lowest open stage that still holds a `delivery`
- *  child, and every child of it still in `backlog` takes the `promoted` row — a pair child only while
- *  every `delivery` child under the epic is terminal, so every open pair child outside the frontier,
- *  published above an open work stage or left below one, waits and is named with the stage it waits
- *  on. A rerun applies nothing, because the children it promoted are no longer in `backlog`. */
+/** The frontier is a lookup, not a judgement: the lowest open stage that still holds a work child —
+ *  a `delivery` ticket or a container child — and every child of it still in `backlog` takes the
+ *  `promoted` row. A pair child is promoted only while every work child under its own container is
+ *  terminal, so every open pair child outside the frontier, published above an open work stage or
+ *  left below one, waits and is named with the stage it waits on. A rerun applies nothing, because
+ *  the children it promoted are no longer in `backlog`. */
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { planRoute, planText, applyPlan, loadTable, startedBy, kindOf } from './route.js';
+import { planRoute, planText, applyPlan, loadTable, startedBy, childKind, WORK_KINDS } from './route.js';
 import { resolveOwners } from './workspace.js';
 
 // The kind is the body's carrier, so its reader lives with the template in `route.js`; `promote`
-// reads the frontier's children through it rather than carrying a vocabulary of its own.
+// reads the frontier's children through it rather than carrying a vocabulary of its own, and a
+// container child's absent `Kind:` is read as the container it is there.
 
 export const TERMINAL = new Set(['done', 'cancelled']);
 const PAIR = new Set(['release', 'verification']);
 
 const OPEN = child => !TERMINAL.has(child?.status);
 const inStageOrder = children => [...(children?.stages ?? [])].sort((a, b) => a.stage - b.stage);
-/** The `delivery` children of one stage that are still open: the work a pair's turn waits on. A
- *  `spec` child's stage is the spec run's own, and the pair is not work, so neither is read here. */
-const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && kindOf(child) === 'delivery');
+/** The work children of one stage that are still open: the work a pair's turn waits on. A `delivery`
+ *  ticket and a container child are both work — the parent promotes a container child in its frontier
+ *  stage and its pair waits while one is open — while a `spec` child's stage is the spec run's own and
+ *  the pair is not work, so neither is read here. The read is this container's own children alone: a
+ *  nested container's pair waits on its own work and is promoted by its own frontier. */
+const workOf = stage => (stage?.issues ?? []).filter(child => OPEN(child) && WORK_KINDS.has(childKind(child)));
+const isPair = child => PAIR.has(childKind(child));
 
-/** `issue children` groups by stage. The frontier is the lowest open stage that still holds a
- *  `delivery` child — the work a pair's turn waits on, so a pair staged above an open work stage
- *  waits rather than being promoted first — and, once every `delivery` child under the epic is
- *  terminal, the lowest open stage, which is the pair's own. */
+/** `issue children` groups by stage. The frontier is the lowest open stage that still holds a work
+ *  child — the work a pair's turn waits on, so a pair staged above an open work stage waits rather
+ *  than being promoted first — and, once every work child under the container is terminal, the
+ *  lowest open stage, which is the pair's own. */
 export function frontier(children) {
   const open = inStageOrder(children).filter(stage => (stage.issues ?? []).some(OPEN));
   return open.find(stage => workOf(stage).length) ?? open[0] ?? null;
 }
 
-/** The lowest open stage that holds a `delivery` child: the work a pair's turn waits on, and the
- *  stage a pair's skip names by ticket key and stage. */
+/** The lowest open stage that holds a work child: the work a pair's turn waits on, and the stage a
+ *  pair's skip names by ticket key and stage. */
 export function workStage(children) {
   return inStageOrder(children).find(stage => workOf(stage).length) ?? null;
 }
@@ -58,10 +64,10 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
   // so an unguarded line there would print `null` for the pair above the frontier.
   if (waits) for (const other of inStageOrder(children)) {
     if (other.stage === stage.stage) continue;
-    for (const child of other.issues ?? []) if (OPEN(child) && PAIR.has(kindOf(child))) skip(child, waits);
+    for (const child of other.issues ?? []) if (OPEN(child) && isPair(child)) skip(child, waits);
   }
   for (const child of stage.issues ?? []) {
-    if (child.status !== 'backlog' || (PAIR.has(kindOf(child)) && waiting)) {
+    if (child.status !== 'backlog' || (isPair(child) && waiting)) {
       skip(child);
       continue;
     }
@@ -86,7 +92,8 @@ const USAGE = `promote <epic> [--dry-run]
 Reads the epic's live children, takes the lowest open work stage, and applies \`promoted\` to each child
 still in \`backlog\` — the position and the owner with \`--no-start\`, then the record whose one mention
 of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
-\`Kind:\`, is promoted only when every \`delivery\` child under the epic is terminal; until then it is
+\`Kind:\`, is promoted only when every work child under its own container — a \`delivery\` ticket or a
+container child, which publishes no \`Kind:\` line — is terminal; until then it is
 skipped with the work stage it waits on. It names every child it skipped and why, a second run makes
 no write, and --dry-run prints the stage, the writes and the rendered bytes.`;
 

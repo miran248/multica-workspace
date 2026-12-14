@@ -209,8 +209,9 @@ test('no stale-review timer is armed and the stage wake is the promotion', () =>
     assert.doesNotMatch(read(path), /comment\.created/, `${path} registers a comment.created wake`);
   }
   const planner = read('roles/planner.md');
-  assert.match(planner, /wakeup list/);
-  assert.match(planner, /wakeup update/);
+  assert.match(planner, /`just wake <epic>`/);
+  assert.match(planner, /rerun writes nothing/);
+  assert.doesNotMatch(planner, /wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/);
   assert.match(planner, /release readback/);
   assert.match(planner, /cancelled sweep/);
   assert.doesNotMatch(planner, /--until-children-done/);
@@ -229,7 +230,7 @@ test('the guide carries the blocker model once and no retired sweep section', ()
   assert.match(section, /`--blocked-by <dependency-epic>`/);
   assert.match(section, /`via: stage`/);
   assert.match(section, /no manual intra-epic edge/);
-  assert.match(section, /release squash is on `main`/);
+  assert.match(section, /release squash is on the branch the dependency descends from/);
   assert.match(section, /parks the\nticket in `blocked`/);
 });
 
@@ -287,22 +288,30 @@ test('no skill or glossary carries a gate twin or the deleted promotion lanes', 
 
 test('the glossary reads the pair by kind and the base by ancestry', () => {
   const glossary = read('GLOSSARY.md');
+  const text = flat(glossary);
   assert.match(glossary, /\*\*ticket kind\*\* — spec, delivery, release or verification,/);
-  assert.match(flat(glossary), new RegExp(pin('kind-two-bases')));
-  assert.match(glossary, /targets its parent epic's key/);
+  assert.match(text, new RegExp(pin('kind-two-bases')));
+  assert.match(glossary, /targets its parent container's key/);
   assert.match(glossary, /\*\*spec child\*\*/);
-  assert.match(flat(glossary), new RegExp(pin('spec-child-kind')));
+  assert.match(text, new RegExp(pin('spec-child-kind')));
   assert.match(glossary, /published in the body as `Kind:`/);
   assert.match(glossary, /a body marker, not a stage read/);
-  assert.match(glossary, /the release is the only child whose base is `main`/);
+  assert.match(text, /the release targets the branch its container descends from/);
+  assert.match(text, /`main` only at the root/);
+  assert.match(text, /reads the branch its release landed on/);
   assert.match(glossary, /\*\*release child\*\*/);
-  assert.match(flat(glossary), new RegExp(pin('release-child-published-slice')));
+  assert.match(text, new RegExp(pin('release-child-published-slice')));
   assert.match(glossary, /whose `Kind:` is `release`/);
   assert.match(glossary, /\*\*slice release\*\* — the release child and the one squash/);
-  // The ordinal reading the kind replaces, and the main fallback, are named nowhere.
+  assert.match(text, /root epic and a nested epic are one container shape at any depth/);
+  assert.match(glossary, /\*\*container\*\* — a ticket with children/);
+  // The ordinal reading the kind replaces, the main fallback and the two-level base are named nowhere.
   assert.doesNotMatch(glossary, /stage read, not a body marker/);
   assert.doesNotMatch(glossary, /stage before the final one|the final-stage child/);
   assert.doesNotMatch(glossary, /absent means `main`/);
+  assert.doesNotMatch(glossary, /parent epic's key/);
+  assert.doesNotMatch(glossary, /the release is the only child whose base is `main`/);
+  assert.doesNotMatch(glossary, /surface is `main`/);
   assert.doesNotMatch(glossary, /final-stage child is the\s+release ticket/);
   assert.doesNotMatch(glossary, /\*\*slice release\*\* — the final-stage child/);
 });
@@ -405,8 +414,8 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   const within = (body, key) => body.includes(pin(key));
   if (!within(step, 'planner-creates-spec-child'))
     violations.push('the guide states no ticket-id integration branch fork');
-  if (!within(step, 'forks-integration-branch') || !within(step, 'fork-at-spec-sha'))
-    violations.push('the guide states no fork from main');
+  if (!within(step, 'forks-integration-branch') || !within(step, 'forks-integration-sha') || !/from its parent container's branch/.test(step))
+    violations.push('the guide states no fork from its parent container at the spec sha');
   if (!/the spec PR, headed by the spec child's key/.test(step)) violations.push('the PR head is not the spec child key');
   if (!within(step, 'spec-pr-integration-base') || !within(step, 'spec-pr-links-child-only')) violations.push('the spec PR may target main');
   if (!/records \(`integration: <epic>`\)/.test(planner) && !/records `integration:/.test(specSkill))
@@ -421,9 +430,12 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (step.includes('gh pr list --base main')) violations.push('the guide queries main heads');
   if (step.includes(PREFIXED_HEAD)) violations.push('a prefixed head remains');
   for (const term of DELETED_TOPOLOGY) if (step.includes(term)) violations.push('the guide reintroduces the deleted topology');
-  // The Planner contract carries the three branch roles, the route and the promotion boundary.
-  for (const term of ['branches:', 'Slice in the spec run', 'stage wake promotes', 'wakeup list', 'wakeup update', 'release readback', 'cancelled sweep'])
+  // The Planner contract carries the three branch roles, the route and the promotion boundary, and
+  // cites the wake recipe rather than typing the hand sequence it replaced.
+  for (const term of ['branches:', 'Slice in the spec run', 'stage wake promotes', 'just wake <epic>', 'release readback', 'cancelled sweep'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term}`);
+  if (/wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/.test(planner))
+    violations.push('roles/planner.md: types a hand wake sequence');
   for (const term of ['integration', 'spec PR', 'release PR'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term} branch role`);
   if (planner.includes(BARRIER)) violations.push('roles/planner.md: arms a children-done barrier');
@@ -440,18 +452,19 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/same `Repo:`/.test(body)) violations.push('to-tickets: the release child repository is not the epic\'s');
   if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: the publish step does not write the repository');
   if (!/writes `Kind: release`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
-  if (!/the release child is `Kind: release` and its PR targets `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
+  if (!/the release child is `Kind: release` and its PR targets the branch its container descends from/.test(codeReview)) violations.push('code-review: the release child base does not read ancestry');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
   if (!/verification child that follows it closes the set/.test(tickets))
     violations.push('to-tickets: the verification child does not close the set');
   if (!within(tickets, 'verification-child-last') || !within(tickets, 'verification-child-highest-stage') || !within(tickets, 'verification-child-empty-budget') || !/`Kind: verification`/.test(tickets))
-    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying main');
+    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying its release branch');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
   if (tickets.includes(PREFIXED_HEAD)) violations.push('to-tickets: a prefixed head remains');
-  if (!tickets.includes('release branch `<release-key>` into `main`')) violations.push('to-tickets: the release head is not the release key');
+  if (!tickets.includes('release branch `<release-key>` into the branch its container descends from')) violations.push('to-tickets: the release head is not the release key');
+  if (!/its parent container's key, `main` only at the root/.test(tickets)) violations.push('to-tickets: the base is not read at depth');
   // The spec skill records and targets the integration branch, never main.
   if (!/records `integration: <epic-key>`/.test(specSkill)) violations.push('to-spec: no integration record');
   if (!/forks that integration branch from `main` at the spec sha/.test(specSkill)) violations.push('to-spec: no fork from main');
@@ -506,7 +519,7 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(restated), []);
   const unassigned = { ...contract, tickets: contract.tickets.replace(/no child is unassigned/g, 'the human lane may be unassigned') };
   assert.notDeepEqual(specRunViolations(unassigned), []);
-  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("and its PR targets `main`", "and its PR targets the integration branch") };
+  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("and its PR targets the branch its container descends from", "and its PR targets `main`") };
   assert.notDeepEqual(specRunViolations(wrongBase), []);
 });
 
@@ -534,6 +547,12 @@ function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   if (/reslice window|frozen slice|revision PR|revision pull request|freeze latch|superseded criterion/.test(step.replace(/No amendments section[^.]*scope\./g, '')))
     violations.push('the guide keeps the retired machinery');
   if (!/a second open spec pull request stays a defect/i.test(step)) violations.push('a second spec PR may be open');
+  // The pair has one shape: filed last, re-staged above new work only while unstarted, and no
+  // second iteration while the pair is in flight; the repeated-pair wording is gone.
+  if (!/while the pair is unstarted/i.test(step)) violations.push('the guide omits the unstarted pair bound');
+  if (!/while the pair is in flight no second iteration opens/i.test(step)) violations.push('the guide omits the in-flight pair case');
+  if (!/every work child of its own container/i.test(step)) violations.push('the pair gate is not per container');
+  if (/repeated pair/i.test(step)) violations.push('the guide keeps the repeated-pair shape');
   if (!step.includes(pin('spec-child-no-late-create')))
     violations.push('the child-set cut is not the approval merge');
   if (!/A spec PR is reviewed at `in_review` on the Reviewer/.test(review)) violations.push('the spec approval is not reviewed on the Reviewer');
@@ -541,7 +560,7 @@ function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   for (const term of ['second open spec', 'FAIL'])
     if (!review.includes(term)) violations.push(`the spec review case has no ${term}`);
   if (/reslice after the freeze/.test(review)) violations.push('the spec review case keeps the retired reslice FAIL');
-  for (const term of ['An iteration is the unit of change', 'new capability is a new epic', "the epic body's ledger", 'no approved set is amended'])
+  for (const term of ['An iteration is the unit of change', "the epic body's ledger", 'no approved set is amended'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term}`);
   if (!/branches: epic integration/.test(planner)) violations.push('roles/planner.md: the integration branch is not the epic key');
   if (/reslice|freeze|revision PR|superseded/.test(planner)) violations.push('roles/planner.md: keeps the retired machinery');
@@ -561,8 +580,9 @@ test('the spec lane states the iteration unit and retires the freeze', () => {
   assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace('is stated at two sizes', 'is stated at three sizes') }), []);
   // A review that passes a second open spec PR leaves two live handoffs.
   assert.notDeepEqual(iterationViolations({ ...contract, review: contract.review.replace('a second open spec pull request', 'another pull request') }), []);
-  // A Planner contract without the rule falls back to the freeze: every change is a new epic.
-  assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace('new capability is a new epic', 'every change is a new epic') }), []);
+  // The repeated-pair shape returning or the in-flight case leaving fails the pair pin.
+  assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace(/while the pair is in flight no second iteration opens/i, 'and the repeated pair repeats above it') }), []);
+  assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace(/while the pair is unstarted/gi, 'always') }), []);
   // Removing the ledger leaves a failed verification carried by nothing.
   assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace("the epic body's ledger", 'the verdict') }), []);
   // A bare `integration` loses the qualifier shared and the guide define as the epic's key.
@@ -592,7 +612,7 @@ function kickoffViolations({ epic, grilling, planner, step, guide: text }) {
   if (!/`promoted` and `claimed` rows in `routes\/table\.json`/.test(contract))
     violations.push('roles/planner.md: the kickoff move is not a route row');
   if (!/`done` at acceptance/.test(contract)) violations.push('roles/planner.md: the epic never reaches done');
-  if (!/the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed`/.test(flat(step))) violations.push('the guide states no kickoff row');
+  if (!/applies the `promoted` and `claimed` rows to the epic and to its stage-1 spec child/.test(flat(step))) violations.push('the guide states no kickoff row');
   const kickoff = flat(section(text, '## The kickoff labels step'));
   if (!kickoff.includes(pin('kickoff-close-and-start')) || !kickoff.includes(pin('kickoff-apply-labels')))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
@@ -620,8 +640,8 @@ test('the container ceremony ends on one question and the kickoff creates, label
     guide,
   };
   assert.deepEqual(kickoffViolations(contract), []);
-  // The placement ladder is the skill's argument: root, iteration, loop child, drill.
-  for (const placement of ['root epic', 'iteration N', 'loop child', 'drill'])
+  // The placement ladder is the skill's argument: root, iteration, child epic, drill.
+  for (const placement of ['root epic', 'iteration N', 'child epic', 'drill'])
     assert.match(contract.epic, new RegExp(`\\*\\*${placement}\\*\\*`), `epic: no ${placement} placement`);
   // The container's shape is its children's, so the skill declares no kind line.
   assert.doesNotMatch(contract.epic, /`Kind: epic`/);
@@ -699,12 +719,13 @@ test('no catalog surface names the deleted topology', () => {
 function deliveryViolations({ shared, implementer, reviewer, guide: text, codeReview, briefs = {} }) {
   const violations = [];
   if (!/read the body's `Kind:`/.test(shared)) violations.push('shared: the base is not read from the kind');
-  if (!/parent epic's key/.test(shared)) violations.push('shared: the delivery base is not the parent epic\'s key');
-  if (!/`release` is the only child\s+whose base is `main`/.test(shared)) violations.push('shared: the release is not the only main base');
+  if (!/parent container's key/.test(shared)) violations.push('shared: the delivery base is not the parent container\'s key');
+  if (!/`main` only at the root/.test(shared)) violations.push('shared: the release is not main only at the root');
+  if (!/branch its release landed on/.test(shared)) violations.push('shared: the verification does not read the branch its release landed on');
   if (/absent means `main`|`Branch:`/.test(shared)) violations.push('shared: the retired base field or its fallback remains');
   // The five briefs render this paragraph from shared, so the derived base is what `just sync` deploys.
   for (const [role, instructions] of Object.entries(briefs)) {
-    if (!/parent epic's key/.test(instructions)) violations.push(`${role} brief: no derived base`);
+    if (!/parent container's key/.test(instructions)) violations.push(`${role} brief: no derived base`);
     if (/absent means `main`|`Branch:`/.test(instructions)) violations.push(`${role} brief: the retired base field or its fallback remains`);
   }
   if (!/`## NON-GOALS`/.test(shared)) violations.push('shared: does not keep to Non-goals:');
@@ -739,6 +760,14 @@ test('the delivery contract, the base and the label read each have one home', ()
   // A seated brief that repeats the shared base rule is the duplication the contract removes.
   const restated = { ...contract, implementer: `- A rework commits to the same head. ${contract.implementer}` };
   assert.notDeepEqual(deliveryViolations(restated), []);
+  // The shared base bullet's one shape is pinned: the old root-only wording and a fallback to main
+  // both fail, so a nested container's release cannot silently lose its parent branch.
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace("parent container's key", "parent epic's key") }), []);
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace('`main` only at the root', '`main` for the release') }), []);
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace('branch its release landed on', '`main`') }), []);
   // A reviewer that names a retired position instead of loading the rule is the second failure.
   const namesExit = { ...contract, reviewer: `${contract.reviewer} PASS moves to awaiting_merge.` };
   assert.notDeepEqual(deliveryViolations(namesExit), []);
@@ -830,7 +859,7 @@ function guideViolations({ guide: text, apply }) {
   const violations = [];
   for (const [term, pattern] of [
     ['the integration branch', /integration branch/],
-    ['the fork at the spec sha', /forks the integration branch[^.]*from\s+`main` at the spec sha/],
+    ['the fork at the spec sha', /forks the integration branch[^.]*from its\s+parent container's branch, `main` only at the root, at the spec sha/],
     ['the spec PR base', /targets (it|that branch|the integration branch)/],
     ['the delivery base', /`Kind: delivery`/],
     ['the iteration unit', /iterations plus its closing pair/],
@@ -951,7 +980,7 @@ const COLUMN_SNAPSHOT = [
 ];
 
 const LOOP_GUIDE = [
-  ['the container', /`has-loop` epic flag/],
+  ['the container', /children include a container/],
   ['the container shape', new RegExp(pin('loop-one-container'))],
   ['the acceptance exemption', /no\s+acceptance readback/],
   ['the integration-branch exemption', /no integration branch/],
@@ -975,22 +1004,24 @@ const LOOP_GUIDE = [
   ['the counting rule', /in-flight count by phase/],
   ['the revisit trigger', /more than five\s+open child epics/],
   ['the unmerged-spec trigger', /unmerged across two iterations/],
-  ['the standing constraint', /destination may never include `has-loop`[^.]*`drill` entry/],
-  ['the cascade sweep', /cancelled-epic sweep one level up/],
+  ['the standing constraint', /destination may never include its graph predicate[^.]*`drill` entry/],
+  ['the cascade sweep', /cancelled-epic sweep over its whole subtree once and deepest first/],
   ['the child sweep', /per-epic sweep/],
 ];
 
 const LOOP_CHARTER = [
-  ['the container', /`has-loop` container/],
+  ['the container', /container whose children include a container/],
   ['the charter template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
   ['the posture', /spec agent, release human/],
   ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
   ['the journal', /One journal comment per iteration/],
   ['the dispatch rule', /one per repository of the project/],
-  ['the park release', /--until-assignee agent:<planner-id> --mode continuous --max-fires 1000/],
-  ['the park-release budget', /continuous condition defaults to twenty fires/],
-  ['the heartbeat', /--kind every --every 24h/],
-  ['the re-arm', /`wakeup update` in place/],
+  ['the wake recipe', /`just wake <epic>`/],
+  ['the wake reconcile', /reconciles the container's two rules/],
+  ['the park release', /park release/],
+  ['the heartbeat floor', /heartbeat floor/],
+  ['the re-enable', /re-enables a paused or spent rule/],
+  ['the wake rerun', /rerun writes nothing/],
   ['the cold start', new RegExp(`${pin('cold-start-no-move')}[\\s\\S]*${pin('cold-start-silent')}`)],
   ['the creation run', new RegExp(pin('run-starts-for-assignee'))],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
@@ -1003,6 +1034,7 @@ function loopViolations({ guide: text, planner, snapshot }) {
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(text)?.[1] ?? '';
   if (!loop) violations.push('docs/factory.md: no loop section');
   for (const [term, pattern] of LOOP_GUIDE) if (!pattern.test(loop)) violations.push(`docs/factory.md: no ${term}`);
+  if (/one level up/.test(loop)) violations.push('docs/factory.md: the sweep is stated for one level up');
   for (const [term, pattern] of LOOP_CHARTER) if (!pattern.test(planner)) violations.push(`roles/planner.md: no ${term}`);
   // The park is prose in both carriers by ADR-0035's decision — the Planner's contract and the
   // guide — so the exception clause is not a duplicate to remove; the triggers and the counter
@@ -1012,6 +1044,8 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!/`blocked` is not the park/.test(planner)) violations.push('roles/planner.md: the route out of a park is not named');
   if (!/means to abandon the programme says so at the park/.test(planner))
     violations.push('roles/planner.md: abandonment is declared nowhere');
+  if (/wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/.test(planner))
+    violations.push('roles/planner.md: types a hand wake sequence');
   if (!/a triage position, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
   if (!/planned like any other ticket/.test(planner) || !/promoted into `in_progress` on\s+it by its planned owner/.test(planner))
     violations.push('roles/planner.md: the drill is not promoted by the table like every other ticket');
@@ -1035,13 +1069,19 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/A loop epic's iteration is the guide's iteration/, 'An iteration is a batch') }), []);
   // A dispatch rule that lets a container file delivery tickets is the defect it exists to name.
   assert.notDeepEqual(loopViolations({ ...contract, guide: without(contract.guide, 'loop-dispatch-leaf-finding') }), []);
+  // A sweep stated for one level up is the third act with no rule.
+  assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/cancelled-epic sweep over its whole subtree once and deepest first/, 'cancelled-epic sweep one level up') }), []);
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage position, never a parking spot/, 'a parking spot') }), []);
-  // A park release without the raised budget is the rule that pauses itself at the twentieth
-  // flip, which the heartbeat's run then has to find and re-arm.
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
+  // The Planner cites the recipe and types no hand sequence: a flag, a command or a lost clause
+  // returns the memory this stage removes.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} wakeup update in place.` }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} --until-assignee agent:<planner-id> --max-fires 1000.` }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/`just wake <epic>`/g, 'the recipe') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reconciles the container's two rules/, 'mentions the rules') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/re-enables a paused or spent rule/, 'names the paused rule') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/a rerun writes nothing/g, 'a rerun is cheap') }), []);
   // Site 2's clause dates the container's silence from the end of its creation run.
   assert.notDeepEqual(loopViolations({ ...contract, planner: without(contract.planner, 'cold-start-silent') }), []);
   // The old sentence returning is what the correction removes.
@@ -1050,12 +1090,88 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
   // Abandonment is declared at the park and nowhere else.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/means to abandon the programme says so at the park/, 'is cancelled by the sweep') }), []);
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/park release/g, 'the wake rule') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/heartbeat floor/g, 'daily rule') }), []);
   // A loop position or handler in the workflow file is the graph change this slice never makes.
   const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];
   assert.notDeepEqual(loopViolations({ ...contract, snapshot: loopColumn }), []);
   const loopHandler = contract.snapshot.map(row => row[0] === 'blocked' ? ['blocked', 'member', 'human', null, null] : row);
   assert.notDeepEqual(loopViolations({ ...contract, snapshot: loopHandler }), []);
+});
+
+// The guide and the glossary state one container shape at any depth, one pair shape with the
+// in-flight case, one subtree sweep and the dispatch rule as the container's; the two-level and
+// repeated-pair sentences are named nowhere.
+test('the guide and the glossary state one container shape at any depth and one pair shape', () => {
+  const shapes = { 'docs/factory.md': guide, 'GLOSSARY.md': read('GLOSSARY.md') };
+  for (const [path, text] of Object.entries(shapes)) {
+    const body = flat(text);
+    for (const retired of ['repeated pair', 'one level up', "parent epic's key",
+      'the release is the only child whose base is `main`', 'surface is `main`', 'from `main` at the spec sha',
+      '`main`-based pull request', 'its own `main`', 'only `main` waits for a person'])
+      assert.ok(!body.includes(retired), `${path}: keeps ${retired}`);
+  }
+  const gate = flat(guideSection('## The gate'));
+  assert.match(gate, /based on the branch its container descends from/);
+  assert.match(gate, /`main` only at the root/);
+  assert.match(gate, /its own release's base/);
+  assert.match(flat(read('GLOSSARY.md')), /only the release waits for a person/);
+  const pair = flat(guideSection('## An iteration is the unit of change'));
+  assert.match(pair, /filed last by the spec run of the iteration they close/);
+  assert.match(pair, /while the pair is unstarted/);
+  assert.match(pair, /while the pair is in flight no second iteration opens/);
+  assert.match(pair, /every work child of its own container/);
+  const sweep = flat(guideSection('### The cancelled-epic sweep'));
+  assert.match(sweep, /whole subtree once, deepest first/);
+  const loop = flat(guideSection('## The loop epic'));
+  assert.match(loop, /dispatch repository rule is the container's/);
+  assert.match(loop, /nothing at the frontier or the pair reads a repository count/);
+  assert.match(flat(read('GLOSSARY.md')), /root epic and a nested epic are one container shape at any depth/);
+});
+
+// Stage 14: the five briefs, the shared contract and the three skills read one container shape at
+// any depth, the pair's one shape with its in-flight case, the subtree sweep and the recipes. The
+// root-only base, the repeated pair and the two-level sweep are named nowhere in them.
+test('the briefs and the skills read the container, the pair and the base at depth', () => {
+  const carriers = {
+    'roles/planner.md': read('roles/planner.md'),
+    'roles/release.md': read('roles/release.md'),
+    'shared/instructions.md': read('shared/instructions.md'),
+    'skills/epic/SKILL.md': read('skills/epic/SKILL.md'),
+    'skills/to-tickets/SKILL.md': read('skills/to-tickets/SKILL.md'),
+    'skills/code-review/SKILL.md': read('skills/code-review/SKILL.md'),
+  };
+  const retired = ['repeated pair', 'once the pair is filed', 'one level up',
+    "parent epic's key", 'the release is the only child whose base is `main`',
+    'the release is the only child whose pull request targets `main`', 'surface is `main`',
+    'targets `main`', 'verifies `main`', '`main`-based pull request', 'only `main` waits',
+    'nothing reaches `main` unseen', 'from `main` at the spec sha', 'forked from one `main`'];
+  for (const [path, text] of Object.entries(carriers)) {
+    const body = flat(text);
+    for (const phrase of retired) assert.ok(!body.includes(phrase), `${path}: keeps ${phrase}`);
+  }
+  const planner = flat(carriers['roles/planner.md']);
+  assert.match(planner, /A container is one shape at any depth/);
+  assert.match(planner, /whole subtree once, deepest first/);
+  assert.match(planner, /while the pair is unstarted/);
+  assert.match(planner, /while the pair is in flight no second iteration opens/);
+  assert.match(planner, /`just release <ticket>`/);
+  assert.match(flat(carriers['roles/release.md']), /`just release <ticket>`/);
+  const shared = flat(carriers['shared/instructions.md']);
+  assert.match(shared, /read the body's `Kind:` and\s+the parent's ancestry/);
+  assert.match(shared, /declared in `templates\/declared\.json`/);
+  const epic = flat(carriers['skills/epic/SKILL.md']);
+  assert.match(epic, /same\s+container shape at any depth/);
+  assert.match(epic, /cut from its parent container's branch/);
+  assert.match(epic, /only a root's release lands on `main`/);
+  const tickets = flat(carriers['skills/to-tickets/SKILL.md']);
+  assert.match(tickets, /targets its parent container's key/);
+  assert.match(tickets, /targets the branch its container descends from/);
+  assert.match(tickets, /reads the branch its release landed on/);
+  const review = flat(carriers['skills/code-review/SKILL.md']);
+  assert.match(review, /The ticket carries `Kind: release`/);
+  assert.match(review, /release pull request under `has-human-release`/);
+  assert.ok(!/base is `main`/.test(review));
 });
 
 // A verification is a pair of positions on seats that already exist: the `general` seat works at
@@ -1071,7 +1187,7 @@ function verdictViolations({ text, table }) {
     ['the work seat', /the `general` seat runs the check at `in_progress`/],
     ['the review seat', /the Reviewer judges the evidence at `in_review`/],
     ['the pair rule', /A release is always followed by a verification/],
-    ['the pair repetition', /the pair repeats/],
+    ['the pair after every release', /the closing pair follows every release/],
     ['the published pair', new RegExp(pin('verification-published-like-others'))],
     ['the pair\'s publication', new RegExp(`${pin('verification-highest-stage')}[\\s\\S]*${pin('verification-after-release')}`)],
     ['the promotion of both', /promoted by the `promoted` row/],
@@ -1232,7 +1348,7 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/published like any other/.test(tickets) || !/the same `promoted` row/.test(tickets))
     violations.push('to-tickets: the verification child has no promotion');
   if (!/its budget is\nempty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
-  if (!/its kind is `verification`[\s\S]{0,120}opens no pull request[\s\S]{0,60}surface is `main`/.test(tickets)) violations.push('to-tickets: the verification surface is not main');
+  if (!/its kind is `verification`[\s\S]{0,140}opens no pull request[\s\S]{0,80}surface is the branch its\s+release landed on/.test(tickets)) violations.push('to-tickets: the verification surface is not its release branch');
   return violations;
 }
 

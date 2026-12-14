@@ -23,6 +23,15 @@ export function loadTemplate(name = 'default', root = ROOT) {
   return catalog;
 }
 
+/** The catalogue's declared facts: the retired rows, the container predicate and the wake set.
+ *  One loader, one schema and one refusal, so `just validate` fails a malformed table before any
+ *  consumer reads it and `just audit` reads the same declaration the offline check accepted. */
+export function loadDeclared(root = ROOT) {
+  const declared = parseJSON(readAsset('templates/declared.json', root));
+  validateSchema(declared, 'declared', root);
+  return declared;
+}
+
 /** The provider each role binds: a role may pin its own provider family in the catalog, and an
  *  absent pin means `defaults.required_provider`. The selector reads this map; no script
  *  repeats the enum — the schema is its only carrier. */
@@ -249,6 +258,8 @@ function resolveChecked(catalog, binding, root) {
   validateSchema(binding, 'binding', root);
   // Before any plan or write, `--dry-run` included: the floor is the first refusal.
   assertPlatformFloor(catalog.platform.floor, binding.versions);
+  // The declared table is catalogue state, so a malformed one refuses in the offline check too.
+  loadDeclared(root);
   validateDefaults(catalog.defaults);
   sameKeys(Object.keys(catalog.agents), ROLES, 'agents');
   sameKeys(Object.keys(catalog.autopilots), AUTOPILOTS, 'catalog autopilots');
