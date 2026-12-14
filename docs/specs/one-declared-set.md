@@ -27,10 +27,11 @@ does not:
 
 1. **A retired half of a merged decision still instructs.** ADR-0054 was superseded **by name** by
    `docs/specs/one-container-one-method-one-gate.md` (D4), and its second half — "new capability is a
-   new epic" — still instructs at **seven sites in five carriers**: `docs/factory.md:145-147` and
-   `:512`, `GLOSSARY.md:100-101` and `:112`, `roles/planner.md:14-15`, `skills/to-spec/SKILL.md:20`,
-   `skills/grilling/SKILL.md:46`. The suite requires the phrase in two places
-   (`tests/factory-workflow.test.js:544` and`:565`), so a removal without the pins fails the build.
+   new epic" — still instructs at **six sites in four carriers**: `docs/factory.md:148-149` and
+   `:511-512`, `GLOSSARY.md:100-101` and `:112`, `roles/planner.md:14-15`,
+   `skills/to-spec/SKILL.md:20`. `skills/grilling/SKILL.md` stopped carrying it at #164. The suite
+   requires the phrase in two places (`tests/factory-workflow.test.js:544` and `:565`), so a removal
+   without the pins fails the build.
    A supersession that leaves the superseded rule instructing is the drift ADR-0010 names.
 2. **The guide states two incompatible shapes for a second iteration, seventeen lines apart.**
    `docs/factory.md:150-154` files the pair "as the epic's two highest stages"; `:157-161` re-stages
@@ -398,7 +399,7 @@ guard is not that starter, because a ticket whose run wrote its record never rea
 
 | Retired | Carrier today | Replaced by | Stage |
 | --- | --- | --- | --- |
-| "new capability is a new epic" | `docs/factory.md:145-147`, `:512`; `GLOSSARY.md:100-101`, `:112`; `roles/planner.md:14-15`; `skills/to-spec/SKILL.md:20`; `skills/grilling/SKILL.md:46` | the iteration unit’s one statement, `docs/specs/one-container-one-method-one-gate.md` § D4, cited where the operational half is needed | 4 |
+| "new capability is a new epic" | `docs/factory.md:148-149`, `:511-512`; `GLOSSARY.md:100-101`, `:112`; `roles/planner.md:14-15`; `skills/to-spec/SKILL.md:20` | the iteration unit’s one statement, `docs/specs/one-container-one-method-one-gate.md` § D4, cited where the operational half is needed | 4 |
 | its two required pins | `tests/factory-workflow.test.js:544`, `:565` | the retired row in `templates/declared.json`; the fixture that re-adds it fails the scan | 4 |
 | the `has-loop` label | `templates/default.json`; `tests/labels.test.js:29,60,82-86`; `tests/parity.test.js` | the graph read: a container whose children include a container (D1) | 5 |
 | `has-loop` in the guide, the glossary and the Planner's contract | `docs/factory.md:419,460`; `GLOSSARY.md:333-341`; `roles/planner.md:68` | the same fact, stated once as a shape of the graph | 5, 13 |
@@ -414,7 +415,7 @@ guard is not that starter, because a ticket whose run wrote its record never rea
 ## No ADR amendment
 
 No merged record is amended and no successor is filed. ADR-0054 was superseded **by name** by the
-merged `one-container-one-method-one-gate` (its D4), so the six carriers were left instructing a rule
+merged `one-container-one-method-one-gate` (its D4), so the four carriers were left instructing a rule
 the record no longer holds — that is the residue, not a decision to re-open. ADR-0056 already
 superseded ADR-0033's several-runtime clause and ADR-0042's refusal, so the epic body's finding 9 has
 no decision left to take. ADR-0010 and ADR-0051 are cited because this page follows them: one
@@ -486,7 +487,7 @@ reaches MIR-648 only after this page's pull request merges.
 | 1 | MIR-711 — Spec: one declared set | planner | this page, the published set, the answers to items 1-18 | this pull request merged on `MIR-636` |
 | 2 | MIR-648 — Pins: the toolchain is a check | implementer | `.tool-versions` read by a preflight, the version literal in one carrier, the briefs' one line | `just test`; a wrong toolchain refuses naming the file, the pinned and the running value |
 | 3 | MIR-712 — Declared: one file for the retired rule, the container and the wake | implementer | `templates/declared.json` (retired, containers, wakes), the audit's catalogue scan and the wakes read from the table, `just validate`'s schema, the two fixtures | `just test`; a re-added retired sentence prints one line; a malformed table is refused at load |
-| 4 | MIR-713 — Retire: ADR-0054's superseded half leaves the catalogue | implementer | the seven sites deleted, the two required pins deleted, the row written in the same merge, the operational sentences citing the merged spec's D4 | `just test`; `just audit` prints nothing for the phrase; the fixture that re-adds it fails |
+| 4 | MIR-713 — Retire: ADR-0054's superseded half leaves the catalogue | implementer | the six sites deleted, the two required pins deleted, the row written in the same merge, the operational sentences citing the merged spec's D4 | `just test`; `just audit` prints nothing for the phrase; the fixture that re-adds it fails |
 | 5 | MIR-714 — Container: `has-loop` retires and the graph reads | implementer | `has-loop` out of the catalogue and its pins, the graph predicate in the audit and its line, the loop's carriers reading the shape | `just test`; `just audit` prints no undeclared label and no undeclared wake on a container that files children |
 | 6 | MIR-715 — Frontier: a container child is work, and a gate-less one is named | implementer | the promotion's work predicate and the pair gate read per container, the audit's kind read and its gate-less line, the mixed-stage fixtures | `just test`; a mixed stage promotes; a gate-less container is named by key; a nested pair waits on its own work |
 | 7 | MIR-716 — Base: a nested container releases into its parent's branch | implementer | `baseOf` reading ancestry, `just file`/`just pr` and the verification's surface at depth, the shared base bullet's one shape | `just test`; a nested release targets the parent's key and a root's targets `main` |
@@ -514,9 +515,10 @@ names and cites the table.
 
 ### Stage 4 — Retire ADR-0054's superseded half
 
-Carriers: `docs/factory.md:145-147` and `:512`; `GLOSSARY.md:100-101` and `:112`; `roles/planner.md:14-15`;
-`skills/to-spec/SKILL.md:20`; `skills/grilling/SKILL.md:46`; `tests/factory-workflow.test.js:544` and
-`:565`; the new row in `templates/declared.json`. The guide's iteration section keeps the unit at two
+Carriers: `docs/factory.md:148-149` and `:511-512`; `GLOSSARY.md:100-101` and `:112`;
+`roles/planner.md:14-15`; `skills/to-spec/SKILL.md:20`; `tests/factory-workflow.test.js:544` and
+`:565`; the new row in `templates/declared.json`. `skills/grilling/SKILL.md` carries no site, so the
+stage leaves it untouched. The guide's iteration section keeps the unit at two
 sizes and cites the merged spec's D4 for the approval; the operational half says a later requirement
 joins the epic as the next iteration's spec.
 
