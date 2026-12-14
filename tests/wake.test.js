@@ -286,6 +286,18 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
   const recorded = [{ type: 'comment', created_at: '2026-12-12T20:55:20Z',
     content: '**claimed** · `todo/implementer` → `in_progress`' }];
   assert.equal(planGuard({ issue: silent, timeline: recorded, runs, table, context }), null);
+  // MIR-742's healed shape: the guard's `stuck` record landed after the window and names the run
+  // in its note, so a re-armed guard reads the row as written and writes nothing.
+  const healed = { ...silent, status: 'blocked', status_category: 'blocked', assignee_type: 'agent',
+    assignee_id: agentId('planner') };
+  const healedRecord = [{ type: 'comment', created_at: '2026-12-12T20:59:00Z',
+    content: `**stuck** · \`in_progress/implementer\` → \`blocked\` · [@planner](mention://agent/${agentId('planner')})\n\nrun run-1 ended completed with no record` }];
+  assert.equal(planGuard({ issue: healed, timeline: healedRecord, runs, table, context }), null);
+  // The negative: a `stuck` record naming another run or a longer id is not this run's row.
+  for (const note of ['run run-2 ended completed with no record', 'run run-10 ended completed with no record'])
+    assert.ok(planGuard({ issue: silent, timeline: [{ ...healedRecord[0],
+      content: healedRecord[0].content.replace(/run run-1.*/, note) }], runs, table, context }),
+    `${note}: a record naming another run healed the silent run`);
   // A closed ticket is not a guard's to move.
   assert.equal(planGuard({ issue: { ...silent, status: 'done', status_category: 'done' }, timeline: [], runs, table, context }), null);
 });
