@@ -40,7 +40,7 @@
       "scope": "container",
       "instruction": "Read the member's flip and the park: reassign this container to the Planner before the run ends — the member seat holds the assignment, so no status write dispatches anything — and start nothing else. The park is read and flipped, not implemented; left on the member seat, the next stage close notifies the member and starts nothing.",
       "matches": [
-        { "kind": "event", "mode": "continuous", "condition.type": ["assignee", "issue_assignee"], "condition.assignee_type": "agent" }
+        { "kind": "event", "mode": "continuous", "condition.type": "issue_field", "condition.field": "assignee", "condition.assignee_type": "agent", "event_types": ["issue.assignee_changed"] }
       ]
     },
     {
