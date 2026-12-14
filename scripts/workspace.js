@@ -16,6 +16,17 @@ export function sourceRepository(root = process.cwd()) {
   } catch { return null; }
 }
 
+/** The online registrations of one provider family, oldest first: the first binds and the rest
+ *  are the duplicates the plan names beside the binding it did not take. Missing `created_at`
+ *  reads as the oldest; the tie breaks on `id`. */
+export function onlineRuntimes(runtimes, workspaceId, provider) {
+  if (!provider) throw new Error('No required runtime provider in the catalog defaults');
+  return runtimes
+    .filter(runtime => runtime.workspace_id === workspaceId
+      && (runtime.provider ?? 'dsh') === provider && runtime.status === 'online')
+    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)));
+}
+
 /** The provider-agnostic selector: the oldest online runtime of *a* provider family. A second
  *  registration of the same family is a duplicate, never a refusal — it is named by the plan and
  *  does not displace the binding, so a repeated sync keeps every role on the runtime it already
@@ -23,11 +34,7 @@ export function sourceRepository(root = process.cwd()) {
  *  `created_at` reads as the oldest; the tie breaks on `id`. Only zero online runtimes refuses.
  *  It runs once per distinct provider the catalog binds. */
 export function selectRuntime(runtimes, workspaceId, provider) {
-  if (!provider) throw new Error('No required runtime provider in the catalog defaults');
-  const candidates = runtimes
-    .filter(runtime => runtime.workspace_id === workspaceId
-      && (runtime.provider ?? 'dsh') === provider && runtime.status === 'online')
-    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)));
+  const candidates = onlineRuntimes(runtimes, workspaceId, provider);
   if (!candidates.length) throw new Error(`No online ${provider} runtime in this workspace; the catalog requires at least one`);
   return candidates[0];
 }
