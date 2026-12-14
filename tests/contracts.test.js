@@ -1856,7 +1856,7 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   // contract, and the terminal-run guard is not that starter.
   const guide = flat(read('docs/factory.md'));
   const planner = flat(read('roles/planner.md'));
-  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in/);
+  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an open child, which prints whatever rules it carries/);
   assert.doesNotMatch(guide, /the starter the audit's idle line names/);
   assert.equal(planner.split("the starter the audit's idle line names").length - 1, 1);
   assert.match(planner, /The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard/);

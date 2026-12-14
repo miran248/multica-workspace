@@ -106,7 +106,8 @@ partial row in any of its three residual states (a `promoted` record with no pos
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
 declared set in `templates/declared.json`, a ticket nothing can start — open, blocker-free, no run in
-flight, no armed rule, and a position no lane rests in — and a `hold-reason` that disagrees with the
+flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an
+open child, which prints whatever rules it carries — and a `hold-reason` that disagrees with the
 position —
 writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
