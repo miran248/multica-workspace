@@ -205,11 +205,13 @@ verification child is where the live shape is read on the released workspace.
   assertions; `tests/contracts.test.js`'s declared-wake fixtures with the status-field negative and
   the ordinary-container park-release case.
 - **Which modules are tested:** `scripts/wake.js` (`purposeOf`, `assigneeMatches`, `healthy`,
-  `planWake`/`executeWake`), `templates/declared.json` and its matcher via `run`/`drift`,
-  `tests/wake.test.js`'s double, and `tests/contracts.test.js`'s declared set fixtures. No new
-  module is added and `scripts/audit.js` is not edited.
+  `planWake`/`executeWake`), `templates/declared.json` and its matcher via `matchesWake` with
+  `drift`/`catalogueDrift`, `tests/wake.test.js`'s double, and `tests/contracts.test.js`'s declared
+  set fixtures. No new module is added and `scripts/audit.js` is not edited.
 - **Seams used:** `planWake`/`executeWake` for the plan and the rerun, the test double for the
-  platform's stored shape, and `drift`/`graphRules` for the audit acceptance.
+  platform's stored shape, and `matchesWake` with `drift`/`catalogueDrift` for the audit
+  acceptance, with `tests/contracts.test.js`'s local `graphRules` helper qualifying the
+  declared-set fixtures.
 
 ## Live acceptance
 
