@@ -1986,3 +1986,74 @@ test('a malformed declared table refuses at load and before any write', t => {
   assert.throws(() => loadDeclared(f.root), /Invalid declared/);
   assert.throws(() => resolve(f.binding, f.root), /Invalid declared/);
 });
+
+// The 0.15.1 alignment is recorded once in ADR-0057, every live carrier cites it and the route
+// table, and each adopted rule lives once where its reader is: the `no_agent_route` diagnostic in
+// shared Handoffs, the abnormal-stop classification in the Planner's contract, the observability
+// reading in the guide, the project bootstrap in the apply guide, and the container close in
+// ADR-0018's dated amendment. No carrier takes a second routing vocabulary.
+const ALIGNMENT_ADR = 'docs/adr/0057-the-alignment-with-multica-0-15-1.md';
+const ALIGNMENT_CARRIERS = ['docs/factory.md', 'GLOSSARY.md', 'shared/instructions.md',
+  'roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md', 'roles/reviewer.md',
+  'skills/code-review/SKILL.md', 'skills/epic/SKILL.md', 'skills/to-spec/SKILL.md', 'skills/to-tickets/SKILL.md'];
+const ALIGNMENT_CLAUSES = [
+  ['the floor', /floor is 0\.15\.1/],
+  ['the queued-run reading', /`reason_code: coalesced`/],
+  ['no_agent_route as a diagnostic', /`no_agent_route`[\s\S]*never a route/],
+  ['the abnormal-stop reading', /abnormal ACP stop reason/],
+  ['the unchanged wake declaration', /`templates\/declared\.json` stays the one wake declaration unchanged/],
+  ['project create --workflow', /multica project create --workflow Factory/],
+  ['the observability reading', /None is adopted|none is adopted/],
+  ['the container close reading', /container close on a branch merge[\s\S]*ADR-0018/],
+  ['the per-row refusal', /No row moves|no row moves/],
+  ['the reopening condition', /status-keyed step handler can replace/],
+  ['the seven positions', /seven built-in positions/],
+];
+
+function alignmentViolations(files = {}) {
+  const violations = [];
+  const readOf = path => files[path] ?? read(path);
+  const adr = flat(readOf(ALIGNMENT_ADR));
+  for (const [term, pattern] of ALIGNMENT_CLAUSES)
+    if (!pattern.test(adr)) violations.push(`ADR-0057: no ${term}`);
+  for (const path of [...ALIGNMENT_CARRIERS, 'docs/apply.md']) {
+    const text = readOf(path);
+    if (!text.includes('ADR-0057')) violations.push(`${path}: does not cite ADR-0057`);
+    if (/route_by_instructions|\{\{status:/.test(text)) violations.push(`${path}: carries a second routing vocabulary`);
+  }
+  for (const path of ALIGNMENT_CARRIERS)
+    if (!readOf(path).includes('routes/table.json')) violations.push(`${path}: does not cite the route table`);
+  for (const [path, target] of [['docs/factory.md', 'adr/0057-'], ['GLOSSARY.md', 'docs/adr/0057-'], ['docs/apply.md', 'docs/adr/0057-']])
+    if (!readOf(path).includes(target)) violations.push(`${path}: does not link the alignment record`);
+  // Each adopted rule has one home: one occurrence across the carriers, none elsewhere.
+  const once = (needle, home) => {
+    for (const path of [...ALIGNMENT_CARRIERS, 'docs/apply.md']) {
+      const count = readOf(path).split(needle).length - 1;
+      if (path === home && count !== 1) violations.push(`${path}: not one copy of ${needle}`);
+      if (path !== home && count > 0) violations.push(`${path}: a second copy of ${needle}`);
+    }
+  };
+  once('no_agent_route', 'shared/instructions.md');
+  once('abnormal ACP stop reason', 'roles/planner.md');
+  once('run transcripts', 'docs/factory.md');
+  const apply = readOf('docs/apply.md');
+  if (!apply.includes('multica project create --workflow Factory')) violations.push('docs/apply.md: no project create --workflow bootstrap');
+  if (/project workflow set/.test(apply)) violations.push('docs/apply.md: keeps the two-step create-then-set path');
+  const amended = readOf('docs/adr/0018-the-pr-names-and-proves-its-ticket.md');
+  if (!/Amended: 2026-12-14, MIR-775/.test(amended)) violations.push('ADR-0018: no dated amendment line');
+  if (!/^## Amendment, 2026-12-14$/m.test(amended)) violations.push('ADR-0018: no dated amendment section');
+  if (!/pr_automation/.test(amended)) violations.push('ADR-0018: the amendment does not record the container close reading');
+  return violations;
+}
+
+test('the 0.15.1 alignment is recorded once, cited, and its rules each have one home', () => {
+  assert.deepEqual(alignmentViolations(), []);
+  const apply = read('docs/apply.md');
+  assert.notDeepEqual(alignmentViolations({ 'docs/apply.md': apply.replace('multica project create --workflow Factory', 'multica project create') }), []);
+  assert.notDeepEqual(alignmentViolations({ 'docs/apply.md': apply.replace('## Create a project', '## Create a project\n\nRun `project workflow set` after creating it.') }), []);
+  assert.notDeepEqual(alignmentViolations({ 'shared/instructions.md': read('shared/instructions.md').replaceAll('no_agent_route', 'silent-comment') }), []);
+  assert.notDeepEqual(alignmentViolations({ 'roles/planner.md': `${read('roles/planner.md')} The abnormal ACP stop reason is read.` }), []);
+  assert.notDeepEqual(alignmentViolations({ 'GLOSSARY.md': read('GLOSSARY.md').replace('ADR-0057', 'an alignment note') }), []);
+  assert.notDeepEqual(alignmentViolations({ [ALIGNMENT_ADR]: read(ALIGNMENT_ADR).replace(/status-keyed step handler can replace/, 'a later release changes it') }), []);
+  assert.notDeepEqual(alignmentViolations({ 'docs/adr/0018-the-pr-names-and-proves-its-ticket.md': read('docs/adr/0018-the-pr-names-and-proves-its-ticket.md').replace(/Amended: 2026-12-14, MIR-775[^\n]*/, '') }), []);
+});

@@ -48,6 +48,14 @@ A second online runtime of a bound provider is not a refusal: the oldest registr
 state a freshly upgraded built-in leaves beside a pinned profile — stop the duplicate when it is
 convenient, not to unblock a sync ([ADR-0056](../docs/adr/0056-the-oldest-online-runtime-binds.md)).
 
+## Create a project
+
+Create a Factory project with `multica project create --workflow Factory`, which binds the Factory
+workflow at creation. `just sync` still reconciles an existing project's binding, because an
+existing project has no create call to carry it; no project-creation recipe exists and no other
+bootstrap path is documented. [ADR-0057](../docs/adr/0057-the-alignment-with-multica-0-15-1.md)
+records the 0.15.1 reading behind both calls.
+
 ## Repository prerequisites
 
 The catalog cannot set repository settings, so an operator owns these before a Factory

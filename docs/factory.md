@@ -14,7 +14,9 @@ routes themselves are data in `routes/table.json` and are pinned by `tests/parit
 **One table owns every transition.** `routes/table.json` maps `(status, event)` to
 `(status, role)`, and `just route`, `just promote`, `just close` and `just audit` are its only
 executors. The decision is [ADR-0048](adr/0048-one-table-owns-every-transition.md), which supersedes
-[ADR-0004](adr/0004-columns-carry-agent-decided-routes.md); the approval artifact is
+[ADR-0004](adr/0004-columns-carry-agent-decided-routes.md); the 0.15.1 alignment — the floor, the
+platform's semantics and the trial's per-row reading — is
+[ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md); the approval artifact is
 [ADR-0005](adr/0005-the-merged-spec-pr-is-the-approval.md); [ADR-0006](adr/0006-comment-first-merge-last.md)
 records the comment-first order and the auto-merge ban; [ADR-0007](adr/0007-publish-the-slice-in-the-spec-run.md)
 moves the slice publication into the spec run; [ADR-0008](adr/0008-spec-approval-targets-the-integration-branch.md)
@@ -61,7 +63,9 @@ A ticket reaching a position does not dispatch the seat that would have handled 
 starter is its last write, and which write that is — the record's one mention, or a `none` row's
 position — is ADR-0006's. `done` and `cancelled` are terminal: no row leaves them. The Default
 workflow is the platform's, it declares no step of its own, and it keeps accepting every status it
-is handed.
+is handed. No custom status is declared: the near-twenty-status option was refused on the 0.15.1
+trial's evidence, and [ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md) names the
+condition that reopens it.
 
 ## The route table
 
@@ -95,7 +99,14 @@ refused with nothing written.
 A seat learns where a ticket stands in one call: `just ticket <key>` prints the state line, the latest
 record per event, the open linked pull request with its head and base, and, for a container, the
 frontier stage with its children — inside `routes/budgets.json`'s line budget. The layout is
-`scripts/ticket.js`'s, so this guide and the seat briefs name the call and never restate it.
+`scripts/ticket.js`'s, so this guide and the seat briefs name the call and never restate it. The
+0.15.1 platform reads — run transcripts, full activity history, wakeup scans, CLI resolve-skip and
+batch/claim — replace none of `just ticket`, `just audit` and `just measure`, so none is adopted
+and each keeps one read path ([ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md)).
+
+No platform step handler or workflow status reference is a carrier beside this table: the 0.15.1
+trial refused a move for every row, and [ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md)
+records the per-row reading and the condition a row would move on.
 
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between

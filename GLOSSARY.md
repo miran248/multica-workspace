@@ -180,7 +180,9 @@ distinct stages, never a relation.
 `(status, event)` → `(status, role)`. Each row also declares `dispatch` (`mention` or `none`) and,
 on the two triage rows, the `hold-reason` operation. A pair with no row is refused, and nothing
 else — not a role file, not a skill, not the guide — may decide a transition. `just route`,
-`just promote`, `just close` and `just audit` are its only executors. ADR-0048.
+`just promote`, `just close` and `just audit` are its only executors. ADR-0048. The 0.15.1
+alignment — the floor, the platform's adopted semantics, the trial's per-row refusal and the
+seven-position decision — is [ADR-0057](docs/adr/0057-the-alignment-with-multica-0-15-1.md).
 
 **event** — the name of what happened, and the second half of a row's key: `promoted`, `claimed`,
 `delivered`, `pass`, `pass-nopr`, `merged`, `fail`, `changes`, `stuck`, `cleared`, `accepted`,
