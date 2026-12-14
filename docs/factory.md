@@ -297,9 +297,12 @@ The release child is published in the spec run, in `backlog`, as the first of th
 stages, immediately before the verification child that follows it. Its body carries its instance —
 the same `Repo:` and `Kind: release`, the release branch into `main`, the included children and the
 `## NON-GOALS` union; the procedure itself lives in `roles/release.md`. The `promoted` row
-hands it to the release seat at `in_progress`, and its verdict is the Reviewer's `in_review`. Its
-PR heads the release child's key — the release branch — and targets `main`: merge the current
-`main` in, resolve, run the full suite and open at that head. That
+hands it to the release seat at `in_progress`, and its verdict is the Reviewer's `in_review`. The
+lane's act order is the target's preconditions first, then the head, the pull request and
+`delivered`: `just release <ticket>` runs the precondition set alone and refuses before a head
+exists, composing, pushing and merging nothing. Its PR heads the release child's key — the release
+branch — and targets the branch its `Kind:` derives from its container's ancestry, `main` at the
+root: merge that base in, resolve, run the full suite and open at that head. That
 merge is one squash commit on `main` whose subject carries the release ticket's key — no merge
 commit, no direct push — and it deletes the release branch because **Automatically delete head
 branches** is on.

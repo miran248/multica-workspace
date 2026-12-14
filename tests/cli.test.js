@@ -83,6 +83,7 @@ const REACHED_HERE = [
   { name: 'audit', refusal: ['bogus'] },
   { name: 'ticket', refusal: [] },
   { name: 'pr', refusal: [] },
+  { name: 'release', refusal: [] },
 ];
 
 const invokeRecipe = (name, args) =>
@@ -153,6 +154,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/close.js "$@"',
     'node scripts/measure.js "$@"',
     'node scripts/pr.js "$@"',
+    'node scripts/release.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
   ]) assert.ok(justfile.includes(command), `justfile lost: ${command}`);
