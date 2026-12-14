@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "containers": {
+    "files_child_epics": {
+      "description": "A container whose children include a container.",
+      "has_child": "container"
+    }
+  },
+  "retired": [],
+  "wakes": [
+    {
+      "name": "cross-ticket conditions",
+      "matches": [
+        { "condition.type": ["other_issue", "pull_request", "children_done"] }
+      ]
+    },
+    {
+      "name": "the loop epic's two",
+      "scope": "container",
+      "matches": [
+        { "kind": ["every", "cron"] },
+        { "mode": "continuous", "condition.type": "issue_field", "condition.field": "status" },
+        { "mode": "continuous", "condition.type": ["assignee", "issue_assignee"] }
+      ]
+    },
+    {
+      "name": "the reviewer's conflicts watch",
+      "matches": [
+        { "condition.type": "pull_request", "condition.event": "conflicts" }
+      ]
+    }
+  ]
+}

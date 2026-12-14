@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
-import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
+import { ROLES, ROOT, loadDeclared, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
+import { DECLARED_WAKES, catalogueDrift, collect, drift } from '../scripts/audit.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
@@ -1418,6 +1419,18 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
     { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
     { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 },
   ] }), []);
+  // The park release the Planner's contract arms is a continuous assignee condition, not the
+  // retired status field: the declared table accepts the shape the contract actually arms.
+  const assignee = { kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000,
+    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
+  const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+  assert.deepEqual(auditLines([loop], { 'ticket-1': [assignee, heartbeat] }), []);
+  // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
+  const declared = loadDeclared(ROOT);
+  const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
+  assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutLoop,
+    live: auditLive([loop], { 'ticket-1': [heartbeat] }) }),
+  ['MIR-10: declared wake set ≠ continuous every 86400s']);
   // Invented: a bare fire-once rule, and the self-status condition the platform retired.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-10: declared wake set ≠ once comment.created']);
@@ -1669,4 +1682,47 @@ test('the declared wake set is the same three names in the contract and in the a
     assert.match(flat(agents[role].instructions), /never re-armed/);
   }
   assert.deepEqual(readdirSync(join(ROOT, 'roles')).filter(name => read(`roles/${name}`).includes('never re-armed')), []);
+});
+
+
+test('a retired row prints one line for a carrier that re-adds its phrase, and a Retired: notice is silent', t => {
+  const root = mkdtempSync(join(tmpdir(), 'declared-scan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const phrase = 'a fixture-only retired sentence stays retired';
+  const declared = { ...loadDeclared(ROOT), retired: [{ id: 'fixture-retired', terms: [phrase],
+    replaced_by: { path: 'docs/specs/one-container-one-method-one-gate.md', section: 'D4' } }] };
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  writeFileSync(join(root, 'docs/carrier.md'), `An instruction. The capability is ${phrase}.\n`);
+  const expected = [`docs/carrier.md:1: no retired rule fixture-retired ≠ ${JSON.stringify(phrase)}`];
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), expected);
+  // Only a line beginning Retired: is stripped; an imperative sentence naming the term still prints.
+  writeFileSync(join(root, 'docs/carrier.md'), `Retired: ${phrase}.\nNote: Retired: ${phrase}.\n`);
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), [
+    `docs/carrier.md:2: no retired rule fixture-retired ≠ ${JSON.stringify(phrase)}`,
+  ]);
+  // A phrase that wraps across lines still matches, with the line it starts on.
+  writeFileSync(join(root, 'docs/carrier.md'), 'The capability is a fixture-only retired\nsentence stays retired.\n');
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), expected);
+  // The record trees, the changelog and the declaring table are outside the scan by location.
+  mkdirSync(join(root, 'docs/adr'), { recursive: true });
+  mkdirSync(join(root, 'docs/specs'), { recursive: true });
+  mkdirSync(join(root, 'templates'), { recursive: true });
+  for (const path of ['docs/adr/0001.md', 'docs/specs/spec.md', 'CHANGELOG.md', 'templates/declared.json'])
+    writeFileSync(join(root, path), `${phrase}\n`);
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/adr/0001.md', 'docs/specs/spec.md', 'CHANGELOG.md', 'templates/declared.json'] }), []);
+  // Dropping the row leaves the same carrier silent, so the fixture fails without it.
+  const dropped = { ...declared, retired: [] };
+  assert.deepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), []);
+  assert.throws(() => assert.equal(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }).length, 1), assert.AssertionError);
+  assert.notDeepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), expected);
+});
+
+test('a malformed declared table refuses at load and before any write', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/declared.json');
+  const declared = JSON.parse(readFileSync(path, 'utf8'));
+  delete declared.wakes;
+  writeFileSync(path, JSON.stringify(declared));
+  assert.throws(() => loadDeclared(f.root), /Invalid declared/);
+  assert.throws(() => resolve(f.binding, f.root), /Invalid declared/);
 });

@@ -100,12 +100,13 @@ frontier stage with its children — inside `routes/budgets.json`'s line budget.
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
 the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
-writer's lint, a live body still carrying `Branch:`, a delivery pull request based on `main`, a
+writer's lint, a live body still carrying `Branch:`, a live carrier still instructing a retired rule
+declared in `templates/declared.json`, a delivery pull request based on `main`, a
 partial row in any of its three residual states (a `promoted` record with no position behind it, a
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
-declared set, and a `hold-reason` that disagrees with the position — writes nothing, and exits
-non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
+declared set in `templates/declared.json`, and a `hold-reason` that disagrees with the position —
+writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the

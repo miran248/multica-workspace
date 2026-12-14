@@ -20,12 +20,17 @@
  *  followed it; and a ticket carrying a `Kind:` whose latest comment-started run is terminal and
  *  wrote no record inside its own window is a run that applied no row at all. A child staged outside
  *  its iteration — above the published pair, or beside open work — was filed into a set that had
- *  already moved on. "Inert" is
+ *  already moved on. The offline half reads `templates/declared.json`: each retired row's exact
+ *  measured phrases are scanned over the tracked tree minus `docs/adr/**`, `docs/specs/**`,
+ *  `CHANGELOG.md` and the declaring table itself, with only a line beginning `Retired:` stripped,
+ *  and the declared wake set is the same table's `wakes` rather than a literal. "Inert" is
  *  not a check: a ticket may sit quietly for a good reason, so the report names the cause a reader
  *  can act on. */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ROOT, canonical, loadTemplate } from './config.js';
+import { ROOT, canonical, loadDeclared, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
@@ -45,30 +50,80 @@ export const open = issue => (issue.status_category ? !CLOSED.has(issue.status_c
 
 const labelsOf = issue => (issue.labels ?? []).map(label => label?.name ?? label);
 
-/** A condition that names another ticket or a pull request is what wires two tickets together. */
-const WAITING_ON_ANOTHER = new Set(['other_issue', 'pull_request', 'children_done']);
+/** The declared wake set — the whole list, read from the declared table. `shared/instructions.md`
+ *  carries the same names in the bullet every seat brief renders, and a pin refuses a drift between
+ *  the prose and this declaration. A rule outside the set is what the report prints. */
+export const DECLARED_WAKES = loadDeclared().wakes;
 
-/** The declared wake set — three members, and the whole list. `shared/instructions.md` carries the
- *  same three names in the bullet every seat brief renders, and a pin refuses a drift between the
- *  prose and this declaration. A rule outside the set is what the report prints. */
-export const DECLARED_WAKES = [
-  {
-    name: "the reviewer's conflicts watch",
-    matches: rule => rule.condition?.type === 'pull_request' && rule.condition?.event === 'conflicts',
-  },
-  {
-    name: 'cross-ticket conditions',
-    matches: rule => WAITING_ON_ANOTHER.has(rule.condition?.type),
-  },
-  {
-    // The loop epic is the one container that files its own child epics. Its park release is the
-    // continuous status condition it re-fires on, and its heartbeat is the interval rule that
-    // refills an iteration which filed nothing; a second rule for either purpose is a defect.
-    name: "the loop epic's two",
-    matches: (rule, issue) => labelsOf(issue).includes(LOOP) && (rule.kind === 'every' || rule.kind === 'cron'
-      || (rule.mode === 'continuous' && rule.condition?.type === 'issue_field' && rule.condition?.field === 'status')),
-  },
-];
+/** A wake member's match data is a list of alternatives, each a map of dotted rule paths to the
+ *  value or values it accepts: all fields must hold for the alternative to match, and any
+ *  alternative matching puts the rule inside the member's shape. */
+const valueAt = (object, path) => path.split('.').reduce((value, key) => value == null ? undefined : value[key], object);
+export function matchesWake(member, rule) {
+  return (member.matches ?? []).some(alternative =>
+    Object.entries(alternative).every(([field, expected]) => {
+      const observed = valueAt(rule, field);
+      const allowed = Array.isArray(expected) ? expected : [expected];
+      return observed !== undefined && allowed.includes(observed);
+    }));
+}
+
+/** A member scoped to a container applies only to the loop container today; the graph read that
+ *  replaces the label is stage 5's, and the scope is the declared shape stage 5 reads. */
+const wakeInScope = (member, issue) => member.scope !== 'container' || labelsOf(issue).includes(LOOP);
+
+/** The offline catalogue scan: one line per live carrier still instructing a retired row. The scope
+ *  is the tracked tree minus the records that keep their text by design and the declaring table
+ *  itself; only a line beginning `Retired:` is stripped, so an imperative sentence still prints. */
+const RECORD_TREES = ['docs/adr/', 'docs/specs/'];
+const DECLARED_TABLE = 'templates/declared.json';
+const scannedPath = path => path !== DECLARED_TABLE && path !== 'CHANGELOG.md'
+  && !RECORD_TREES.some(tree => path.startsWith(tree));
+
+export function trackedFiles(root = ROOT) {
+  const text = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return text.split('\0').filter(Boolean);
+}
+
+/** Normalised text with each character's source line, so a phrase that wraps across lines still
+ *  matches and a hit still names the line it starts on. */
+function scanText(text) {
+  const normalized = [];
+  const at = [];
+  const push = (value, line) => { for (const char of value) { normalized.push(char); at.push(line); } };
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (line.startsWith('Retired:')) return;
+    const piece = line.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!piece) return;
+    if (normalized.length) push(' ', index + 1);
+    push(piece, index + 1);
+  });
+  return { normalized: normalized.join(''), at };
+}
+
+export function catalogueDrift({ declared = loadDeclared(), root = ROOT, tracked } = {}) {
+  const rows = declared?.retired ?? [];
+  if (!rows.length) return [];
+  const files = tracked ?? trackedFiles(root);
+  const lines = [];
+  for (const path of [...files].sort()) {
+    if (!scannedPath(path)) continue;
+    let text;
+    try { text = readFileSync(join(root, path), 'utf8'); } catch { continue; }
+    const { normalized, at } = scanText(text);
+    for (const row of rows) {
+      let hit = null;
+      for (const term of row.terms) {
+        const needle = String(term).toLowerCase().replace(/\s+/g, ' ').trim();
+        if (!needle) continue;
+        const index = normalized.indexOf(needle);
+        if (index !== -1 && (!hit || index < hit.index)) hit = { index, term: needle };
+      }
+      if (hit) lines.push(line(`${path}:${at[hit.index] ?? 1}`, `no retired rule ${row.id}`, JSON.stringify(hit.term)));
+    }
+  }
+  return lines.sort();
+}
 
 /** A disabled rule is not drift: the check compares declarations, not enablement. */
 const enabled = rule => rule.enabled !== false && !rule.disabled_at;
@@ -242,7 +297,7 @@ function readKind(issue) {
 }
 
 /** One line per drift, `<carrier or ticket>: <expected> ≠ <observed>`, in a stable order. */
-export function drift({ table, catalog, live }) {
+export function drift({ table, catalog, live, declared: declaredTable = loadDeclared(), root = ROOT }) {
   const lines = [];
   const statuses = new Set(table.statuses);
   const workflow = live.workflow ?? 'Factory';
@@ -275,6 +330,10 @@ export function drift({ table, catalog, live }) {
     const observed = optionNames(property);
     if (canonical(expected) !== canonical(observed)) lines.push(line(`property ${HOLD}`, expected.join(', '), observed.join(', ')));
   }
+
+  // The catalogue lines are offline and structural: every tracked carrier outside the record trees
+  // and the declaring table, with only `Retired:` notices stripped.
+  lines.push(...catalogueDrift({ declared: declaredTable, root }));
 
   // The ticket lines come last, in ticket-key order: two runs over the same live state print the
   // same report, whatever order the platform paged the tickets in. The container set is the parents
@@ -324,7 +383,7 @@ export function drift({ table, catalog, live }) {
       add(line(carrier, 'parent', 'absent'));
     // A disabled rule is not drift, and a rule inside the declared set is the set working.
     for (const rule of (live.wakes ?? {})[issue.id] ?? []) {
-      if (!enabled(rule) || DECLARED_WAKES.some(member => member.matches(rule, issue))) continue;
+      if (!enabled(rule) || declaredTable.wakes.some(member => wakeInScope(member, issue) && matchesWake(member, rule))) continue;
       add(line(carrier, 'declared wake set', wakeShape(rule)));
     }
     // A blocked ticket carries its reason, and no ticket outside `blocked` carries one.
@@ -383,7 +442,10 @@ undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery
 \`main\`, a child staged outside its iteration, and the residual of a partial row in three states: a
 \`promoted\` record whose position never landed, a ticket whose latest record states a \`to\` its live
 position does not hold, and a ticket carrying a \`Kind:\` whose latest comment-started run ended
-without writing a record. It writes nothing and exits non-zero on any line; --dry-run is the same
+without writing a record. The offline catalogue scan reads \`templates/declared.json\` and prints a
+line for every live carrier still instructing a retired row's exact phrase, over the tracked tree
+minus \`docs/adr/**\`, \`docs/specs/**\`, \`CHANGELOG.md\` and the table itself, with only a line
+beginning \`Retired:\` stripped. It writes nothing and exits non-zero on any line; --dry-run is the same
 report.`;
 
 function main(args = process.argv.slice(2)) {
@@ -393,7 +455,7 @@ function main(args = process.argv.slice(2)) {
   if (parsed.values.help) { console.log(USAGE); return; }
   if (parsed.positionals.length) throw new Error(USAGE);
   const workspace = run('', 'workspace', 'get').id;
-  const lines = drift({ table: loadTable(ROOT), catalog: loadTemplate(), live: collect(workspace) });
+  const lines = drift({ table: loadTable(ROOT), catalog: loadTemplate(), declared: loadDeclared(), live: collect(workspace) });
   for (const entry of lines) console.log(entry);
   if (!lines.length) console.log('no drift');
   else process.exitCode = 1;
