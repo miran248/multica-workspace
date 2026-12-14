@@ -352,6 +352,14 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
   assert.ok(truncatedNote.split(/\s+/).length <= loadBudgets(ROOT).note_words, truncatedNote);
   assert.match(truncatedNote, /^run run-very-long ended failed \(reason1 /);
   assert.match(truncatedNote, /…\) with no record$/);
+  // The stop reason can itself carry the line's event or target tokens (`stuck`, `blocked`); the
+  // guard sanitises them so renderComment's repeated-token refusal never stops the stuck row.
+  const colliding = { ...failed, id: 'run-colliding', error: 'worker blocked and stuck', failure_reason: 'task blocked' };
+  const sanitized = planGuard({ issue: silent, timeline: [], runs: [colliding], table, context });
+  assert.ok(sanitized, 'a stop reason carrying route tokens blocked the stuck row');
+  const sanitizedNote = parseRecord(sanitized.comment, table).note;
+  assert.match(sanitizedNote, /^run run-colliding ended failed \(worker blocked-state and stuck-state; task blocked-state\) with no record$/);
+  assert.ok(sanitizedNote.split(/\s+/).length <= loadBudgets(ROOT).note_words, sanitizedNote);
   // The healed shape still reads the failed run's row: a `stuck` record naming that run silences the
   // guard on the next firing.
   const healedFailed = { ...silent, status: 'blocked', status_category: 'blocked', assignee_type: 'agent',

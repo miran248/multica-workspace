@@ -91,8 +91,9 @@ export function promotionText({ stage, plans, skipped }) {
 const USAGE = `promote <epic> [--dry-run]
 
 Reads the epic's live children, takes the lowest open work stage, and applies \`promoted\` to each child
-still in \`backlog\` — the position and the owner with \`--no-start\`, then the record whose one mention
-of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
+still in \`backlog\` — the position and the owner with \`--no-start\` (the owner assign is omitted when
+the child already holds it, since 0.15.1's same-seat assign is a no-op), then the record whose one
+mention of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
 \`Kind:\`, is promoted only when every work child under its own container — a \`delivery\` ticket or a
 container child, which publishes no \`Kind:\` line — is terminal; until then it is
 skipped with the work stage it waits on. It names every child it skipped and why, a second run makes

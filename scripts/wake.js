@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { ROOT, loadDeclared } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { CONTAINER, childKind, loadBudgets, loadTable, planRoute, words } from './route.js';
+import { CONTAINER, childKind, loadBudgets, loadTable, planRoute, resolveRow, words } from './route.js';
 import { matchesWake, missingRow, open } from './audit.js';
 
 export const HEARTBEAT = 'heartbeat';
@@ -248,19 +248,34 @@ export function stopReasonOf(run) {
   return [...new Set(values)].join('; ') || null;
 }
 
+/** A stop reason must not restate the record line's own tokens: `renderComment` refuses a note that
+ *  repeats the event or the target status, so a reason word such as `blocked` or `stuck` would make
+ *  the guard throw instead of writing its `stuck` row. The reason is sanitised against those tokens
+ *  before the note is rendered: a colliding token keeps its meaning and gets `-state` appended, which
+ *  also keeps it out of the repeated-token pattern's word boundary. */
+function safeReason(reason, avoid = []) {
+  let text = reason;
+  for (const token of avoid) {
+    if (!token) continue;
+    const escaped = String(token).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, 'gi'), match => `${match}-state`);
+  }
+  return text;
+}
+
 /** The `stuck` note, bounded to the record's one note budget: the run, its terminal status, and —
- *  when the run record names one — the stop reason, truncated on a word boundary if the reason
- *  would take the note over the budget. The run id stays whole because `missingRow` heals the
- *  ticket by matching this note's run id. */
-export function guardNote(started, noteWords = loadBudgets().note_words) {
+ *  when the run record names one — the stop reason, sanitised against the line's event/target tokens
+ *  and truncated on a word boundary if the reason would take the note over the budget. The run id
+ *  stays whole because `missingRow` heals the ticket by matching this note's run id. */
+export function guardNote(started, noteWords = loadBudgets().note_words, avoid = []) {
   const status = started.status ?? 'terminal';
   const base = `run ${started.id} ended ${status} with no record`;
   const reason = stopReasonOf(started);
   if (!reason) return base;
   const room = noteWords - words(base);
   if (room < 1) return base;
-  const tokens = reason.split(/\s+/);
-  const bounded = tokens.length <= room ? reason
+  const tokens = safeReason(reason, avoid).split(/\s+/);
+  const bounded = tokens.length <= room ? tokens.join(' ')
     : room === 1 ? `${tokens[0].slice(0, 24)}…`
       : `${tokens.slice(0, room - 1).join(' ')} …`;
   return `run ${started.id} ended ${status} (${bounded}) with no record`;
@@ -279,7 +294,8 @@ export function planGuard({ issue, timeline = [], runs = [], table = loadTable()
   const started = (runs ?? []).filter(item => item?.kind === 'comment')
     .sort((a, b) => String(a.created_at ?? a.started_at).localeCompare(String(b.created_at ?? b.started_at))).at(-1);
   if (!started) return null;
-  const note = guardNote(started);
+  const route = resolveRow(table, issue.status, 'stuck');
+  const note = guardNote(started, loadBudgets().note_words, [route.event, route.to]);
   return planRoute({ table, ticket: issue, event: 'stuck', hold: GUARD_HOLD, note, context, run });
 }
 
