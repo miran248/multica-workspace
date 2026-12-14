@@ -97,7 +97,7 @@ platform's, with no step of its own — keeps accepting every status.
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
 **change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
-there is no third size; an epic ends when its pair has verified it. A root epic and a nested epic are
+there is no third size; an epic ends when its release readback accepts it after its pair has verified it. A root epic and a nested epic are
 one container shape at any depth: each has its own stage-1 spec child, delivery stages and closing
 pair, and its own integration branch cut from its parent container's branch — `main` only at the
 root ([the merged spec's D6](docs/specs/one-declared-set.md)). ADR-0054 keeps its text and its
@@ -110,23 +110,28 @@ an ordinary container files tickets. The fact is read from the graph, never from
 **iteration** — the unit of change: a spec child and the tickets that spec publishes, in
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
 tickets opens — and one open spec pull request per epic still holds, each iteration having its own.
-A change the delivery finds joins the epic as a ticket below the pair while the pair is unstarted, at
-a stage above the work it corrects; while the pair is in flight no second iteration opens, and the
-change is the next iteration's, opened after the pair's verdict. ADR-0054; [the merged spec's D12](docs/specs/one-declared-set.md)
-states the one pair shape.
+An implementation `defect` found at candidate verification reworks the release candidate in the
+same iteration with no new spec (a **rework** delivery child and a fresh verification below the
+pair, the unstarted release re-staged above them); only a **requirement gap** opens the next
+iteration's spec, cancelling the old unmerged release (`abandoned`). While the pair is in flight no
+second iteration opens after a requirement gap. ADR-0054 (amended in place);
+[the merged spec's D12](docs/specs/one-declared-set.md) states the one pair shape.
 
 **change** — one iteration: a spec and the tickets it publishes. A defect the delivery found, a gap
-that blocks an acceptance criterion, or a decision the delivery falsified is a change; a later
-requirement is the next iteration's spec (`docs/specs/one-container-one-method-one-gate.md` D4).
+that blocks an acceptance criterion, or a decision the delivery falsified is a change; an
+implementation defect reworks the candidate in the same iteration, and only a requirement gap is
+the next iteration's spec (`docs/specs/one-container-one-method-one-gate.md` D4).
 
 **decision** — an iteration whose delivery tickets are documentation: an ADR, a glossary line, a
 spec section. It is approved by the merge of its spec pull request and keeps that merge as its
 evidence, like any other iteration; it is not a size of its own, and no body section is its carrier.
 
 **iterations ledger** — the epic body's `## Iterations` section, and the one record of what each
-iteration was and what its verdict was: the kickoff states the rows. It is the only carrier of a
-failed verification and of the iteration that follows it; no position, no status and no second lane
-carries either. ADR-0054.
+iteration was and what its verdict was: the kickoff states the rows. A candidate rework is recorded
+in its iteration's row with the verdict, the failing criterion, the rework and fresh-verification
+keys and the old and new candidate trees; the ledger is also the only carrier of a requirement gap
+and of the iteration that follows it — no position, no status and no second lane carries either.
+ADR-0054 (amended in place).
 
 **position** — where a ticket sits, and the only thing a status says. The seven positions are
 `backlog`, `todo`, `in_progress`, `in_review`, `blocked`, `done` and `cancelled`; the Factory
@@ -157,7 +162,8 @@ cancels it. Nothing else stays parked.
 
 **done** — a terminal position. A child's `done` is branch-scoped — delivered and reviewed on the
 integration branch; a container's `done` is granted only by the Planner's acceptance after its own
-release merge, `main`-scoped at the root and scoped to the branch its release landed on when nested.
+release merge and the **release readback**, `main`-scoped at the root and scoped to the branch its
+release landed on when nested.
 
 **cancelled** — a terminal position, written by `abandoned`, with `--duplicate-of` when the ticket
 is a duplicate. No row leaves it.
@@ -242,11 +248,13 @@ position, an assignee, a stage, an issue link, a wakeup, an autopilot, a label o
 reads the rule. A second copy is a defect; a declared document that no sync deploys is not a
 carrier. The rule inventory in the accepted spec is the measured form.
 
-**release child** — the child of a published slice whose `Kind:` is `release`, handed to the release
-seat at `in_progress` and reviewed on the Reviewer at `in_review`. Its pull request is the release
-branch into the branch its container descends from — `main` at the root — and merges as one squash
-commit there; its `done` is the only proof the spec is released. It is linked to itself only, never
-to the epic.
+**release child** — the child of a published slice whose `Kind:` is `release`, the epic's highest
+stage and last publication, held in `backlog` until the candidate verification is `done` with a PASS
+naming a verified candidate tree and then handed to the release seat at `in_progress` and reviewed on
+the Reviewer at `in_review`. Its pull request is the release branch into the branch its container
+descends from — `main` at the root — and merges only the verified candidate tree as one squash commit
+there; its `done` is the only proof the spec is released. It is linked to itself only, never to the
+epic.
 
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
@@ -287,10 +295,12 @@ container's key, `main` only at the root. The release PR is the only path from t
 integration branch to that base, and the container's key never heads it.
 
 **slice release** — the release child and the one squash that carries the whole slice onto the
-branch its container descends from — `main` at the root. The release PR is its pre-merge gate;
-release order is the Reviewer's `mergeStateStatus` read against that base, with the repository's
-up-to-date requirement as the expected operator state, never an open-head query or a park. A
-package release such as release-please is outside the factory and is not the slice release.
+branch its container descends from — `main` at the root. The release PR is its pre-merge gate and
+merges only the verified candidate tree: `just release <ticket>` refuses an unverified candidate, a
+candidate tree mismatch, a behind base and changed merge content before a head exists, one named line
+each; release order is the Reviewer's `mergeStateStatus` read against that base, with the
+repository's up-to-date requirement as the expected operator state, never an open-head query or a
+park. A package release such as release-please is outside the factory and is not the slice release.
 
 **rewrite/lease** — a rework adds a commit to the same head; a rewrite replaces the head only when
 the commits themselves must not remain, on your own PR head, after a fetch, with
@@ -305,8 +315,23 @@ the number is bookkeeping for the stage barrier, so a drill stage or a later ite
 without changing the kind. Three bases, one carrier, no fallback: a spec or a delivery child's pull
 request targets its parent container's key; the release targets the branch its container descends
 from — its parent container's key, `main` only at the root; the verification opens no pull request
-and reads the branch its release landed on. ADR-0039, ADR-0041, ADR-0055. Whose turn each kind
-belongs to is the `promoted` row's `owner`, not the kind itself.
+and reads its container's integration branch head — the candidate tree — before the release merges.
+ADR-0039 (amended in place), ADR-0055 (amended in place); ADR-0041 is superseded by name. Whose turn
+each kind belongs to is the `promoted` row's `owner`, not the kind itself.
+
+**candidate tree** — the tree sha of the container's integration branch head, recorded on candidate
+verification's evidence as one fixed line, `candidate: <head-sha> tree <tree-sha>`. It is the verified
+identity the release gate and the release readback compare — never the candidate head sha and never
+the merge sha, because a squash merge makes a new commit (D2).
+
+**release gate** — `just release <ticket>`'s preconditions before a release head exists: the five
+existing ones plus `verified candidate`, `candidate tree`, `behind base` and `merge content`, one
+named line each; the gate composes nothing, pushes nothing and merges nothing (D2, D10).
+
+**release readback** — the one block the Planner's acceptance run records after the release merge:
+the release merge sha and its tree against the verified candidate tree, a host surface's candidate
+and installed digests with the rollback target, and the catalogue sync at the merged head; agreement
+applies `accepted`, and a mismatch records both values and applies none (D4).
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
 branch; a container's `done` means the release squash is on the branch its release landed on — `main`
@@ -326,24 +351,45 @@ read time.
 reported on the ticket with the commit SHA and the evidence. The release verifies it against the
 expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
-**verification** — the lane that closes an epic: the `general` seat at `in_progress` executes the
-acceptance checks against the surface the spec declares and records the command, its output and
-the sha; the Reviewer at `in_review` judges that evidence without re-running the deployment. A
-verification opens no pull request, so its verdict is its deliverable and the no-pull-request row
-is its completion. ADR-0039.
+**verification** — candidate verification, the lane that verifies the candidate before the release merges:
+the `general` seat at `in_progress` reads the container's integration branch head once every work
+child is terminal and executes the acceptance checks against the candidate tree — in a throwaway
+project for a catalogue surface, or on a candidate image/launcher in an isolated sandbox with the
+default pin untouched for a host surface — and records the candidate line, the command, its output
+and the sha; the Reviewer at `in_review` judges that evidence without re-running the check. A
+verification opens no pull request, so its verdict is its deliverable and the no-pull-request row is its completion. A PASS permits the release merge but never closes the epic; a `defect` or `unverifiable` row promotes none. The epic's acceptance is the Planner's release readback after the release merge.
+ADR-0039 (amended in place).
 
 **verdict class** — the class every verification verdict names, which decides the row: `defect`
-completes the verification and files the next iteration, recorded in the iterations ledger;
+completes the verification; an implementation defect reworks the release candidate in the same
+iteration (a **rework** delivery child and a fresh verification below the pair, the unstarted release
+re-staged above them, no spec child), while a `requirement` remedy opens the next iteration's spec
+and cancels the old unmerged release child `abandoned`, recorded in the iterations ledger;
 `deployment` — the release, the host step or
 the artefact did not land the surface — opens no code cycle, and the `fail` row sends the
-verification ticket back to the `general` seat that delivered it, while the deploy is redone;
-`unverifiable` completes the ticket with an `inconclusive` verdict and the epic's acceptance
-records the gap.
+verification ticket back to the `general` seat that delivered it, while the deploy is redone and the
+candidate tree verified again; `unverifiable` completes the ticket with an `inconclusive` verdict
+and the epic's acceptance records the gap.
 
 **deployed surface** — what the spec declares with `deployed-surface: <url | package | none>`: what
-the verification reads. `none` is a valid and checked surface — the artefact is consumable at the
-release merge sha on the branch its release landed on, `main` at the root — so a catalogue with no
+candidate verification exercises before the release merges. `none` is a valid and checked surface —
+the artefact is consumable on the candidate tree the verification reads — so a catalogue with no
 deployment still has a last gate, and `none` never means "no check".
+
+**rework** — an implementation `defect`'s remedy, in the same iteration: a rework `Kind: delivery`
+child below the pair and a fresh candidate verification above it, the unstarted release re-staged
+above the fresh verification, and no spec child; the ledger's row records the verdict, criterion,
+keys and trees (D5).
+
+**requirement gap** — a `defect` whose remedy is `requirement`: the approved spec omitted or
+mis-stated a requirement, so the next iteration's spec child is filed in `backlog` at the next stage
+and the old unmerged release child is cancelled `abandoned`; the approved set's meaning is unchanged
+(D5).
+
+**host candidate** — a candidate image/launcher built from the candidate tree and tagged apart from
+the default pin, exercised in an isolated sandbox with the default pin untouched before the merge;
+the default changes only after the merge, when the installed digest/pin is read back against the
+candidate digest and the rollback target (D6).
 
 ## The loop
 

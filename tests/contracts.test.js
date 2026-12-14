@@ -156,9 +156,10 @@ const roles = () => Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(n
 
 // The shared base bullet states one container shape at every depth: a spec or delivery child
 // targets its parent container's key, the release the branch its container descends from (main
-// only at the root), and the verification the branch its release landed on. The root-only wording
-// and a fallback to main are the defects this pin refuses.
-const SHARED_BASE = ["parent container's key", '`main` only at the root', 'branch its release landed on'];
+// only at the root), and the verification its container's integration branch head as the candidate
+// tree. The root-only wording, a fallback to main and an old release-surface read are the defects
+// this pin refuses.
+const SHARED_BASE = ["parent container's key", '`main` only at the root', "integration branch head", 'the candidate tree'];
 
 test('the shared base bullet states one shape at every depth', () => {
   const shared = read('shared/instructions.md');
@@ -541,7 +542,7 @@ function guideViolationsForUnit({ guide, glossary }) {
   if (!/whose delivery tickets are documentation/.test(glossary))
     violations.push('GLOSSARY.md: the decision is not an iteration of documentation');
   if (statesThirdSize(flat(glossary))) violations.push('GLOSSARY.md: states the deleted third size');
-  if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
+  if (!/epic\s+ends\s+when its release readback accepts it/.test(glossary)) violations.push('GLOSSARY.md: the epic does not end on the release readback');
   if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
   for (const term of ['expected snapshot', 'executed set'])
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
@@ -953,10 +954,11 @@ test('the goal is one shared clause and five seat clauses, each carrying its qua
   assert.notDeepEqual(goalViolations(copied), []);
 });
 
-// The pair is a Planner reading: a release is followed by its verification, so a pair child closes
-// the epic — stated by kind, read beside the promote recipe, which is the only promotion table.
-const PLANNER_PAIR = [pin('pair-release-then-verification'), "read by kind as the epic's two highest stages", 'because a release is always followed by one'];
-const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', pin('promotion-row-any-other'), 'it is the one kind no mode selects', 'it follows the release it verifies'];
+// The pair is a Planner reading: candidate verification runs before the release, so the
+// verification is the lower pair kind and the release is highest and last — stated by kind, read
+// beside the promote recipe, which is the only promotion table.
+const PLANNER_PAIR = [pin('pair-candidate-before-release'), "at the lower of the container's two highest stages", 'held in `backlog` until the verification is `done`', 'only on a `requirement` remedy'];
+const PLANNER_PROMOTION = ['Promotion is `just promote <epic>`', pin('promotion-row-any-other'), 'it is the one kind no mode selects', 'the release is promoted only on a verification PASS'];
 // The sentence beside the recipe: the epic-wide label picks the planned owner, and a move is a route.
 // The precedence is the operative half — a lane that defers to the planned owner is the label
 // unstated — so it is pinned beside the lane it wins over.
@@ -981,7 +983,7 @@ test('the planner reads the release plus its verification beside the promote rec
   const planner = read('roles/planner.md');
   assert.deepEqual(plannerPairViolations(planner), []);
   // The superseded reading is the whole failure: an epic that ends on the release is unverified.
-  assert.notDeepEqual(plannerPairViolations(without(planner, 'pair-release-then-verification')), []);
+  assert.notDeepEqual(plannerPairViolations(without(planner, 'pair-candidate-before-release')), []);
   // A promotion table restored beside the recipe is the second mapping the table removed.
   assert.notDeepEqual(plannerPairViolations(`${planner}\n| any | release | \`release_progress\` |\n`), []);
   // A verification line that leaves the row open lets a mode promote it differently.
@@ -1026,7 +1028,7 @@ function closeContractViolations({ planner, guide, shared, glossary = '' }) {
     for (const call of calls.filter(call => /^just promote\b/.test(call)))
       violations.push(`${path}: the close names a second promotion call (${call})`);
     if (CLOSE_RUN_COMMENT.test(flat(text))) violations.push(`${path}: the close states a comment the run posts`);
-    if (!/only on a `defect` verdict/.test(flat(text))) violations.push(`${path}: the spec child is filed whatever the verdict`);
+    if (!/only on a `requirement` remedy/.test(flat(text))) violations.push(`${path}: the spec child is filed whatever the verdict`);
     // A4's two statements, one carrier each and both of them in both carriers.
     if (!/the runtime posts a run's final answer[^.]{0,80}\bcomment/i.test(flat(text)))
       violations.push(`${path}: what the runtime does with a final answer is not stated`);
@@ -1108,8 +1110,8 @@ test('the close is one call whose answer is its line, and the runtime delivers t
   assert.notDeepEqual(closeContractViolations({ ...contract,
     guide: guide.replace('A stage close is `just close <epic>` and nothing else', 'A stage close is `just promote <epic>` and nothing else') }), []);
   // A spec child filed on every class is a new iteration after a pass, on either carrier.
-  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('only on a `defect` verdict', 'on any verdict') }), []);
-  assert.notDeepEqual(closeContractViolations({ ...contract, guide: guide.replace('only on a `defect` verdict', 'on any verdict') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('only on a `requirement` remedy', 'on any verdict') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, guide: guide.replace('only on a `requirement` remedy', 'on any verdict') }), []);
   // A stage close that adds its own act is the second call the promotion already made.
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('and nothing else', 'and its own records') }), []);
   // Nor is the answer the line alone if the contract says the close posts a narrative instead.
@@ -1975,6 +1977,59 @@ test('a retired row prints one line for a carrier that re-adds its phrase, and a
   assert.deepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), []);
   assert.throws(() => assert.equal(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }).length, 1), assert.AssertionError);
   assert.notDeepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), expected);
+});
+
+test('the retired order is declared with its measured terms, absent live and named when re-added', t => {
+  const declared = loadDeclared(ROOT);
+  const row = declared.retired.find(entry => entry.id === 'release-then-verification');
+  assert.ok(row, 'the retired order row is not declared');
+  // The spec's D12 is the record of the measured terms; the declared row quotes them exactly.
+  const spec = read('docs/specs/candidate-verification-and-release-readback.md');
+  const d12 = /^### D12[^\n]*\n\n([\s\S]*?)\n\n### D13/m.exec(spec)?.[1] ?? '';
+  const list = /exact measured terms \(([^)]*)\)/.exec(d12)?.[1] ?? '';
+  const measured = [...list.matchAll(/`([^`]+)`/g)].map(([, term]) => term.replace(/\s+/g, ' '));
+  assert.equal(measured.length, 5);
+  assert.deepEqual(row.terms, measured);
+  assert.deepEqual(row.replaced_by, {
+    path: 'docs/specs/candidate-verification-and-release-readback.md', section: 'D1/D2',
+  });
+  // No live carrier holds any measured term: the tracked tree outside the record trees is clean.
+  assert.deepEqual(catalogueDrift({ declared, root: ROOT }), []);
+  // Each exact measured term a carrier re-adds prints its one line and fails the scan.
+  const root = mkdtempSync(join(tmpdir(), 'retired-order-scan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  for (const term of row.terms) {
+    writeFileSync(join(root, 'docs/carrier.md'), `An instruction.\n${term}.\n`);
+    assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), [
+      `docs/carrier.md:2: no retired rule release-then-verification ≠ ${JSON.stringify(term)}`,
+    ]);
+  }
+});
+
+test('the closing-pair records are amended in place or superseded by name by the spec', () => {
+  const amended = [
+    'docs/adr/0039-verification-is-a-lane-on-the-general-seat.md',
+    'docs/adr/0054-every-change-is-an-iteration.md',
+    'docs/adr/0055-the-closing-pair-is-a-kind.md',
+  ];
+  for (const path of amended) {
+    const body = read(path);
+    assert.match(body, /^- Amended: 2026-12-14, MIR-806/m, `${path}: no dated MIR-806 amendment`);
+    assert.match(body, /candidate-verification-and-release-readback\.md/, `${path}: no spec citation`);
+  }
+  const superseded = [
+    'docs/adr/0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md',
+    'docs/adr/0041-every-release-is-followed-by-a-verification.md',
+  ];
+  for (const path of superseded) {
+    const body = read(path);
+    assert.doesNotMatch(body, /Amended: 2026-12-14, MIR-806/, `${path}: a superseded record was amended`);
+    assert.match(body, /^- Status: Accepted,/m, `${path}: the superseded record lost its text`);
+  }
+  const spec = read('docs/specs/candidate-verification-and-release-readback.md');
+  assert.match(spec, /0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec\.md\) \| superseded by name/);
+  assert.match(spec, /0041-every-release-is-followed-by-a-verification\.md\) \| superseded by name/);
 });
 
 test('a malformed declared table refuses at load and before any write', t => {

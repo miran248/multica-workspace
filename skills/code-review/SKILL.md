@@ -17,7 +17,7 @@ The issue tracker and labels come from the workspace agent contract; work lives 
 Every review also enforces the shared delivery contract, as five checks:
 
 1. **One pull request, one ticket.** Read the ticket's linked pull requests before the verdict: one open link, to the ticket whose key the PR carries. A second open link, or a PR linked to a ticket it does not deliver, is a blocking finding. Read the live text too — the PR body, the proposed breakdown and spec comments — and fail a bare ticket key on Standards: each issue there is written as its workspace link.
-2. **The base.** Read the ticket body's `Kind:`. A spec or delivery child's pull request targets its parent container's key; the release child is `Kind: release` and its PR targets the branch its container descends from — its parent container's key, `main` only at the root; the verification opens none and reads the branch its release landed on. A body that names no base is read from its kind and the parent's ancestry — never a fallback to `main`. The exit rule's base read is the comparison.
+2. **The base.** Read the ticket body's `Kind:`. A spec or delivery child's pull request targets its parent container's key; the release child is `Kind: release` and its PR targets the branch its container descends from — its parent container's key, `main` only at the root; the verification opens none and reads its container's integration branch head as the candidate tree. A body that names no base is read from its kind and the parent's ancestry — never a fallback to `main`. The exit rule's base read is the comparison.
 3. **The scope.** Every changed path is inside the scope the ticket declares; a non-goal or an
    unlisted path is a finding.
 4. **The subject.** The PR title is `type(scope): summary, TICKET`, and the squash subject keeps that shape.
@@ -57,15 +57,17 @@ Apply at every PASS, after the verdict and before the move or merge.
 and **an absent label means the agent acts**. Read the acts once: the ticket's `Kind:` with
 `multica issue get <ticket> --output json`, the base with `gh pr view <pr> --json baseRefName`, and
 the epic's labels with `multica issue get <parent> --output json`. Do not rely on a remembered
-decision. One ordered rule, first match wins, so one pull request never has two exits:
+decision. Candidate verification's PASS permits the release merge; an implementation `defect` reworks
+it in the same iteration. One ordered rule, first match wins, so one pull request never has two exits:
 
 1. **The ticket carries `Kind: spec`** — the act is the spec merge. Under `has-human-spec` the PR
    takes `pass`, and the row writes the member seat and notifies without starting a run, so the PR
    stays open at the gate; without the label it takes `merged` at the reviewed head.
-2. **The ticket carries `Kind: release`** — the act is the release: under `has-human-release` it
-   takes `pass` and waits at the gate, and without the label it takes `merged`. Its base is the
-   branch its container descends from — its parent container's key when nested, `main` only at the
-   root — and the base read confirms it.
+2. **The ticket carries `Kind: release`** — the act is the release: the PR carries the verified
+   candidate tree and its base is current, never a second full verification; under
+   `has-human-release` it takes `pass` and waits at the gate, and without the label it takes `merged`.
+   Its base is the branch its container descends from — its parent container's key when nested,
+   `main` only at the root — and the base read confirms it.
 3. **Its base is the integration branch** — its parent container's key — so the act is
    implementation, and no merge is the human's: it takes `merged` at the reviewed head.
    `has-human-implementer` has already chosen who implemented it.

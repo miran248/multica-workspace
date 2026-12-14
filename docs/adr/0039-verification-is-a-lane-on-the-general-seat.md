@@ -1,6 +1,10 @@
 # 0039 — Verification is a lane on the `general` seat
 
 - Status: Accepted, 2026-12-09 (approved in this epic's spec merge)
+- Amended: 2026-12-14, MIR-806 — the timing clause: candidate verification runs before the release
+  merge on the candidate tree, with the release readback after; the lane's seats, classes and
+  no-pull-request completion stand. Approved by the merge of
+  [the spec](../specs/candidate-verification-and-release-readback.md) into `MIR-769`.
 - Supersedes: nothing — it adds the lane the epic's acceptance was missing.
 
 ## Context
