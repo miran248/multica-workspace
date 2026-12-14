@@ -898,6 +898,9 @@ test('the audit reports one line per drift and writes nothing', () => {
   // A live body is the writer's shape: the four sections, their budgets and the two field lines.
   const valid = renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
     acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
+  // Every ticket of the converged board is armed: an idle ticket is a line of its own.
+  const wired = { kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } };
+  const armed = (...ids) => Object.fromEntries(ids.map(identifier => [identifier, [wired]]));
   const converged = {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
@@ -906,7 +909,8 @@ test('the audit reports one line per drift and writes nothing', () => {
       { id: 'option-1', name: 'needs-info', color: '#6b7280' }, { id: 'option-2', name: 'needs-decision', color: '#6b7280' },
       { id: 'option-3', name: 'external', color: '#6b7280' }, { id: 'option-4', name: 'host-unreachable', color: '#6b7280' },
     ] } }],
-    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
+    issues: [{ id: 'MIR-1', identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
+    wakes: armed('MIR-1'),
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
@@ -919,11 +923,11 @@ test('the audit reports one line per drift and writes nothing', () => {
     ...converged, properties: [],
   } }), ['property hold-reason: declared ≠ absent']);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress', description: valid }],
+    ...converged, issues: [{ id: 'MIR-9', identifier: 'MIR-9', status: 'epic_progress', description: valid }], wakes: armed('MIR-9'),
   } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
   // The body lint is the creator's own parser, so a live body that predates it is a line by key.
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }],
+    ...converged, issues: [{ id: 'MIR-8', identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }], wakes: armed('MIR-8'),
   } }).map(line => line.replace(/ ≠ .*/, ' ≠ <fact>')), ['MIR-8: body lint ≠ <fact>']);
 
   // The blocked reason: once the catalogue declares the property, its options must match the live
@@ -939,15 +943,15 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select' }],
   } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ ']);
-  const blocked = status => ({ identifier: 'MIR-2', status, properties: {}, description: valid });
-  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
+  const blocked = status => ({ id: 'MIR-2', identifier: 'MIR-2', status, properties: {}, description: valid });
+  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')], wakes: armed('MIR-2') } }),
     ['MIR-2: hold-reason set ≠ unset']);
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }],
+    ...converged, issues: [{ id: 'MIR-3', identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-3'),
   } }), ['MIR-3: hold-reason unset ≠ set']);
   // A blocked ticket that carries the reason, named through the definition's id, is clean.
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }],
+    ...converged, issues: [{ id: 'MIR-4', identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-4'),
   } }), []);
 });
 
