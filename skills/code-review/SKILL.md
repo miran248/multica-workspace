@@ -17,7 +17,7 @@ The issue tracker and labels come from the workspace agent contract; work lives 
 Every review also enforces the shared delivery contract, as five checks:
 
 1. **One pull request, one ticket.** Read the ticket's linked pull requests before the verdict: one open link, to the ticket whose key the PR carries. A second open link, or a PR linked to a ticket it does not deliver, is a blocking finding. Read the live text too — the PR body, the proposed breakdown and spec comments — and fail a bare ticket key on Standards: each issue there is written as its workspace link.
-2. **The base.** Read the ticket body's `Kind:`. A delivery child's pull request targets its parent epic's key; the release child is `Kind: release` and its PR targets `main`; the verification opens none. A body that names no base is read from its kind — never a fallback to `main`. The exit rule's base read is the comparison.
+2. **The base.** Read the ticket body's `Kind:`. A spec or delivery child's pull request targets its parent container's key; the release child is `Kind: release` and its PR targets the branch its container descends from — its parent container's key, `main` only at the root; the verification opens none and reads the branch its release landed on. A body that names no base is read from its kind and the parent's ancestry — never a fallback to `main`. The exit rule's base read is the comparison.
 3. **The scope.** Every changed path is inside the scope the ticket declares; a non-goal or an
    unlisted path is a finding.
 4. **The subject.** The PR title is `type(scope): summary, TICKET`, and the squash subject keeps that shape.
@@ -62,21 +62,24 @@ decision. One ordered rule, first match wins, so one pull request never has two 
 1. **The ticket carries `Kind: spec`** — the act is the spec merge. Under `has-human-spec` the PR
    takes `pass`, and the row writes the member seat and notifies without starting a run, so the PR
    stays open at the gate; without the label it takes `merged` at the reviewed head.
-2. **Its base is the integration branch** — the epic's key — so the act is implementation, and no
-   merge is the human's: it takes `merged` at the reviewed head. `has-human-implementer` has already
-   chosen who implemented it.
-3. **Its base is `main`** — the act is the release: under `has-human-release` it takes `pass` and
-   waits at the gate, and without the label it takes `merged`.
+2. **The ticket carries `Kind: release`** — the act is the release: under `has-human-release` it
+   takes `pass` and waits at the gate, and without the label it takes `merged`. Its base is the
+   branch its container descends from — its parent container's key when nested, `main` only at the
+   root — and the base read confirms it.
+3. **Its base is the integration branch** — its parent container's key — so the act is
+   implementation, and no merge is the human's: it takes `merged` at the reviewed head.
+   `has-human-implementer` has already chosen who implemented it.
 
 The kind is what tells a spec PR from a delivery PR, never the base: every delivery PR bases there
-too. Post the PASS at the exact head before the move or the merge. Never enable auto-merge. The event
-the rule chooses is the row `routes/table.json` declares for it; a delivery ticket that opens no pull
-request at all takes `pass-nopr`.
+too, and a nested release targets its parent container's key rather than `main`. Post the PASS at
+the exact head before the move or the merge. Never enable auto-merge. The event the rule chooses is
+the row `routes/table.json` declares for it; a delivery ticket that opens no pull request at all
+takes `pass-nopr`.
 
 ## The completion rule
 
 A merge completes the ticket. The gate — `in_review` on the member seat — when the human must
-merge: a spec PR under `has-human-spec`, and a `main`-based pull request under `has-human-release`;
+merge: a spec PR under `has-human-spec`, and a release pull request under `has-human-release`;
 `done` when the row completes a ticket with no pull request to merge. A review cites this rule and
 restates none of it.
 
