@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run } from './platform.js';
-import { ISSUE_TEMPLATE, KINDS, baseOf, renderIssue } from './route.js';
+import { ISSUE_TEMPLATE, KINDS, NO_BASE, ancestryOf, baseOf, renderIssue } from './route.js';
 
 /** The resolved path the create carries until `applyFile` writes the body beside it. */
 export const BODY = '<body>';
@@ -30,7 +30,7 @@ export function planFile(parts, { root = ROOT, template } = {}) {
   // The base is a fact of the graph, so the flag that set it per ticket is refused rather than
   // ignored: a body that could name a base would let a delivery pull request land on `main`.
   if (parts.branch !== undefined && parts.branch !== null)
-    throw new Error("file: --branch is retired; a child's base is derived from its `Kind:` and its parent epic's key, so no body names a base");
+    throw new Error("file: --branch is retired; a child's base is derived from its `Kind:` and its parent container's ancestry, so no body names a base");
   if (!kind)
     throw new Error(`file: --kind is required; it is one of ${KINDS.join(', ')} and a child's base is derived from it, never defaulted`);
   if (!KINDS.includes(kind))
@@ -47,14 +47,20 @@ export function planFile(parts, { root = ROOT, template } = {}) {
 /** One create, carrying the parent, the project that parent sits in, the stage, the planned owner
  *  and `backlog`: the ticket arrives reachable, owned and proposed, in a single call. The project is
  *  the parent's, because a ticket is created inside the container that created it; the base is
- *  derived from the kind and the parent epic's key, never carried in the body. */
+ *  derived from the kind and the parent container's ancestry, never carried in the body. */
 export function executeFile(plan, { runner = run, workspace, dryRun = false, root = ROOT } = {}) {
-  const parent = runner(workspace, 'issue', 'get', plan.parent);
-  const project = parent.project_id;
+  let parent;
+  try {
+    parent = runner(workspace, 'issue', 'get', plan.parent);
+  } catch (error) {
+    throw new Error(`file: ${NO_BASE}`, { cause: error });
+  }
+  const project = parent?.project_id;
   if (!project)
-    throw new Error(`The parent ${parent.identifier ?? parent.id} names no project; a created ticket inherits the project that created it`);
-  const epic = parent.identifier ?? plan.parent;
-  const base = baseOf(plan.kind, epic);
+    throw new Error(`The parent ${parent?.identifier ?? parent?.id ?? plan.parent} names no project; a created ticket inherits the project that created it`);
+  const ancestry = ancestryOf(plan.kind, parent, reference => runner(workspace, 'issue', 'get', reference));
+  const epic = ancestry[0];
+  const base = baseOf(plan.kind, ancestry);
   const write = {
     command: ['issue', 'create', '--title', plan.title, '--parent', parent.id, '--project', project,
       '--stage', String(plan.stage), '--assignee', plan.owner, '--status', 'backlog', '--description-file', BODY],
@@ -92,10 +98,12 @@ const USAGE = `file --title <text> --parent <ticket> --stage <n> --owner <seat> 
 
 The only creator of a ticket: it renders ${ISSUE_TEMPLATE} with its budgets enforced and creates the
 ticket as a child of --parent at --stage, in the parent's project, assigned to --owner and in backlog.
---kind is required and is the body's Kind: line; the pull request's base is derived from it — the
-parent epic's key for a spec or a delivery child, main for the release — so --branch is refused. A
-missing parent or stage is refused before any read of the platform, and a body over budget before any
-write. --dry-run prints the derived base, the bytes it would create and the one call.`;
+--kind is required and is the body's Kind: line; the pull request's base is derived from it and the
+parent container's ancestry — its parent container's key for a spec or delivery child, the branch
+its container descends from for the release and the verification, main only at the root — so
+--branch is refused. A missing parent or stage is refused before any read of the platform, and a
+body over budget before any write. --dry-run prints the derived base, the bytes it would create and
+the one call.`;
 
 /** The recipe refuses before the workspace read: `planFile` is the whole offline check, and it runs
  *  first, so `main` cannot reach the platform with a loose ticket. */

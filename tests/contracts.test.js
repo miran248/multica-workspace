@@ -150,6 +150,21 @@ function deliveryPhraseViolations(roles) {
 
 const roles = () => Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md')).map(name => [`roles/${name}`, read(`roles/${name}`)]));
 
+// The shared base bullet states one container shape at every depth: a spec or delivery child
+// targets its parent container's key, the release the branch its container descends from (main
+// only at the root), and the verification the branch its release landed on. The root-only wording
+// and a fallback to main are the defects this pin refuses.
+const SHARED_BASE = ["parent container's key", '`main` only at the root', 'branch its release landed on'];
+
+test('the shared base bullet states one shape at every depth', () => {
+  const shared = read('shared/instructions.md');
+  const baseBullet = /^- Repo: the ticket's `Repo:`[\s\S]*?(?=\n- |\n\n## )/m.exec(shared)?.[0] ?? '';
+  assert.ok(baseBullet, 'shared has no base bullet');
+  for (const phrase of SHARED_BASE) assert.ok(baseBullet.includes(phrase), `shared base bullet has no ${phrase}`);
+  for (const mapping of ["parent epic's key", '`release` is the only child whose base is `main`'])
+    assert.ok(!baseBullet.includes(mapping), `shared base bullet keeps the root-only ${mapping}`);
+});
+
 test('no role repeats a delivery rule', () => {
   const files = roles();
   assert.deepEqual(deliveryPhraseViolations(files), []);

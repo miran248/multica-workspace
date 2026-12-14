@@ -274,13 +274,21 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.equal(spec.kind, 'spec');
   assert.match(spec.body, /^Kind: spec$/m);
   assert.equal(plan.kind, 'delivery');
-  // The base is a fact of the graph: a delivery child targets the epic's key, and only the release
-  // crosses into `main`; the verification opens no pull request and its surface is `main`.
-  assert.equal(baseOf('delivery', 'MIR-600'), 'MIR-600');
-  assert.equal(baseOf('spec', 'MIR-600'), 'MIR-600');
-  assert.equal(baseOf('release', 'MIR-600'), 'main');
-  assert.equal(baseOf('verification', 'MIR-600'), 'main');
-  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of spec, delivery, release, verification/);
+  // The base is a fact of the graph at any depth: a spec or delivery child targets its parent
+  // container's key; the release targets the branch its parent container descends from — the
+  // grandparent container's key when nested, `main` only at the root — and the verification opens
+  // no pull request and reads that same branch. An absent ancestry is the one refusal, never main.
+  assert.equal(baseOf('delivery', ['MIR-600']), 'MIR-600');
+  assert.equal(baseOf('spec', ['MIR-600']), 'MIR-600');
+  assert.equal(baseOf('delivery', ['MIR-700', 'MIR-600']), 'MIR-700');
+  assert.equal(baseOf('spec', ['MIR-700', 'MIR-600']), 'MIR-700');
+  assert.equal(baseOf('release', ['MIR-600']), 'main');
+  assert.equal(baseOf('verification', ['MIR-600']), 'main');
+  assert.equal(baseOf('release', ['MIR-700', 'MIR-600']), 'MIR-600');
+  assert.equal(baseOf('verification', ['MIR-700', 'MIR-600']), 'MIR-600');
+  assert.notEqual(baseOf('release', ['MIR-700', 'MIR-600']), 'main', 'a nested release that falls back to main');
+  assert.throws(() => baseOf('release', []), /names no parent/);
+  assert.throws(() => baseOf('releas', ['MIR-600']), /not one of spec, delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
@@ -332,6 +340,61 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.match(printed, /^base: MIR-600$/m, 'the dry run does not print the derived base');
   assert.ok(printed.includes(plan.body.trimEnd()));
   assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --status backlog --description-file -/);
+});
+
+test('the base follows the parent container ancestry at depth and refuses an unreadable parent', () => {
+  const parts = {
+    title: 'A nested release', parent: 'MIR-640', stage: '4', owner: 'release',
+    repository: 'miran248/multica-workspace', kind: 'release',
+    goal: 'The nested container releases into its parent branch.',
+    acceptance: ['The release targets the parent container key.'],
+    traps: ['A fallback to main is the defect.'],
+    non_goals: ['No new branch.'],
+  };
+  const grandparent = { id: id(550), identifier: 'MIR-600', project_id: id(9), description: '' };
+  const parent = { id: id(600), identifier: 'MIR-640', parent_issue_id: id(550), project_id: id(9), description: '' };
+  const calls = [];
+  const runner = (workspace, ...args) => {
+    calls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get') {
+      const found = [grandparent, parent].find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  // A nested release targets its parent container's parent key, never main — the negative fixture:
+  // a base that falls back to main is the defect this ancestry read catches.
+  const release = executeFile(planFile(parts), { runner, workspace: 'w', dryRun: true });
+  assert.equal(release.base, 'MIR-600');
+  assert.notEqual(release.base, 'main', 'a nested release fell back to main');
+  assert.equal(release.epic, 'MIR-640');
+  assert.match(fileText(release), /^base: MIR-600$/m);
+  assert.ok(calls.some(args => args.join(' ') === `issue get ${id(550)}`), 'the nested release did not read the parent ancestry');
+  // A nested verification's surface is the branch its release landed on.
+  const verification = executeFile(planFile({ ...parts, kind: 'verification' }), { runner, workspace: 'w', dryRun: true });
+  assert.equal(verification.base, 'MIR-600');
+  // A nested delivery targets its parent container's key and needs no ancestor read.
+  const deliveryCalls = [];
+  const deliveryRunner = (workspace, ...args) => {
+    deliveryCalls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get' && [parent.id, parent.identifier].includes(args[2])) return { ...parent };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const delivery = executeFile(planFile({ ...parts, kind: 'delivery' }), { runner: deliveryRunner, workspace: 'w', dryRun: true });
+  assert.equal(delivery.base, 'MIR-640');
+  assert.ok(!deliveryCalls.some(args => args[2] === id(550)), 'a delivery child read an ancestor its base does not derive from');
+  // One refusal when the parent is unreadable: a nested parent whose ancestor cannot be read, a
+  // parent read that fails, or an ancestor returning no key each refuse rather than defaulting main.
+  const unreadable = (workspace, ...args) => {
+    if (args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)) throw new Error('Missing issue');
+    return runner(workspace, ...args);
+  };
+  assert.throws(() => executeFile(planFile(parts), { runner: unreadable, workspace: 'w', dryRun: true }), /names no parent/);
+  assert.throws(() => executeFile(planFile(parts), { runner: () => { throw new Error('Missing issue'); }, workspace: 'w', dryRun: true }), /names no parent/);
+  assert.throws(() => executeFile(planFile(parts), {
+    runner: (workspace, ...args) => (args[2] === id(550) ? {} : runner(workspace, ...args)), workspace: 'w', dryRun: true,
+  }), /names no parent/);
 });
 
 test('the body lint reads a live body with the writer\'s own parser', () => {
@@ -1361,7 +1424,7 @@ const prParts = overrides => ({ ticket: prTicket(), parent: prParent(), links: [
   subject: 'feat(pr): open the pull request', workspaceUrl: WORKSPACE_URL, ...overrides });
 // The pushed-ref check reads git, and a fixture checkout has no `origin/MIR-645`: the stub answers
 // the two refs the plan resolves and refuses anything else, which keeps the check under test.
-const GIT_REFS = ['MIR-645', 'MIR-640', 'main'];
+const GIT_REFS = ['MIR-645', 'MIR-640', 'MIR-600', 'main'];
 const gitStub = args => {
   const ref = String(args.at(-1));
   const name = /^refs\/remotes\/origin\/(.+)$/.exec(ref)?.[1];
@@ -1390,12 +1453,16 @@ function ghDouble({ output = `${PULL_URL}\n`, onCreate = () => {} } = {}) {
  *  which is `linkAfter` reads after the create. The create is what the platform reacts to, so the
  *  double's create hook is the only thing that can make the link appear. */
 const LINK = { number: 170, branch: 'MIR-645', state: 'open' };
-function prPlatform({ ticket: issue, parent, linkAfter = 1 }) {
+function prPlatform({ ticket: issue, parent, ancestor = null, linkAfter = 1 }) {
   const calls = [];
   const state = { created: false, reads: 0 };
   const runner = (workspace, ...args) => {
     calls.push(args.join(' '));
-    if (args[0] === 'issue' && args[1] === 'get') return [issue.id, issue.identifier].includes(args[2]) ? { ...issue } : { ...parent };
+    if (args[0] === 'issue' && args[1] === 'get') {
+      const found = [issue, parent, ancestor].filter(Boolean).find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
     if (args[0] === 'issue' && args[1] === 'pull-requests') {
       if (!state.created) return { pull_requests: [] };
       state.reads += 1;
@@ -1431,14 +1498,33 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   assert.equal(plan.body, body);
   assert.deepEqual(plan.write.command, ['pr', 'create', '--title', plan.title, '--head', 'MIR-645',
     '--base', 'MIR-640', '--body-file', '<body>']);
-  // A spec child bases on the epic's key, the release is the only `main` base, and a verification is
-  // the kind no pull request is opened for.
+  // A spec or delivery child bases on its parent container's key, the root release on `main`, and a
+  // verification is the kind no pull request is opened for.
   assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: spec' }) }).base, 'MIR-640');
   assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: release' }) }).base, 'main');
   assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: verification' }) }), /opens no pull request/);
   assert.throws(() => prPlan({ ticket: prTicket({ description: 'Repo: r\n' }) }), /`Kind:` is absent/);
-  // The base is the parent's key, so a child that names no parent is refused rather than based on
-  // nothing, and a ticket without an identifier cannot carry the head or the title.
+  // The base follows the parent's ancestry at depth: a nested release targets the parent container's
+  // parent key, never main, and a nested delivery stops at its parent container's key with no
+  // ancestor read. The negative fixture is the nested release falling back to main; an unreadable
+  // parent or ancestor is the one refusal, never a new base.
+  const nestedParent = { ...prParent(), parent_issue_id: id(550) };
+  const grandparent = ticket({ id: id(550), identifier: 'MIR-600', status: 'todo', assignee_id: agentId('planner'), description: '' });
+  let ancestorReads = 0;
+  const readAncestor = () => { ancestorReads += 1; return grandparent; };
+  const nestedReleasePlan = prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent, readAncestor });
+  assert.equal(nestedReleasePlan.base, 'MIR-600');
+  assert.notEqual(nestedReleasePlan.base, 'main', 'a nested release fell back to main');
+  assert.equal(ancestorReads, 1);
+  ancestorReads = 0;
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: delivery' }), parent: nestedParent, readAncestor }).base, 'MIR-640');
+  assert.equal(ancestorReads, 0, 'a delivery child read an ancestor its base does not derive from');
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent, readAncestor: () => null }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent,
+    readAncestor: () => { throw new Error('Missing issue'); } }), /names no parent/);
+  // The base is the parent's ancestry, so a child that names no parent is refused rather than based
+  // on nothing, and a ticket without an identifier cannot carry the head or the title.
   assert.throws(() => prPlan({ ticket: prTicket({ parent_issue_id: null }), parent: null }), /names no parent/);
   assert.throws(() => prPlan({ ticket: prTicket({ identifier: undefined }) }), /carries no identifier/);
 
@@ -1474,6 +1560,16 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   assert.deepEqual(gh.calls[0].args.slice(0, 6), ['pr', 'create', '--title', plan.title, '--head', 'MIR-645']);
   assert.equal(gh.calls[0].args[gh.calls[0].args.indexOf('--base') + 1], 'MIR-640');
   assert.equal(gh.calls[0].body, body);
+
+  // A nested release at depth reads its parent's parent and targets that branch, never main.
+  const nestedTicket = prTicket({ description: 'Kind: release' });
+  const nestedPlatform = prPlatform({ ticket: nestedTicket, parent: nestedParent, ancestor: grandparent });
+  const nestedCreated = executePr({ runner: nestedPlatform.runner, workspace: 'w', reference: nestedTicket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, body: parts.body, git: gitStub,
+    github: ghDouble({ onCreate: nestedPlatform.create }).github, pause: () => {} });
+  assert.equal(nestedCreated.base, 'MIR-600');
+  assert.notEqual(nestedCreated.base, 'main');
+  assert.ok(nestedPlatform.calls.includes(`issue get ${id(550)}`), 'the nested release did not read the parent ancestry');
 
   // The platform links a pull request from a webhook, so the create lands before the link does: the
   // read-back waits inside the one call, and only a link that never arrives is a failure.

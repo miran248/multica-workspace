@@ -697,12 +697,13 @@ test('no catalog surface names the deleted topology', () => {
 function deliveryViolations({ shared, implementer, reviewer, guide: text, codeReview, briefs = {} }) {
   const violations = [];
   if (!/read the body's `Kind:`/.test(shared)) violations.push('shared: the base is not read from the kind');
-  if (!/parent epic's key/.test(shared)) violations.push('shared: the delivery base is not the parent epic\'s key');
-  if (!/`release` is the only child\s+whose base is `main`/.test(shared)) violations.push('shared: the release is not the only main base');
+  if (!/parent container's key/.test(shared)) violations.push('shared: the delivery base is not the parent container\'s key');
+  if (!/`main` only at the root/.test(shared)) violations.push('shared: the release is not main only at the root');
+  if (!/branch its release landed on/.test(shared)) violations.push('shared: the verification does not read the branch its release landed on');
   if (/absent means `main`|`Branch:`/.test(shared)) violations.push('shared: the retired base field or its fallback remains');
   // The five briefs render this paragraph from shared, so the derived base is what `just sync` deploys.
   for (const [role, instructions] of Object.entries(briefs)) {
-    if (!/parent epic's key/.test(instructions)) violations.push(`${role} brief: no derived base`);
+    if (!/parent container's key/.test(instructions)) violations.push(`${role} brief: no derived base`);
     if (/absent means `main`|`Branch:`/.test(instructions)) violations.push(`${role} brief: the retired base field or its fallback remains`);
   }
   if (!/`## NON-GOALS`/.test(shared)) violations.push('shared: does not keep to Non-goals:');
@@ -737,6 +738,14 @@ test('the delivery contract, the base and the label read each have one home', ()
   // A seated brief that repeats the shared base rule is the duplication the contract removes.
   const restated = { ...contract, implementer: `- A rework commits to the same head. ${contract.implementer}` };
   assert.notDeepEqual(deliveryViolations(restated), []);
+  // The shared base bullet's one shape is pinned: the old root-only wording and a fallback to main
+  // both fail, so a nested container's release cannot silently lose its parent branch.
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace("parent container's key", "parent epic's key") }), []);
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace('`main` only at the root', '`main` for the release') }), []);
+  assert.notDeepEqual(deliveryViolations({ ...contract,
+    shared: contract.shared.replace('branch its release landed on', '`main`') }), []);
   // A reviewer that names a retired position instead of loading the rule is the second failure.
   const namesExit = { ...contract, reviewer: `${contract.reviewer} PASS moves to awaiting_merge.` };
   assert.notDeepEqual(deliveryViolations(namesExit), []);
