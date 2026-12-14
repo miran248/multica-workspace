@@ -25,7 +25,7 @@ just sync
 just schedule           # optional: install the daily sync
 ```
 
-The catalog's platform floor is Multica 0.14.3 or newer, declared once in
+The catalog's platform floor is Multica 0.15.1 or newer, declared once in
 `templates/default.json`. The resolver refuses a lower version before any plan or write —
 `--dry-run` included — against the CLI that runs the sync and each bound runtime's
 `metadata.cli_version`, and a version it cannot read refuses rather than passing. Upgrade the CLI
@@ -40,7 +40,7 @@ platform floor:
 | no online runtime of a bound provider | start the runtime for that role's `provider`, or for `defaults.required_provider` when the role pins none (`pi`, `dsh` or `codex`) |
 | no `origin` | `git remote add origin <url>`; the rendered prompt uses it |
 | app not on `https://multica.ai` | `just sync --app-url <origin>` or `MULTICA_APP_URL=<origin>`; an https origin, no path, query, fragment or credentials |
-| CLI or runtime below the floor | upgrade the CLI and every bound runtime to Multica 0.14.3 or newer; the refusal names the syncing CLI version, and each failing role with its runtime id and `metadata.cli_version` |
+| CLI or runtime below the floor | upgrade the CLI and every bound runtime to Multica 0.15.1 or newer; the refusal names the syncing CLI version, and each failing role with its runtime id and `metadata.cli_version` |
 | uncommitted source | commit or stash the checkout |
 
 A second online runtime of a bound provider is not a refusal: the oldest registration binds (by

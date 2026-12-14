@@ -37,7 +37,7 @@ skill. It is not a dependency: nothing fetches it, and a skill is a local file s
 **consumer workspace** — a live workspace the catalog is synced into. The same catalog
 applies unchanged to any number of them, each at or above the version floor.
 
-**version floor** — the minimum platform the catalog runs on: Multica 0.14.3, declared once and
+**version floor** — the minimum platform the catalog runs on: Multica 0.15.1, declared once and
 refused at the resolver before any plan or write, `--dry-run` included, against the syncing CLI
 and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its version. A
 version that cannot be read refuses too. ADR-0030 owns the declaration and the refusal; ADR-0043
