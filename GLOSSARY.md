@@ -348,8 +348,8 @@ never reused; `Highest stage used` in the body is the counter. The catalog arms 
 timer and no self-armed wake for the boundary.
 
 **park** — a loop epic's stop on the member seat at `in_progress`: the row starts no agent run, and
-the human's flip back to the programme's row starts the next run through the
-`--until-status in_progress` rule instead of at the heartbeat. `blocked` is not the park —
+the human's flip back to the programme's row starts the next run through the park release that
+`just wake <epic>` reconciles instead of at the heartbeat. `blocked` is not the park —
 its row triages immediately — so the exception is prose in the Planner's contract and the guide.
 Parking is triggered, never scheduled: a decision the loop may not take, the same theme failing
 twice, or a stage open across two heartbeats with no child movement.
@@ -361,7 +361,9 @@ the journal. Its `Standing constraints` carry the loop's posture as one line, **
 human**: a child epic the loop files carries `has-human-release` and no `has-human-spec`, so an
 iteration runs unattended and only `main` waits for a person. Labels are local, so the loop's own
 labels are inert on its container, and flipping the posture mid-programme is editing that line, not
-re-labelling live children.
+re-labelling live children. The container's wakes are operator state that `just wake <epic>`
+reconciles — the park release on one that files child epics and the heartbeat floor on every
+container — never a rule the charter or a run carries in memory.
 
 **count, don't cap** — the loop's answer to in-flight limits: every journal states the count of
 open work by phase — spec, delivery, release and merge queue — and no cap is enforced. The written

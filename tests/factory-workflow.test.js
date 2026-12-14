@@ -209,8 +209,9 @@ test('no stale-review timer is armed and the stage wake is the promotion', () =>
     assert.doesNotMatch(read(path), /comment\.created/, `${path} registers a comment.created wake`);
   }
   const planner = read('roles/planner.md');
-  assert.match(planner, /wakeup list/);
-  assert.match(planner, /wakeup update/);
+  assert.match(planner, /`just wake <epic>`/);
+  assert.match(planner, /rerun writes nothing/);
+  assert.doesNotMatch(planner, /wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/);
   assert.match(planner, /release readback/);
   assert.match(planner, /cancelled sweep/);
   assert.doesNotMatch(planner, /--until-children-done/);
@@ -421,9 +422,12 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (step.includes('gh pr list --base main')) violations.push('the guide queries main heads');
   if (step.includes(PREFIXED_HEAD)) violations.push('a prefixed head remains');
   for (const term of DELETED_TOPOLOGY) if (step.includes(term)) violations.push('the guide reintroduces the deleted topology');
-  // The Planner contract carries the three branch roles, the route and the promotion boundary.
-  for (const term of ['branches:', 'Slice in the spec run', 'stage wake promotes', 'wakeup list', 'wakeup update', 'release readback', 'cancelled sweep'])
+  // The Planner contract carries the three branch roles, the route and the promotion boundary, and
+  // cites the wake recipe rather than typing the hand sequence it replaced.
+  for (const term of ['branches:', 'Slice in the spec run', 'stage wake promotes', 'just wake <epic>', 'release readback', 'cancelled sweep'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term}`);
+  if (/wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/.test(planner))
+    violations.push('roles/planner.md: types a hand wake sequence');
   for (const term of ['integration', 'spec PR', 'release PR'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term} branch role`);
   if (planner.includes(BARRIER)) violations.push('roles/planner.md: arms a children-done barrier');
@@ -994,10 +998,12 @@ const LOOP_CHARTER = [
   ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
   ['the journal', /One journal comment per iteration/],
   ['the dispatch rule', /one per repository of the project/],
-  ['the park release', /--until-assignee agent:<planner-id> --mode continuous --max-fires 1000/],
-  ['the park-release budget', /continuous condition defaults to twenty fires/],
-  ['the heartbeat', /--kind every --every 24h/],
-  ['the re-arm', /`wakeup update` in place/],
+  ['the wake recipe', /`just wake <epic>`/],
+  ['the wake reconcile', /reconciles the container's two rules/],
+  ['the park release', /park release/],
+  ['the heartbeat floor', /heartbeat floor/],
+  ['the re-enable', /re-enables a paused or spent rule/],
+  ['the wake rerun', /rerun writes nothing/],
   ['the cold start', new RegExp(`${pin('cold-start-no-move')}[\\s\\S]*${pin('cold-start-silent')}`)],
   ['the creation run', new RegExp(pin('run-starts-for-assignee'))],
   ['the park release reassigns', /reassigns the epic to the Planner before it ends/],
@@ -1019,6 +1025,8 @@ function loopViolations({ guide: text, planner, snapshot }) {
   if (!/`blocked` is not the park/.test(planner)) violations.push('roles/planner.md: the route out of a park is not named');
   if (!/means to abandon the programme says so at the park/.test(planner))
     violations.push('roles/planner.md: abandonment is declared nowhere');
+  if (/wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/.test(planner))
+    violations.push('roles/planner.md: types a hand wake sequence');
   if (!/a triage position, never a parking spot/.test(text)) violations.push('docs/factory.md: `blocked` stopped being triage');
   if (!/planned like any other ticket/.test(planner) || !/promoted into `in_progress` on\s+it by its planned owner/.test(planner))
     violations.push('roles/planner.md: the drill is not promoted by the table like every other ticket');
@@ -1045,10 +1053,14 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   // A park that drifts back to `blocked` starts the triage run it was meant to avoid.
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/`blocked` is not the park[^.]*\./, '`blocked` parks the container.') }), []);
   assert.notDeepEqual(loopViolations({ ...contract, guide: contract.guide.replace(/a triage position, never a parking spot/, 'a parking spot') }), []);
-  // A park release without the raised budget is the rule that pauses itself at the twentieth
-  // flip, which the heartbeat's run then has to find and re-arm.
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/ --max-fires 1000/g, '') }), []);
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/continuous condition defaults to twenty fires/, 'the rule repeats until it stops') }), []);
+  // The Planner cites the recipe and types no hand sequence: a flag, a command or a lost clause
+  // returns the memory this stage removes.
+  assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} wakeup update in place.` }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: `${contract.planner} --until-assignee agent:<planner-id> --max-fires 1000.` }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/`just wake <epic>`/g, 'the recipe') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reconciles the container's two rules/, 'mentions the rules') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/re-enables a paused or spent rule/, 'names the paused rule') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/a rerun writes nothing/g, 'a rerun is cheap') }), []);
   // Site 2's clause dates the container's silence from the end of its creation run.
   assert.notDeepEqual(loopViolations({ ...contract, planner: without(contract.planner, 'cold-start-silent') }), []);
   // The old sentence returning is what the correction removes.
@@ -1057,7 +1069,8 @@ test('the loop epic is a guide section, a dispatch rule and a park that leaves t
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/reassigns the epic to the Planner before it ends/, 'runs and ends') }), []);
   // Abandonment is declared at the park and nowhere else.
   assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/means to abandon the programme says so at the park/, 'is cancelled by the sweep') }), []);
-  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/--kind every --every 24h/, '--every day') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/park release/g, 'the wake rule') }), []);
+  assert.notDeepEqual(loopViolations({ ...contract, planner: contract.planner.replace(/heartbeat floor/g, 'daily rule') }), []);
   // A loop position or handler in the workflow file is the graph change this slice never makes.
   const loopColumn = [...contract.snapshot.slice(0, 2), ['loop_progress', 'agent', 'planner', null, null], ...contract.snapshot.slice(2)];
   assert.notDeepEqual(loopViolations({ ...contract, snapshot: loopColumn }), []);

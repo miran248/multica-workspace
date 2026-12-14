@@ -53,6 +53,10 @@ file *args:
 epic *args:
     node scripts/epic.js "$@"
 
+# Reconcile a container's wake rules: the heartbeat on every container, the park release on one that files child epics.
+wake *args:
+    node scripts/wake.js "$@"
+
 # Report live drift against the route table, the catalog and the open tickets; writes nothing.
 audit *args:
     node scripts/audit.js "$@"
