@@ -16,8 +16,8 @@ run and a handoff racing a claim runs the entered step once (#12688, #12707), pr
 `no_agent_route` (#12671), an abnormal ACP stop reason fails a run instead of reporting `completed`
 (#12603), workflow steps can route by their instructions with `{{status:<key>}}` references
 (#12670), and `multica project create --workflow` binds the workflow at creation (#12547). The
-sandbox image still pins 0.14.3 ([MIR-768](https://multica.ai/miran248/issues/MIR-768)); the live
-drills therefore ran on the host's 0.15.1 CLI.
+sandbox image still pins 0.14.3 (MIR-768); the live drills therefore ran on the host's 0.15.1
+CLI.
 
 The spec carried two open questions — whether platform step routing can replace any
 `routes/table.json` row, and whether the pre-MIR-573 near-twenty-status graph (17 status keys over
