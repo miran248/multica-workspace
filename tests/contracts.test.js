@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROLES, ROOT, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
-import { DECLARED_WAKES, collect, drift } from '../scripts/audit.js';
+import { ROLES, ROOT, loadDeclared, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
+import { DECLARED_WAKES, catalogueDrift, collect, drift } from '../scripts/audit.js';
+import { GUARD_EVENTS, GUARD_INSTRUCTION, GUARD_NAME } from '../scripts/wake.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
@@ -148,6 +150,21 @@ function deliveryPhraseViolations(roles) {
 }
 
 const roles = () => Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md')).map(name => [`roles/${name}`, read(`roles/${name}`)]));
+
+// The shared base bullet states one container shape at every depth: a spec or delivery child
+// targets its parent container's key, the release the branch its container descends from (main
+// only at the root), and the verification the branch its release landed on. The root-only wording
+// and a fallback to main are the defects this pin refuses.
+const SHARED_BASE = ["parent container's key", '`main` only at the root', 'branch its release landed on'];
+
+test('the shared base bullet states one shape at every depth', () => {
+  const shared = read('shared/instructions.md');
+  const baseBullet = /^- Repo: the ticket's `Repo:`[\s\S]*?(?=\n- |\n\n## )/m.exec(shared)?.[0] ?? '';
+  assert.ok(baseBullet, 'shared has no base bullet');
+  for (const phrase of SHARED_BASE) assert.ok(baseBullet.includes(phrase), `shared base bullet has no ${phrase}`);
+  for (const mapping of ["parent epic's key", '`release` is the only child whose base is `main`'])
+    assert.ok(!baseBullet.includes(mapping), `shared base bullet keeps the root-only ${mapping}`);
+});
 
 test('no role repeats a delivery rule', () => {
   const files = roles();
@@ -669,12 +686,13 @@ function glossaryViolations(glossary) {
   const violations = [];
   for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'backlog', 'rewrite/lease'])
     if (!glossary.includes(`**${term}**`)) violations.push(`GLOSSARY.md: no ${term} term`);
-  if (!/epic's key, forked from `main`/.test(glossary)) violations.push('GLOSSARY.md: the integration branch is not the epic key');
+  if (!/container's key, forked from its parent container's branch/.test(flat(glossary)))
+    violations.push('GLOSSARY.md: the integration branch is not the container key cut from its parent branch');
   if (!/release child's key, forked from the integration branch/.test(glossary)) violations.push('GLOSSARY.md: the release branch is not the release child key');
   if (!/created in\n?`backlog`/.test(glossary)) violations.push('GLOSSARY.md: the epic is not created in backlog');
   if (!/readback/.test(glossary)) violations.push('GLOSSARY.md: the seat is not a readback');
   if (/created in `todo`/.test(glossary)) violations.push('GLOSSARY.md: the epic is created in todo');
-  if (!/never an\n?open-head query/.test(glossary)) violations.push('GLOSSARY.md: the slice release still serializes');
+  if (!/never an\s+open-head query/.test(glossary)) violations.push('GLOSSARY.md: the slice release still serializes');
   return violations;
 }
 
@@ -756,7 +774,7 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
-  for (const term of ['`has-loop`', '`in_progress`', 'charter'])
+  for (const term of ['children include a container', '`in_progress`', 'charter'])
     if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
   return violations;
 }
@@ -1267,8 +1285,9 @@ function goalQuestionViolations(review) {
   if (/^- /m.test(rule)) violations.push('code-review: the exit rule is a bullet list');
   if (!/first match wins/.test(rule)) violations.push('code-review: the rule is not ordered');
   if (!/an absent label means the agent acts/.test(rule)) violations.push('code-review: the rule does not state the absent-label read');
-  for (const act of ['`Kind: spec`', 'integration branch', 'base is `main`'])
+  for (const act of ['`Kind: spec`', '`Kind: release`', 'integration branch'])
     if (!rule.includes(act)) violations.push(`code-review: the exit rule has no ${act} act`);
+  if (/base is `main`/.test(rule)) violations.push('code-review: the exit rule reads a release from `main` rather than its kind');
   // The spec act is conditional, which is what lets an iteration run unattended; the release act
   // and the implement act read the same way, absent meaning the agent.
   const oneLine = rule.replace(/\s+/g, ' ');
@@ -1375,13 +1394,28 @@ const auditTable = loadTable(ROOT);
 const auditCatalog = loadTemplate();
 const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
   acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
+// Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
+// and every resting position silent. The two shapes this programme met have their own fixture.
+const heartbeatRule = { id: 'wake-hb', kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+const guardRule = (overrides = {}) => ({ id: 'wake-g', kind: 'event', mode: 'once', enabled: true,
+  disabled_at: null, paused_reason: null, fire_count: 0, event_types: GUARD_EVENTS,
+  instruction: GUARD_INSTRUCTION, ...overrides });
+// The woken board's rules: every container carries its heartbeat and every child ticket its guard, so
+// a fixture that does not name an issue's rules models the board `just wake <epic>` left behind. A
+// test silences the default for one ticket by naming it in `wakes` — an empty array is no rule.
+const woken = (issues, wakes = {}) => {
+  const containers = new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
+  const filled = { ...wakes };
+  for (const issue of issues) if (!(issue.id in filled)) filled[issue.id] = [containers.has(issue.id) ? heartbeatRule : guardRule()];
+  return filled;
+};
 const auditLive = (issues, wakes = {}, pulls = []) => ({
   workflow: 'Factory',
   steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
   labels: Object.values(auditCatalog.labels).map(label => label.name),
   properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: auditCatalog.properties['hold-reason'].options.map((name, index) => ({ id: `option-${index}`, name, color: '#6b7280' })) } }],
   issues,
-  wakes,
+  wakes: woken(issues, wakes),
   pulls,
 });
 const auditLines = (issues, wakes, pulls) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes, pulls) });
@@ -1410,23 +1444,81 @@ test('a parentless ticket an agent seat owns is a line, and the human seat\'s ow
 test('a wakeup rule outside the declared set is a line naming the rule', () => {
   const holding = auditTicket({ assignee_type: 'agent', status: 'in_progress', status_category: 'in_progress', parent_issue_id: 'parent' });
   const rules = wakes => auditLines([holding], { 'ticket-1': wakes });
-  // Declared: what wires two tickets together, the reviewer's conflicts watch, and the loop's two.
+  // Declared: what wires two tickets together, the reviewer's conflicts watch, and the container's two.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } }]), []);
   assert.deepEqual(rules([{ kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'pull_request', event: 'conflicts' } }]), []);
-  const loop = auditTicket({ ...holding, labels: [{ name: 'has-loop' }] });
-  assert.deepEqual(auditLines([loop], { 'ticket-1': [
+  const assignee = { kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000,
+    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
+  const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+  const containerBody = '## WHAT\n\nA container.\n';
+  // A container child names its gate: the child epic a container files carries `has-human-release`,
+  // and a container child carrying no `has-human-*` label is the gate-less line below.
+  const root = auditTicket({ ...holding, id: 'root-1', identifier: 'MIR-30', parent_issue_id: null, description: containerBody });
+  const nested = auditTicket({ ...holding, id: 'nested-1', identifier: 'MIR-31', parent_issue_id: 'root-1', description: containerBody, labels: ['has-human-release'] });
+  const deep = auditTicket({ ...holding, id: 'deep-1', identifier: 'MIR-33', parent_issue_id: 'nested-1', description: containerBody, labels: ['has-human-release'] });
+  const leaf = auditTicket({ id: 'leaf-1', identifier: 'MIR-32', parent_issue_id: 'deep-1', assignee_type: 'agent' });
+  const graph = [root, nested, deep, leaf];
+  const graphRules = (id, wakes) => auditLines(graph, { [id]: wakes });
+  // A container that files child epics is read from the graph: a container whose children include
+  // a container — root and nested both have one — carries both declared rules with no label, at the
+  // root and at depth. The shapes are the recipe's own: one every-24h heartbeat and one continuous
+  // assignee park release with the raised budget.
+  assert.deepEqual(graphRules('root-1', [assignee, heartbeat]), []);
+  assert.deepEqual(graphRules('nested-1', [assignee, heartbeat]), []);
+  // The retired status-field park release, a cron cadence and a member assignee are outside the
+  // declared shapes now that the recipe owns both rules.
+  assert.deepEqual(graphRules('root-1', [
     { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
-    { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 },
-  ] }), []);
+    heartbeat,
+  ]), ['MIR-30: declared wake set ≠ continuous issue_field status=epic_progress']);
+  assert.deepEqual(graphRules('nested-1', [assignee, { ...heartbeat, kind: 'cron', cron_expression: '0 8 * * *' }]),
+    ['MIR-31: declared wake set ≠ continuous cron 0 8 * * *']);
+  assert.deepEqual(graphRules('nested-1', [{ ...assignee, condition: { ...assignee.condition, assignee_type: 'member' } }, heartbeat]),
+    ['MIR-31: declared wake set ≠ continuous assignee']);
+  // A container that files children with an undeclared wake is a line by key.
+  assert.deepEqual(graphRules('nested-1', [{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
+    ['MIR-31: declared wake set ≠ once comment.created']);
+  // An ordinary container — one whose children include no container — carries the heartbeat and no
+  // park release inside the declared set; a park release on it is a line, because only a container
+  // that files child epics parks.
+  const ordinary = auditTicket({ ...holding, id: 'ordinary-1', identifier: 'MIR-40', parent_issue_id: null, description: containerBody });
+  const ordinaryChild = auditTicket({ id: 'ordinary-child', identifier: 'MIR-41', parent_issue_id: 'ordinary-1', assignee_type: 'agent' });
+  assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [heartbeat] }), []);
+  assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [assignee, heartbeat] }),
+    ['MIR-40: declared wake set ≠ continuous assignee']);
+  // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
+  const declared = loadDeclared(ROOT);
+  const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
+  // A rule outside the dropped member keeps the other tickets of the graph off the idle line: the
+  // cross-ticket condition is declared under either table, and the guard is the ticket's own.
+  const wired = { id: 'wake-w', kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } };
+  assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutLoop,
+    live: auditLive(graph, { 'nested-1': [heartbeat], 'root-1': [wired], 'deep-1': [wired], 'leaf-1': [guardRule()] }) }),
+  ['MIR-31: declared wake set ≠ continuous every 86400s']);
   // Invented: a bare fire-once rule, and the self-status condition the platform retired.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-10: declared wake set ≠ once comment.created']);
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['issue.status_changed'], condition: { type: 'issue_field', field: 'status', value: 'cancelled' } }]),
     ['MIR-10: declared wake set ≠ once issue_field status=cancelled']);
-  // The heartbeat is the loop epic's, not any ticket's; a disabled rule is not drift at all.
-  assert.deepEqual(rules([{ kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 }]),
-    ['MIR-10: declared wake set ≠ continuous every 86400s']);
-  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]), []);
+  // The terminal-run guard is the declared rule only with its exact catalogue instruction, mode once
+  // and the three task events; a hand-typed guard or a continuous one is outside the set, and a
+  // container is exempt because its heartbeat covers its terminal runs.
+  const guard = { kind: 'event', mode: 'once', enabled: true, event_types: GUARD_EVENTS,
+    instruction: GUARD_INSTRUCTION };
+  assert.deepEqual(rules([guard]), []);
+  assert.deepEqual(rules([{ ...guard, instruction: 'apply stuck on any end' }]),
+    ['MIR-10: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(rules([{ ...guard, instruction: undefined }]),
+    ['MIR-10: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(rules([{ ...guard, mode: 'continuous' }]),
+    ['MIR-10: declared wake set ≠ continuous task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(graphRules('root-1', [assignee, heartbeat, guard]),
+    ['MIR-30: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
+  // The heartbeat is a container's, not a child ticket's; a disabled rule is not wake drift at all,
+  // and a ticket it leaves with nothing armed reads on the idle line.
+  assert.deepEqual(rules([heartbeat]), ['MIR-10: declared wake set ≠ continuous every 86400s']);
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]),
+    ['MIR-10: a starter ≠ none (in_progress, no in-flight run, no armed rule)']);
 });
 
 test('a live body the writer refuses is a line by key, and legacy bodies are not drift', () => {
@@ -1468,7 +1560,7 @@ test('a delivery pull request on `main` and a live `Branch:` line each print one
 // hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
 // any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
 // are injected, so the read never reaches GitHub.
-const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...args) => {
+const fixtureRead = ({ issues, timelines = {}, runs = {}, wakes = {} }) => (workspace, ...args) => {
   const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
   const [entity, action, third] = args;
   if (entity === 'workflow' && action === 'get')
@@ -1482,7 +1574,7 @@ const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...ar
     const page = visible.slice(offset, offset + Number(flag('limit') ?? 50));
     return { issues: page, has_more: offset + page.length < visible.length };
   }
-  if (entity === 'issue' && action === 'wakeup') return [];
+  if (entity === 'issue' && action === 'wakeup') return woken(issues, wakes)[args[3]] ?? [];
   if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
   if (entity === 'issue' && action === 'runs') return runs[args[2]] ?? [];
   throw new Error(`the audit reached for ${args.join(' ')}`);
@@ -1494,7 +1586,7 @@ const fixtureLines = (state) => {
 
 // One epic, one child: the container is a root by construction, its body is not a child's, and the
 // kind is what a stage's role is read from.
-const fixtureEpic = (identifier, status = 'todo') => ({ id: `${identifier}-id`, identifier, status,
+const fixtureEpic = (identifier, status = 'in_progress') => ({ id: `${identifier}-id`, identifier, status,
   status_category: status, assignee_type: 'agent', description: '## WHAT\n\nAn epic.\n', properties: {} });
 const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'delivery' } = {}) => ({
   id: `${identifier}-id`, identifier, stage, status, status_category: status, parent_issue_id: `${parent}-id`,
@@ -1597,6 +1689,54 @@ test('a work child is measured against the pair in play, not one that has alread
   ] }), []);
 });
 
+test('a mixed stage reads a container child as work, and a gate-less container child is named by key', () => {
+  // A container child publishes no `Kind:` line — its shape is its children's — so its body is the
+  // container's own and never the child template's.
+  const childContainer = (parent, identifier, stage, { labels = [] } = {}) => ({
+    ...fixtureChild(parent, identifier, stage), description: '## WHAT\n\nA child epic.\n', labels,
+  });
+  // A stage may hold a delivery ticket and a container child: both are work, so the pair staged above
+  // the mixed stage waits on it and no slicing line prints for the stage.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-100'),
+    fixtureChild('MIR-100', 'MIR-101', 2),
+    childContainer('MIR-100', 'MIR-102', 2, { labels: ['has-human-release'] }),
+    fixtureChild('MIR-102', 'MIR-103', 1),
+    fixtureChild('MIR-100', 'MIR-104', 3, { kind: 'release' }),
+    fixtureChild('MIR-100', 'MIR-105', 4, { kind: 'verification' }),
+  ] }), []);
+  // The negative: the container child is work to the pair's own check too, so a pair published beside
+  // one is the line a check that stopped at `delivery` leaves silent.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-110'),
+    childContainer('MIR-110', 'MIR-111', 3, { labels: ['has-human-release'] }),
+    fixtureChild('MIR-111', 'MIR-112', 1),
+    fixtureChild('MIR-110', 'MIR-113', 3, { kind: 'release' }),
+  ] }), ['MIR-113: staged above the open work ≠ stage 3, work at 3']);
+  // A container child names its gate: carrying none of the catalogue's `has-human-*` family is the
+  // one illegal mixed shape, named by key. A container's runs are its own, so the child's silent
+  // comment-started run is not a missing record beside the line.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-120'),
+    childContainer('MIR-120', 'MIR-121', 2),
+    fixtureChild('MIR-121', 'MIR-122', 1),
+  ], runs: { 'MIR-121-id': [run()] } }), ['MIR-121: a gate named ≠ none']);
+  // A label outside the family is not a gate, and any member of the family names one: the gate read
+  // never treats the absence as the agent's.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-130'),
+    { ...childContainer('MIR-130', 'MIR-131', 2), labels: ['bug'] },
+    fixtureChild('MIR-131', 'MIR-132', 1),
+  ] }), ['MIR-131: a gate named ≠ none']);
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-140'),
+    childContainer('MIR-140', 'MIR-141', 2, { labels: ['has-human-implementer'] }),
+    fixtureChild('MIR-141', 'MIR-142', 1),
+  ] }), []);
+  // A root epic names no gate at all: an absent label means the agent acts for a root, so it is silent.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-150'), fixtureChild('MIR-150', 'MIR-151', 1)] }), []);
+});
+
 // The residual is one state read in three directions, and each direction has a fixture: the
 // `promoted` record above, the record written before a position that never followed it, and a run
 // that ended without writing a record at all.
@@ -1653,14 +1793,87 @@ test('the residual reads in three directions, and each has its fixture', () => {
       started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
 });
 
-test('the declared wake set is the same three names in the contract and in the audit', () => {
+// Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
+// and every resting position silent. The two shapes this programme met have their own fixture.
+test('the idle line names the fact that holds a ticket, and every resting position is silent', () => {
+  const epic = fixtureEpic('MIR-200');
+  const child = (overrides = {}) => fixtureChild('MIR-200', 'MIR-201', 1, { status: 'in_progress', ...overrides });
+  const one = (state) => fixtureLines({ issues: [epic, child()], ...state,
+    wakes: { 'MIR-200-id': [heartbeatRule], 'MIR-201-id': [], ...(state.wakes ?? {}) } });
+  // MIR-641's shape: the comment-started run ended writing nothing and the ticket still sits in a
+  // working position, no run in flight and its one guard spent. A spent guard is not armed — a
+  // check that ignored its fire would keep the line silent — so the line prints with the fact.
+  const idleLine = 'MIR-201: a starter ≠ none (in_progress, no in-flight run, no armed rule)';
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule({ enabled: false, disabled_at: '2026-12-14T00:00:00Z', fire_count: 1 })] } }), [idleLine]);
+  // A guard whose fire is spent while it still reads enabled is spent, not armed: it silences nothing.
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule({ fire_count: 1 })] } }), [idleLine]);
+  // A run still in flight is a starter, and so is an armed rule that has not spent its fire.
+  assert.deepEqual(one({ runs: { 'MIR-201-id': [run({ status: 'running', completed_at: null })] } }), []);
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule()] } }), []);
+  // A blocker still open means something is awaited; a closed one is history.
+  assert.deepEqual(one({ issues: [epic, { ...child(), blocked_by: [{ id: 'blocker', status: 'in_progress', closed: false }], blocked_count: 1 }] }), []);
+  assert.deepEqual(one({ issues: [epic, { ...child(), blocked_by: [{ id: 'blocker', status: 'done', closed: true }], blocked_count: 0 }] }), [idleLine]);
+  // The resting positions: a review gate, a hold, and the human lane's own queue — that lane is
+  // pulled by the person, so no rule is its starter by design.
+  for (const resting of [
+    child({ identifier: 'MIR-202', status: 'in_review' }),
+    { ...child({ identifier: 'MIR-203', status: 'blocked' }), properties: { 'prop-1': 'option-1' } },
+    { ...child({ identifier: 'MIR-204', status: 'todo' }), assignee_type: 'member' },
+  ]) assert.deepEqual(one({ issues: [epic, resting] }), [], resting.status);
+  // A child filed in `backlog` at a stage above the frontier is awaiting its promotion run.
+  assert.deepEqual(fixtureLines({ issues: [epic, child(), fixtureChild('MIR-200', 'MIR-205', 2)] }), []);
+  // A child under a container that has not started, or that the sweep cancelled, awaits the
+  // container's own position: the sweep's remainder is the cancelled run's.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-210', 'backlog'), fixtureChild('MIR-210', 'MIR-211', 1)],
+    wakes: { 'MIR-211-id': [] } }), []);
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-220', 'cancelled'),
+    fixtureChild('MIR-220', 'MIR-221', 1, { status: 'in_progress' })], wakes: { 'MIR-221-id': [] } }), []);
+  // MIR-663's shape: the child was filed in `backlog` after the promotion edge had already fired
+  // — it holds the frontier stage and nothing on the ticket is left to promote it. A backlog child
+  // one stage above is resting, so only the frontier one prints.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-230', 'in_progress'), fixtureChild('MIR-230', 'MIR-231', 8),
+    fixtureChild('MIR-230', 'MIR-232', 9)], wakes: { 'MIR-231-id': [], 'MIR-232-id': [] } }),
+  ['MIR-231: a starter ≠ none (backlog at frontier stage 8, no in-flight run, no armed rule)']);
+  // A container left in `todo` with open work is its own line even with its heartbeat armed —
+  // `todo` is the unstarted column and never a resting place — and its frontier child in `backlog`
+  // is the same state one level down.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-240', 'todo'), fixtureChild('MIR-240', 'MIR-241', 1)],
+    wakes: { 'MIR-240-id': [heartbeatRule], 'MIR-241-id': [] } }), [
+    'MIR-240: a starter ≠ none (todo with an open child, no in-flight run)',
+    'MIR-241: a starter ≠ none (backlog at frontier stage 1, no in-flight run, no armed rule)',
+  ]);
+  // An `in_progress` container whose child is in flight and whose rules are armed is the programme
+  // running, not an idle ticket: silent.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-250', 'in_progress'),
+    fixtureChild('MIR-250', 'MIR-251', 1, { status: 'in_progress' })],
+  runs: { 'MIR-251-id': [run({ status: 'running', completed_at: null })] },
+  wakes: { 'MIR-250-id': [heartbeatRule], 'MIR-251-id': [] } }), []);
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-260', 'in_progress'),
+    fixtureChild('MIR-260', 'MIR-261', 1, { status: 'in_progress' })],
+  runs: { 'MIR-261-id': [run({ status: 'running', completed_at: null })] },
+  wakes: { 'MIR-260-id': [], 'MIR-261-id': [] } }), []);
+  // The guide names the class only: the heal path is named once, in the Planner's heartbeat
+  // contract, and the terminal-run guard is not that starter.
+  const guide = flat(read('docs/factory.md'));
+  const planner = flat(read('roles/planner.md'));
+  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an open child, which prints whatever rules it carries/);
+  assert.doesNotMatch(guide, /the starter the audit's idle line names/);
+  assert.equal(planner.split("the starter the audit's idle line names").length - 1, 1);
+  assert.match(planner, /The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard/);
+  assert.match(planner, /The terminal-run guard is not that starter, because a ticket whose run wrote its record never reaches it\./);
+});
+
+test('the declared wake set is the same four names in the contract and in the audit', () => {
   const shared = flat(read('shared/instructions.md'));
-  assert.equal(DECLARED_WAKES.length, 3);
+  assert.equal(DECLARED_WAKES.length, 4);
+  assert.ok(DECLARED_WAKES.some(member => member.name === GUARD_NAME));
   for (const member of DECLARED_WAKES) assert.ok(shared.includes(member.name), `shared does not name ${member.name}`);
   assert.match(shared, /a condition that names another ticket or a pull request/);
   assert.match(shared, /never re-armed/);
-  // The three names are the declaration; a fourth in either carrier is a second set.
-  assert.doesNotMatch(shared, /also declared|a fourth/i);
+  assert.match(shared, /declared in `templates\/declared\.json`/);
+  for (const member of DECLARED_WAKES) assert.equal(shared.split(member.name).length - 1, 1, `shared names ${member.name} more than once`);
+  // The four names are the declaration; a fifth in either carrier is a second set.
+  assert.doesNotMatch(shared, /also declared|a fifth/i);
   // The five seat briefs render the contract, so each carries the same three names: the bullet is
   // the set's one prose copy, and no role file repeats it.
   const agents = resolve(syntheticBinding(), ROOT).agents;
@@ -1669,4 +1882,47 @@ test('the declared wake set is the same three names in the contract and in the a
     assert.match(flat(agents[role].instructions), /never re-armed/);
   }
   assert.deepEqual(readdirSync(join(ROOT, 'roles')).filter(name => read(`roles/${name}`).includes('never re-armed')), []);
+});
+
+
+test('a retired row prints one line for a carrier that re-adds its phrase, and a Retired: notice is silent', t => {
+  const root = mkdtempSync(join(tmpdir(), 'declared-scan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const phrase = 'a fixture-only retired sentence stays retired';
+  const declared = { ...loadDeclared(ROOT), retired: [{ id: 'fixture-retired', terms: [phrase],
+    replaced_by: { path: 'docs/specs/one-container-one-method-one-gate.md', section: 'D4' } }] };
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  writeFileSync(join(root, 'docs/carrier.md'), `An instruction. The capability is ${phrase}.\n`);
+  const expected = [`docs/carrier.md:1: no retired rule fixture-retired ≠ ${JSON.stringify(phrase)}`];
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), expected);
+  // Only a line beginning Retired: is stripped; an imperative sentence naming the term still prints.
+  writeFileSync(join(root, 'docs/carrier.md'), `Retired: ${phrase}.\nNote: Retired: ${phrase}.\n`);
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), [
+    `docs/carrier.md:2: no retired rule fixture-retired ≠ ${JSON.stringify(phrase)}`,
+  ]);
+  // A phrase that wraps across lines still matches, with the line it starts on.
+  writeFileSync(join(root, 'docs/carrier.md'), 'The capability is a fixture-only retired\nsentence stays retired.\n');
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), expected);
+  // The record trees, the changelog and the declaring table are outside the scan by location.
+  mkdirSync(join(root, 'docs/adr'), { recursive: true });
+  mkdirSync(join(root, 'docs/specs'), { recursive: true });
+  mkdirSync(join(root, 'templates'), { recursive: true });
+  for (const path of ['docs/adr/0001.md', 'docs/specs/spec.md', 'CHANGELOG.md', 'templates/declared.json'])
+    writeFileSync(join(root, path), `${phrase}\n`);
+  assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/adr/0001.md', 'docs/specs/spec.md', 'CHANGELOG.md', 'templates/declared.json'] }), []);
+  // Dropping the row leaves the same carrier silent, so the fixture fails without it.
+  const dropped = { ...declared, retired: [] };
+  assert.deepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), []);
+  assert.throws(() => assert.equal(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }).length, 1), assert.AssertionError);
+  assert.notDeepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), expected);
+});
+
+test('a malformed declared table refuses at load and before any write', t => {
+  const f = fixture(t);
+  const path = join(f.root, 'templates/declared.json');
+  const declared = JSON.parse(readFileSync(path, 'utf8'));
+  delete declared.wakes;
+  writeFileSync(path, JSON.stringify(declared));
+  assert.throws(() => loadDeclared(f.root), /Invalid declared/);
+  assert.throws(() => resolve(f.binding, f.root), /Invalid declared/);
 });

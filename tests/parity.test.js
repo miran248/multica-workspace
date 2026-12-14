@@ -15,9 +15,10 @@ import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
 import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
+import { executeRelease, releaseText } from '../scripts/release.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift } from '../scripts/audit.js';
-import { id } from './support/platform.js';
+import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
@@ -45,7 +46,7 @@ const MAP_SUFFIX = '. Every triaged issue carries exactly one category label; a 
 const mapLine = instructions => instructions.split('\n').find(line => line.startsWith('Triage labels '));
 
 /** The label half of the contract, as one check so a mutation can drive it: the catalogue's five
- *  names partition into two category labels and four epic flags, every retired name is gone with
+ *  names partition into two category labels and three epic flags, every retired name is gone with
  *  exactly one ledger event, and all five briefs carry the same rendered map — the category half
  *  plus the replacement sentence. */
 function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
@@ -59,11 +60,11 @@ function checkLabelParity({ catalogue: subject, ledger, agents: briefs }) {
   const category = entries.filter(([, label]) => label.triage === true).map(([key]) => key).sort();
   const flags = entries.filter(([key]) => !category.includes(key)).map(([, label]) => label.triage);
   assert.deepEqual(category, ['bug', 'enhancement'], 'the category half');
-  assert.deepEqual(flags, [false, false, false, false], 'the four epic flags');
+  assert.deepEqual(flags, [false, false, false], 'the three epic flags');
   // The five wayfinder labels retire with the skill that read them, and a live-but-undeclared name
   // would be a permanent audit line, so their absence is the assertion.
   assert.deepEqual(entries.filter(([key]) => key.startsWith('wayfinder-')).map(([key]) => key), []);
-  assert.equal(entries.length, 6, 'the catalogue label set');
+  assert.equal(entries.length, 5, 'the catalogue label set');
   const expected = `${MAP_PREFIX}${category.map(key => `${key}→${subject.labels[key].name}`).join(', ')}${MAP_SUFFIX}`;
   const retired = new RegExp(RETIRED.join('|'));
   for (const [role, agent] of Object.entries(briefs)) {
@@ -139,7 +140,7 @@ test('P2 every role resolves through the catalogue or the workspace, and the two
   assert.throws(() => validateTable(unknown), /Invalid route table/);
 });
 
-test('P4 the catalogue holds six labels, the five retirements resolve, and every brief carries the category half', () => {
+test('P4 the catalogue holds five labels, the five retirements resolve, and every brief carries the category half', () => {
   const resolved = resolve(syntheticBinding());
   const ledger = loadLedger(ROOT);
   checkLabelParity({ catalogue, ledger, agents: resolved.agents });
@@ -274,13 +275,21 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.equal(spec.kind, 'spec');
   assert.match(spec.body, /^Kind: spec$/m);
   assert.equal(plan.kind, 'delivery');
-  // The base is a fact of the graph: a delivery child targets the epic's key, and only the release
-  // crosses into `main`; the verification opens no pull request and its surface is `main`.
-  assert.equal(baseOf('delivery', 'MIR-600'), 'MIR-600');
-  assert.equal(baseOf('spec', 'MIR-600'), 'MIR-600');
-  assert.equal(baseOf('release', 'MIR-600'), 'main');
-  assert.equal(baseOf('verification', 'MIR-600'), 'main');
-  assert.throws(() => baseOf('releas', 'MIR-600'), /not one of spec, delivery, release, verification/);
+  // The base is a fact of the graph at any depth: a spec or delivery child targets its parent
+  // container's key; the release targets the branch its parent container descends from — the
+  // grandparent container's key when nested, `main` only at the root — and the verification opens
+  // no pull request and reads that same branch. An absent ancestry is the one refusal, never main.
+  assert.equal(baseOf('delivery', ['MIR-600']), 'MIR-600');
+  assert.equal(baseOf('spec', ['MIR-600']), 'MIR-600');
+  assert.equal(baseOf('delivery', ['MIR-700', 'MIR-600']), 'MIR-700');
+  assert.equal(baseOf('spec', ['MIR-700', 'MIR-600']), 'MIR-700');
+  assert.equal(baseOf('release', ['MIR-600']), 'main');
+  assert.equal(baseOf('verification', ['MIR-600']), 'main');
+  assert.equal(baseOf('release', ['MIR-700', 'MIR-600']), 'MIR-600');
+  assert.equal(baseOf('verification', ['MIR-700', 'MIR-600']), 'MIR-600');
+  assert.notEqual(baseOf('release', ['MIR-700', 'MIR-600']), 'main', 'a nested release that falls back to main');
+  assert.throws(() => baseOf('release', []), /names no parent/);
+  assert.throws(() => baseOf('releas', ['MIR-600']), /not one of spec, delivery, release, verification/);
   // A body over budget is refused before any write too, from the same file the route reads.
   const many = count => Array.from({ length: count }, () => 'word').join(' ');
   assert.throws(() => planFile({ ...parts, traps: Array.from({ length: budgets.trap_bullets + 1 }, () => 'a trap') }), /TRAPS has/);
@@ -332,6 +341,61 @@ test('the creator refuses a loose ticket before any read, and one call creates t
   assert.match(printed, /^base: MIR-600$/m, 'the dry run does not print the derived base');
   assert.ok(printed.includes(plan.body.trimEnd()));
   assert.match(printed, /write: multica issue create --title A child of the epic --parent 00000000-0000-4000-8000-000000000600 --project 00000000-0000-4000-8000-000000000009 --stage 3 --assignee implementer --status backlog --description-file -/);
+});
+
+test('the base follows the parent container ancestry at depth and refuses an unreadable parent', () => {
+  const parts = {
+    title: 'A nested release', parent: 'MIR-640', stage: '4', owner: 'release',
+    repository: 'miran248/multica-workspace', kind: 'release',
+    goal: 'The nested container releases into its parent branch.',
+    acceptance: ['The release targets the parent container key.'],
+    traps: ['A fallback to main is the defect.'],
+    non_goals: ['No new branch.'],
+  };
+  const grandparent = { id: id(550), identifier: 'MIR-600', project_id: id(9), description: '' };
+  const parent = { id: id(600), identifier: 'MIR-640', parent_issue_id: id(550), project_id: id(9), description: '' };
+  const calls = [];
+  const runner = (workspace, ...args) => {
+    calls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get') {
+      const found = [grandparent, parent].find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  // A nested release targets its parent container's parent key, never main — the negative fixture:
+  // a base that falls back to main is the defect this ancestry read catches.
+  const release = executeFile(planFile(parts), { runner, workspace: 'w', dryRun: true });
+  assert.equal(release.base, 'MIR-600');
+  assert.notEqual(release.base, 'main', 'a nested release fell back to main');
+  assert.equal(release.epic, 'MIR-640');
+  assert.match(fileText(release), /^base: MIR-600$/m);
+  assert.ok(calls.some(args => args.join(' ') === `issue get ${id(550)}`), 'the nested release did not read the parent ancestry');
+  // A nested verification's surface is the branch its release landed on.
+  const verification = executeFile(planFile({ ...parts, kind: 'verification' }), { runner, workspace: 'w', dryRun: true });
+  assert.equal(verification.base, 'MIR-600');
+  // A nested delivery targets its parent container's key and needs no ancestor read.
+  const deliveryCalls = [];
+  const deliveryRunner = (workspace, ...args) => {
+    deliveryCalls.push(args);
+    if (args[0] === 'issue' && args[1] === 'get' && [parent.id, parent.identifier].includes(args[2])) return { ...parent };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  const delivery = executeFile(planFile({ ...parts, kind: 'delivery' }), { runner: deliveryRunner, workspace: 'w', dryRun: true });
+  assert.equal(delivery.base, 'MIR-640');
+  assert.ok(!deliveryCalls.some(args => args[2] === id(550)), 'a delivery child read an ancestor its base does not derive from');
+  // One refusal when the parent is unreadable: a nested parent whose ancestor cannot be read, a
+  // parent read that fails, or an ancestor returning no key each refuse rather than defaulting main.
+  const unreadable = (workspace, ...args) => {
+    if (args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)) throw new Error('Missing issue');
+    return runner(workspace, ...args);
+  };
+  assert.throws(() => executeFile(planFile(parts), { runner: unreadable, workspace: 'w', dryRun: true }), /names no parent/);
+  assert.throws(() => executeFile(planFile(parts), { runner: () => { throw new Error('Missing issue'); }, workspace: 'w', dryRun: true }), /names no parent/);
+  assert.throws(() => executeFile(planFile(parts), {
+    runner: (workspace, ...args) => (args[2] === id(550) ? {} : runner(workspace, ...args)), workspace: 'w', dryRun: true,
+  }), /names no parent/);
 });
 
 test('the body lint reads a live body with the writer\'s own parser', () => {
@@ -834,6 +898,9 @@ test('the audit reports one line per drift and writes nothing', () => {
   // A live body is the writer's shape: the four sections, their budgets and the two field lines.
   const valid = renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
     acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
+  // Every ticket of the converged board is armed: an idle ticket is a line of its own.
+  const wired = { kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } };
+  const armed = (...ids) => Object.fromEntries(ids.map(identifier => [identifier, [wired]]));
   const converged = {
     workflow: 'Factory',
     steps: table.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
@@ -842,7 +909,8 @@ test('the audit reports one line per drift and writes nothing', () => {
       { id: 'option-1', name: 'needs-info', color: '#6b7280' }, { id: 'option-2', name: 'needs-decision', color: '#6b7280' },
       { id: 'option-3', name: 'external', color: '#6b7280' }, { id: 'option-4', name: 'host-unreachable', color: '#6b7280' },
     ] } }],
-    issues: [{ identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
+    issues: [{ id: 'MIR-1', identifier: 'MIR-1', status: 'in_progress', properties: {}, description: valid }],
+    wakes: armed('MIR-1'),
   };
   assert.deepEqual(drift({ table, catalog: catalogue, live: converged }), []);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
@@ -855,11 +923,11 @@ test('the audit reports one line per drift and writes nothing', () => {
     ...converged, properties: [],
   } }), ['property hold-reason: declared ≠ absent']);
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-9', status: 'epic_progress', description: valid }],
+    ...converged, issues: [{ id: 'MIR-9', identifier: 'MIR-9', status: 'epic_progress', description: valid }], wakes: armed('MIR-9'),
   } }), ['MIR-9: one of the seven positions ≠ epic_progress']);
   // The body lint is the creator's own parser, so a live body that predates it is a line by key.
   assert.deepEqual(drift({ table, catalog: catalogue, live: {
-    ...converged, issues: [{ identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }],
+    ...converged, issues: [{ id: 'MIR-8', identifier: 'MIR-8', status: 'in_progress', properties: {}, description: valid.replace('## TRAPS\n\n- none known\n\n', '') }], wakes: armed('MIR-8'),
   } }).map(line => line.replace(/ ≠ .*/, ' ≠ <fact>')), ['MIR-8: body lint ≠ <fact>']);
 
   // The blocked reason: once the catalogue declares the property, its options must match the live
@@ -875,15 +943,15 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select' }],
   } }), ['property hold-reason: needs-info, needs-decision, external, host-unreachable ≠ ']);
-  const blocked = status => ({ identifier: 'MIR-2', status, properties: {}, description: valid });
-  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')] } }),
+  const blocked = status => ({ id: 'MIR-2', identifier: 'MIR-2', status, properties: {}, description: valid });
+  assert.deepEqual(drift({ table, catalog: declared, live: { ...converged, issues: [blocked('blocked')], wakes: armed('MIR-2') } }),
     ['MIR-2: hold-reason set ≠ unset']);
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }],
+    ...converged, issues: [{ id: 'MIR-3', identifier: 'MIR-3', status: 'in_progress', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-3'),
   } }), ['MIR-3: hold-reason unset ≠ set']);
   // A blocked ticket that carries the reason, named through the definition's id, is clean.
   assert.deepEqual(drift({ table, catalog: declared, live: {
-    ...converged, issues: [{ identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }],
+    ...converged, issues: [{ id: 'MIR-4', identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-4'),
   } }), []);
 });
 
@@ -1011,6 +1079,58 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const rerun = { stages: [stage(2, pair.map(issue => ({ ...issue, status: 'todo' }))), stage(3, terminal)] };
   assert.match(promotionText(planPromotion({ table, children: rerun, context })),
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
+});
+
+test('a container child is work: a mixed stage promotes it, and a nested pair waits on its own work', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  // A container publishes no `Kind:` line — its shape is its children's — so the kind read that threw
+  // on its absence reads it as a container, and it is work to its parent's frontier: a mixed stage
+  // holding a delivery ticket and a child container promotes both, and the parent's pair waits on
+  // both keys rather than being promoted first or waiting on one of them.
+  const nested = child({ id: id(801), identifier: 'MIR-20', status: 'backlog', description: 'Repo: r\n\n## GOAL\n\nA child programme.\n' });
+  const delivery = child({ id: id(802), identifier: 'MIR-21', status: 'backlog', description: 'Kind: delivery' });
+  const release = child({ id: id(803), identifier: 'MIR-22', status: 'backlog', description: 'Kind: release' });
+  const verification = child({ id: id(804), identifier: 'MIR-23', status: 'backlog', description: 'Kind: verification' });
+  const mixed = planPromotion({ table, context, children: { stages: [stage(2, [nested, delivery]), stage(3, [release]), stage(4, [verification])] } });
+  assert.equal(mixed.stage, 2);
+  assert.deepEqual(mixed.plans.map(plan => plan.ticket), [nested.id, delivery.id]);
+  assert.deepEqual(mixed.skipped, [
+    { identifier: 'MIR-22', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
+    { identifier: 'MIR-23', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
+  ]);
+  // The negative: a work predicate that stopped at `delivery` makes the stage of a container child
+  // alone no work stage at all, so the pair's skip loses the key it waits on.
+  const containerOnly = planPromotion({ table, context, children: { stages: [stage(2, [nested]), stage(3, [release]), stage(4, [verification])] } });
+  assert.equal(containerOnly.stage, 2);
+  assert.deepEqual(containerOnly.plans.map(plan => plan.ticket), [nested.id]);
+  assert.deepEqual(containerOnly.skipped, [
+    { identifier: 'MIR-22', reason: 'pair waits on work stage 2 (MIR-20)' },
+    { identifier: 'MIR-23', reason: 'pair waits on work stage 2 (MIR-20)' },
+  ]);
+  // A nested container's pair waits on its own container's work alone and is promoted by its own
+  // frontier, never by its parent's: the parent's read holds its own children, so the nested pair's
+  // stage is never in this plan and the nested work's key is never what the parent's pair waits on.
+  const nestedWork = child({ id: id(810), identifier: 'MIR-26', status: 'backlog', description: 'Kind: delivery' });
+  const nestedRelease = child({ id: id(811), identifier: 'MIR-27', status: 'backlog', description: 'Kind: release' });
+  const nestedVerification = child({ id: id(812), identifier: 'MIR-28', status: 'backlog', description: 'Kind: verification' });
+  const parent = planPromotion({ table, context, children: { stages: [stage(2, [nested]), stage(3, [release]), stage(4, [verification])] } });
+  assert.deepEqual(parent.plans.map(plan => plan.ticket), [nested.id]);
+  assert.ok(parent.skipped.every(entry => !entry.reason.includes('MIR-26')), parent.skipped.map(entry => entry.reason).join(' | '));
+  // The nested container's own promotion: its pair waits on its own open delivery child.
+  const waitingPair = planPromotion({ table, context, children: { stages: [stage(1, [nestedWork]), stage(3, [nestedRelease]), stage(4, [nestedVerification])] } });
+  assert.equal(waitingPair.stage, 1);
+  assert.deepEqual(waitingPair.plans.map(plan => plan.ticket), [nestedWork.id]);
+  assert.deepEqual(waitingPair.skipped, [
+    { identifier: 'MIR-27', reason: 'pair waits on work stage 1 (MIR-26)' },
+    { identifier: 'MIR-28', reason: 'pair waits on work stage 1 (MIR-26)' },
+  ]);
+  // Once its own work is terminal, the nested container's own run promotes its pair.
+  const nestedClose = planPromotion({ table, context, children: { stages: [stage(1, [{ ...nestedWork, status: 'done' }]), stage(3, [nestedRelease]), stage(4, [nestedVerification])] } });
+  assert.equal(nestedClose.stage, 3);
+  assert.deepEqual(nestedClose.plans.map(plan => plan.ticket), [nestedRelease.id]);
+  assert.deepEqual(nestedClose.skipped, []);
 });
 
 // D2, A1–A3: the close is one call, its answer is its one line, and the promotion it applies is
@@ -1309,7 +1429,7 @@ const prParts = overrides => ({ ticket: prTicket(), parent: prParent(), links: [
   subject: 'feat(pr): open the pull request', workspaceUrl: WORKSPACE_URL, ...overrides });
 // The pushed-ref check reads git, and a fixture checkout has no `origin/MIR-645`: the stub answers
 // the two refs the plan resolves and refuses anything else, which keeps the check under test.
-const GIT_REFS = ['MIR-645', 'MIR-640', 'main'];
+const GIT_REFS = ['MIR-645', 'MIR-640', 'MIR-600', 'main'];
 const gitStub = args => {
   const ref = String(args.at(-1));
   const name = /^refs\/remotes\/origin\/(.+)$/.exec(ref)?.[1];
@@ -1338,12 +1458,16 @@ function ghDouble({ output = `${PULL_URL}\n`, onCreate = () => {} } = {}) {
  *  which is `linkAfter` reads after the create. The create is what the platform reacts to, so the
  *  double's create hook is the only thing that can make the link appear. */
 const LINK = { number: 170, branch: 'MIR-645', state: 'open' };
-function prPlatform({ ticket: issue, parent, linkAfter = 1 }) {
+function prPlatform({ ticket: issue, parent, ancestor = null, linkAfter = 1 }) {
   const calls = [];
   const state = { created: false, reads: 0 };
   const runner = (workspace, ...args) => {
     calls.push(args.join(' '));
-    if (args[0] === 'issue' && args[1] === 'get') return [issue.id, issue.identifier].includes(args[2]) ? { ...issue } : { ...parent };
+    if (args[0] === 'issue' && args[1] === 'get') {
+      const found = [issue, parent, ancestor].filter(Boolean).find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
     if (args[0] === 'issue' && args[1] === 'pull-requests') {
       if (!state.created) return { pull_requests: [] };
       state.reads += 1;
@@ -1379,14 +1503,33 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   assert.equal(plan.body, body);
   assert.deepEqual(plan.write.command, ['pr', 'create', '--title', plan.title, '--head', 'MIR-645',
     '--base', 'MIR-640', '--body-file', '<body>']);
-  // A spec child bases on the epic's key, the release is the only `main` base, and a verification is
-  // the kind no pull request is opened for.
+  // A spec or delivery child bases on its parent container's key, the root release on `main`, and a
+  // verification is the kind no pull request is opened for.
   assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: spec' }) }).base, 'MIR-640');
   assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: release' }) }).base, 'main');
   assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: verification' }) }), /opens no pull request/);
   assert.throws(() => prPlan({ ticket: prTicket({ description: 'Repo: r\n' }) }), /`Kind:` is absent/);
-  // The base is the parent's key, so a child that names no parent is refused rather than based on
-  // nothing, and a ticket without an identifier cannot carry the head or the title.
+  // The base follows the parent's ancestry at depth: a nested release targets the parent container's
+  // parent key, never main, and a nested delivery stops at its parent container's key with no
+  // ancestor read. The negative fixture is the nested release falling back to main; an unreadable
+  // parent or ancestor is the one refusal, never a new base.
+  const nestedParent = { ...prParent(), parent_issue_id: id(550) };
+  const grandparent = ticket({ id: id(550), identifier: 'MIR-600', status: 'todo', assignee_id: agentId('planner'), description: '' });
+  let ancestorReads = 0;
+  const readAncestor = () => { ancestorReads += 1; return grandparent; };
+  const nestedReleasePlan = prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent, readAncestor });
+  assert.equal(nestedReleasePlan.base, 'MIR-600');
+  assert.notEqual(nestedReleasePlan.base, 'main', 'a nested release fell back to main');
+  assert.equal(ancestorReads, 1);
+  ancestorReads = 0;
+  assert.equal(prPlan({ ticket: prTicket({ description: 'Kind: delivery' }), parent: nestedParent, readAncestor }).base, 'MIR-640');
+  assert.equal(ancestorReads, 0, 'a delivery child read an ancestor its base does not derive from');
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent, readAncestor: () => null }), /names no parent/);
+  assert.throws(() => prPlan({ ticket: prTicket({ description: 'Kind: release' }), parent: nestedParent,
+    readAncestor: () => { throw new Error('Missing issue'); } }), /names no parent/);
+  // The base is the parent's ancestry, so a child that names no parent is refused rather than based
+  // on nothing, and a ticket without an identifier cannot carry the head or the title.
   assert.throws(() => prPlan({ ticket: prTicket({ parent_issue_id: null }), parent: null }), /names no parent/);
   assert.throws(() => prPlan({ ticket: prTicket({ identifier: undefined }) }), /carries no identifier/);
 
@@ -1422,6 +1565,16 @@ test('just pr opens the pull request and reads the link back in one call', () =>
   assert.deepEqual(gh.calls[0].args.slice(0, 6), ['pr', 'create', '--title', plan.title, '--head', 'MIR-645']);
   assert.equal(gh.calls[0].args[gh.calls[0].args.indexOf('--base') + 1], 'MIR-640');
   assert.equal(gh.calls[0].body, body);
+
+  // A nested release at depth reads its parent's parent and targets that branch, never main.
+  const nestedTicket = prTicket({ description: 'Kind: release' });
+  const nestedPlatform = prPlatform({ ticket: nestedTicket, parent: nestedParent, ancestor: grandparent });
+  const nestedCreated = executePr({ runner: nestedPlatform.runner, workspace: 'w', reference: nestedTicket.id,
+    title: parts.subject, workspaceUrl: WORKSPACE_URL, body: parts.body, git: gitStub,
+    github: ghDouble({ onCreate: nestedPlatform.create }).github, pause: () => {} });
+  assert.equal(nestedCreated.base, 'MIR-600');
+  assert.notEqual(nestedCreated.base, 'main');
+  assert.ok(nestedPlatform.calls.includes(`issue get ${id(550)}`), 'the nested release did not read the parent ancestry');
 
   // The platform links a pull request from a webhook, so the create lands before the link does: the
   // read-back waits inside the one call, and only a link that never arrives is a failure.
@@ -1541,6 +1694,155 @@ test('the body closes only its own ticket', () => {
   assert.equal(executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
     title: refused.subject, workspaceUrl: WORKSPACE_URL, body: 'Closes MIR-645', git: gitStub, dryRun: true })
     .created, null);
+});
+
+// D13: `just release <ticket>` gates a release target before a head exists. The five
+// preconditions are named, refused one line each, and nothing is composed or written; MIR-633's
+// state is the fixture: a clean head, an open pull request and a behind base refuse, and a
+// two-online workspace does not.
+const releaseTicket = overrides => ticket({ id: id(560), identifier: 'MIR-725', status: 'in_progress', stage: 16,
+  parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: release\n', ...overrides });
+const releaseParent = (overrides = {}) => ticket({ id: id(600), identifier: 'MIR-640', status: 'todo',
+  assignee_id: agentId('planner'), description: '', ...overrides });
+const RELEASE_FLOOR = declaredFloor();
+const releaseRuntimes = () => [
+  { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
+  { id: id(4), workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
+];
+
+function releasePlatform({ ticket: issue, parent = null, ancestor = null, links = [], runtimes, cli = RELEASE_FLOOR } = {}) {
+  const calls = [];
+  const state = { runtimes: runtimes ?? releaseRuntimes() };
+  const runner = (workspace, ...args) => {
+    calls.push(args);
+    const [entity, action] = args;
+    if (entity === 'issue' && action === 'get') {
+      const found = [issue, parent, ancestor].filter(Boolean).find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
+    if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };
+    if (entity === 'workspace' && action === 'get') return { id: id(1), slug: 'fixture', name: 'Fixture' };
+    if (entity === 'workspace' && action === 'member') return { members: [{ user_id: id(3), role: 'owner', name: 'miran' }] };
+    if (entity === 'runtime' && action === 'list') return structuredClone(state.runtimes);
+    if (entity === 'version') return { version: cli };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  return { runner, calls, state };
+}
+
+function releaseGit({ refs = ['main', 'MIR-725'], behind = false } = {}) {
+  const calls = [];
+  const git = args => {
+    calls.push(args);
+    if (args[0] === 'rev-parse') {
+      const name = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      if (!name || !refs.includes(name)) throw new Error(`unknown ref ${args.at(-1)}`);
+      return `${name.toLowerCase()}-sha\n`;
+    }
+    if (args[0] === 'merge-base') {
+      const base = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-2)))?.[1];
+      const head = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      if (behind || !refs.includes(base) || !refs.includes(head)) throw new Error('not an ancestor');
+      return '';
+    }
+    throw new Error(`unexpected git ${args.join(' ')}`);
+  };
+  return { git, calls };
+}
+
+const executeReleaseCase = ({ ticket: issue = releaseTicket(), parent = releaseParent(), ancestor = null,
+  links = [], runtimes, refs, behind = false, cli } = {}) => {
+  const platform = releasePlatform({ ticket: issue, parent, ancestor, links, runtimes, cli });
+  const git = releaseGit({ refs, behind });
+  const result = executeRelease({ runner: platform.runner, workspace: 'w', reference: issue.id, git: git.git });
+  return { result, platform, git, text: releaseText(result) };
+};
+
+test('just release prints ready when all five preconditions hold and writes nothing', () => {
+  const { result, platform, text } = executeReleaseCase();
+  assert.equal(result.ok, true);
+  assert.equal(text, 'ready');
+  assert.equal(result.base, 'main');
+  assert.equal(result.head, 'MIR-725');
+  // A merged link is history, not an open pull request.
+  assert.equal(executeReleaseCase({ links: [{ number: 169, branch: 'MIR-725', state: 'merged' }], refs: ['main', 'MIR-725'] }).text, 'ready');
+  // The recipe writes nothing: every read is a platform or git read and no write endpoint is called.
+  assert.ok(platform.calls.some(args => args[0] === 'issue' && args[1] === 'pull-requests'));
+  for (const args of platform.calls)
+    assert.ok(!['status', 'assign', 'comment', 'property'].includes(args[1]) || args[0] === 'workspace', `write reached: ${args.join(' ')}`);
+  const source = readAsset('scripts/release.js');
+  assert.doesNotMatch(source, /gh pr (?:create|merge)|git (?:push|merge|commit)|issue status|issue assign|issue comment add/);
+});
+
+test('just release names each unmet precondition and MIR-633\'s state refuses before a head exists', () => {
+  const kind = executeReleaseCase({ ticket: releaseTicket({ description: 'Repo: miran248/multica-workspace\nKind: delivery\n' }),
+    refs: ['MIR-640', 'MIR-725'] });
+  assert.equal(kind.result.ok, false);
+  assert.match(kind.text, /^unmet release kind: MIR-725 is Kind: delivery, not a release$/m);
+
+  const head = executeReleaseCase({ refs: ['main'] });
+  assert.equal(head.result.ok, false);
+  assert.match(head.text, /^unmet head branch: origin\/MIR-725 is not on origin/m);
+
+  const base = executeReleaseCase({ refs: ['MIR-725'] });
+  assert.match(base.text, /^unmet base branch: origin\/main is not on origin$/m);
+
+  const behind = executeReleaseCase({ refs: ['main', 'MIR-725'], behind: true });
+  assert.match(behind.text, /^unmet base branch: origin\/main is not an ancestor of origin\/MIR-725/m);
+
+  const pull = executeReleaseCase({ links: [{ number: 170, branch: 'MIR-725', state: 'open' }], refs: ['main', 'MIR-725'] });
+  assert.match(pull.text, /^unmet open pull request: #170 is open on MIR-725/m);
+
+  const missingRuntime = executeReleaseCase({ refs: ['main', 'MIR-725'],
+    runtimes: [{ id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: RELEASE_FLOOR } }] });
+  assert.match(missingRuntime.text, /^unmet workspace: .*No online dsh runtime/m);
+
+  const lowFloor = releaseRuntimes();
+  lowFloor.find(runtime => runtime.provider === 'dsh').metadata.cli_version = belowFloor();
+  const below = executeReleaseCase({ refs: ['main', 'MIR-725'], runtimes: lowFloor });
+  assert.match(below.text, /^unmet workspace: .*Platform floor/m);
+
+  // MIR-633's state: a clean head, an open pull request and a behind base refuse; the workspace's
+  // two online runtimes do not appear as a line. The same state with the base merged and the link
+  // closed is ready, so ADR-0056's two-online workspace never refuses.
+  const twoOnline = releaseRuntimes();
+  twoOnline.push({ ...twoOnline.find(runtime => runtime.provider === 'dsh'), id: id(8), created_at: '2026-12-12T00:00:00Z' });
+  const mir633 = executeReleaseCase({ refs: ['main', 'MIR-725'], behind: true,
+    links: [{ number: 164, branch: 'MIR-725', state: 'open' }], runtimes: twoOnline });
+  assert.equal(mir633.result.ok, false);
+  assert.deepEqual(mir633.result.unmet.map(item => item.key), ['base', 'pull-request']);
+  assert.doesNotMatch(mir633.text, /workspace/);
+  const clean = executeReleaseCase({ refs: ['main', 'MIR-725'], runtimes: twoOnline });
+  assert.equal(clean.result.ok, true);
+  assert.equal(clean.text, 'ready');
+});
+
+test('a nested release reads its parent container\'s branch as its base', () => {
+  const grandparent = ticket({ id: id(550), identifier: 'MIR-600', status: 'todo', assignee_id: agentId('planner'), description: '' });
+  const nestedParent = releaseParent({ parent_issue_id: id(550) });
+  // Only the parent container's branch is on origin: a fall back to main would refuse the base.
+  const nested = executeReleaseCase({ parent: nestedParent, ancestor: grandparent, refs: ['MIR-600', 'MIR-725'] });
+  assert.equal(nested.result.ok, true);
+  assert.equal(nested.result.base, 'MIR-600');
+  assert.notEqual(nested.result.base, 'main');
+  assert.ok(nested.git.calls.some(args => args[0] === 'merge-base'
+    && args.includes('refs/remotes/origin/MIR-600') && args.includes('refs/remotes/origin/MIR-725')));
+  assert.ok(nested.platform.calls.some(args => args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)),
+    'the nested release did not read the parent ancestry');
+});
+
+test('the release lane states the act order preconditions first and cites the recipe', () => {
+  const release = readAsset('roles/release.md');
+  const order = ["read the target's preconditions", 'compose the head', 'open\n  the pull request', 'take the `delivered` row'];
+  let previous = -1;
+  for (const phrase of order) {
+    const index = release.indexOf(phrase);
+    assert.ok(index > previous, `roles/release.md: ${JSON.stringify(phrase)} is missing or out of order`);
+    previous = index;
+  }
+  assert.match(release, /`just release <ticket>`/);
+  assert.match(readAsset('docs/factory.md'), /`just release <ticket>`/);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that

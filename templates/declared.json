@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "containers": {
+    "files_child_epics": {
+      "description": "A container whose children include a container.",
+      "has_child": "container"
+    }
+  },
+  "retired": [
+    {
+      "id": "new-capability-is-a-new-epic",
+      "terms": [
+        "new capability is a new epic",
+        "new capability as a new epic",
+        "new capability, and therefore a new epic"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-container-one-method-one-gate.md",
+        "section": "D4"
+      }
+    }
+  ],
+  "wakes": [
+    {
+      "name": "cross-ticket conditions",
+      "matches": [
+        { "condition.type": ["other_issue", "pull_request", "children_done"] }
+      ]
+    },
+    {
+      "name": "the loop epic's two",
+      "scope": "container",
+      "matches": [
+        { "kind": "every", "mode": "continuous" },
+        { "kind": "event", "mode": "continuous", "condition.type": ["assignee", "issue_assignee"], "condition.assignee_type": "agent" }
+      ]
+    },
+    {
+      "name": "the reviewer's conflicts watch",
+      "matches": [
+        { "condition.type": "pull_request", "condition.event": "conflicts" }
+      ]
+    },
+    {
+      "name": "the terminal-run guard",
+      "scope": "ticket",
+      "instruction": "If this ticket is open and its latest comment-started run is terminal and wrote no record inside its window, apply `stuck` through `just route` with `--hold needs-info`, naming the reason the run left and the run it read in the note; otherwise write nothing and post nothing. It writes no other row and is never a router.",
+      "matches": [
+        { "kind": "event", "mode": "once", "event_types": ["task.completed", "task.failed", "task.cancelled"] }
+      ]
+    }
+  ]
+}

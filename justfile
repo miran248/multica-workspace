@@ -14,6 +14,7 @@ render-factory *args:
     node scripts/render-factory.js "$@"
 
 test:
+    node scripts/toolchain.js
     node --test
 
 # Resolve one row of routes/table.json from a ticket's live status and apply it.
@@ -40,6 +41,10 @@ ticket *args:
 pr *args:
     node scripts/pr.js "$@"
 
+# Gate a release ticket's preconditions before a head exists; writes nothing.
+release *args:
+    node scripts/release.js "$@"
+
 # Create a ticket: the only creator, with a required parent and stage and the budgets enforced.
 file *args:
     node scripts/file.js "$@"
@@ -47,6 +52,10 @@ file *args:
 # Open a container and its stage-1 spec child: the door `file` has no twin for, and a rerun writes nothing.
 epic *args:
     node scripts/epic.js "$@"
+
+# Reconcile a container's wake rules: the heartbeat on every container, the park release on one that files child epics.
+wake *args:
+    node scripts/wake.js "$@"
 
 # Report live drift against the route table, the catalog and the open tickets; writes nothing.
 audit *args:

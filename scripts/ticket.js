@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { baseOf, kindOf, loadBudgets, loadTable, recordHistory } from './route.js';
+import { ancestryOf, baseOf, kindOf, loadBudgets, loadTable, recordHistory } from './route.js';
 import { frontier } from './promote.js';
 
 /** The separator between a line's fields: one layout, and the pin reads it through the render. */
@@ -80,10 +80,10 @@ function recordLines(records, table) {
 }
 
 /** The open link as the platform lists it: its number, the head it carries and the base the
- *  ticket's `Kind:` derives — a link on a body with no kind names `none`, because the base is the
- *  kind's fact and there is no fallback to `main` (ADR-0055). */
-function linkLine(link, kind, parent) {
-  return ['pr', `#${link.number}`, `head ${link.branch} → ${kind ? baseOf(kind, parent?.identifier) : NONE}`, link.state]
+ *  ticket's `Kind:` derives from its parent container's ancestry — a link on a body with no kind
+ *  names `none`, because the base is the kind's fact and there is no fallback to `main` (ADR-0055). */
+function linkLine(link, kind, ancestry) {
+  return ['pr', `#${link.number}`, `head ${link.branch} → ${kind ? baseOf(kind, ancestry) : NONE}`, link.state]
     .join(FIELDS);
 }
 
@@ -102,14 +102,14 @@ function frontierLine(children) {
 /** The render, and the budget is its only refusal: the identity line, the records, the one open
  *  link and the container's frontier — never a line of padding, never a truncated fact. */
 export function renderTicket(parts, { root = ROOT, table = loadTable(root), budget = loadBudgets(root)[TICKET_LINES] } = {}) {
-  const { ticket, comments = [], links = [], children = null, parent = null, agents = [] } = parts;
+  const { ticket, comments = [], links = [], children = null, parent = null, ancestor = null, agents = [] } = parts;
   const open = openLinks(links);
   if (open.length > 1)
     throw new Error(`${ticket.identifier ?? ticket.id} holds ${open.length} open linked pull requests (${open.map(link => `#${link.number}`).join(', ')}); ADR-0020 allows one`);
   const kind = readKind(ticket);
   const lines = [identityLine({ ticket, seat: seatOf(ticket, agents), kind, parent }),
     ...recordLines(recordHistory(comments, table), table)];
-  if (open.length) lines.push(linkLine(open[0], kind, parent));
+  if (open.length) lines.push(linkLine(open[0], kind, kind ? ancestryOf(kind, parent, () => ancestor) : null));
   if (childrenOf(children).length) {
     const row = frontierLine(children);
     if (row) lines.push(row);
@@ -123,7 +123,8 @@ export function renderTicket(parts, { root = ROOT, table = loadTable(root), budg
 
 /** The reads one call makes, in order, and no read twice: the ticket, its comments, its linked pull
  *  requests and its children — the four a seat makes today — then the parent whose key the state
- *  line and the base need, and the roster when the ticket's assignee is an agent. */
+ *  line and the base need, the ancestor a release or verification at depth reads, and the roster
+ *  when the ticket's assignee is an agent. */
 export function readTicket({ runner = run, workspace, reference }) {
   const calls = [];
   const read = (...args) => {
@@ -135,8 +136,13 @@ export function readTicket({ runner = run, workspace, reference }) {
   const links = unpack(read('issue', 'pull-requests', ticket.id), 'pull_requests') ?? [];
   const children = read('issue', 'children', ticket.id);
   const parent = ticket.parent_issue_id ? read('issue', 'get', ticket.parent_issue_id) : null;
+  const kind = readKind(ticket);
+  let ancestor = null;
+  if ((kind === 'release' || kind === 'verification') && parent?.parent_issue_id) {
+    try { ancestor = read('issue', 'get', parent.parent_issue_id); } catch { ancestor = null; }
+  }
   const agents = ticket.assignee_type === 'agent' ? unpack(read('agent', 'list'), 'agents') ?? [] : [];
-  return { ticket, comments, links, children, parent, agents, calls };
+  return { ticket, comments, links, children, parent, ancestor, agents, calls };
 }
 
 /** `--dry-run` prints the reads the call would make and renders nothing: the call writes nothing at

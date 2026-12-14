@@ -12,19 +12,24 @@ of its own, because its shape is its children's.
 Name the placement before anything else. It is a fact of the graph (`parent_issue_id`), not a choice
 to infer from the conversation, and a run that guesses it files work nobody can reach.
 
-- **root epic** — no parent. The programme's container: the integration branch is its key, and its
-  iterations ledger and closing pair live in its body.
-- **iteration N** — a stage of a root epic: the spec child at stage 1, then the tickets its spec
+- **root epic** — no parent. The programme's container: the integration branch is its key, cut from
+  `main`, and its iterations ledger and closing pair live in its body.
+- **iteration N** — a stage of a container: the spec child at stage 1, then the tickets its spec
   publishes, in the stages that spec gives them.
-- **loop child** — a child epic of a `has-loop` container, one per repository of the project, filed
-  by that container's woken run at its own stage. It is an ordinary epic in every other respect.
+- **child epic** — a child container of a container whose children include a container, one per
+  repository of the project, filed by that container's woken run at its own stage. It is the same
+  container shape at any depth: its own integration branch cut from its parent container's branch —
+  `main` only at the root — its own stage-1 spec child, delivery stages and closing pair; its release
+  lands on its parent container's branch, and only a root's release lands on `main`.
 - **drill** — a throwaway project and disposable repositories that prove a graph change, or a change
   to how a wake, a park or an iteration behaves, on the platform before the catalogue reaches a live
-  project.
+  project. It is placed like a container — root or child — and carries the same pair at whatever
+  depth it sits: its release lands on its parent container's branch when nested, `main` when it is a
+  root.
 
-An iteration and a loop child carry **no** root ceremony: the packet, the labels and the readback are
+An iteration and a child epic carry **no** root ceremony: the packet, the labels and the readback are
 root-only facts, and a child epic filed with `has-human-spec` dies, because iterations run unattended
-and only `main` waits.
+and only the release waits for a person.
 
 ## The root ceremony
 
@@ -33,7 +38,7 @@ The packet asks one question — which acts the human owns — and it has three 
 - **Destination** — the repository, and the project when it matters.
 - **Slice outline** — the proposed stages and what each ticket delivers.
 - **The acts the human owns** — which of the three acts the human keeps, or none: `has-human-implementer`
-  (the implement), `has-human-spec` (merge the spec), `has-human-release` (merge `main`). A label names
+  (the implement), `has-human-spec` (merge the spec), `has-human-release` (merge the release). A label names
   a human act, never a seat other than the `human` one, and **an absent label means the agent acts**.
 
 The packet ends on **one close-and-start question: apply the chosen labels and start stage 1.** That
@@ -58,7 +63,10 @@ spec pull request.
 
 Then the kickoff writes the epic body's `## Iterations` ledger, applies the labels, records the
 readback, and moves the epic and the spec child by the `promoted` and `claimed` rows in
-`routes/table.json`. No seat writes a position or an assignee by hand.
+`routes/table.json`. A container's positions are one sequence — `backlog`, `todo`, `in_progress`,
+`done` or `cancelled` — and `todo` is never a resting place: the kickoff claims the epic beside its
+stage-1 spec child, and the container holds `in_progress` through every iteration until the closing
+run applies only the `accepted` row. No seat writes a position or an assignee by hand.
 
 Grilling is the interview that decides *what* to build and creates nothing; this skill is the one that
 places it.

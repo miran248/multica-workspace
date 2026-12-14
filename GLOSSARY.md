@@ -97,19 +97,27 @@ platform's, with no step of its own — keeps accepting every status.
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
 **change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
-there is no third size; an epic ends when its pair has verified it, and new capability is a new epic
-rather than another iteration. ADR-0054 keeps its text and its third size is superseded by name by
-`docs/specs/one-container-one-method-one-gate.md`.
+there is no third size; an epic ends when its pair has verified it. A root epic and a nested epic are
+one container shape at any depth: each has its own stage-1 spec child, delivery stages and closing
+pair, and its own integration branch cut from its parent container's branch — `main` only at the
+root ([the merged spec's D6](docs/specs/one-declared-set.md)). ADR-0054 keeps its text and its
+third size is superseded by name by `docs/specs/one-container-one-method-one-gate.md` (D4).
+
+**container** — a ticket with children, at any depth; a root and a nested container have the same
+shape. A container whose children include a container files child epics and carries the loop rules;
+an ordinary container files tickets. The fact is read from the graph, never from a label.
 
 **iteration** — the unit of change: a spec child and the tickets that spec publishes, in
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
 tickets opens — and one open spec pull request per epic still holds, each iteration having its own.
-A change the delivery finds joins the epic as a ticket in its open iteration, at a stage above the
-work it corrects, or as the next iteration once the pair is filed. ADR-0054.
+A change the delivery finds joins the epic as a ticket below the pair while the pair is unstarted, at
+a stage above the work it corrects; while the pair is in flight no second iteration opens, and the
+change is the next iteration's, opened after the pair's verdict. ADR-0054; [the merged spec's D12](docs/specs/one-declared-set.md)
+states the one pair shape.
 
 **change** — one iteration: a spec and the tickets it publishes. A defect the delivery found, a gap
-that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
-that changes what the epic promised is new capability, and therefore a new epic.
+that blocks an acceptance criterion, or a decision the delivery falsified is a change; a later
+requirement is the next iteration's spec (`docs/specs/one-container-one-method-one-gate.md` D4).
 
 **decision** — an iteration whose delivery tickets are documentation: an ADR, a glossary line, a
 spec section. It is approved by the merge of its spec pull request and keeps that merge as its
@@ -148,8 +156,8 @@ returns the ticket to the pair its `stuck` record names and unsets the reason, a
 cancels it. Nothing else stays parked.
 
 **done** — a terminal position. A child's `done` is branch-scoped — delivered and reviewed on the
-integration branch; the epic's `done` is `main`-scoped, granted only by the Planner's acceptance
-after the release merge.
+integration branch; a container's `done` is granted only by the Planner's acceptance after its own
+release merge, `main`-scoped at the root and scoped to the branch its release landed on when nested.
 
 **cancelled** — a terminal position, written by `abandoned`, with `--duplicate-of` when the ticket
 is a duplicate. No row leaves it.
@@ -159,8 +167,9 @@ on another issue. A promoted ticket with an open blocker starts nothing; it stay
 in `backlog` until promoted, and the platform starts its assignee when the last blocker ends. A
 cross-slice dependency names the dependency's epic and sits on every delivery child that needs
 it, set at publish — never on the spec child, the release child or the epic. The woken run
-verifies the dependency's release squash on `main` and syncs the base; a cancelled or deleted
-blocker is not a delivery, so the run records the finding and applies `stuck` with a reason.
+verifies the dependency's release squash is on the branch it descends from and syncs the base; a
+cancelled or deleted blocker is not a delivery, so the run records the finding and applies `stuck`
+with a reason.
 
 **stage wait** — the blocker the platform materialises on every later-stage child of a parent,
 against every earlier-stage sibling, with `via: stage`. It is the stage barrier inside an epic:
@@ -233,8 +242,9 @@ carrier. The rule inventory in the accepted spec is the measured form.
 
 **release child** — the child of a published slice whose `Kind:` is `release`, handed to the release
 seat at `in_progress` and reviewed on the Reviewer at `in_review`. Its pull request is the release
-branch into `main` and merges as one squash commit on `main`; its `done` is the only proof the spec
-is released. It is linked to itself only, never to the epic.
+branch into the branch its container descends from — `main` at the root — and merges as one squash
+commit there; its `done` is the only proof the spec is released. It is linked to itself only, never
+to the epic.
 
 **deploy chain** — the producer workflow, the release tag it creates, and the consumer workflow
 that deploys that tag: `release-please` on push to `main`, the `vX.Y.Z` tag at the release PR's
@@ -250,30 +260,35 @@ how a wake, a park or an iteration behaves, on the platform before the catalog r
 project. A graph-change drill runs one epic per mode, one ticket on each seat, both release exits,
 the epic state and an in-flight move; a loop drill runs one iteration filing one child epic per
 repository and proves the park release, the heartbeat's silence, the stage close, the park and the
-cascade sweep, each by its `issue timeline` evidence. The copy, the epics and the
-project are archived when it is green.
+cascade sweep over a subtree deepest first, each by its `issue timeline` evidence. A drill is placed
+like a container — root or child — and carries the same pair at whatever depth it sits: its release
+lands on its parent container's branch when nested and on `main` when it is a root, with platform
+evidence as its deliverable and no diff. The copy, the epics and the project are archived when it is
+green.
 
 **spec child** — the child that carries a spec pull request, including the proposed breakdown and
 the iteration's published set: the epic's stage-1 child for the first iteration, and each later
-iteration's own spec child at its first stage. It carries `Kind: spec`, whose base is the epic's
-key just like a delivery child's. The PR is headed by the spec child's key and targets the spec's
-integration branch. Its merge approves the spec, the breakdown and the set: the workspace PR rule
+iteration's own spec child at its first stage. It carries `Kind: spec`, whose base is its
+container's key just like a delivery child's. The PR is headed by the spec child's key and targets
+the spec's integration branch. Its merge approves the spec, the breakdown and the set: the workspace PR rule
 completes the child, which wakes the Planner to promote the slice. The spec PR is never linked to
 the epic.
 
-**integration branch** — the epic's key, forked from `main` at the spec sha, and the base of the
-spec PR and of every delivery PR in that spec. It is scratch: unprotected, it deploys nothing,
-and the Planner deletes it when it accepts the epic. It is never a pull request's head.
+**integration branch** — a container's key, forked from its parent container's branch — `main`
+only at the root — at the spec sha, and the base of the spec PR and of every delivery PR in that
+spec. It is scratch: unprotected, it deploys nothing, and the Planner deletes it when it accepts
+the container. It is never a pull request's head.
 
 **release branch** — the release child's key, forked from the integration branch at the release
-head and the head of the release PR into `main`. The release PR is the only path from the slice's
-integration branch to `main`, and the epic's key never heads it.
+head and the head of the release PR into the branch its container descends from — its parent
+container's key, `main` only at the root. The release PR is the only path from the container's
+integration branch to that base, and the container's key never heads it.
 
-**slice release** — the release child and the one squash that carries the whole slice onto
-`main`. The release PR is its pre-merge gate; release order is the Reviewer's `mergeStateStatus`
-read, with the repository's up-to-date requirement as the expected operator state, never an
-open-head query or a park. A package release such as release-please is outside the factory and is
-not the slice release.
+**slice release** — the release child and the one squash that carries the whole slice onto the
+branch its container descends from — `main` at the root. The release PR is its pre-merge gate;
+release order is the Reviewer's `mergeStateStatus` read against that base, with the repository's
+up-to-date requirement as the expected operator state, never an open-head query or a park. A
+package release such as release-please is outside the factory and is not the slice release.
 
 **rewrite/lease** — a rework adds a commit to the same head; a rewrite replaces the head only when
 the commits themselves must not remain, on your own PR head, after a fetch, with
@@ -284,16 +299,16 @@ stops a rewrite from replacing a head another run pushed in between.
 **ticket kind** — spec, delivery, release or verification, published in the body as `Kind:` by
 `just file` and read from it by every seat and recipe. A body with no line, or a value outside the
 four, is refused rather than read as the default `delivery`. It is a body marker, not a stage read:
-the number is bookkeeping for the stage barrier, so a drill stage, a repeated pair or a later
-iteration changes it without changing the kind. Three bases, one carrier, no fallback:
-the release is the only child whose base is `main`, the verification opens no pull request and its
-surface is `main`, and a spec or a delivery child's pull request targets its parent epic's key.
-ADR-0039, ADR-0041, ADR-0055. Whose turn each kind belongs to is the `promoted` row's `owner`, not
-the kind itself.
+the number is bookkeeping for the stage barrier, so a drill stage or a later iteration changes it
+without changing the kind. Three bases, one carrier, no fallback: a spec or a delivery child's pull
+request targets its parent container's key; the release targets the branch its container descends
+from — its parent container's key, `main` only at the root; the verification opens no pull request
+and reads the branch its release landed on. ADR-0039, ADR-0041, ADR-0055. Whose turn each kind
+belongs to is the `promoted` row's `owner`, not the kind itself.
 
 **branch-scoped `done`** — a child's `done` means delivered and reviewed on the integration
-branch; the epic's `done` means the release squash is on `main`, and only the Planner's acceptance
-grants it.
+branch; a container's `done` means the release squash is on the branch its release landed on — `main`
+at the root — and only the Planner's acceptance grants it.
 
 **proposed breakdown** — the ticket list and blocking edges carried by the spec pull request.
 It is reviewed with the spec, and the merge that approves the spec approves the breakdown. The
@@ -324,20 +339,21 @@ verification ticket back to the `general` seat that delivered it, while the depl
 records the gap.
 
 **deployed surface** — what the spec declares with `deployed-surface: <url | package | none>`: what
-the verification reads. `none` is a valid and checked surface — the artefact is consumable on
-`main` at the release merge sha — so a catalogue with no deployment still has a last gate, and
-`none` never means "no check".
+the verification reads. `none` is a valid and checked surface — the artefact is consumable at the
+release merge sha on the branch its release landed on, `main` at the root — so a catalogue with no
+deployment still has a last gate, and `none` never means "no check".
 
 ## The loop
 
-**loop epic** — the `has-loop` container in the Factory workflow: one epic that files its own child
-epics, one iteration at a time, from the charter it keeps in its own body. It is a container, so it
-is exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
-spec child, no `Kind:` line — and from nothing else: it enters the workflow, reaches `done` or
-`cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
-Its children are child epics, one per repository of the project; a delivery ticket child is a
-finding. `done` retires the programme; `cancelled` runs the cascade sweep. The flag is `has-loop`,
-declared with `triage: false`.
+**loop epic** — a container whose children include a container in the Factory workflow, at any
+depth: one epic that files its own child epics, one iteration at a time, from the charter it keeps
+in its own body. It is a container, so it is exempt from the epic's shape — no acceptance readback,
+no integration branch, no release child, no spec child, no `Kind:` line — and from nothing else: it
+enters the workflow, reaches `done` or `cancelled`, and every child epic it files still reaches its
+container's branch and, at the root, `main` through its own release. Its children are child epics,
+one per repository of the project; a delivery ticket child is a finding, and the dispatch repository
+rule is the container's. `done` retires the programme; `cancelled` runs the cascade sweep once over
+its subtree, deepest first. The fact is read from the graph, not from a label.
 
 **iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
 sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the
@@ -349,8 +365,8 @@ never reused; `Highest stage used` in the body is the counter. The catalog arms 
 timer and no self-armed wake for the boundary.
 
 **park** — a loop epic's stop on the member seat at `in_progress`: the row starts no agent run, and
-the human's flip back to the programme's row starts the next run through the
-`--until-status in_progress` rule instead of at the heartbeat. `blocked` is not the park —
+the human's flip back to the programme's row starts the next run through the park release that
+`just wake <epic>` reconciles instead of at the heartbeat. `blocked` is not the park —
 its row triages immediately — so the exception is prose in the Planner's contract and the guide.
 Parking is triggered, never scheduled: a decision the loop may not take, the same theme failing
 twice, or a stage open across two heartbeats with no child movement.
@@ -360,9 +376,11 @@ one order — `## Destination`, `## Standing constraints`, `## Decisions so far`
 specified`, `## Out of scope`, `## Highest stage used` — rewritten in place, while the comments are
 the journal. Its `Standing constraints` carry the loop's posture as one line, **spec agent, release
 human**: a child epic the loop files carries `has-human-release` and no `has-human-spec`, so an
-iteration runs unattended and only `main` waits for a person. Labels are local, so the loop's own
+iteration runs unattended and only the release waits for a person. Labels are local, so the loop's own
 labels are inert on its container, and flipping the posture mid-programme is editing that line, not
-re-labelling live children.
+re-labelling live children. The container's wakes are operator state that `just wake <epic>`
+reconciles — the park release on one that files child epics and the heartbeat floor on every
+container — never a rule the charter or a run carries in memory.
 
 **count, don't cap** — the loop's answer to in-flight limits: every journal states the count of
 open work by phase — spec, delivery, release and merge queue — and no cap is enforced. The written

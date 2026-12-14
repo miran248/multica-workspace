@@ -100,12 +100,16 @@ frontier stage with its children — inside `routes/budgets.json`'s line budget.
 `just promote <epic>` walks the live children and applies the
 `promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
 the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
-writer's lint, a live body still carrying `Branch:`, a delivery pull request based on `main`, a
+writer's lint, a live body still carrying `Branch:`, a live carrier still instructing a retired rule
+declared in `templates/declared.json`, a delivery pull request based on `main`, a
 partial row in any of its three residual states (a `promoted` record with no position behind it, a
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
-declared set, and a `hold-reason` that disagrees with the position — writes nothing, and exits
-non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
+declared set in `templates/declared.json`, a ticket nothing can start — open, blocker-free, no run in
+flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an
+open child, which prints whatever rules it carries — and a `hold-reason` that disagrees with the
+position —
+writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
@@ -115,14 +119,15 @@ owns the work; `none` assigns nobody.
 ## The gate
 
 `in_review` plus the member seat is the gate. It is not a position of its own: a spec PR lands there
-under `has-human-spec`, and a `main`-based pull request lands there under `has-human-release`. The
+under `has-human-spec`, and a release pull request based on the branch its container descends from —
+`main` only at the root — lands there under `has-human-release`. The
 `pass` row writes that position and assigns the member, and its mention notifies without starting a
 run — which is what lets the human read the gate and merge in their own time. Who merges is the exit
 rule in `skills/code-review/`, read at each PASS from the ticket's `Kind:`, the pull request's base
 and the epic's labels and never cached; the merge itself is the human's act, and the completion rule
 in the same skill decides what closes the ticket. A spec child's merge approves the spec, its
 proposed breakdown and the published children, and wakes the Planner to promote the frontier. The
-three acts are one family and read the same way: absent means the agent merges, present means the human does. Under `has-human-spec` and `has-human-release` together, one topology costs two human merges per iteration — the spec approval and the release; an epic with neither runs its iterations unattended and still owes a human nothing but its own `main`. Never enable auto-merge on a Factory repository.
+three acts are one family and read the same way: absent means the agent merges, present means the human does. Under `has-human-spec` and `has-human-release` together, one topology costs two human merges per iteration — the spec approval and the release; an epic with neither runs its iterations unattended and still owes a human nothing but its own release's base. Never enable auto-merge on a Factory repository.
 
 ## An iteration is the unit of change
 
@@ -135,7 +140,7 @@ is stated at two sizes, and this section is its one home:
 There is no third size. A decision is an iteration whose delivery tickets are documentation — an
 ADR, a glossary line, a spec section — so it is approved and evidenced by its spec pull request's
 merge like any other iteration, and no body section is its carrier. ADR-0054 keeps its text and is
-superseded by name by [the spec that states these two](specs/one-container-one-method-one-gate.md).
+superseded by name by [the spec that states these two](specs/one-container-one-method-one-gate.md) (D4).
 
 An iteration opens with its own spec child in `backlog`, and that child's run publishes the
 iteration's tickets. The merge of the iteration's spec pull request is what approves it and starts
@@ -144,20 +149,25 @@ its own, and a second open spec pull request stays a defect without a latch. Ins
 stage is the wait — a ticket that must follow another sits in a higher stage.
 
 A change the delivery finds is a defect, a gap that blocks an acceptance criterion, or a decision
-the delivery falsified. It joins the epic as a ticket at a stage above the work it corrects while
-the iteration is open, or as the next iteration once the pair is filed. **New capability is a new
-epic**: the test is whether the request changes what the epic promised or only whether the promise
-came true. No amendments section, no revision pull request, no superseded criterion and no position
-carries a change of scope.
+the delivery falsified. While the pair is unstarted it joins the epic as a ticket below that pair, at
+a stage above the work it corrects; while the pair is in flight no second iteration opens, so the
+change is the next iteration's, opened after the pair's verdict. A later requirement joins the epic
+as the next iteration's spec, per [the merged spec's D4](specs/one-container-one-method-one-gate.md).
+No amendments section, no revision pull request, no superseded criterion and no position carries a
+change of scope.
 
 The closing pair is the release and the verification that follows it, filed last by the spec run of
 the iteration they close, as the epic's two highest stages. It is recognised by its `Kind:` and never
 by a stage number: the promotion takes the lowest open stage and promotes a pair stage only when
-every `delivery` child under the epic is terminal, so a pair staged above an open work stage waits
-and names the work stage it waits on. When a later work stage is filed above a published pair, the
+every work child of its own container — a `delivery` ticket or a container child — is terminal, so a
+pair staged above an open work stage waits and names the work stage it waits on. A nested
+container's pair waits on its own container's work and is promoted by its own frontier, never by its
+parent's. When a later work stage is filed above a published pair while the pair is unstarted, the
 Planner re-stages the pair's two children above it — `issue update --stage` on those two tickets, no
-position, no record, no mention — because the platform's stage barrier orders children by number.
-The number is bookkeeping for the barrier; the kind is what every seat and every recipe reads.
+position, no record, no mention — because the platform's stage barrier orders children by number;
+once the release has started the pair is in flight and is not moved. The number is bookkeeping for
+the barrier; the kind is what every seat and every recipe reads. [The merged spec's D12](specs/one-declared-set.md)
+states the one pair shape and the in-flight case.
 
 The verdict is acceptance, not the merge, so a `defect` does not close the epic. The verification
 completes, every child of the epic is then terminal, and the platform's own sub-issue wake starts
@@ -168,8 +178,7 @@ there, so that line is the close's only comment; a narrative beside it is the sa
 twice, and the copy is the one that goes stale. An iteration close also edits the epic body's
 `## Iterations` section — the ledger the kickoff opened, edited in place and never restated as a
 comment by one bounded `multica issue edit-description` — and files the next iteration's spec child
-in `backlog` at the next stage only on a `defect` verdict, with the repeated pair above that
-iteration's tickets.
+in `backlog` at the next stage only on a `defect` verdict.
 The epic stays where it is: no status, no second lane and no amendments section carries a failure. A
 `deployment` verdict is the host lane's act and an `unverifiable` one records the gap; neither files
 an iteration, and the verification lane below carries each class and its row.
@@ -208,10 +217,12 @@ A human act reads the one `human` seat — the table's `human` role, which is th
 `just epic` is the door for a container: it creates the epic in `backlog` and the stage-1 spec child
 with the project and the planned owner, the child rendered `Kind: spec`, and a rerun of the same
 command writes nothing. The Planner applies the answer at the kickoff: it applies the labels to the
-epic, records the `human` seat on the epic as a readback, then moves the epic with the `promoted`
-row — `backlog` to `todo` — and the stage-1 child with `claimed` into `in_progress` on the Planner.
-The labels are set before the spec PR exists, so the whole slice shares them; a label added later
-applies at the next PASS.
+epic, records the `human` seat on the epic as a readback, then applies the `promoted` and `claimed`
+rows to the epic and to its stage-1 spec child, so both sit in `in_progress` on the Planner. A
+container's positions are one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` —
+and `todo` is never a resting place: the container holds `in_progress` while its children run, and
+its resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
+spec PR exists, so the whole slice shares them; a label added later applies at the next PASS.
 
 The acts select the planned owner at publication, not a position: a `has-human-implementer` child is
 published to the live `human` seat and a host child to the live `general` seat, and the `promoted`
@@ -227,10 +238,12 @@ a status and not a second lane.
 
 ## The spec is a stage-1 child
 
-The Planner creates the spec as the epic's stage-1 child in `backlog`, starts it with `claimed`,
-and in that child's run writes the spec, forks the integration branch — the epic's key — from
-`main` at the spec sha before the spec PR exists, publishes the whole iteration with `to-tickets` —
-every delivery child under the epic, in `backlog`, in stage order, each with its planned owner, its
+The Planner creates the spec as the epic's stage-1 child in `backlog`, moves it through the
+kickoff's `promoted` and `claimed` rows, and in that child's run writes the spec,
+forks the integration branch — the epic's key — from its
+parent container's branch, `main` only at the root, at the spec sha before the spec PR exists,
+publishes the whole iteration with `to-tickets` — every delivery child under that container, in
+`backlog`, in stage order, each with its planned owner, its
 `Repo: <owner/name>` and its `Kind: delivery`, then the closing pair last — the release child and
 the verification that follows it, in the epic's two highest stages — then opens the spec PR, headed by
 the spec child's key and carrying the proposed breakdown, against the integration branch, and
@@ -247,16 +260,20 @@ frontier once.
 
 ## One integration branch per epic
 
-Each epic forks its integration branch — the epic's key — from `main` at the first spec sha, before the
-spec PR exists: a branch needs a commit. The spec PR heads the spec child's key and targets that
-branch, and its merge approves the spec, its proposed breakdown and the published children
-exactly as before. Every published child opens its body with `Repo: <owner/name>` above its
-`Kind:` line — `spec` or `delivery` for a child whose pull request targets the epic's key,
-`release` for the one that targets `main`, `verification` for the child that opens none; those
-lines, not a promotion comment, are the repository, the kind and the base a fresh Implementer run
-reads. The repository is the epic's, written at publish, because an epic is single-repo by
-construction: one integration branch forked from one `main`, and every release child landing on
-that same `main`.
+Every container — a root container and a nested one — is the same shape at any depth: each cuts its
+own integration branch — its key — from its parent container's branch, `main` only at the root, at
+the first spec sha before the spec PR exists (a branch needs a commit), and each has its own
+stage-1 spec child, delivery stages and closing pair; a nested container is work to its parent's
+frontier and its parent's pair waits on it ([the merged spec's D6](specs/one-declared-set.md)). The
+spec PR heads the spec child's key and targets that branch, and its merge approves the spec, its
+proposed breakdown and the published children exactly as before. Every published child opens its
+body with `Repo: <owner/name>` above its `Kind:` line — `spec` or `delivery` for a child whose pull
+request targets its container's key; `release` for the one that targets the branch its container
+descends from — its parent container's key, `main` only at the root; `verification` for the child
+that opens none and reads that branch; those lines, not a promotion comment, are the repository,
+the kind and the base a fresh Implementer run reads. The repository is the container's, written at
+publish, because a container is single-repo by construction: one integration branch cut from its
+parent's, and only a root container's release lands on `main`.
 
 Inside an epic the stage is the wait: the platform materialises the stage barrier as a blocker
 with `via: stage` on every later-stage child, and the catalog adds no manual intra-epic edge — a
@@ -268,14 +285,16 @@ release child, and a dependency on a slice that is not yet filed is filed first.
 carries no blocker list.
 
 A run the platform wakes when a blocker ends is build-ready before it works: it verifies the
-dependency's release squash is on `main`, then fetches, ancestor-checks, merges `main` into the
-integration branch and resolves inside `## NON-GOALS`, with one retry on a rejected push. A
+dependency's release squash is on the branch the dependency descends from, then fetches,
+ancestor-checks, merges that base into the integration branch and resolves inside `## NON-GOALS`,
+with one retry on a rejected push. A
 `cancelled` or deleted blocker is not a delivery: the run comments the finding and parks the
 ticket in `blocked` for the Planner. A promoted ticket with an open blocker starts nothing and
 stays where it is, or in `backlog` until promoted.
 
-A release child owns the only path from the branch to `main`, and the verification child that
-follows it reads that merge rather than re-running it.
+A release child owns the only path from its container's branch to its base — `main` at the root —
+and the verification child that follows it reads the branch its release landed on rather than
+re-running it.
 
 ```text
 main ──fork at the spec sha──> <epic-key>
@@ -293,53 +312,62 @@ spec until it is complete and to keep half-finished work off `main`.
 
 The release child is published in the spec run, in `backlog`, as the first of the epic's two highest
 stages, immediately before the verification child that follows it. Its body carries its instance —
-the same `Repo:` and `Kind: release`, the release branch into `main`, the included children and the
-`## NON-GOALS` union; the procedure itself lives in `roles/release.md`. The `promoted` row
-hands it to the release seat at `in_progress`, and its verdict is the Reviewer's `in_review`. Its
-PR heads the release child's key — the release branch — and targets `main`: merge the current
-`main` in, resolve, run the full suite and open at that head. That
-merge is one squash commit on `main` whose subject carries the release ticket's key — no merge
-commit, no direct push — and it deletes the release branch because **Automatically delete head
-branches** is on.
+the same `Repo:` and `Kind: release`, the release branch into the branch its container descends
+from, the included children and the `## NON-GOALS` union; the procedure itself lives in
+`roles/release.md`. The `promoted` row
+hands it to the release seat at `in_progress`, and its verdict is the Reviewer's `in_review`. The
+lane's act order is the target's preconditions first, then the head, the pull request and
+`delivered`: `just release <ticket>` runs the precondition set alone and refuses before a head
+exists, composing, pushing and merging nothing. Its PR heads the release child's key — the release
+branch — and targets the branch its `Kind:` derives from its container's ancestry, `main` at the
+root: merge that base in, resolve, run the full suite and open at that head. That
+merge is one squash commit on its base — `main` at the root, its parent container's branch when
+nested — whose subject carries the release ticket's key — no merge commit, no direct push — and it
+deletes the release branch because **Automatically delete head branches** is on.
 
-CI runs at iteration level: the release PR and the post-merge `main` push, two runs per iteration
-independent of N. Ticket PRs into the integration branch run no check, which is why the
+CI runs at iteration level: the release PR and the post-merge push on its base, two runs per
+iteration independent of N. Ticket PRs into the integration branch run no check, which is why the
 per-ticket gate is the Implementer's local run of the check that covers the diff. A red release
 reworks on the release ticket at `in_progress` on the release seat, on the branch, and re-runs at
 the refreshed head; children that are already `done` stay `done`.
 
 ### `done` has two scopes
 
-`done` has two scopes: branch-scoped `done` for a child and `main`-scoped `done` for the epic.
-A child's `done` means it was delivered and reviewed on the integration branch. The epic's `done`
-is `main`-scoped: after the release merge completes the release child, the Planner verifies the
-release squash is on `main` at the merged sha with the release PR's checks green and only then
-accepts the epic. The release child is the visible "this spec is not on `main` yet" marker; no
-new position is introduced for the meaning between the two.
+`done` has two scopes: branch-scoped `done` for a child and container-scoped `done` for the
+container, `main`-scoped at the root. A child's `done` means it was delivered and reviewed on the
+integration branch. A container's `done` is granted by the Planner's acceptance after its own
+release merge: the Planner verifies the release squash on the branch its release landed on — `main`
+at the root, its parent container's branch when nested — at the merged sha with the release PR's
+checks green. The release child is the visible "this spec is not on its base yet" marker; no new
+position is introduced for the meaning between the two.
 
 ### Release order
 
-At most one release is merge-ready against `main` at a time. Release order is the repository's
-up-to-date requirement plus the Reviewer's `mergeStateStatus` read against `main` before the
-release PASS: behind or dirty is a FAIL. There is no open-head query and no release park. A
-release whose `main` moves while it waits merges `main` in again and re-runs the suite: it never
-merges a stale tree. A package release such as release-please is outside the factory; the slice
-release is the merge on `main`.
+At most one release is merge-ready against a base at a time. Release order is the repository's
+up-to-date requirement plus the Reviewer's `mergeStateStatus` read against that base — `main` at
+the root, its parent container's branch when nested — before the release PASS: behind or dirty is a
+FAIL. There is no open-head query and no release park. A release whose base moves while it waits
+merges that base in again and re-runs the suite: it never merges a stale tree. A package release
+such as release-please is outside the factory; the slice release is the merge on its base.
 
 ### The cancelled-epic sweep
 
-The cancelled sweep runs in the run that cancels the epic, as part of that run: no condition's
-only trigger is a ticket's own closure. If the epic is cancelled before its release merges, the
-sweep runs once and in order: close the open delivery and release PRs, delete the integration
-branch, cancel the children that are still open, and record what merged and what is abandoned.
-If the release already merged, do not cancel it: accept the epic, or open a follow-up spec — a
-revert is a new epic.
+The cancelled sweep runs in the run that cancels the container, as part of that run: no condition's
+only trigger is a ticket's own closure. It walks the container's whole subtree once, deepest first
+([the merged spec's D3](specs/one-declared-set.md)): every open descendant container takes its
+per-epic sweep — close its open delivery and release PRs, delete its integration branch, cancel its
+open children, record what merged and what is abandoned — then its own record and `abandoned`; the
+cancelled container's own record names every child epic, what merged, what is abandoned and why the
+programme stopped. Nothing under `main` is touched, and a child whose release merged stays `done`
+and is cited as delivered. If the container's release already merged, do not cancel it: accept the
+epic, or open a follow-up spec — a revert is a new epic.
 
 ## The verification lane
 
-A release is always followed by a verification, so an epic's last child is always a verification
-child and the pair repeats: the `general` seat runs the check at `in_progress` and the Reviewer
-judges the evidence at `in_review`. Neither opens a pull request — a verification writes no diff —
+A release is always followed by a verification, so a container's last child is always a
+verification child and the closing pair follows every release: the `general` seat runs the check at
+`in_progress` and the Reviewer judges the evidence at `in_review`. Neither opens a pull request — a
+verification writes no diff —
 so the evidence comment is the deliverable and the verdict is the completion.
 
 The verification child is published in the spec run like every other child — last, in `backlog`, as
@@ -353,8 +381,9 @@ its seat.
 `general` is the only unsandboxed seat and so the only one that can read a deployed surface or run
 a host step; the Reviewer's job is the independent verdict and never a re-run of the deployment.
 The spec declares `deployed-surface: <url | package | none>`, and `none` is a valid and checked
-surface rather than an exemption: the artefact is consumable on `main` at the release merge sha, so
-a slice that deploys nothing still has its last check.
+surface rather than an exemption: the artefact is consumable at the release merge sha on the branch
+its release landed on — `main` at the root — so a slice that deploys nothing still has its last
+check.
 
 The evidence's numbers are one call's: `just measure <epic>` prints the epic's runs, tool calls,
 comments, prose characters and calls per run, and that block is what the evidence cites (ADR-0010).
@@ -372,8 +401,9 @@ The verdict names one of three classes, and the class decides the row:
   claiming a PASS.
 
 A `defect` files the next iteration: the change is a spec and its tickets like any other, approved
-by that iteration's spec pull request before it starts, and the pair repeats above it (ADR-0054,
-which replaces the cycle without a spec child). The fix is released because the integration branch
+by that iteration's spec pull request before it starts, and its pair is filed last by the one shape
+[the merged spec's D12](specs/one-declared-set.md) states (ADR-0054, which replaces the cycle
+without a spec child). The fix is released because the integration branch
 is not the verified surface, and a fix merged there is unverified. The failure is carried by the
 epic body's `## Iterations` ledger and by nothing else, so a class that repeats is read there rather
 than parked: a reviewer or the operator who judges the remedy names the next iteration's spec.
@@ -382,7 +412,8 @@ The completion is a verdict, not a merge. The ticket is at `in_review` on the Re
 no-pull-request row completes it at `done` while `fail` returns it to its author: the Reviewer
 posts the verdict with its class and the evidence per criterion, then applies that row. The
 **epic's** acceptance reads that verdict — a PASS closes the epic, a FAIL files the cycle — so no epic
-is accepted on its release merge alone.
+is accepted on its release merge alone. The closing run applies the `accepted` row to the container
+already `in_progress`: no `claimed` row precedes it.
 
 **The no-pull-request exception.** A verification opens no pull request, so the empty-link read in
 shared `## Handoffs` — the operator's fix, and a `blocked` move rather than a started lane — is not
@@ -415,16 +446,23 @@ have. ADR-0044 records the lane and the alternatives it rejects.
 
 ## The loop epic
 
-A loop epic is the one container in this workflow that files its own child epics. It carries the
-`has-loop` epic flag and lives in the project whose programme it runs; its children are child
-epics, one per repository of that project, and a delivery ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
+A loop epic is one container in this workflow whose children include a container, at any depth: it
+files its own child epics and lives in the project whose programme it runs. The fact is read from
+the graph, never from a label. The dispatch repository rule is the container's: its children are
+child epics, one per repository of that project, and a delivery ticket child is a finding, while an
+ordinary container files tickets and several tickets in one repository are stages, not container
+children; nothing at the frontier or the pair reads a repository count, and a second child epic for
+one repository is a finding in the journal, not a detector line ([the merged spec's D5](specs/one-declared-set.md)).
+It is exempt from the epic's shape and from nothing else: no
 acceptance readback, no integration branch, no release child, no spec child, no repository line in
 any body it files, because it opens no pull request of its own. It is not exempt
 from the workflow — it enters these positions in a project, moves through them, reaches `done` or
-`cancelled`, and every child epic it files still lands on `main` through its own spec PR merge,
-which stays the only gate on code. `done` retires the programme; `cancelled` runs the cascade
-sweep below. Its child epics are ordinary epics in every other respect: their stages, their
-promotion and their exit rule are the ones this guide already states.
+`cancelled`, and every child epic it files still lands on the branch its container descends from —
+`main` at the root — through its own release after its spec PR merge, which stays the only gate on
+code. `done` retires the programme; `cancelled` runs the cascade sweep below. A child epic that
+itself files child epics is the same container shape by the same graph read, at any depth. Its
+child epics are ordinary epics in every other respect: their stages, their promotion and their exit
+rule are the ones this guide already states.
 
 **A loop epic's iteration is the guide's iteration.** A loop epic runs the same unit — a spec and
 the set it publishes — one iteration at a time; on a loop epic an iteration is one stage, and its
@@ -432,9 +470,12 @@ boundary is the platform's own sub-issue wake: the parent's assignee is woken wh
 is closed. Nothing is filed ahead — no child of the next stage exists while this one is open — so
 the wake fires once, and the next iteration is what the woken run files. Stage numbers are per epic and
 never reused; `Highest stage used` in the body is the counter a run reads before it files. A
-stage that never closes never wakes, which is why the loop epic also carries a daily heartbeat:
-the heartbeat may look, refill an iteration that filed nothing and notice a stall, and it may
-never re-decide a live batch.
+stage that never closes never wakes, which is why `just wake <epic>` reconciles the container's two
+rules as operator state: the park release on a container that files child epics, so the member's
+reassignment back to the Planner wakes the run that reads the flip, and the daily heartbeat on every
+container, which may look, refill an iteration that filed nothing and notice a stall, and it may
+never re-decide a live batch. A rerun writes nothing, and a paused or spent rule is re-enabled in
+place.
 
 **The children are created started.** An iteration creates its child epic at `in_progress` on the
 Planner and that epic's stage-1 spec child at `in_progress`, in the same run, and files nothing else:
@@ -457,18 +498,18 @@ open child epics, or a spec PR unmerged across two iterations: the loop parks wi
 the reason instead of filing again. The human merge queue is the de facto cap, since nothing past
 a spec merge can land.
 
-**The standing constraint.** A loop epic's destination may never include `has-loop`, the
-charter's loop section, its wakes or the `drill` entry. Those arrive as an ordinary epic with a
+**The standing constraint.** A loop epic's destination may never include its graph predicate,
+the charter's loop section, its wakes or the `drill` entry. Those arrive as an ordinary epic with a
 human spec merge — exactly as this slice arrived — because with no cap and no per-iteration gate
 that is what stops a loop from rewriting the rules it runs under. The Reviewer sends back a spec
 PR under a loop epic whose `## NON-GOALS` reaches them; the same change is ordinary work everywhere
 else.
 
-**The cascade sweep.** Cancelling a loop epic runs the cancelled-epic sweep one level up, once
-and in order, in the run that cancels: the per-epic sweep for each open child epic — close its
+**The cascade sweep.** Cancelling a loop epic runs the cancelled-epic sweep over its whole subtree once and deepest first, in the run that cancels: the per-epic sweep for each open child epic — close its
 open PRs, delete its integration branch, cancel its open children, record what merged — then
 cancel the child epic carrying that record, then post the container's own record naming every
-child epic, what merged, what is abandoned and why the programme stopped, and apply `abandoned`.
+child epic, what merged, what is abandoned and why the programme stopped, and apply `abandoned`,
+walking every descendant container the same way before its parent ([the merged spec's D3](specs/one-declared-set.md)).
 Nothing under `main` is touched: a child whose release merged stays `done` and is cited as
 delivered.
 
@@ -502,14 +543,16 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child with `just epic`; at the
-  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
-  branch — the epic's key — from `main` at the spec sha, write the spec recording `integration:`,
+  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows to the epic and its stage-1 spec child. In that child's run, fork the integration
+  branch — the epic's key — from its parent container's branch, `main` only at the root, at the
+  spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its
   `Repo: <owner/name>` and its `Kind:`, then the pair last — the release and the verification above
   it. Then link the spec PR, targeted at the integration branch, to the child only. The merge
   approves the set and wakes you to promote, not to slice: create no child after the merge that
   approves its set, file a change the delivery found as a ticket of the open iteration or the next
-  iteration's spec, and new capability as a new epic. On a verdict, rewrite the epic body's
+  iteration's spec, and a later requirement as the next iteration's spec
+  ([the merged spec's D4](specs/one-container-one-method-one-gate.md)). On a verdict, rewrite the epic body's
   `## Iterations` ledger. Close the stage with `just close <epic>`, which applies the `promoted` row
   to each `backlog` child whose planned owner is the seat it starts and prints the one line the
   runtime delivers as the close's comment; keep later stages in `backlog`. Release order is the
@@ -589,15 +632,17 @@ carries the two identifiers and nothing else.
   the two merge rows write `done`, and `pass` writes the gate for the human. `code-review`'s
   completion rule is what closes a ticket; a hand move to `done` would close it without what the
   rule requires, so don't. A change request takes `fail` or `changes`.
-- **The release is a delivery PR with a `main` base.** The release child is reviewed at
+- **The release is a delivery PR whose base is derived from its container's ancestry.** The release
+  child is reviewed at
   `in_review` on the Reviewer: a PASS applies the exit rule, taking `merged` in autonomous mode and
   `pass` to the gate when the epic carries `has-human-release`. It is not a second approval — the
   spec merge approved the set, and the release adds no criteria of its own. A red release reworks
   at `in_progress` on the release seat; its `done` children stay `done`.
-- **A cancelled epic is swept once.** The sweep in "The cancelled-epic sweep" is mechanical:
-  close the open delivery and release PRs, delete the integration branch, cancel the remaining
-  children and record what merged and what is abandoned. It runs in the run that cancels the
-  epic, never from a condition whose only trigger is that closure.
+- **A cancelled container is swept once.** The sweep in "The cancelled-epic sweep" is mechanical
+  and walks the subtree deepest first: close the open delivery and release PRs, delete the
+  integration branch, cancel the remaining children and record what merged and what is abandoned.
+  It runs in the run that cancels the container, never from a condition whose only trigger is that
+  closure.
 - **Auto-merge stays off.** Leave **Allow auto-merge** off on every Factory repository. Auto-merge
   is a pull-request setting, not a ticket position: an armed PR merges as soon as its checks pass,
   and the platform completes the linked ticket on merge — including a gate-held ticket and a spec
@@ -663,11 +708,11 @@ verdict is the epic's acceptance, and a PASS on the review of it is what closes 
 | no epic link | a spec merge and a release merge with the epic still open | the epic holds no linked PR; the release child holds its release PR; the epic's state moves only by the Planner's hand |
 | native wake | a stage whose children all close while a later stage waits | one Planner run starts from the platform's parent wake and promotes the frontier; no children-done condition exists |
 | one conflicts rule | a reviewed PR revisited twice | `wakeup list` shows one conflicts rule; `wakeup update` replaces it in place; a second rule is never created |
-| declared wakes | a ticket carrying a hand-made wakeup | `just audit` prints the rule under that ticket's key; the declared set stays the three `## Handoffs` names, and a failed hand-off is re-posted or routed again, never re-armed |
+| declared wakes | a ticket carrying a hand-made wakeup | `just audit` prints the rule under that ticket's key; the declared set is the four `## Handoffs` names, and a failed hand-off is re-posted or routed again, never re-armed |
 | no unassigned | a published set with a human-lane child | every child carries a planned owner, the human lane's being the workspace's approval owner; the spec PASS finds no ownerless child |
 | no serialization | two slices with a release each | no open-head query runs; the second release waits on the Reviewer's `mergeStateStatus` read, with the up-to-date requirement where the repository carries it; a missing requirement is reported as an operator delta, not filled by a park |
 | release readback | the release merge completes the release child | the Planner's acceptance run reads the squash on `main`, the checks and the applied catalog back; no wakeup on the release child is registered |
-| cancelled sweep | an epic cancelled before its release merges | the run that cancels the epic closes its open PRs, deletes the integration branch, cancels the remaining children and records what merged and what is abandoned |
+| cancelled sweep | a container cancelled before its release merges | the run that cancels it sweeps the subtree once and deepest first: each container closes its open PRs, deletes its integration branch, cancels its remaining children and records what merged and what is abandoned |
 | autonomous | epic, spec child + three parallel children + one serial child | the whole slice already exists in `backlog` when the spec PR is reviewed; the human merge closes the child under `code-review`'s completion rule and a **single** Planner wake promotes the parallel stage (no child is created after the merge); each PASS is posted before its delivery PR merges and closes the ticket |
 | integration topology | the same slice with the fork, the release child and filtered triggers | the spec PR and every delivery PR target the integration branch; a child's PASS merges into the branch and completes the child, with no CI run started for the branch; the release child is promoted and reviewed, runs the repository's checks and lands as one squash on `main`, deleting the release branch; the Planner then deletes the integration branch on acceptance |
 | smallest epic | a single-ticket breakdown | the slice publishes one delivery child, the release and its verification, all `backlog`; the spec PR and the delivery PR target the integration branch, and the release is the only path to `main` |
