@@ -1154,7 +1154,8 @@ test('the briefs and the skills read the container, the pair and the base at dep
   const planner = flat(carriers['roles/planner.md']);
   assert.match(planner, /A container is one shape at any depth/);
   assert.match(planner, /whole subtree once, deepest first/);
-  assert.match(planner, /while the pair is unstarted/);
+  assert.match(planner, /while the release is unstarted/);
+  assert.match(planner, /joins the epic as a ticket below the pair/);
   assert.match(planner, /while the pair is in flight no second iteration opens/);
   assert.match(planner, /`just release <ticket>`/);
   assert.match(flat(carriers['roles/release.md']), /`just release <ticket>`/);
@@ -1293,27 +1294,38 @@ test('a verification completes on its verdict and the class decides the route', 
   assert.match(adr, /Supersedes:[\s\S]*0016-every-grilled-slice-takes-the-integration-topology\.md/);
 });
 
-test('the guide live acceptance table carries the candidate-before-release rows', () => {
-  const live = guide.slice(guide.indexOf('## Live acceptance'), guide.indexOf('## The platform floor'));
+const LIVE_ROW_SCENARIOS = {
+  'candidate PASS': /PASS permits the release/,
+  'candidate defect': /rework delivery child and a fresh verification in the same iteration with no spec child/,
+  'tree-mismatch refusal': /one named line per unmet precondition/,
+  'post-merge readback': /merge sha's tree equal to the verified tree/,
+  'host candidate pin separation': /built\/tagged and tested in an isolated sandbox/,
+};
+
+function liveRowViolations(live) {
   const rows = Object.fromEntries(live.split('\n').filter(line => /^\|/.test(line) && !/^\|\s*(?:Scenario|-)/.test(line))
     .map(line => {
       const cells = line.split('|').slice(1, -1).map(cell => cell.trim());
       return [cells[0], cells];
     }));
-  const expected = {
-    'candidate PASS': /PASS permits the release/,
-    'candidate defect': /rework delivery child and a fresh verification in the same iteration with no spec child/,
-    'tree-mismatch refusal': /one named line per unmet precondition/,
-    'post-merge readback': /merge sha's tree equal to the verified tree/,
-    'host candidate pin separation': /built\/tagged and tested in an isolated sandbox/,
-  };
-  for (const [scenario, pattern] of Object.entries(expected)) {
-    assert.ok(rows[scenario], `docs/factory.md: no live acceptance row ${scenario}`);
-    assert.match(rows[scenario][2], pattern, `docs/factory.md: the ${scenario} row has no expected evidence`);
+  const violations = [];
+  for (const [scenario, pattern] of Object.entries(LIVE_ROW_SCENARIOS)) {
+    if (!rows[scenario]) violations.push(`docs/factory.md: no live acceptance row ${scenario}`);
+    else if (!pattern.test(rows[scenario][2])) violations.push(`docs/factory.md: the ${scenario} row has no expected evidence`);
   }
-  // The negative: a missing row is a missing live promise.
-  assert.equal(Object.keys(rows).filter(name => name === 'candidate PASS').length, 1);
-  assert.equal(live.includes('| candidate PASS |'), true);
+  return violations;
+}
+
+test('the guide live acceptance table carries the candidate-before-release rows', () => {
+  const live = guide.slice(guide.indexOf('## Live acceptance'), guide.indexOf('## The platform floor'));
+  assert.deepEqual(liveRowViolations(live), []);
+  // The negative: a deleted row and a hollowed evidence cell each fail their own scenario.
+  assert.deepEqual(liveRowViolations(live.replace(/^\| candidate PASS \|.*\n/m, '')), [
+    'docs/factory.md: no live acceptance row candidate PASS',
+  ]);
+  assert.deepEqual(liveRowViolations(live.replace(/^\| candidate defect \|[^\n]*$/m, '| candidate defect | shape | nothing |')), [
+    'docs/factory.md: the candidate defect row has no expected evidence',
+  ]);
 });
 
 // The host lane is two positions on the seats that already exist, and it is act-only: the

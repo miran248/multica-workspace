@@ -17,13 +17,14 @@
   and its tickets published by that run. The closing pair is candidate verification and the release:
   the verification child at the lower of the container's two highest stages and the release child
   highest and last, held in `backlog` until the verification is `done` with a PASS naming a verified
-  candidate tree; while the pair is unstarted an implementation `defect` at candidate verification
-  reworks the candidate in the same iteration: a rework `Kind: delivery` child above the work it
-  corrects and a fresh candidate verification above the rework, the unstarted release re-staged
-  above the fresh verification, and no spec child; only a `requirement` remedy files the next
-  iteration's spec and cancels the old unmerged release child `abandoned`. And while the pair is in
-  flight no second iteration opens; no approved set is amended, and a later requirement joins the
-  epic as the next iteration's spec
+  candidate tree; while the release is unstarted, an implementation `defect` at candidate verification
+  reworks the candidate in the same iteration: a rework `Kind: delivery` child at a stage above the
+  work it corrects and below the pair, and a fresh candidate verification above the rework, the
+  unstarted release re-staged above the fresh verification, and no spec child; only a `requirement`
+  remedy files the next iteration's spec and cancels the old unmerged release child `abandoned`. A
+  change the delivery finds joins the epic as a ticket below the pair at a stage above the work it
+  corrects while its iteration is open; while the pair is in flight no second iteration opens,
+  no approved set is amended, and a later requirement joins the epic as the next iteration's spec
   (`docs/specs/one-container-one-method-one-gate.md` D4, `docs/specs/one-declared-set.md` D12). One
   open spec PR per epic holds, and a verdict is carried by the epic body's ledger, never by a
   position: the woken run rewrites that line and applies the acts `## The close` states.

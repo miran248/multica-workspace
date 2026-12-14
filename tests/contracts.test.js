@@ -542,7 +542,7 @@ function guideViolationsForUnit({ guide, glossary }) {
   if (!/whose delivery tickets are documentation/.test(glossary))
     violations.push('GLOSSARY.md: the decision is not an iteration of documentation');
   if (statesThirdSize(flat(glossary))) violations.push('GLOSSARY.md: states the deleted third size');
-  if (!/epic\s+ends\s+when its pair has verified it/.test(glossary)) violations.push('GLOSSARY.md: the epic is not iterations plus the pair');
+  if (!/epic\s+ends\s+when its release readback accepts it/.test(glossary)) violations.push('GLOSSARY.md: the epic does not end on the release readback');
   if (!/one iteration at a time/.test(glossary)) violations.push('GLOSSARY.md: the loop epic files no iterations');
   for (const term of ['expected snapshot', 'executed set'])
     if (!glossary.includes(term)) violations.push(`GLOSSARY.md: no ${term}`);
@@ -2005,6 +2005,31 @@ test('the retired order is declared with its measured terms, absent live and nam
       `docs/carrier.md:2: no retired rule release-then-verification ≠ ${JSON.stringify(term)}`,
     ]);
   }
+});
+
+test('the closing-pair records are amended in place or superseded by name by the spec', () => {
+  const amended = [
+    'docs/adr/0039-verification-is-a-lane-on-the-general-seat.md',
+    'docs/adr/0054-every-change-is-an-iteration.md',
+    'docs/adr/0055-the-closing-pair-is-a-kind.md',
+  ];
+  for (const path of amended) {
+    const body = read(path);
+    assert.match(body, /^- Amended: 2026-12-14, MIR-806/m, `${path}: no dated MIR-806 amendment`);
+    assert.match(body, /candidate-verification-and-release-readback\.md/, `${path}: no spec citation`);
+  }
+  const superseded = [
+    'docs/adr/0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md',
+    'docs/adr/0041-every-release-is-followed-by-a-verification.md',
+  ];
+  for (const path of superseded) {
+    const body = read(path);
+    assert.doesNotMatch(body, /Amended: 2026-12-14, MIR-806/, `${path}: a superseded record was amended`);
+    assert.match(body, /^- Status: Accepted,/m, `${path}: the superseded record lost its text`);
+  }
+  const spec = read('docs/specs/candidate-verification-and-release-readback.md');
+  assert.match(spec, /0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec\.md\) \| superseded by name/);
+  assert.match(spec, /0041-every-release-is-followed-by-a-verification\.md\) \| superseded by name/);
 });
 
 test('a malformed declared table refuses at load and before any write', t => {

@@ -97,7 +97,7 @@ platform's, with no step of its own — keeps accepting every status.
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
 **change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
-there is no third size; an epic ends when its pair has verified it. A root epic and a nested epic are
+there is no third size; an epic ends when its release readback accepts it after its pair has verified it. A root epic and a nested epic are
 one container shape at any depth: each has its own stage-1 spec child, delivery stages and closing
 pair, and its own integration branch cut from its parent container's branch — `main` only at the
 root ([the merged spec's D6](docs/specs/one-declared-set.md)). ADR-0054 keeps its text and its
@@ -351,13 +351,13 @@ read time.
 reported on the ticket with the commit SHA and the evidence. The release verifies it against the
 expected snapshot; a delta is reported, never inferred or quietly absorbed.
 
-**verification** — candidate verification, the lane that closes an epic before the release merges:
+**verification** — candidate verification, the lane that verifies the candidate before the release merges:
 the `general` seat at `in_progress` reads the container's integration branch head once every work
 child is terminal and executes the acceptance checks against the candidate tree — in a throwaway
 project for a catalogue surface, or on a candidate image/launcher in an isolated sandbox with the
 default pin untouched for a host surface — and records the candidate line, the command, its output
 and the sha; the Reviewer at `in_review` judges that evidence without re-running the check. A
-verification opens no pull request, so its verdict is its deliverable and the no-pull-request row is its completion. A PASS permits the release merge; a `defect` or `unverifiable` row promotes none.
+verification opens no pull request, so its verdict is its deliverable and the no-pull-request row is its completion. A PASS permits the release merge but never closes the epic; a `defect` or `unverifiable` row promotes none. The epic's acceptance is the Planner's release readback after the release merge.
 ADR-0039 (amended in place).
 
 **verdict class** — the class every verification verdict names, which decides the row: `defect`

@@ -160,8 +160,9 @@ its own, and a second open spec pull request stays a defect without a latch. Ins
 stage is the wait — a ticket that must follow another sits in a higher stage.
 
 A change the delivery finds is a defect, a gap that blocks an acceptance criterion, or a decision
-the delivery falsified. An implementation `defect` found at candidate verification reworks the
-release candidate in the same iteration with no new spec: the Planner files a rework `Kind: delivery`
+the delivery falsified; it joins the epic as a ticket below the pair at a stage above the work it
+corrects while its iteration is open. An implementation `defect` found at candidate verification
+reworks the release candidate in the same iteration with no new spec: the Planner files a rework `Kind: delivery`
 child at a stage above the work it corrects and below the pair, files a fresh candidate verification
 above the rework, and re-stages the unstarted release above the fresh verification, recording the
 verdict, the failing criterion, both keys and the old and new candidate trees in the ledger. Only a
