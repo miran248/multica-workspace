@@ -737,7 +737,7 @@ project.
 
 ## The platform floor
 
-The catalog declares one platform floor, Multica 0.14.3 or newer, in `templates/default.json`. The
+The catalog declares one platform floor, Multica 0.15.1 or newer, in `templates/default.json`. The
 resolver refuses a lower version before any plan or write — `--dry-run` included — against the
 syncing CLI and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its
 version; a version it cannot read refuses too. The native blocker model, the stage wait and the
