@@ -5,7 +5,8 @@ the head the kickoff read). `issue: MIR-770` — the epic's stage-1 spec child, 
 The merge of this page's pull request into that branch approves this record and the set at the end.
 The set: this child in stage 1, three delivery children in stages 2 to 4 (MIR-804, MIR-805,
 MIR-806), and the closing pair — the release MIR-807 in stage 5 and its verification MIR-808 in
-stage 6 — every later stage published `backlog` with its planned owner.
+stage 6, filed in the released order under the bootstrap exemption (D1) — every later stage
+published `backlog` with its planned owner.
 
 `deployed-surface: none`. The artefact is the catalogue on `main` at the release's merge sha: the
 closing-pair order, the candidate identity and release gate, the recipes and their refusals, and the
@@ -240,6 +241,20 @@ the open pair in play is the open `verification` or `release` child of a contain
   promotes nothing for the release and the close's skipped line names the class.
 - `just audit` reads the open pair in play in the new order: a work child staged above the open pair
   is `staged below the pair`, and an open pair child sharing a stage with open work is still named.
+- **Released-order bootstrap exemption.** A container whose closing pair was published in the
+  released order — its `verification` child's stage is higher than its `release` child's stage — is
+  read in that order by `just promote`, `just close`, `just release` and `just audit`: the release
+  promotes as the ordinary frontier child once every work child is terminal and the verification
+  promotes once the release is `done`; `just release` keeps its five existing preconditions and
+  skips the four candidate preconditions; `just audit` reads the pair's order from the two
+  children's stages and names no `staged below the pair` line for it. The exemption is read from the
+  container's own staged children alone, applies only to its closing pair, and never covers a set
+  published in the new order: `just file` and `to-tickets` publish verification below release, so
+  every later iteration and every other container takes the new gate. A released-order container's
+  verification child reads `main` at the release's merge sha and accepts the epic on that merge
+  evidence (A6). This epic is the bootstrap container: its pair was published under the released
+  contract as the stage-5 release MIR-807 and the stage-6 verification MIR-808, while stages 2–3
+  install the new gate into the same integration branch.
 
 ### D2 — The verified identity is the tree; the candidate is the container's integration head (item 2)
 
@@ -259,7 +274,9 @@ verified identity for the release gate and the readback is the **tree**.
 - `just release <ticket>` refuses, with one named line each, when the candidate is **unverified**
   (no `verification` child `done` with a PASS naming a tree), when the head's **tree** differs from
   the verified tree, when the **base** is not on origin or is not an ancestor of the head (behind
-  base), and when the **merge content** would change the verified tree.
+  base), and when the **merge content** would change the verified tree. The four candidate
+  preconditions apply to a container whose verification child sits below its release child; a
+  released-order container (D1) keeps the five existing preconditions and skips them.
 
 ### D3 — The stage and dependency order (item 3)
 
@@ -275,13 +292,23 @@ verification child is `done` with a PASS; then it is promoted to `todo` on the r
 before a head exists. A non-PASS verdict promotes nothing; the Planner's woken close files the
 remedy (D5) instead.
 
+The released-order bootstrap is the one exception to the held-release rule: a container whose
+verification child sits above its release child (D1) is promoted in that order — the release as
+the ordinary frontier child once the work children are terminal, then the verification once the
+release is `done` — and its verification reads the released head and accepts on the merge evidence
+(A6). No new set may be published in that order; the exemption is read from the pair's stages and
+nothing else.
+
 ### D4 — The release readback: the Planner's acceptance run records it (item 4)
 
 The **Planner's acceptance run**, woken when every child of the epic is terminal (the release child
 is `done` on its merge), records the release readback and applies `accepted` only on agreement. It
 is not the release child (complete at the merge) and not the verification child (complete before
-it). The readback is one comment on the epic, in the same evidence-block shape the lanes already
-use, naming:
+it). The readback belongs to a new-order container whose release is the last child; a released-order
+container (D1) keeps the released acceptance — its verification child at the higher stage reads the
+released head and accepts the epic on the release's merge evidence (A6), with no candidate PASS
+before the release. The readback is one comment on the epic, in the same evidence-block shape the
+lanes already use, naming:
 
 - the release merge sha, its tree, and the verified candidate tree with the verification ticket's
   PASS it came from, and whether the two trees are equal;
@@ -397,16 +424,20 @@ invented, and no row's role is re-read differently.
   and ancestor of the head, head pushed, workspace resolves above the floor, no open pull request —
   and the new closing-pair preconditions before a head exists: `verified candidate`, `candidate
   tree`, `behind base`, `merge content`, one named line each; `ready` only when all hold. It
-  composes nothing, pushes nothing and merges nothing.
+  composes nothing, pushes nothing and merges nothing. A released-order container (D1) keeps the
+  five existing preconditions and skips these four candidate preconditions.
 - **`just close <epic>` / `just promote <epic>`:** apply the frontier plan, promote the verification
   before the release, withhold the release unless the verification's verdict is PASS, name a
   withheld release with the verdict class, and keep the close's one line. `just close` also reads
   the verdict class so the woken Planner knows whether to file a rework (D5) or the next iteration's
-  spec.
+  spec. A released-order container (D1) promotes its release without a verification PASS and its
+  verification once the release is `done`.
 - **Unchanged surface reads:** `just file` writes the kind and derives no base; `just pr` refuses
   `verification`; `route.js`'s verification surface read becomes the candidate tree (the container's
   integration branch) rather than the branch its release landed on; `ticket.js`, `pr.js`, `file.js`
-  and `audit.js` docstrings follow; `just audit` reads the new pair order.
+  and `audit.js` docstrings follow; `just audit` reads the new pair order for a new-order pair and
+  reads a released-order pair (verification above release) as the bootstrap exemption (D1), not
+  drift.
 - **Named refusals:** `unverified candidate`, `candidate tree mismatch`, `behind base`, `merge
   content changed`.
 
@@ -421,10 +452,12 @@ Offline fixtures, each with its negative:
 | tree-mismatch refusal | `just release` refuses an unverified candidate, a head tree unequal to the verified tree, a behind base and changed merge content, one named line each |
 | post-merge readback | an equal merge tree accepts; a mismatched tree records both values and applies no `accepted`; a host pin mismatch records both digests and the rollback target |
 | host candidate pin separation | the candidate is built/tagged and tested in isolation with the default pin unchanged; the default changes only after the merge and the installed digest is read back |
+| released-order bootstrap | a container whose verification child sits above its release promotes and releases the release without a verification PASS, then promotes the verification once the release is `done`; `just release` skips the four candidate preconditions for it; a new-order container still withholds its release without a PASS and is refused `unverified candidate` |
 
 Live acceptance rows are added to the guide's table and to the verification's expected list, one per
-fixture shape, and are read on the released workspace by the verification child on the `general`
-seat. The tests touched are `tests/parity.test.js` (plan, pair and refusal fixtures),
+new-contract fixture shape, and are read on the released workspace by the verification child on the
+`general` seat; the released-order bootstrap fixture is offline and is exercised live by this
+epic's own closing pair. The tests touched are `tests/parity.test.js` (plan, pair and refusal fixtures),
 `tests/contracts.test.js` and `tests/factory-workflow.test.js` (bounded prose pins and the guide's
 live rows), and `tests/docs.test.js` if the page row moves.
 
@@ -436,7 +469,7 @@ retires, and where" table below names each. The delivery ticket that removes the
 writes the retired order into `templates/declared.json`'s existing `retired` rows in the same merge,
 with the exact measured terms (`the release and the verification that follows it`, `a release is
 always followed by a verification`, `verification child that follows it`, `after the release it
-verifies`, `the released surface is the verification's surface`), `replaced_by` this page's D1/D2;
+verifies`, `reads the branch its release landed on`), `replaced_by` this page's D1/D2;
 `just audit` then prints one line for any live carrier that re-adds the order. `tests/support/pins.js`
 moves with its pins so no tracked carrier outside the record trees holds the retired phrases.
 
@@ -486,7 +519,7 @@ changes the candidate/readback shape, and these facts are inputs rather than dec
 | 8 | The two act names and the verdict vocabulary | Candidate verification and release readback; keep `defect`/`deployment`/`unverifiable` plus PASS; `pass-nopr` completes the verification ticket (no PR) and never the epic; only a PASS permits the release (D8) |
 | 9 | The routes and rows | No row added or changed; the pair's handoff uses existing rows; one recipe read (the verification verdict) gates the release promotion (D9) |
 | 10 | The recipes and refusals | Read-only `just verify`; `just release` gains four prefix refusals before a head exists; `just close`/`just promote` withhold the release on non-PASS and name the class; named refusals listed (D10) |
-| 11 | The live acceptance and fixtures | Five fixtures with negatives plus one live row each, added to the guide's live table and the verification's expected list (D11) |
+| 11 | The live acceptance and fixtures | Five new-contract fixtures and the released-order bootstrap fixture, each with its negative, plus one live row per new-contract shape added to the guide's live table and the verification's expected list (D11) |
 | 12 | Cleanup of the old rule | Every named carrier in the retirement table is amended or retired by name; the retired order is a `templates/declared.json` retired row; no old sentence instructs (D12) |
 | 13 | Interaction with MIR-766's released alignment | Written after MIR-766's release at `c3931b4`; floor, rows, wakes and workaround decisions read as released and not re-litigated (D13) |
 | 14 | What MIR-766's closing evidence leaves open | Nothing that changes the candidate/readback shape; the trial facts are carried as inputs, including the container-close workaround and no platform step routing (D14) |
@@ -535,11 +568,11 @@ verification child is the released-head read on `main`.
 - **Prose pins are bounded.** The old pair pins are replaced by bounded assertions on the new
   sentences — the verification's candidate surface, the release's gate, the readback fields and the
   rework rule — so a reword does not go red and a missing rule still fails.
-- **Every guard gets a negative.** Each of the five fixtures pairs a positive with the input that
+- **Every guard gets a negative.** Each of the six fixtures pairs a positive with the input that
   must fail it: a release with no verification PASS, a head whose tree differs, a behind base, a
   merge that changes content, a `defect` verdict that must not promote, a merge tree that differs
-  from the verified tree, a host pin that differs from the candidate digest, and a re-added retired
-  phrase.
+  from the verified tree, a host pin that differs from the candidate digest, a new-order release
+  promoted without a PASS, and a re-added retired phrase.
 - **Which modules are tested:** `promote`, `close`, `release`, `route` (`baseOf`, `ancestryOf`,
   `kindOf`, `planRoute`), the new `verify`, `audit`'s pair-in-play check and `catalogueDrift`,
   `file`, `pr`, `ticket`, and the pins over `docs/factory.md`, `GLOSSARY.md`,
@@ -581,39 +614,45 @@ the evidence belongs on the ticket, never in this repository.
 
 ## Proposed breakdown
 
-Iteration 1 of MIR-769. Stage 1 is this spec child; its merge approves the spec and the set. Stages
+Iteration 1 of [MIR-769](https://multica.ai/miran248/issues/MIR-769). Stage 1 is this spec child; its merge approves the spec and the set. Stages
 2 to 4 are the three delivery children; stages 5 and 6 are the closing pair, release then
-verification under the released contract — this iteration builds the new order and is itself
-released and accepted through the one the catalogue still runs. Every child is published `backlog`
-by this run, with its `Repo:`, its `Kind:`, its planned owner, its stage and its `## NON-GOALS`; no
-child carries a `Blocked by` edge because there is no cross-slice dependency epic to name.
+verification in the released order the catalogue still runs — this iteration builds the new order
+and is itself released and accepted through the released-order bootstrap exemption (D1): the stage-5
+release [MIR-807](https://multica.ai/miran248/issues/MIR-807) has no verification below it to gate
+it, and the stage-6 verification [MIR-808](https://multica.ai/miran248/issues/MIR-808) reads the
+released head at the release's merge sha and accepts the epic on that merge evidence (A6). Every
+child is published `backlog` by this run, with its `Repo:`, its `Kind:`, its planned owner, its
+stage and its `## NON-GOALS`; no child carries a `Blocked by` edge because there is no cross-slice
+dependency epic to name.
 
 | stage | ticket | owner | Blocked by | delivers | check |
 | --- | --- | --- | --- | --- | --- |
-| 1 | MIR-770 — Spec: candidate verification before release and the release readback | planner | — | this page and the published set | this pull request merged on MIR-769 |
-| 2 | MIR-804 — Pair: candidate verification first and the release last | implementer | — | the closing pair read by kind with verification below release; `just promote`/`just close` promote the verification once work is terminal and the release only on a verification PASS, naming a withheld release's class; `just audit`'s pair-in-play and staging reads; the verification's candidate surface read in `route.js`/`ticket.js`/`pr.js`/`file.js`; fixtures for candidate PASS and candidate `defect` rework | `just validate`, `just test` green at the opened head; a fixture epic's verification promotes first and a `defect` verdict promotes no release |
-| 3 | MIR-805 — Candidate: the verified tree and the release gate | implementer | — | the read-only `just verify` recipe and `justfile` entry; `just release`'s `verified candidate`, `candidate tree`, `behind base` and `merge content` refusals before a head exists; the candidate evidence line and readback fields; fixtures for tree-mismatch refusal, post-merge readback and host candidate pin separation | `just validate`, `just test` green at the opened head; each refusal prints one named line |
-| 4 | MIR-806 — Contract: the guide, glossary, briefs, skills and amended records | implementer | — | `docs/factory.md`, `GLOSSARY.md`, `shared/instructions.md`, the five briefs and the changed skills state the new closing shape, the candidate protocol and the readback once; ADR-0039/0054/0055 amended in place and ADR-0040/0041 superseded by name; the retired-order row in `templates/declared.json`; the moved bounded pins and guide live rows | `just validate`, `just test` green at the opened head; `just audit` prints no residue for the retired order; no old release-then-verify sentence instructs |
-| 5 | MIR-807 — Release: verify the candidate before the release merges | release | — | one squash onto `main` carrying the new closing-pair contract, with the released-head readback of the suite, `just sync --dry-run` and the workspace reconciled | `just validate`, `just test` green at the released head; `just sync --dry-run` empty at the released head |
-| 6 | MIR-808 — Verify the candidate-before-release contract | general | — | the released-head live walk: candidate PASS permits the release, a candidate `defect` reworks in the same iteration with no spec, the four release refusals, the post-merge readback and the host candidate pin separation, each on throwaway objects; a verdict at `in_review` on the general seat | verdict `pass` accepts the epic, `defect` files the next iteration; throwaway fixtures archived and deleted |
+| 1 | [MIR-770](https://multica.ai/miran248/issues/MIR-770) — Spec: candidate verification before release and the release readback | planner | — | this page and the published set | this pull request merged on [MIR-769](https://multica.ai/miran248/issues/MIR-769) |
+| 2 | [MIR-804](https://multica.ai/miran248/issues/MIR-804) — Pair: candidate verification first and the release last | implementer | — | the closing pair read by kind with verification below release; `just promote`/`just close` promote the verification once work is terminal and the release only on a verification PASS, naming a withheld release's class; the released-order bootstrap exemption read from the pair's stages (D1); `just audit`'s pair-in-play and staging reads; the verification's candidate surface read in `route.js`/`ticket.js`/`pr.js`/`file.js`; fixtures for candidate PASS, candidate `defect` rework and the released-order bootstrap | `just validate`, `just test` green at the opened head; a fixture epic's verification promotes first and a `defect` verdict promotes no release; a released-order pair promotes its release without a PASS and its verification once the release is `done` |
+| 3 | [MIR-805](https://multica.ai/miran248/issues/MIR-805) — Candidate: the verified tree and the release gate | implementer | — | the read-only `just verify` recipe and `justfile` entry; `just release`'s `verified candidate`, `candidate tree`, `behind base` and `merge content` refusals before a head exists, skipped for a released-order container (D1); the candidate evidence line and readback fields; fixtures for tree-mismatch refusal, post-merge readback, host candidate pin separation and the released-order release exemption | `just validate`, `just test` green at the opened head; each refusal prints one named line; a released-order release keeps the five existing preconditions |
+| 4 | [MIR-806](https://multica.ai/miran248/issues/MIR-806) — Contract: the guide, glossary, briefs, skills and amended records | implementer | — | `docs/factory.md`, `GLOSSARY.md`, `shared/instructions.md`, the five briefs and the changed skills state the new closing shape, the candidate protocol and the readback once; ADR-0039/0054/0055 amended in place and ADR-0040/0041 superseded by name; the retired-order row in `templates/declared.json`; the moved bounded pins and guide live rows | `just validate`, `just test` green at the opened head; `just audit` prints no residue for the retired order; no old release-then-verify sentence instructs |
+| 5 | [MIR-807](https://multica.ai/miran248/issues/MIR-807) — Release: verify the candidate before the release merges | release | — | one squash onto `main` carrying the new closing-pair contract, with the released-head readback of the suite, `just sync --dry-run` and the workspace reconciled | `just validate`, `just test` green at the released head; `just sync --dry-run` empty at the released head |
+| 6 | [MIR-808](https://multica.ai/miran248/issues/MIR-808) — Verify the candidate-before-release contract | general | — | the released-head live walk: candidate PASS permits the release, a candidate `defect` reworks in the same iteration with no spec, the four release refusals, the post-merge readback and the host candidate pin separation, each on throwaway objects; a verdict at `in_review` on the general seat | verdict `pass` accepts the epic on the release's merge evidence, `defect` files the next iteration; throwaway fixtures archived and deleted |
 
-### Stage 2 — MIR-804: pair: candidate verification first and the release last
+### Stage 2 — [MIR-804](https://multica.ai/miran248/issues/MIR-804): pair: candidate verification first and the release last
 
-Carriers: `scripts/promote.js` (the pair gate reads the verification's verdict; the frontier names a
-withheld release), `scripts/close.js` (the same plan and the one line), `scripts/audit.js` (the pair
-in play and the staging reads), `scripts/route.js` (`KINDS`, `ancestryOf`, `baseOf` docstrings and
-the verification's candidate surface), `scripts/ticket.js`, `scripts/pr.js`, `scripts/file.js`
-usage, `tests/parity.test.js` (pair/promotion and `defect` rework fixtures) and the bounded prose
-pins that name the pair. The twelve rows of `routes/table.json` do not change.
+Carriers: `scripts/promote.js` (the pair gate reads the verification's verdict and the released-order
+bootstrap exemption; the frontier names a withheld release), `scripts/close.js` (the same plan and
+the one line), `scripts/audit.js` (the pair in play, the released-order read and the staging reads),
+`scripts/route.js` (`KINDS`, `ancestryOf`, `baseOf` docstrings and the verification's candidate
+surface), `scripts/ticket.js`, `scripts/pr.js`, `scripts/file.js` usage, `tests/parity.test.js`
+(pair/promotion, released-order bootstrap and `defect` rework fixtures) and the bounded prose pins
+that name the pair. The twelve rows of `routes/table.json` do not change.
 
-### Stage 3 — MIR-805: candidate: the verified tree and the release gate
+### Stage 3 — [MIR-805](https://multica.ai/miran248/issues/MIR-805): candidate: the verified tree and the release gate
 
-Carriers: `scripts/release.js` and its four prefix preconditions and named refusals;
-a new `scripts/verify.js` and the `verify` recipe in the `justfile`; `tests/parity.test.js`'s
-refusal, readback and host-pin fixtures; the readback fields pinned where the lanes already pin
-their evidence block. `just release` stays a gate and composes nothing.
+Carriers: `scripts/release.js` and its four prefix preconditions and named refusals, with the
+released-order bootstrap exemption (D1) read from the container's staged pair and its fixture; a new
+`scripts/verify.js` and the `verify` recipe in the `justfile`; `tests/parity.test.js`'s refusal,
+readback, host-pin and released-order release fixtures; the readback fields pinned where the lanes
+already pin their evidence block. `just release` stays a gate and composes nothing.
 
-### Stage 4 — MIR-806: contract: the guide, glossary, briefs, skills and amended records
+### Stage 4 — [MIR-806](https://multica.ai/miran248/issues/MIR-806): contract: the guide, glossary, briefs, skills and amended records
 
 Carriers: `docs/factory.md` (`## An iteration is the unit of change`, `## The spec is a stage-1
 child`, `## One integration branch per epic`, `### The release child`, `### done has two scopes`,
@@ -626,14 +665,15 @@ child`, `slice release`, `verification`, `verdict class`, `deployed-surface`, `d
 `tests/contracts.test.js`, `tests/factory-workflow.test.js`, `tests/support/pins.js` and
 `tests/docs.test.js` if the live rows check moves. No other page or skill names the closing pair.
 
-### Stages 5 and 6 — MIR-807 and MIR-808, the closing pair
+### Stages 5 and 6 — [MIR-807](https://multica.ai/miran248/issues/MIR-807) and [MIR-808](https://multica.ai/miran248/issues/MIR-808), the closing pair
 
 The release child carries `Kind: release` and its pull request is its own key into `main`; it merges
 the base, runs the suite and records the released-head readback. The verification child carries
 `Kind: verification`, opens no pull request and reads `main` at the release merge sha; its live rows
 are this page's `## Live acceptance` table, its evidence is the comment and the Reviewer's verdict
-at `in_review` on the general seat. Both are published last under the released contract, in that
-order, and carry no `## GOAL` beyond their instance.
+at `in_review` on the general seat. Both are published last in the released order under the
+bootstrap exemption (D1) — the gate this iteration installs does not withhold its own release — and
+carry no `## GOAL` beyond their instance.
 
 ## Further Notes
 
