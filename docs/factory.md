@@ -136,7 +136,7 @@ is stated at two sizes, and this section is its one home:
 There is no third size. A decision is an iteration whose delivery tickets are documentation — an
 ADR, a glossary line, a spec section — so it is approved and evidenced by its spec pull request's
 merge like any other iteration, and no body section is its carrier. ADR-0054 keeps its text and is
-superseded by name by [the spec that states these two](specs/one-container-one-method-one-gate.md).
+superseded by name by [the spec that states these two](specs/one-container-one-method-one-gate.md) (D4).
 
 An iteration opens with its own spec child in `backlog`, and that child's run publishes the
 iteration's tickets. The merge of the iteration's spec pull request is what approves it and starts
@@ -146,10 +146,10 @@ stage is the wait — a ticket that must follow another sits in a higher stage.
 
 A change the delivery finds is a defect, a gap that blocks an acceptance criterion, or a decision
 the delivery falsified. It joins the epic as a ticket at a stage above the work it corrects while
-the iteration is open, or as the next iteration once the pair is filed. **New capability is a new
-epic**: the test is whether the request changes what the epic promised or only whether the promise
-came true. No amendments section, no revision pull request, no superseded criterion and no position
-carries a change of scope.
+the iteration is open, or as the next iteration once the pair is filed. A later requirement joins the
+epic as the next iteration's spec, per [the merged spec's D4](specs/one-container-one-method-one-gate.md).
+No amendments section, no revision pull request, no superseded criterion and no position carries a
+change of scope.
 
 The closing pair is the release and the verification that follows it, filed last by the spec run of
 the iteration they close, as the epic's two highest stages. It is recognised by its `Kind:` and never
@@ -510,7 +510,8 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   it. Then link the spec PR, targeted at the integration branch, to the child only. The merge
   approves the set and wakes you to promote, not to slice: create no child after the merge that
   approves its set, file a change the delivery found as a ticket of the open iteration or the next
-  iteration's spec, and new capability as a new epic. On a verdict, rewrite the epic body's
+  iteration's spec, and a later requirement as the next iteration's spec
+  ([the merged spec's D4](specs/one-container-one-method-one-gate.md)). On a verdict, rewrite the epic body's
   `## Iterations` ledger. Close the stage with `just close <epic>`, which applies the `promoted` row
   to each `backlog` child whose planned owner is the seat it starts and prints the one line the
   runtime delivers as the close's comment; keep later stages in `backlog`. Release order is the

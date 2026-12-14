@@ -97,9 +97,8 @@ platform's, with no step of its own — keeps accepting every status.
 
 **epic** — one or more **iterations** plus the closing pair: the unit at its largest size. A
 **change** is one iteration, and a **decision** is an iteration whose tickets are documentation, so
-there is no third size; an epic ends when its pair has verified it, and new capability is a new epic
-rather than another iteration. ADR-0054 keeps its text and its third size is superseded by name by
-`docs/specs/one-container-one-method-one-gate.md`.
+there is no third size; an epic ends when its pair has verified it. ADR-0054 keeps its text and its
+third size is superseded by name by `docs/specs/one-container-one-method-one-gate.md` (D4).
 
 **iteration** — the unit of change: a spec child and the tickets that spec publishes, in
 consecutive stages. The iteration's spec pull request is its approval — merged before any of its
@@ -108,8 +107,8 @@ A change the delivery finds joins the epic as a ticket in its open iteration, at
 work it corrects, or as the next iteration once the pair is filed. ADR-0054.
 
 **change** — one iteration: a spec and the tickets it publishes. A defect the delivery found, a gap
-that blocks an acceptance criterion, or a decision the delivery falsified is a change; a request
-that changes what the epic promised is new capability, and therefore a new epic.
+that blocks an acceptance criterion, or a decision the delivery falsified is a change; a later
+requirement is the next iteration's spec (`docs/specs/one-container-one-method-one-gate.md` D4).
 
 **decision** — an iteration whose delivery tickets are documentation: an ADR, a glossary line, a
 spec section. It is approved by the merge of its spec pull request and keeps that merge as its

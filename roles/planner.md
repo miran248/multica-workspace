@@ -12,7 +12,8 @@
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
   and its tickets published by that run. A change the delivery finds is a ticket at a stage above the
   work it corrects while the iteration is open, or the next iteration's spec once the pair is filed;
-  new capability is a new epic, and no approved set is amended. One open spec PR per epic holds, and
+  no approved set is amended, and a later requirement joins the epic as the next iteration's spec
+  (`docs/specs/one-container-one-method-one-gate.md` D4). One open spec PR per epic holds, and
   a verdict is carried by the epic body's ledger, never by a position: the woken run rewrites that
   line and applies the acts `## The close` states.
 - Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose

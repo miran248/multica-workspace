@@ -6,7 +6,20 @@
       "has_child": "container"
     }
   },
-  "retired": [],
+  "retired": [
+    {
+      "id": "new-capability-is-a-new-epic",
+      "terms": [
+        "new capability is a new epic",
+        "new capability as a new epic",
+        "new capability, and therefore a new epic"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-container-one-method-one-gate.md",
+        "section": "D4"
+      }
+    }
+  ],
   "wakes": [
     {
       "name": "cross-ticket conditions",
