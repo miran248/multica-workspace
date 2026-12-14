@@ -7,17 +7,23 @@
  *  ("--no-start cannot be used with --unassign"), and an unassign starts nothing either way.
  *
  *  The order is the row's `dispatch`, and the starter is the row's last write (ADR-0006): a `mention`
- *  row writes the position, the role and the property with `--no-start`, then the record whose one
- *  mention starts the next run; a `none` row writes the record first, then the role and the property,
- *  then the position, whose bare write is the platform's own wake — so the run a row starts reads a
- *  position and a record that already exist either way. A `none` row that resolves the seat the
- *  ticket already holds starts nothing and keeps its position suppressed, because that run is the
- *  one already live on the row. Where the record goes is a declared input (`--parent`), never an
- *  inference, and the ticket's revision is read again before the first write, so a plan the board
- *  has moved past costs nothing. This module and `promote` write that one derivation.
+ *  row writes the position, the role (omitted when the ticket already holds the resolved seat, since
+ *  0.15.1's same-seat assign is a no-op) and the property with `--no-start`, then the record whose
+ *  one mention starts the next run; a `none` row writes the record first, then the role and the
+ *  property, then the position, whose bare write is the platform's own wake — so the run a row
+ *  starts reads a position and a record that already exist either way. A `none` row that resolves
+ *  the seat the ticket already holds starts nothing and keeps its position suppressed, because that
+ *  run is the one already live on the row. The 0.15.1 drill proved every other `--no-start` and the
+ *  order still needed: a bare position write with no waiting queued run, or while a run is running,
+ *  starts a second direct run; a bare assign to a changed seat starts a direct run; and a comment
+ *  mention never coalesces into the waiting run. Where the record goes is a declared input
+ *  (`--parent`), never an inference, and the ticket's revision is read again before the first write,
+ *  so a plan the board has moved past costs nothing. This module and `promote` write that one
+ *  derivation.
  *
  *  The run itself is a read: a comment-started run is refused a top-level comment on the ticket it
- *  was started on by the platform (#5383, open; PR #5627 closed unmerged on 0.14.3), so its trigger
+ *  was started on by the platform (#5383, open; PR #5627 closed unmerged on 0.14.3 and the platform
+ *  still refuses it on 0.15.1), so its trigger
  *  comment is the placement the row uses when none is declared and the plan's ticket is that same
  *  ticket — and a comment-started run whose trigger cannot be named is refused before the first
  *  write rather than half-applied (ADR-0052). A row written on another ticket is placed top-level
@@ -598,10 +604,14 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
   // A `none` row's position is its starter, so it is the one bare status write the row makes; every
   // other row's position is suppressed, and so is `claimed`'s, whose run is already live.
   const position = { command: ['issue', 'status', ticket.id, target, ...(starter === 'position' ? [] : ['--no-start'])] };
-  // A `none` seat is an unassign, and 0.14.3 refuses `--unassign --no-start`: the flag pair fails
-  // before any write, which would leave the position moved and the record unposted. An unassign
-  // starts no run on its own, so the suppression it would buy is already its behaviour.
-  const role = { command: seat.kind === 'none'
+  // The 0.15.1 drill proved a same-seat assign is a no-op, so a resolved seat the ticket already
+  // holds writes no assign; a changed seat still needs `--no-start` because a bare assign starts a
+  // direct run. A `none` seat is an unassign, and 0.15.1 still refuses `--unassign --no-start`:
+  // the flag pair fails before any write, which would leave the position moved and the record
+  // unposted. An unassign starts no run on its own, so the suppression it would buy is already
+  // its behaviour.
+  const sameSeat = seat.kind !== 'none' && held.kind === seat.kind && held.id === seat.id;
+  const role = sameSeat ? null : { command: seat.kind === 'none'
     ? ['issue', 'assign', ticket.id, '--unassign']
     : ['issue', 'assign', ticket.id, '--to-id', seat.id, '--no-start'] };
   const operation = property && { command: property.op === 'set'
@@ -610,10 +620,10 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
   const writes = route.dispatch === 'mention'
     // The record last: the mention is the row's starter, and the run it starts reads a position and
     // a role that already exist (ADR-0006).
-    ? [position, role, ...(operation ? [operation] : []), { command: record, content: comment }]
+    ? [position, ...(role ? [role] : []), ...(operation ? [operation] : []), { command: record, content: comment }]
     // The record first: a `none` row's position is its starter, and the run that position starts
     // reads a record that already exists.
-    : [{ command: record, content: comment }, role, ...(operation ? [operation] : []), position];
+    : [{ command: record, content: comment }, ...(role ? [role] : []), ...(operation ? [operation] : []), position];
   return {
     route, seat, origin, status: target, role: route.role, property, starter, parent: placement, evidence: finding,
     // The pair the plan was computed against: the write reads it again before the first write.
@@ -690,9 +700,10 @@ Resolves (live status, event) in routes/table.json, renders routes/comment.md an
 line under --parent — or under the comment that started this run, when the run is one a comment
 started and the ticket is the one it was started on; a row written on another ticket is placed
 top-level there. Its write order and its one starter are ADR-0006's and derived from the row's
-dispatch: a mention row writes the position and the role with --no-start (an unassign takes none:
-the CLI refuses --unassign --no-start) and posts the record last, a none row posts the record first
-and moves the position last. The ticket's revision is read again before the first write, so a board
+dispatch: a mention row writes the position and the role with --no-start (the role is omitted when
+the ticket already holds the resolved seat, since 0.15.1's same-seat assign is a no-op; an unassign
+takes none: the CLI refuses --unassign --no-start) and posts the record last, a none row posts the
+record first and moves the position last. The ticket's revision is read again before the first write, so a board
 that already moved is refused with nothing written. --note is the
 only prose and says only what the line does not; the rows that send the ticket back to its author
 refuse without at least one --evidence finding, which is posted below the line; --dry-run prints

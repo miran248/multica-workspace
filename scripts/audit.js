@@ -270,13 +270,16 @@ const namesRun = (note, runId) => {
 
 /** The third state, whose fact is the run rather than a record: a ticket carrying a `Kind:` whose
  *  latest comment-started run is terminal and posted no record inside its own window applied no row
- *  at all, so neither direction above has anything to read. The guard's healing `stuck` record lands
- *  after that window by construction and names the run it read in its note, so a `stuck` record
- *  whose note names this run is the row the run wrote. A run still in flight is not a line, and
- *  comment-started is the only kind read, so a wake that legitimately writes nothing — the
- *  reviewer's conflicts watch, the iteration close — is not one either. The terminal-run guard's
- *  instruction reuses this same check: the reader and the recipe cannot disagree about which run
- *  left its row unwritten. */
+ *  at all, so neither direction above has anything to read. A 0.15.1 `failed` run with an abnormal
+ *  stop reason is the same terminal missing-record case as a silent `completed` run: this reader
+ *  classifies the run record's terminal status, and the guard's `stuck` note names the stop reason it
+ *  read from that record. The guard's healing `stuck` record lands after that window by construction
+ *  and names the run it read in its note, so a `stuck` record whose note names this run is the row
+ *  the run wrote. A run still in flight is not a line, and comment-started is the only kind read, so
+ *  a wake that legitimately writes nothing — the reviewer's conflicts watch, the iteration close —
+ *  is not one either. A `no_agent_route` comment created no run, so it is not read here. The
+ *  terminal-run guard's instruction reuses this same check: the reader and the recipe cannot
+ *  disagree about which run left its row unwritten. */
 export function missingRow(issue, timeline, runs, table) {
   const kind = readKind(issue);
   if (kind === null || kind === CONTAINER) return null;

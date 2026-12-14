@@ -509,13 +509,17 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
       assert.equal(parseRecord(plan.comment, table).mention, null, `${item.event}: a none row's line carries no mention`);
     }
     // The exact command shape, because the CLI refuses the pair: the position is suppressed unless
-    // it is the row's starter, a seat row's assign is suppressed, and a `none` row's assign is a bare
-    // `--unassign` — never that flag with `--no-start`, which exits 1 before anything is written.
+    // it is the row's starter, a seat row's assign is suppressed when the seat changes and omitted
+    // when the ticket already holds it (0.15.1's same-seat assign is a no-op), and a `none` row's
+    // assign is a bare `--unassign` — never that flag with `--no-start`, which exits 1 before
+    // anything is written.
     for (const write of plan.writes.filter(entry => entry.command[1] === 'status'))
       assert.equal(write.command.includes('--no-start'), plan.starter !== 'position', `${item.event}: ${write.command.join(' ')}`);
-    const assign = plan.writes.find(entry => entry.command[1] === 'assign').command;
-    if (plan.seat.kind === 'none') assert.deepEqual(assign, ['issue', 'assign', item.issue.id, '--unassign'], `${item.event}: ${assign.join(' ')}`);
-    else assert.ok(assign.includes('--no-start'), `${item.event}: ${assign.join(' ')}`);
+    const assignWrite = plan.writes.find(entry => entry.command[1] === 'assign');
+    const sameSeat = plan.seat.kind !== 'none' && item.issue.assignee_id === plan.seat.id;
+    if (sameSeat) assert.equal(assignWrite, undefined, `${item.event}: a same-seat assign was written`);
+    else if (plan.seat.kind === 'none') assert.deepEqual(assignWrite.command, ['issue', 'assign', item.issue.id, '--unassign'], `${item.event}: ${assignWrite.command.join(' ')}`);
+    else assert.ok(assignWrite.command.includes('--no-start'), `${item.event}: ${assignWrite.command.join(' ')}`);
     for (const write of plan.writes.filter(entry => entry.content)) assert.equal(write.command[1], 'comment');
   }
 
@@ -545,12 +549,13 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
 
 // The order is data, and the test reads every row: the row's `dispatch` derives its shape, and its
 // starter — the record's mention or the position — is its last write. A `mention` row writes
-// `status`, `assign`, the property where the row declares one, and the record; a `none` row writes the
-// record first and the position last; and the row whose run is already live writes both suppressed
-// and starts nothing. Everything but the starter is suppressed where the flag is accepted — a
-// `role: none` row's bare `--unassign` is the exemption it names — with exactly one mention where the
-// row owes one, and the placement the row was given. A reversed plan and a `none` row that writes
-// its position first must both fail it, so no later row can take a third order (ADR-0006).
+// `status`, `assign` when the seat changes, the property where the row declares one, and the
+// record; a `none` row writes the record first and the position last; and the row whose run is
+// already live writes both suppressed and starts nothing. Everything but the starter is suppressed
+// where the flag is accepted — a `role: none` row's bare `--unassign` is the exemption it names —
+// with exactly one mention where the row owes one, and the placement the row was given. A reversed
+// plan and a `none` row that writes its position first must both fail it, so no later row can take
+// a third order (ADR-0006).
 const PLACEMENT = id(950);
 const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
 const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
@@ -569,15 +574,18 @@ function planForRow(route) {
 
 /** The plan's order, its starter, its suppression, its one mention and its placement, as violations
  *  so a mutation can drive the same check the rows' own assertions read. The shape is the row's
- *  `dispatch` and nothing else: `mention` writes `[status, assign, (property), comment]`, `none`
- *  writes `[comment, assign, (property), status]`. */
+ *  `dispatch` and nothing else: `mention` writes `[status, (assign), (property), comment]`, `none`
+ *  writes `[comment, (assign), (property), status]`, with the assign omitted only when the ticket
+ *  already holds the resolved seat (the 0.15.1 same-seat no-op). */
 function orderViolations(plan) {
   const violations = [];
   const shape = plan.writes.map(write => (write.content ? 'comment' : write.command[1]));
   const conditional = plan.property ? ['property'] : [];
+  const sameSeat = plan.seat.kind !== 'none' && plan.origin.status !== null && plan.origin.role === plan.seat.role;
+  const role = sameSeat ? [] : ['assign'];
   const wanted = plan.route.dispatch === 'mention'
-    ? ['status', 'assign', ...conditional, 'comment']
-    : ['comment', 'assign', ...conditional, 'status'];
+    ? ['status', ...role, ...conditional, 'comment']
+    : ['comment', ...role, ...conditional, 'status'];
   if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
   // The starter is the row's last write, and it is the only bare one: a `mention` row's is its
   // record, a `none` row's is its position, and the row whose run is already live starts nothing —
@@ -624,6 +632,70 @@ test('every row writes the order its dispatch derives, and its starter is its la
   // One row starts nothing, and it is the one whose run is already live: `claimed`. Its record, its
   // role and its position are all suppressed, so no bare status write lands on a live run (A2).
   assert.deepEqual(table.routes.filter(route => planForRow(route).starter === null).map(route => route.event), ['claimed']);
+});
+
+// The 0.15.1 drill (MIR-772 A2): a status write with no waiting run, a status write while a run is
+// running, and a bare assign to a changed seat each start a direct run; a comment mention never
+// coalesces into the waiting run; `--unassign --no-start` still refuses; the one redundant write is
+// the same-seat assign, which the platform makes a no-op. The rows keep every suppression the
+// drill showed needed and drop only that assign.
+test('the 0.15.1 drill keeps every suppression and drops only the same-seat assign no-op', () => {
+  const context = issue => contextFor(issue);
+  const promoted = overrides => planRoute({ table, ticket: ticket({ status: 'backlog', ...overrides }), event: 'promoted', context: context(ticket({ status: 'backlog', ...overrides })) });
+  const implementer = agentId('implementer');
+
+  // Same seat: the ticket already holds the resolved owner, so no assign is written; the position
+  // stays suppressed and the record is the one starter.
+  const same = promoted({ assignee_id: implementer });
+  assert.deepEqual(same.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'comment']);
+  assert.ok(same.writes[0].command.includes('--no-start'));
+  assert.equal([...same.comment.matchAll(MENTION)].length, 1);
+
+  // Changed seat: the assign is written with --no-start, because a bare assign to a different seat
+  // started a direct run in the drill.
+  const moved = ticket({ status: 'in_progress', assignee_id: implementer });
+  const delivered = planRoute({ table, ticket: moved, event: 'delivered', context: context(moved) });
+  assert.deepEqual(delivered.writes.find(write => write.command[1] === 'assign').command,
+    ['issue', 'assign', moved.id, '--to-id', agentId('reviewer'), '--no-start']);
+  assert.deepEqual(delivered.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'assign', 'comment']);
+
+  // Claimed is same-seat by definition and starts nothing: no assign, the record first, the position
+  // suppressed with --no-start because a bare status while a run is running created a second run.
+  const claimIssue = ticket({ status: 'todo', assignee_id: implementer });
+  const claimed = planRoute({ table, ticket: claimIssue, event: 'claimed', context: context(claimIssue) });
+  assert.equal(claimed.starter, null);
+  assert.deepEqual(claimed.writes.map(write => (write.content ? 'comment' : write.command[1])), ['comment', 'status']);
+  assert.ok(claimed.writes.at(-1).command.includes('--no-start'));
+
+  // A none row's unassign stays bare: `--unassign --no-start` is still refused on 0.15.1.
+  const noneIssue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const none = planRoute({ table, ticket: noneIssue, event: 'pass-nopr', context: context(noneIssue) });
+  assert.deepEqual(none.writes.find(write => write.command[1] === 'assign').command, ['issue', 'assign', noneIssue.id, '--unassign']);
+  assert.deepEqual(none.writes.find(write => write.command[1] === 'status').command, ['issue', 'status', noneIssue.id, 'done']);
+});
+
+// `no_agent_route` is a diagnostic on the response and stderr only (0.15.1, #12671): a member
+// mention and a `none` row deliberately trigger no agent, so the response flag changes neither write
+// nor position and is not read as a failed route. The guard's scope stays the comment-started run.
+test('no_agent_route is a diagnostic only on a member mention and a none row', () => {
+  const memberIssue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const memberDouble = platformDouble({ issue: memberIssue, noAgentRoute: true });
+  const pass = executeRoute({ runner: memberDouble.runner, workspace: 'w', ticket: memberDouble.state.issue.id, event: 'pass' });
+  assert.equal(pass.status, 'in_review');
+  assert.equal(memberDouble.state.issue.assignee_id, seats().human);
+  assert.equal(memberDouble.state.comments.length, 1);
+  assert.equal(parseRecord(memberDouble.state.comments.at(-1).content, table).mention.kind, 'member');
+  assert.deepEqual(memberDouble.writes().map(call => call[1]).sort(), ['assign', 'comment', 'status']);
+
+  const noneIssue = ticket({ status: 'in_review', assignee_id: seats().human, assignee_type: 'member' });
+  const noneDouble = platformDouble({ issue: noneIssue, noAgentRoute: true });
+  const nopr = executeRoute({ runner: noneDouble.runner, workspace: 'w', ticket: noneDouble.state.issue.id, event: 'pass-nopr' });
+  assert.equal(nopr.status, 'done');
+  assert.equal(noneDouble.state.issue.status, 'done');
+  assert.equal(noneDouble.state.issue.assignee_id, null);
+  assert.equal(noneDouble.state.comments.length, 1);
+  assert.deepEqual(parseRecord(noneDouble.state.comments.at(-1).content, table).mention, null);
+  assert.deepEqual(noneDouble.writes().map(call => call[1]).sort(), ['assign', 'comment', 'status']);
 });
 
 // One comment per event (D2): every row's plan carries exactly one write with content — the record
@@ -1063,9 +1135,10 @@ test('promote refuses the pair while a work child is open, and writes the positi
   const terminal = [{ ...work[0], status: 'done' }];
   const promoted = planPromotion({ table, children: { stages: [stage(2, pair), stage(3, terminal)] }, context });
   assert.deepEqual(promoted.plans.map(plan => plan.ticket), [pair[0].id, pair[1].id]);
-  // The write order: the position and the owner suppressed, then the one write that starts the run.
-  assert.deepEqual(promoted.plans[0].writes.map(write => write.command[1]), ['status', 'assign', 'comment']);
-  for (const write of promoted.plans[0].writes.slice(0, 2)) assert.ok(write.command.includes('--no-start'));
+  // The write order: the position suppressed, the same-seat owner assign omitted as a no-op, then
+  // the one write that starts the run.
+  assert.deepEqual(promoted.plans[0].writes.map(write => write.command[1]), ['status', 'comment']);
+  assert.ok(promoted.plans[0].writes[0].command.includes('--no-start'));
   assert.equal([...promoted.plans[0].comment.matchAll(MENTION)].length, 1);
   // The dry run prints the order the write makes, so the bytes an operator copies are the row.
   const text = promotionText(promoted);
@@ -1156,14 +1229,15 @@ test('close prints one line, applies promote\'s plan, and writes nothing under -
   assert.match(planned.text, /placement: top-level comment/);
   assert.match(planned.text, /write: multica issue status/);
   assert.equal(planned.text.split('\n').at(-1), line);
-  // The live run applies that plan: the child's three writes in the row's order, and the epic untouched.
+  // The live run applies that plan: the child's two writes in the row's order (the same-seat assign
+  // is a no-op on 0.15.1), and the epic untouched.
   const liveChildren = structuredClone(children);
   const live = platformDouble({ issue: epic, children: liveChildren });
   const applied = executeClose({ runner: live.runner, workspace: id(1), epic: epic.identifier, task: null });
   assert.equal(applied.answer.trimEnd(), line);
   assert.equal(applied.text.split('\n').filter(Boolean).length, 1);
-  assert.deepEqual(live.writes().map(call => call[1]), ['status', 'assign', 'comment']);
-  for (const write of live.writes().slice(0, 2)) assert.ok(write.includes('--no-start'));
+  assert.deepEqual(live.writes().map(call => call[1]), ['status', 'comment']);
+  assert.ok(live.writes()[0].includes('--no-start'));
   assert.equal(liveChildren.stages[1].issues[0].status, 'todo');
   assert.equal(live.state.issue.status, 'todo');
   // One promotion for the close: no call of this process moves the frontier a second time.
