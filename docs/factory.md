@@ -216,10 +216,12 @@ A human act reads the one `human` seat — the table's `human` role, which is th
 `just epic` is the door for a container: it creates the epic in `backlog` and the stage-1 spec child
 with the project and the planned owner, the child rendered `Kind: spec`, and a rerun of the same
 command writes nothing. The Planner applies the answer at the kickoff: it applies the labels to the
-epic, records the `human` seat on the epic as a readback, then moves the epic with the `promoted`
-row — `backlog` to `todo` — and the stage-1 child with `claimed` into `in_progress` on the Planner.
-The labels are set before the spec PR exists, so the whole slice shares them; a label added later
-applies at the next PASS.
+epic, records the `human` seat on the epic as a readback, then applies the `promoted` and `claimed`
+rows to the epic and to its stage-1 spec child, so both sit in `in_progress` on the Planner. A
+container's positions are one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` —
+and `todo` is never a resting place: the container holds `in_progress` while its children run, and
+its resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
+spec PR exists, so the whole slice shares them; a label added later applies at the next PASS.
 
 The acts select the planned owner at publication, not a position: a `has-human-implementer` child is
 published to the live `human` seat and a host child to the live `general` seat, and the `promoted`
@@ -235,8 +237,9 @@ a status and not a second lane.
 
 ## The spec is a stage-1 child
 
-The Planner creates the spec as the epic's stage-1 child in `backlog`, starts it with `claimed`,
-and in that child's run writes the spec, forks the integration branch — the epic's key — from its
+The Planner creates the spec as the epic's stage-1 child in `backlog`, moves it through the
+kickoff's `promoted` and `claimed` rows, and in that child's run writes the spec,
+forks the integration branch — the epic's key — from its
 parent container's branch, `main` only at the root, at the spec sha before the spec PR exists,
 publishes the whole iteration with `to-tickets` — every delivery child under that container, in
 `backlog`, in stage order, each with its planned owner, its
@@ -408,7 +411,8 @@ The completion is a verdict, not a merge. The ticket is at `in_review` on the Re
 no-pull-request row completes it at `done` while `fail` returns it to its author: the Reviewer
 posts the verdict with its class and the evidence per criterion, then applies that row. The
 **epic's** acceptance reads that verdict — a PASS closes the epic, a FAIL files the cycle — so no epic
-is accepted on its release merge alone.
+is accepted on its release merge alone. The closing run applies the `accepted` row to the container
+already `in_progress`: no `claimed` row precedes it.
 
 **The no-pull-request exception.** A verification opens no pull request, so the empty-link read in
 shared `## Handoffs` — the operator's fix, and a `blocked` move rather than a started lane — is not
@@ -538,7 +542,7 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child with `just epic`; at the
-  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows. In that child's run, fork the integration
+  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows to the epic and its stage-1 spec child. In that child's run, fork the integration
   branch — the epic's key — from its parent container's branch, `main` only at the root, at the
   spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its

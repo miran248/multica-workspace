@@ -26,7 +26,9 @@
  *  blocker-free, carries no run in flight and no armed rule, and holds a position no lane rests in is
  *  a line naming the fact that makes it idle, while `backlog` awaiting its promotion run, `in_review`
  *  at a gate, `blocked`'s hold, the cancelled sweep's remainder and the human lane's own queue stay
- *  silent. That line starts nothing; the container's heartbeat is the starter that heals it. The
+ *  silent. A container left in `todo` with an open child is the unstarted column itself and prints
+ *  even with its heartbeat armed, while an `in_progress` container whose child is in flight is live
+ *  and silent. That line starts nothing; the container's heartbeat is the starter that heals it. The
  *  offline half reads `templates/declared.json`: each
  *  retired row's exact measured phrases are scanned over the tracked tree minus `docs/adr/**`, `docs/specs/**`,
  *  `CHANGELOG.md` and the declaring table itself, with only a line beginning `Retired:` stripped,
@@ -296,7 +298,8 @@ const blockedBy = issue => (issue.blocked_by ?? [])
  *  that lane is pulled by the person, so no rule is its starter by design. */
 const AT_REST = new Set(['in_review', 'blocked']);
 /** A container that has not started, is held, or awaits its gate moves nothing beneath it: a child
- *  in `backlog` under one waits on the container's own position. */
+ *  in `backlog` under one waits on the container's own position. `todo` is not one: a container is
+ *  claimed into `in_progress` in the kickoff's own run and never rests in the unstarted column. */
 const RESTING_CONTAINER = new Set(['backlog', 'in_review', 'blocked']);
 
 /** A ticket is under a cancelled container when `parent_issue_id` reaches a container the sweep
@@ -351,15 +354,20 @@ function awaitingPromotion(issue, { byId, stages }) {
 }
 
 /** The idle state, one predicate: a ticket nothing can start. It is open, blocker-free, carries no
- *  run in flight and no armed rule, and holds a position no lane rests in. The fact returned names
- *  why it is idle; `null` is silence. The line it feeds starts nothing — the container's heartbeat
- *  is the starter that heals it (see roles/planner.md). */
-export function idleFact(issue, { byId, stages, runs, wakes }) {
+ *  run in flight and no armed rule, and holds a position no lane rests in. A container in `todo`
+ *  with an open child is the unstarted column itself, so it reads idle whatever rules it carries;
+ *  an `in_progress` container whose child is in flight is the programme running and is silent. The
+ *  fact returned names why it is idle; `null` is silence. The line it feeds starts nothing — the
+ *  container's heartbeat is the starter that heals it (see roles/planner.md). */
+export function idleFact(issue, { byId, stages, runs, wakes, children = [], inFlight = new Set() }) {
   if (AT_REST.has(issue.status)) return null;
   if (issue.assignee_type === 'member') return null;
   if (underCancelled(issue, byId)) return null;
   if (issue.status === 'backlog' && awaitingPromotion(issue, { byId, stages })) return null;
   if ((runs ?? []).some(item => IN_FLIGHT.has(item?.status))) return null;
+  if (children.length && issue.status === 'todo' && children.some(child => open(child)))
+    return 'todo with an open child, no in-flight run';
+  if (children.some(child => inFlight.has(child.id))) return null;
   if ((wakes ?? []).some(armed)) return null;
   if (issue.status !== 'backlog') return `${issue.status}, no in-flight run, no armed rule`;
   const at = stageNumber(issue);
@@ -481,6 +489,14 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
   const scope = { containers, filing };
   const byId = new Map(issues.map(issue => [issue.id, issue]));
   const stages = stagesOf(issues);
+  const childrenByParent = new Map();
+  for (const issue of issues) {
+    if (!issue.parent_issue_id) continue;
+    if (!childrenByParent.has(issue.parent_issue_id)) childrenByParent.set(issue.parent_issue_id, []);
+    childrenByParent.get(issue.parent_issue_id).push(issue);
+  }
+  const inFlight = new Set(issues.filter(issue => ((live.runs ?? {})[issue.id] ?? [])
+    .some(item => IN_FLIGHT.has(item?.status))).map(issue => issue.id));
   const slicing = slicingDrift(issues);
   const tickets = [];
   for (const issue of issues) {
@@ -524,7 +540,8 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
     // armed rule, in a position no lane rests in, is one line naming the fact that makes it idle.
     // The line starts nothing — the container's heartbeat is the starter that heals it.
     if (open(issue) && !blockedBy(issue)) {
-      const idle = idleFact(issue, { byId, stages, runs: (live.runs ?? {})[issue.id], wakes: (live.wakes ?? {})[issue.id] });
+      const idle = idleFact(issue, { byId, stages, runs: (live.runs ?? {})[issue.id],
+        wakes: (live.wakes ?? {})[issue.id], children: childrenByParent.get(issue.id) ?? [], inFlight });
       if (idle) add(line(carrier, 'a starter', `none (${idle})`));
     }
     // A parentless ticket an agent seat owns has no parent and no promotion: nothing reaches it.
@@ -596,8 +613,9 @@ undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery
 of a partial row in three states: a \`promoted\` record whose position never landed, a ticket whose
 latest record states a \`to\` its live position does not hold, and a ticket carrying a \`Kind:\` whose
 latest comment-started run ended without writing a record. A ticket nothing can start is a line —
-open, blocker-free, with no run in flight, no armed rule and no resting position — starting nothing.
-The offline catalogue scan reads
+open, blocker-free, with no run in flight, no armed rule and no resting position — starting nothing;
+a container left in \`todo\` with an open child prints even with its heartbeat armed, and one whose
+child is in flight is silent. The offline catalogue scan reads
 \`templates/declared.json\` and prints a
 line for every live carrier still instructing a retired row's exact phrase, over the tracked tree
 minus \`docs/adr/**\`, \`docs/specs/**\`, \`CHANGELOG.md\` and the table itself, with only a line

@@ -1586,7 +1586,7 @@ const fixtureLines = (state) => {
 
 // One epic, one child: the container is a root by construction, its body is not a child's, and the
 // kind is what a stage's role is read from.
-const fixtureEpic = (identifier, status = 'todo') => ({ id: `${identifier}-id`, identifier, status,
+const fixtureEpic = (identifier, status = 'in_progress') => ({ id: `${identifier}-id`, identifier, status,
   status_category: status, assignee_type: 'agent', description: '## WHAT\n\nAn epic.\n', properties: {} });
 const fixtureChild = (parent, identifier, stage, { status = 'backlog', kind = 'delivery' } = {}) => ({
   id: `${identifier}-id`, identifier, stage, status, status_category: status, parent_issue_id: `${parent}-id`,
@@ -1834,13 +1834,24 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-230', 'in_progress'), fixtureChild('MIR-230', 'MIR-231', 8),
     fixtureChild('MIR-230', 'MIR-232', 9)], wakes: { 'MIR-231-id': [], 'MIR-232-id': [] } }),
   ['MIR-231: a starter ≠ none (backlog at frontier stage 8, no in-flight run, no armed rule)']);
-  // A container left in `todo` with open work and no armed rule is its own line, and its frontier
-  // child in `backlog` is the same state one level down.
+  // A container left in `todo` with open work is its own line even with its heartbeat armed —
+  // `todo` is the unstarted column and never a resting place — and its frontier child in `backlog`
+  // is the same state one level down.
   assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-240', 'todo'), fixtureChild('MIR-240', 'MIR-241', 1)],
-    wakes: { 'MIR-240-id': [], 'MIR-241-id': [] } }), [
-    'MIR-240: a starter ≠ none (todo, no in-flight run, no armed rule)',
+    wakes: { 'MIR-240-id': [heartbeatRule], 'MIR-241-id': [] } }), [
+    'MIR-240: a starter ≠ none (todo with an open child, no in-flight run)',
     'MIR-241: a starter ≠ none (backlog at frontier stage 1, no in-flight run, no armed rule)',
   ]);
+  // An `in_progress` container whose child is in flight and whose rules are armed is the programme
+  // running, not an idle ticket: silent.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-250', 'in_progress'),
+    fixtureChild('MIR-250', 'MIR-251', 1, { status: 'in_progress' })],
+  runs: { 'MIR-251-id': [run({ status: 'running', completed_at: null })] },
+  wakes: { 'MIR-250-id': [heartbeatRule], 'MIR-251-id': [] } }), []);
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-260', 'in_progress'),
+    fixtureChild('MIR-260', 'MIR-261', 1, { status: 'in_progress' })],
+  runs: { 'MIR-261-id': [run({ status: 'running', completed_at: null })] },
+  wakes: { 'MIR-260-id': [], 'MIR-261-id': [] } }), []);
   // The guide names the class only: the heal path is named once, in the Planner's heartbeat
   // contract, and the terminal-run guard is not that starter.
   const guide = flat(read('docs/factory.md'));

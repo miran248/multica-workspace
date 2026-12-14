@@ -63,7 +63,10 @@ spec pull request.
 
 Then the kickoff writes the epic body's `## Iterations` ledger, applies the labels, records the
 readback, and moves the epic and the spec child by the `promoted` and `claimed` rows in
-`routes/table.json`. No seat writes a position or an assignee by hand.
+`routes/table.json`. A container's positions are one sequence — `backlog`, `todo`, `in_progress`,
+`done` or `cancelled` — and `todo` is never a resting place: the kickoff claims the epic beside its
+stage-1 spec child, and the container holds `in_progress` through every iteration until the closing
+run applies only the `accepted` row. No seat writes a position or an assignee by hand.
 
 Grilling is the interview that decides *what* to build and creates nothing; this skill is the one that
 places it.

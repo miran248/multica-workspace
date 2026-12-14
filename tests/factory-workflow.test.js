@@ -612,7 +612,7 @@ function kickoffViolations({ epic, grilling, planner, step, guide: text }) {
   if (!/`promoted` and `claimed` rows in `routes\/table\.json`/.test(contract))
     violations.push('roles/planner.md: the kickoff move is not a route row');
   if (!/`done` at acceptance/.test(contract)) violations.push('roles/planner.md: the epic never reaches done');
-  if (!/the `promoted` row — `backlog` to `todo` — and the stage-1 child with `claimed`/.test(flat(step))) violations.push('the guide states no kickoff row');
+  if (!/applies the `promoted` and `claimed` rows to the epic and to its stage-1 spec child/.test(flat(step))) violations.push('the guide states no kickoff row');
   const kickoff = flat(section(text, '## The kickoff labels step'));
   if (!kickoff.includes(pin('kickoff-close-and-start')) || !kickoff.includes(pin('kickoff-apply-labels')))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
