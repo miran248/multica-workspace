@@ -19,16 +19,37 @@ import { matchesWake, missingRow, open } from './audit.js';
 export const HEARTBEAT = 'heartbeat';
 export const PARK_RELEASE = 'park-release';
 export const GUARD = 'terminal-run-guard';
+export const HEARTBEAT_NAME = 'the heartbeat floor';
+export const PARK_RELEASE_NAME = 'the park release';
 export const GUARD_NAME = 'the terminal-run guard';
 export const GUARD_EVENTS = ['task.completed', 'task.failed', 'task.cancelled'];
 export const GUARD_HOLD = 'needs-info';
+export const MAX_INSTRUCTION_BYTES = 12000;
 
-/** The guard's one instruction, read from the declared catalogue table so the rule the recipe arms
+/** Each rule's instruction is read from its declared catalogue member, so the rule the recipe arms
  *  and the shape the audit accepts cannot be two texts. */
+export function memberInstruction(name, declared = loadDeclared()) {
+  return (declared?.wakes ?? []).find(member => member.name === name)?.instruction;
+}
 export function guardInstruction(declared = loadDeclared()) {
-  return (declared?.wakes ?? []).find(member => member.name === GUARD_NAME)?.instruction;
+  return memberInstruction(GUARD_NAME, declared);
 }
 export const GUARD_INSTRUCTION = guardInstruction(loadDeclared());
+export const HEARTBEAT_INSTRUCTION = memberInstruction(HEARTBEAT_NAME, loadDeclared());
+export const PARK_RELEASE_INSTRUCTION = memberInstruction(PARK_RELEASE_NAME, loadDeclared());
+
+/** The platform requires an instruction of 1–12000 bytes on every wakeup create and update. An
+ *  armed member whose instruction is absent, empty or over the bound refuses before any write, so a
+ *  declaration gap is local and never half-armed rules. */
+function armedInstruction(declared, name, label) {
+  const member = (declared?.wakes ?? []).find(item => item.name === name);
+  if (!member) throw new Error(`wake: ${label} is outside the declared wake set in templates/declared.json`);
+  const { instruction } = member;
+  if (typeof instruction !== 'string' || !instruction.trim()
+    || Buffer.byteLength(instruction, 'utf8') > MAX_INSTRUCTION_BYTES)
+    throw new Error(`wake: ${name} instruction must contain 1–12000 bytes`);
+  return instruction;
+}
 
 /** The two rules one container owns: the heartbeat on every container, the park release only on one
  *  that files child epics. The park release's raised budget is the recipe's constant, so a long
@@ -86,28 +107,31 @@ function healthy(rule, purpose, plannerId, instruction) {
   if (!enabledRule(rule) || rule.agent_id !== plannerId) return false;
   if (purpose === HEARTBEAT)
     return rule.kind === 'every' && rule.mode === 'continuous'
-      && rule.interval_seconds === HEARTBEAT_SECONDS && !rule.condition;
+      && rule.interval_seconds === HEARTBEAT_SECONDS && !rule.condition
+      && rule.instruction === instruction;
   if (purpose === GUARD)
     return rule.kind === 'event' && rule.mode === 'once' && !rule.condition
       && sameEvents(rule.event_types, GUARD_EVENTS) && rule.instruction === instruction;
   return rule.kind === 'event' && rule.mode === 'continuous' && rule.max_fires === PARK_MAX_FIRES
-    && assigneeMatches(rule.condition, plannerId);
+    && assigneeMatches(rule.condition, plannerId) && rule.instruction === instruction;
 }
 
-const heartbeatFlags = plannerId =>
-  ['--kind', 'every', '--every', HEARTBEAT_EVERY, '--agent-id', plannerId];
-const parkFlags = plannerId =>
+const heartbeatFlags = (plannerId, instruction) =>
+  ['--kind', 'every', '--every', HEARTBEAT_EVERY, '--agent-id', plannerId,
+    '--instruction', instruction];
+const parkFlags = (plannerId, instruction) =>
   ['--kind', 'event', '--until-assignee', `agent:${plannerId}`, '--mode', 'continuous',
-    '--max-fires', String(PARK_MAX_FIRES), '--agent-id', plannerId];
+    '--max-fires', String(PARK_MAX_FIRES), '--agent-id', plannerId, '--instruction', instruction];
 const guardFlags = (plannerId, instruction) =>
   ['--kind', 'event', '--event', GUARD_EVENTS.join(','), '--mode', 'once',
     '--agent-id', plannerId, '--instruction', instruction];
 
-const heartbeatShape = plannerId =>
-  ({ kind: 'every', mode: 'continuous', interval_seconds: HEARTBEAT_SECONDS, agent_id: plannerId });
-const parkShape = plannerId => ({
+const heartbeatShape = (plannerId, instruction) => ({
+  kind: 'every', mode: 'continuous', interval_seconds: HEARTBEAT_SECONDS, agent_id: plannerId, instruction,
+});
+const parkShape = (plannerId, instruction) => ({
   kind: 'event', mode: 'continuous', max_fires: PARK_MAX_FIRES,
-  condition: { type: 'assignee', assignee_type: 'agent', assignee_id: plannerId },
+  condition: { type: 'assignee', assignee_type: 'agent', assignee_id: plannerId }, instruction,
 });
 const guardShape = (plannerId, instruction) => ({
   kind: 'event', mode: 'once', event_types: [...GUARD_EVENTS], agent_id: plannerId, instruction,
@@ -125,14 +149,18 @@ export function planWake({ issue, children, rules = [], childRules = {}, planner
   if (!direct.length) throw new Error(`wake: ${label} is not a container; only a container carries rules`);
   const filing = direct.some(isContainerChild);
   const scope = { containers: new Set([issue.id]), filing: new Set(filing ? [issue.id] : []) };
-  const specs = [
-    { key: HEARTBEAT, flags: heartbeatFlags(plannerId), shape: heartbeatShape(plannerId) },
-    ...(filing ? [{ key: PARK_RELEASE, flags: parkFlags(plannerId), shape: parkShape(plannerId) }] : []),
+  const specDefs = [
+    { key: HEARTBEAT, name: HEARTBEAT_NAME, flags: heartbeatFlags, shape: heartbeatShape },
+    ...(filing ? [{ key: PARK_RELEASE, name: PARK_RELEASE_NAME, flags: parkFlags, shape: parkShape }] : []),
   ];
-  for (const spec of specs) {
-    if (!declared.wakes.some(member => matchesWake(member, spec.shape, issue, scope)))
+  const specs = specDefs.map(def => {
+    const instruction = armedInstruction(declared, def.name, def.key);
+    const spec = { key: def.key, instruction,
+      flags: def.flags(plannerId, instruction), shape: def.shape(plannerId, instruction) };
+    if (!(declared?.wakes ?? []).some(member => matchesWake(member, spec.shape, issue, scope)))
       throw new Error(`wake: ${spec.key} is outside the declared wake set in templates/declared.json`);
-  }
+    return spec;
+  });
   const operations = specs.map(spec => {
     const matching = rules.filter(rule => purposeOf(rule) === spec.key);
     if (matching.length > 1)
@@ -140,7 +168,7 @@ export function planWake({ issue, children, rules = [], childRules = {}, planner
     const existing = matching[0] ?? null;
     if (!existing) return { key: spec.key, action: 'create', existing: null,
       command: ['issue', 'wakeup', 'create', issue.id, ...spec.flags] };
-    if (healthy(existing, spec.key, plannerId))
+    if (healthy(existing, spec.key, plannerId, spec.instruction))
       return { key: spec.key, action: 'noop', existing, command: null };
     return { key: spec.key, action: 'update', existing,
       command: ['issue', 'wakeup', 'update', issue.id, existing.id, ...spec.flags] };
@@ -148,27 +176,29 @@ export function planWake({ issue, children, rules = [], childRules = {}, planner
 
   // One spent guard per child ticket: the event rule fires at most once per arming, so a guard run's
   // own completion cannot start another, and the heartbeat's rerun of this recipe re-arms it.
-  const instruction = guardInstruction(declared);
-  const guard = { flags: guardFlags(plannerId, instruction), shape: guardShape(plannerId, instruction) };
-  const childScope = { containers: new Set(), filing: new Set() };
-  for (const child of direct) {
-    if (isContainerChild(child)) continue;
-    const ticket = { id: child.id, identifier: child.identifier ?? child.id };
-    const carrier = ticket.identifier;
-    if (!declared.wakes.some(member => matchesWake(member, guard.shape, child, childScope)))
-      throw new Error(`wake: ${GUARD_NAME} is outside the declared wake set in templates/declared.json`);
-    const matching = (childRules[child.id] ?? []).filter(rule => purposeOf(rule) === GUARD);
-    if (matching.length > 1)
-      throw new Error(`wake: ${carrier} carries ${matching.length} ${GUARD} rules; one purpose has one rule, remove the extras before re-running`);
-    const existing = matching[0] ?? null;
-    if (!existing)
-      operations.push({ key: GUARD, ticket, action: 'create', existing: null,
-        command: ['issue', 'wakeup', 'create', child.id, ...guard.flags] });
-    else if (healthy(existing, GUARD, plannerId, instruction))
-      operations.push({ key: GUARD, ticket, action: 'noop', existing, command: null });
-    else
-      operations.push({ key: GUARD, ticket, action: 'update', existing,
-        command: ['issue', 'wakeup', 'update', child.id, existing.id, ...guard.flags] });
+  const guardChildren = direct.filter(child => !isContainerChild(child));
+  if (guardChildren.length) {
+    const instruction = armedInstruction(declared, GUARD_NAME, GUARD_NAME);
+    const guard = { flags: guardFlags(plannerId, instruction), shape: guardShape(plannerId, instruction) };
+    const childScope = { containers: new Set(), filing: new Set() };
+    for (const child of guardChildren) {
+      const ticket = { id: child.id, identifier: child.identifier ?? child.id };
+      const carrier = ticket.identifier;
+      if (!(declared?.wakes ?? []).some(member => matchesWake(member, guard.shape, child, childScope)))
+        throw new Error(`wake: ${GUARD_NAME} is outside the declared wake set in templates/declared.json`);
+      const matching = (childRules[child.id] ?? []).filter(rule => purposeOf(rule) === GUARD);
+      if (matching.length > 1)
+        throw new Error(`wake: ${carrier} carries ${matching.length} ${GUARD} rules; one purpose has one rule, remove the extras before re-running`);
+      const existing = matching[0] ?? null;
+      if (!existing)
+        operations.push({ key: GUARD, ticket, action: 'create', existing: null,
+          command: ['issue', 'wakeup', 'create', child.id, ...guard.flags] });
+      else if (healthy(existing, GUARD, plannerId, instruction))
+        operations.push({ key: GUARD, ticket, action: 'noop', existing, command: null });
+      else
+        operations.push({ key: GUARD, ticket, action: 'update', existing,
+          command: ['issue', 'wakeup', 'update', child.id, existing.id, ...guard.flags] });
+    }
   }
   return {
     issue: { id: issue.id, identifier: label },
