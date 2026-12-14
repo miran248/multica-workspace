@@ -118,14 +118,15 @@ owns the work; `none` assigns nobody.
 ## The gate
 
 `in_review` plus the member seat is the gate. It is not a position of its own: a spec PR lands there
-under `has-human-spec`, and a `main`-based pull request lands there under `has-human-release`. The
+under `has-human-spec`, and a release pull request based on the branch its container descends from —
+`main` only at the root — lands there under `has-human-release`. The
 `pass` row writes that position and assigns the member, and its mention notifies without starting a
 run — which is what lets the human read the gate and merge in their own time. Who merges is the exit
 rule in `skills/code-review/`, read at each PASS from the ticket's `Kind:`, the pull request's base
 and the epic's labels and never cached; the merge itself is the human's act, and the completion rule
 in the same skill decides what closes the ticket. A spec child's merge approves the spec, its
 proposed breakdown and the published children, and wakes the Planner to promote the frontier. The
-three acts are one family and read the same way: absent means the agent merges, present means the human does. Under `has-human-spec` and `has-human-release` together, one topology costs two human merges per iteration — the spec approval and the release; an epic with neither runs its iterations unattended and still owes a human nothing but its own `main`. Never enable auto-merge on a Factory repository.
+three acts are one family and read the same way: absent means the agent merges, present means the human does. Under `has-human-spec` and `has-human-release` together, one topology costs two human merges per iteration — the spec approval and the release; an epic with neither runs its iterations unattended and still owes a human nothing but its own release's base. Never enable auto-merge on a Factory repository.
 
 ## An iteration is the unit of change
 

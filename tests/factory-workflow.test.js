@@ -1106,9 +1106,15 @@ test('the guide and the glossary state one container shape at any depth and one 
   for (const [path, text] of Object.entries(shapes)) {
     const body = flat(text);
     for (const retired of ['repeated pair', 'one level up', "parent epic's key",
-      'the release is the only child whose base is `main`', 'surface is `main`', 'from `main` at the spec sha'])
+      'the release is the only child whose base is `main`', 'surface is `main`', 'from `main` at the spec sha',
+      '`main`-based pull request', 'its own `main`', 'only `main` waits for a person'])
       assert.ok(!body.includes(retired), `${path}: keeps ${retired}`);
   }
+  const gate = flat(guideSection('## The gate'));
+  assert.match(gate, /based on the branch its container descends from/);
+  assert.match(gate, /`main` only at the root/);
+  assert.match(gate, /its own release's base/);
+  assert.match(flat(read('GLOSSARY.md')), /only the release waits for a person/);
   const pair = flat(guideSection('## An iteration is the unit of change'));
   assert.match(pair, /filed last by the spec run of the iteration they close/);
   assert.match(pair, /while the pair is unstarted/);

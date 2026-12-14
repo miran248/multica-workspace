@@ -236,7 +236,16 @@ export const PINS = [
     phrase: 'whose `Kind:` is `release`',
     retired: '**release child** — the child of a published slice whose `Kind:` is `release`' },
 
-  /* docs/factory.md — the guide's unit, the spec run, the verification and the host lane */
+  /* docs/factory.md — the guide's gate, unit, the spec run, the verification and the host lane */
+  { key: 'gate-release-request', file: 'docs/factory.md', section: '## The gate',
+    phrase: 'a release pull request',
+    retired: 'a release pull request based on the branch its container descends from, `main` only at the root' },
+  { key: 'gate-release-derived-base', file: 'docs/factory.md', section: '## The gate',
+    phrase: 'based on the branch its container descends from',
+    retired: 'a release pull request based on the branch its container descends from, `main` only at the root' },
+  { key: 'gate-release-root-main', file: 'docs/factory.md', section: '## The gate',
+    phrase: '`main` only at the root',
+    retired: 'a release pull request based on the branch its container descends from, `main` only at the root' },
   { key: 'unit-two-sizes', file: 'docs/factory.md', section: '## An iteration is the unit of change',
     phrase: 'one or more iterations plus its closing pair',
     retired: 'An epic is one or more iterations plus its closing pair' },

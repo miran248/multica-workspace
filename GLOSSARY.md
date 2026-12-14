@@ -376,7 +376,7 @@ one order — `## Destination`, `## Standing constraints`, `## Decisions so far`
 specified`, `## Out of scope`, `## Highest stage used` — rewritten in place, while the comments are
 the journal. Its `Standing constraints` carry the loop's posture as one line, **spec agent, release
 human**: a child epic the loop files carries `has-human-release` and no `has-human-spec`, so an
-iteration runs unattended and only `main` waits for a person. Labels are local, so the loop's own
+iteration runs unattended and only the release waits for a person. Labels are local, so the loop's own
 labels are inert on its container, and flipping the posture mid-programme is editing that line, not
 re-labelling live children. The container's wakes are operator state that `just wake <epic>`
 reconciles — the park release on one that files child epics and the heartbeat floor on every
