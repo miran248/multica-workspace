@@ -307,8 +307,9 @@ Opens the delivering ticket's pull request and reads the link back in one call. 
 subject with the ticket's key appended — a subject that already carries this workspace's key, a
 parenthesis-number or no \`type(scope):\` shape is refused — the head is the ticket's key, the base
 is the one its \`Kind:\` derives from the parent container's ancestry (its parent container's key
-for a \`spec\` or \`delivery\` child, the branch its container descends from for the release and the
-verification, \`main\` only at the root, and a \`verification\` is refused because it opens none),
+for a \`spec\` or \`delivery\` child, the branch its container descends from for the release, and
+its container's integration branch — the release candidate — for the verification, \`main\` only at
+the root, and a \`verification\` is refused because it opens none),
 and the body is
 ${PR_TEMPLATE} rendered: the run's own prose from --body-file — what the change is, why it exists and
 how it was verified — closed by the ticket's workspace link as its last line. GitHub already renders
