@@ -3,7 +3,7 @@
  *  written, and any line is a non-zero exit: a divergence is evidence, never a gate that passed by
  *  assumption.
  *
- *  The ticket side is eight checks and no oracle. A ticket with no parent whose owner is an agent
+ *  The ticket side is nine checks and no oracle. A ticket with no parent whose owner is an agent
  *  seat cannot be promoted and nothing else watches it, so it is a line; a parentless ticket the
  *  human seat owns is exempt, because that lane is pulled by the person and not by a promotion, and a
  *  container is exempt because it is a root by construction — the read is closed, so a container
@@ -20,8 +20,10 @@
  *  followed it; and a ticket carrying a `Kind:` whose latest comment-started run is terminal and
  *  wrote no record inside its own window is a run that applied no row at all. A child staged outside
  *  its iteration — above the published pair, or beside open work — was filed into a set that had
- *  already moved on. The offline half reads `templates/declared.json`: each retired row's exact
- *  measured phrases are scanned over the tracked tree minus `docs/adr/**`, `docs/specs/**`,
+ *  already moved on, and a mixed stage reads a container child as the work it is. A container child
+ *  that names no gate — no label of the catalogue's `has-human-*` family — is the one illegal shape
+ *  a mixed stage has, and it is named by key. The offline half reads `templates/declared.json`: each
+ *  retired row's exact measured phrases are scanned over the tracked tree minus `docs/adr/**`, `docs/specs/**`,
  *  `CHANGELOG.md` and the declaring table itself, with only a line beginning `Retired:` stripped,
  *  and the declared wake set is the same table's `wakes` rather than a literal. "Inert" is
  *  not a check: a ticket may sit quietly for a good reason, so the report names the cause a reader
@@ -34,10 +36,23 @@ import { ROOT, canonical, loadDeclared, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
-import { ISSUE_HEADINGS, beginsAsRecord, kindOf, loadTable, lintIssue, parseRecord } from './route.js';
+import { CONTAINER, ISSUE_HEADINGS, WORK_KINDS, beginsAsRecord, childKind, loadTable, lintIssue, parseRecord } from './route.js';
 
 const HOLD = 'hold-reason';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
+const labelsOf = issue => (issue.labels ?? []).map(label => label?.name ?? label);
+
+/** A container's gate is the label family that names the human acts — `has-human-*`, read from the
+ *  catalogue so the family is declared once. A container child carrying no member of it is the one
+ *  illegal mixed shape: an absent label means the agent acts for a root epic, and for a container
+ *  child it leaves the leaf under it with no gate named at all. */
+const gateLabels = catalog => Object.values(catalog.labels ?? {}).map(label => label.name)
+  .filter(name => name.startsWith('has-human-'));
+
+/** A container is a ticket its children point at — the graph, never a label or a `Kind:` line. The
+ *  parent map is read once per report; a container whose children are all closed is still one
+ *  because the board is read closed-included. */
+const containersOf = issues => new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
 
 /** A ticket is open until its status category says otherwise; a fixture carrying no category is
  *  judged by the position's own name. The platform's categories are the positions' own names, so
@@ -236,7 +251,8 @@ const IN_FLIGHT = new Set(['queued', 'dispatched', 'running', 'waiting_local_dir
  *  comment-started is the only kind read, so a wake that legitimately writes nothing — the
  *  reviewer's conflicts watch, the iteration close — is not one either. */
 export function missingRow(issue, timeline, runs, table) {
-  if (readKind(issue) === null) return null;
+  const kind = readKind(issue);
+  if (kind === null || kind === CONTAINER) return null;
   const started = (runs ?? []).filter(run => run?.kind === 'comment')
     .sort((a, b) => String(a.created_at ?? a.started_at).localeCompare(String(b.created_at ?? b.started_at))).at(-1);
   if (!started || IN_FLIGHT.has(started.status)) return null;
@@ -274,7 +290,9 @@ export function slicingDrift(issues) {
   }
   const isPair = issue => PAIR.has(kind.get(issue.id));
   const isOpenPair = issue => isPair(issue) && open(issue);
-  const isOpenWork = issue => kind.get(issue.id) === 'delivery' && open(issue) && Number.isFinite(stageOf(issue));
+  // The work predicate is the kind read's own: a `delivery` ticket and a container child are work, so
+  // a mixed stage reads as work beside the pair and never as a false line.
+  const isOpenWork = issue => WORK_KINDS.has(kind.get(issue.id)) && open(issue) && Number.isFinite(stageOf(issue));
   for (const [parent, kids] of children) {
     const container = issues.find(issue => issue.id === parent);
     if (!container || !open(container)) continue;
@@ -298,10 +316,12 @@ export function slicingDrift(issues) {
  *  live body that still names a base is read as the drift it is. */
 export const carriesBranch = issue => /^Branch:\s*\S/m.test(String(issue?.description ?? ''));
 
-/** The ticket's kind, or `null` when the body has no kind or a value outside the four: that is the
- *  body lint's line, so this check reports the base it found, never the crash of an unreadable kind. */
+/** The ticket's kind, read through the one predicate the promotion and this report share: a body
+ *  carrying no `Kind:` line is the container it is (`childKind`), and a value outside the four is
+ *  `null` — that is the body lint's line, so this check reports the base it found, never the crash of
+ *  an unreadable kind. */
 function readKind(issue) {
-  try { return kindOf(issue); } catch { return null; }
+  try { return childKind(issue); } catch { return null; }
 }
 
 /** One line per drift, `<carrier or ticket>: <expected> ≠ <observed>`, in a stable order. */
@@ -348,7 +368,9 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
   // of every ticket read, closed children included: a container whose children are all terminal is
   // a container, and the read that finds them is what keeps its epic off this report.
   const issues = live.issues ?? [];
-  const containers = new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
+  const containers = containersOf(issues);
+  // The label family that names a container's gate, read from the catalogue's own declaration.
+  const gates = new Set(gateLabels(catalog));
   // A container that files child epics has a child that is itself a container; both facts come
   // from the one parent map, so the board is paged once.
   const filing = new Set(issues.filter(issue => issue.parent_issue_id && containers.has(issue.id))
@@ -387,6 +409,12 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
     // A child filed outside its iteration is a slicing drift: the stage it sits in is not the one
     // the pair's own kind allows.
     for (const [expected, observed] of slicing.get(issue.id) ?? []) add(line(carrier, expected, observed));
+    // A container child names its gate: the child epic carries a member of the human-act label
+    // family, and a container child carrying none is the one illegal mixed shape — the leaf under
+    // it has no gate above it. `just audit` names it by key, the line the guide promises; an absent
+    // label means the agent acts for a root epic and is never read so for a container child.
+    if (open(issue) && issue.parent_issue_id && containers.has(issue.id) && !labelsOf(issue).some(name => gates.has(name)))
+      add(line(carrier, 'a gate named', 'none'));
     // A parentless ticket an agent seat owns has no parent and no promotion: nothing reaches it.
     // A container is exempt, because a container is a root by construction — `just file` requires a
     // parent and a stage, so it can only emit a child, and every epic therefore has no parent. The
@@ -452,10 +480,11 @@ Reads the live workflow, the label set, the property definitions, the open ticke
 rules, timelines and run lists, and the repository's open pull requests, and prints one
 \`<carrier or ticket>: <expected> ≠ <observed>\` line per drift. The ticket checks are parentless,
 undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery pull request based on
-\`main\`, a child staged outside its iteration, and the residual of a partial row in three states: a
-\`promoted\` record whose position never landed, a ticket whose latest record states a \`to\` its live
-position does not hold, and a ticket carrying a \`Kind:\` whose latest comment-started run ended
-without writing a record. The offline catalogue scan reads \`templates/declared.json\` and prints a
+\`main\`, a child staged outside its iteration, a container child that names no gate, and the residual
+of a partial row in three states: a \`promoted\` record whose position never landed, a ticket whose
+latest record states a \`to\` its live position does not hold, and a ticket carrying a \`Kind:\` whose
+latest comment-started run ended without writing a record. The offline catalogue scan reads
+\`templates/declared.json\` and prints a
 line for every live carrier still instructing a retired row's exact phrase, over the tracked tree
 minus \`docs/adr/**\`, \`docs/specs/**\`, \`CHANGELOG.md\` and the table itself, with only a line
 beginning \`Retired:\` stripped. It writes nothing and exits non-zero on any line; --dry-run is the same
