@@ -68,11 +68,11 @@ test('the real CLI validates offline and refuses a checkout with no origin', t =
   assert.equal(result.status, 0, result.stderr);
 });
 
-// The recipe surface, in two halves: the four recipes a test already runs as a process, and the five
-// whose `main` nothing reached. The five are reached here the way the factory runs them — a module
+// The recipe surface, in two halves: the recipes a test already runs as a process, and the ones
+// whose `main` nothing reached. Those are reached here the way the factory runs them — a module
 // invoked directly, so the guard is what calls `main` — and a recipe's `--help` is asserted against
 // the text its refusal prints, because the usage a command throws is the usage it documents.
-const REACHED_ELSEWHERE = ['config.js', 'render-factory.js', 'schedule.js', 'sync.js'];
+const REACHED_ELSEWHERE = ['config.js', 'render-factory.js', 'schedule.js', 'sync.js', 'toolchain.js'];
 const REACHED_HERE = [
   { name: 'route', refusal: [] },
   { name: 'promote', refusal: [] },

@@ -42,6 +42,8 @@
   close's one line. Cite it; restate neither.
 
 ## Scope and evidence
+- The toolchain is read from `.tool-versions`: pass no version literal, export no
+  `ASDF_<plugin>_VERSION`, and probe inside the checkout.
 - Act in scope; `approve`/`proceed` clears the gate, not delivery; silence never approves. Report configured/verified/pending/deployed; missing evidence: a gap. Bounded ranges; verify.
 - A bare path in this brief is a path in `{{repository_slug}}` — the repository the closing
   `Configuration source:` line names — at its default branch: read it with
