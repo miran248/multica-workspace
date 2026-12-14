@@ -55,6 +55,15 @@ test('every agent instruction carries the canonical-role-to-label mapping', t =>
   for (const role of Object.keys(resolved.agents)) assert.ok(resolved.agents[role].instructions.includes(mapping), role);
 });
 
+test('README and the catalog label descriptions name no retired label', () => {
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  const descriptions = Object.values(catalog()).map(label => label.description).join('\n');
+  for (const name of ['has-loop', ...RETIRED, 'wayfinder-']) {
+    assert.ok(!readme.includes(name), `README names the retired label ${name}`);
+    assert.ok(!descriptions.includes(name), `a label description names the retired label ${name}`);
+  }
+});
+
 test('duplicate catalog label names are refused before any write', t => {
   const f = fixture(t);
   editCatalog(f, labels => { labels['has-human-spec'].name = 'bug'; });

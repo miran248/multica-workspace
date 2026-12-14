@@ -452,18 +452,19 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/same `Repo:`/.test(body)) violations.push('to-tickets: the release child repository is not the epic\'s');
   if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: the publish step does not write the repository');
   if (!/writes `Kind: release`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
-  if (!/the release child is `Kind: release` and its PR targets `main`/.test(codeReview)) violations.push('code-review: the release child base is not main');
+  if (!/the release child is `Kind: release` and its PR targets the branch its container descends from/.test(codeReview)) violations.push('code-review: the release child base does not read ancestry');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
   if (!/verification child that follows it closes the set/.test(tickets))
     violations.push('to-tickets: the verification child does not close the set');
   if (!within(tickets, 'verification-child-last') || !within(tickets, 'verification-child-highest-stage') || !within(tickets, 'verification-child-empty-budget') || !/`Kind: verification`/.test(tickets))
-    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying main');
+    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying its release branch');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
   if (tickets.includes(PREFIXED_HEAD)) violations.push('to-tickets: a prefixed head remains');
-  if (!tickets.includes('release branch `<release-key>` into `main`')) violations.push('to-tickets: the release head is not the release key');
+  if (!tickets.includes('release branch `<release-key>` into the branch its container descends from')) violations.push('to-tickets: the release head is not the release key');
+  if (!/its parent container's key, `main` only at the root/.test(tickets)) violations.push('to-tickets: the base is not read at depth');
   // The spec skill records and targets the integration branch, never main.
   if (!/records `integration: <epic-key>`/.test(specSkill)) violations.push('to-spec: no integration record');
   if (!/forks that integration branch from `main` at the spec sha/.test(specSkill)) violations.push('to-spec: no fork from main');
@@ -518,7 +519,7 @@ test('the spec run forks, records and targets the integration branch', () => {
   assert.notDeepEqual(specRunViolations(restated), []);
   const unassigned = { ...contract, tickets: contract.tickets.replace(/no child is unassigned/g, 'the human lane may be unassigned') };
   assert.notDeepEqual(specRunViolations(unassigned), []);
-  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("and its PR targets `main`", "and its PR targets the integration branch") };
+  const wrongBase = { ...contract, codeReview: contract.codeReview.replace("and its PR targets the branch its container descends from", "and its PR targets `main`") };
   assert.notDeepEqual(specRunViolations(wrongBase), []);
 });
 
@@ -1128,6 +1129,51 @@ test('the guide and the glossary state one container shape at any depth and one 
   assert.match(flat(read('GLOSSARY.md')), /root epic and a nested epic are one container shape at any depth/);
 });
 
+// Stage 14: the five briefs, the shared contract and the three skills read one container shape at
+// any depth, the pair's one shape with its in-flight case, the subtree sweep and the recipes. The
+// root-only base, the repeated pair and the two-level sweep are named nowhere in them.
+test('the briefs and the skills read the container, the pair and the base at depth', () => {
+  const carriers = {
+    'roles/planner.md': read('roles/planner.md'),
+    'roles/release.md': read('roles/release.md'),
+    'shared/instructions.md': read('shared/instructions.md'),
+    'skills/epic/SKILL.md': read('skills/epic/SKILL.md'),
+    'skills/to-tickets/SKILL.md': read('skills/to-tickets/SKILL.md'),
+    'skills/code-review/SKILL.md': read('skills/code-review/SKILL.md'),
+  };
+  const retired = ['repeated pair', 'once the pair is filed', 'one level up',
+    "parent epic's key", 'the release is the only child whose base is `main`',
+    'the release is the only child whose pull request targets `main`', 'surface is `main`',
+    'targets `main`', 'verifies `main`', '`main`-based pull request', 'only `main` waits',
+    'nothing reaches `main` unseen', 'from `main` at the spec sha', 'forked from one `main`'];
+  for (const [path, text] of Object.entries(carriers)) {
+    const body = flat(text);
+    for (const phrase of retired) assert.ok(!body.includes(phrase), `${path}: keeps ${phrase}`);
+  }
+  const planner = flat(carriers['roles/planner.md']);
+  assert.match(planner, /A container is one shape at any depth/);
+  assert.match(planner, /whole subtree once, deepest first/);
+  assert.match(planner, /while the pair is unstarted/);
+  assert.match(planner, /while the pair is in flight no second iteration opens/);
+  assert.match(planner, /`just release <ticket>`/);
+  assert.match(flat(carriers['roles/release.md']), /`just release <ticket>`/);
+  const shared = flat(carriers['shared/instructions.md']);
+  assert.match(shared, /read the body's `Kind:` and\s+the parent's ancestry/);
+  assert.match(shared, /declared in `templates\/declared\.json`/);
+  const epic = flat(carriers['skills/epic/SKILL.md']);
+  assert.match(epic, /same\s+container shape at any depth/);
+  assert.match(epic, /cut from its parent container's branch/);
+  assert.match(epic, /only a root's release lands on `main`/);
+  const tickets = flat(carriers['skills/to-tickets/SKILL.md']);
+  assert.match(tickets, /targets its parent container's key/);
+  assert.match(tickets, /targets the branch its container descends from/);
+  assert.match(tickets, /reads the branch its release landed on/);
+  const review = flat(carriers['skills/code-review/SKILL.md']);
+  assert.match(review, /The ticket carries `Kind: release`/);
+  assert.match(review, /release pull request under `has-human-release`/);
+  assert.ok(!/base is `main`/.test(review));
+});
+
 // A verification is a pair of positions on seats that already exist: the `general` seat works at
 // `in_progress` and the Reviewer judges at `in_review`; the class decides the row, and no part of
 // the delivery contract applies because the verification opens no pull request.
@@ -1302,7 +1348,7 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/published like any other/.test(tickets) || !/the same `promoted` row/.test(tickets))
     violations.push('to-tickets: the verification child has no promotion');
   if (!/its budget is\nempty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
-  if (!/its kind is `verification`[\s\S]{0,120}opens no pull request[\s\S]{0,60}surface is `main`/.test(tickets)) violations.push('to-tickets: the verification surface is not main');
+  if (!/its kind is `verification`[\s\S]{0,140}opens no pull request[\s\S]{0,80}surface is the branch its\s+release landed on/.test(tickets)) violations.push('to-tickets: the verification surface is not its release branch');
   return violations;
 }
 

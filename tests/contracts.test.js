@@ -1285,8 +1285,9 @@ function goalQuestionViolations(review) {
   if (/^- /m.test(rule)) violations.push('code-review: the exit rule is a bullet list');
   if (!/first match wins/.test(rule)) violations.push('code-review: the rule is not ordered');
   if (!/an absent label means the agent acts/.test(rule)) violations.push('code-review: the rule does not state the absent-label read');
-  for (const act of ['`Kind: spec`', 'integration branch', 'base is `main`'])
+  for (const act of ['`Kind: spec`', '`Kind: release`', 'integration branch'])
     if (!rule.includes(act)) violations.push(`code-review: the exit rule has no ${act} act`);
+  if (/base is `main`/.test(rule)) violations.push('code-review: the exit rule reads a release from `main` rather than its kind');
   // The spec act is conditional, which is what lets an iteration run unattended; the release act
   // and the implement act read the same way, absent meaning the agent.
   const oneLine = rule.replace(/\s+/g, ' ');
@@ -1858,6 +1859,8 @@ test('the declared wake set is the same four names in the contract and in the au
   for (const member of DECLARED_WAKES) assert.ok(shared.includes(member.name), `shared does not name ${member.name}`);
   assert.match(shared, /a condition that names another ticket or a pull request/);
   assert.match(shared, /never re-armed/);
+  assert.match(shared, /declared in `templates\/declared\.json`/);
+  for (const member of DECLARED_WAKES) assert.equal(shared.split(member.name).length - 1, 1, `shared names ${member.name} more than once`);
   // The four names are the declaration; a fifth in either carrier is a second set.
   assert.doesNotMatch(shared, /also declared|a fifth/i);
   // The five seat briefs render the contract, so each carries the same three names: the bullet is

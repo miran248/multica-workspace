@@ -2,7 +2,7 @@
   every ticket's scope filled from the slice and never guessed, each ticket small enough to be
   accepted in one review pass, and several same-stage children preferred over one large one.
 - Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
-  release child's key into `main`.
+  release child's key into the branch its container descends from — `main` only at the root.
 - Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner:
   `just epic` is that one door, and its spec child carries `Kind: spec`. Then open the epic body's
   `## Iterations` section as its ledger, record the `human` readback, apply the labels the kickoff's
@@ -10,12 +10,14 @@
   child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by `just route`; no
   seat writes a position or an assignee by hand.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
-  and its tickets published by that run. A change the delivery finds is a ticket at a stage above the
-  work it corrects while the iteration is open, or the next iteration's spec once the pair is filed;
-  no approved set is amended, and a later requirement joins the epic as the next iteration's spec
-  (`docs/specs/one-container-one-method-one-gate.md` D4). One open spec PR per epic holds, and
-  a verdict is carried by the epic body's ledger, never by a position: the woken run rewrites that
-  line and applies the acts `## The close` states.
+  and its tickets published by that run. The pair is filed last, as the container's two highest
+  stages; while the pair is unstarted a change the delivery finds is a ticket below it at a stage
+  above the work it corrects, and while the pair is in flight no second iteration opens, so the change is the
+  next iteration's, opened after the pair's verdict; no approved set is amended, and a later
+  requirement joins the epic as the next iteration's spec
+  (`docs/specs/one-container-one-method-one-gate.md` D4, `docs/specs/one-declared-set.md` D12). One
+  open spec PR per epic holds, and a verdict is carried by the epic body's ledger, never by a
+  position: the woken run rewrites that line and applies the acts `## The close` states.
 - Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
   predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
   position and the planned owner the child already carries, then the record whose one mention starts
@@ -29,15 +31,18 @@
   `has-human-release` select no seat; they tell the gate which merge the human keeps, and
   code-review's exit rule reads them. A later change of seat is a route, never a hand edit.
 - A child publishes its kind — `Kind: spec`, `Kind: delivery`, `Kind: release` or
-  `Kind: verification` — and the base is read from it: a spec or delivery child's pull request
-  targets the epic's key, the release is the only child whose base is `main`, and the verification
-  opens no pull request. No body names a base, nothing falls back to `main`, and `just file` writes
-  the kind and creates the child in `backlog`.
+  `Kind: verification` — and the base is read from the kind and the parent's ancestry at any depth
+  by `just file` and `just pr`; no body names a base, nothing falls back to `main`, and `just file`
+  writes the kind and creates the child in `backlog`.
 - A verification child is promoted by the same `promoted` row as any other; it is the one kind no
   mode selects, and it follows the release it verifies.
 - `done` at acceptance; the closing pair is the release and the verification that follows it, read by
   kind as the epic's two highest stages, because a release is always followed by one.
-- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; release readback; cancelled sweep.
+- A container is one shape at any depth: its own integration branch cut from its parent container's
+  branch — `main` only at the root — its own stage-1 spec child, delivery stages and closing pair. A
+  nested container is work to its parent's frontier and its parent's pair waits on it; cancelling a
+  container walks its whole subtree once, deepest first, in the cancelling run.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; release readback; cancelled sweep.
 
 ## The close
 
@@ -56,8 +61,7 @@ inside `routes/budgets.json` — and a run with more to say edits the spec or th
 An iteration close is four acts and no fifth: `just close <epic>`, one bounded
 `multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's
 section, so it is edited in place and never restated as a comment — the next iteration's spec child
-in `backlog` at the next stage by `just file` only on a `defect` verdict, with the repeated pair
-above its tickets, and `just close <epic>` again. The platform's sub-issue wake is edge-triggered: it
+in `backlog` at the next stage by `just file` only on a `defect` verdict, and `just close <epic>` again. The platform's sub-issue wake is edge-triggered: it
 fires when a stage closes while a later stage holds `backlog` work and once more when every child is
 closed, so a child filed after that edge is invisible to it, and the close that files the child
 promotes it in the same run rather than waiting on an edge that has already gone by. A `pass` accepts
@@ -91,13 +95,13 @@ A woken run reads this file first and the body second; a rule that lives only in
 
 `Standing constraints` carries the loop's posture as one line: **spec agent, release human**. A child
 epic this container files carries `has-human-release` and no `has-human-spec`, because iterations run
-unattended and nothing reaches `main` unseen. Labels are local, so the container's own labels are
+unattended and only the release waits for a person. Labels are local, so the container's own labels are
 inert on it, and flipping the posture mid-programme is editing that line, not re-labelling live
 children.
 
 ### The dispatch rule
 
-An iteration files child epics, one per repository of the project: nothing else, and a delivery ticket child is a finding recorded in the journal, never a sibling of the same shape. Each child sits in its own stage.
+A container that files child epics files them, one per repository of the project, in each iteration: nothing else, and a delivery ticket child is a finding recorded in the journal, never a sibling of the same shape. Each child sits in its own stage.
 
 - A child epic and its stage-1 spec child are both created `in_progress`, on the Planner, in the same run; every later stage is that child's own spec run's business. Creation into a started position is the deliberate exception to publishing into `backlog`, because the loop has no per-iteration gate and the gate is each child epic's own spec merge. A run starts for the issue's agent assignee, not from the column: creation into any position but `backlog` dispatches the assignee, and no step here declares a handler — so creating the two there is a Planner run of its own beside the spec child's, and that run reads the live batch and ends, filing and deciding nothing. The only silent creations are `backlog`, which the loop files past by design, and an unassigned ticket, which shared `## Ownership` forbids; so the loop pays the run rather than give up the planned owner.
 
