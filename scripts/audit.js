@@ -18,7 +18,8 @@
  *  started a child from a position the board does not hold; a ticket whose latest record states a
  *  `to` its live position does not hold is the mirror, a record written before a position that never
  *  followed it; and a ticket carrying a `Kind:` whose latest comment-started run is terminal and
- *  wrote no record inside its own window is a run that applied no row at all. A child staged outside
+ *  wrote no record inside its own window is a run that applied no row at all — unless the guard's
+ *  `stuck` record names that run in its note, which is the row the run wrote. A child staged outside
  *  its iteration — above the published pair, or beside open work — was filed into a set that had
  *  already moved on, and a mixed stage reads a container child as the work it is. A container child
  *  that names no gate — no label of the catalogue's `has-human-*` family — is the one illegal shape
@@ -92,10 +93,10 @@ const matchesFields = (alternative, rule) => Object.entries(alternative).every((
 /** The graph's container facts, read from the parent map the report already holds: a container is a
  *  ticket its children point at, and a container that files child epics is one whose children
  *  include a container. No label can forget or fake either, and no second page is read. A member
- *  scoped to a container reaches a container at any depth: its cadence alternative — the
- *  heartbeat, carrying no condition — is the floor every container carries, while its condition
- *  alternatives — the park release — are the loop's and reach only a container whose children
- *  include a container, so an ordinary epic's park release is outside the declared set. */
+ *  scoped to a container reaches a container at any depth: the heartbeat floor carries no
+ *  condition and is the floor every container carries, while the park release's condition
+ *  alternative reaches only a container whose children include a container, so an ordinary
+ *  epic's park release is outside the declared set. */
 const wakeInScope = (member, alternative, issue, { containers, filing }) => {
   if (member.scope === 'ticket') return !containers.has(issue.id);
   if (member.scope !== 'container') return true;
@@ -260,9 +261,18 @@ export function recordAhead(issue, timeline, table) {
 /** The four statuses `issue runs --active` calls in flight; a run in any other status has ended. */
 const IN_FLIGHT = new Set(['queued', 'dispatched', 'running', 'waiting_local_directory']);
 
+/** Whether a record's note names one run id exactly: the guard writes `run <id>`, and the token
+ *  boundary keeps a longer id — `run-10` for `run-1` — from healing the wrong run. */
+const namesRun = (note, runId) => {
+  const escaped = String(runId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`).test(String(note ?? ''));
+};
+
 /** The third state, whose fact is the run rather than a record: a ticket carrying a `Kind:` whose
  *  latest comment-started run is terminal and posted no record inside its own window applied no row
- *  at all, so neither direction above has anything to read. A run still in flight is not a line, and
+ *  at all, so neither direction above has anything to read. The guard's healing `stuck` record lands
+ *  after that window by construction and names the run it read in its note, so a `stuck` record
+ *  whose note names this run is the row the run wrote. A run still in flight is not a line, and
  *  comment-started is the only kind read, so a wake that legitimately writes nothing — the
  *  reviewer's conflicts watch, the iteration close — is not one either. The terminal-run guard's
  *  instruction reuses this same check: the reader and the recipe cannot disagree about which run
@@ -276,7 +286,9 @@ export function missingRow(issue, timeline, runs, table) {
   const from = started.started_at ?? started.created_at;
   const to = started.completed_at;
   if (!from || !to) return null;
-  const wrote = recordEvents(timeline, table).some(record => record.created_at >= from && record.created_at <= to);
+  const wrote = recordEvents(timeline, table).some(record =>
+    (record.created_at >= from && record.created_at <= to)
+    || (record.event === 'stuck' && namesRun(record.note, started.id)));
   return wrote ? null : `none (run ${started.id}, ended ${to}, still ${issue.status})`;
 }
 

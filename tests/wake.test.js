@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { ROOT, loadDeclared, loadTemplate } from '../scripts/config.js';
 import {
   executeWake, planWake, wakeText, planGuard, HEARTBEAT, PARK_RELEASE, GUARD, GUARD_EVENTS,
-  GUARD_HOLD, GUARD_INSTRUCTION, GUARD_NAME,
+  GUARD_HOLD, GUARD_INSTRUCTION, GUARD_NAME, HEARTBEAT_NAME, PARK_RELEASE_NAME,
+  HEARTBEAT_INSTRUCTION, PARK_RELEASE_INSTRUCTION, MAX_INSTRUCTION_BYTES,
 } from '../scripts/wake.js';
 import { drift } from '../scripts/audit.js';
 import { loadTable } from '../scripts/route.js';
@@ -58,6 +59,11 @@ function wakePlatform({ issue = container(), children = staged(), rules = [], ch
     const index = args.indexOf(`--${name}`);
     return index < 0 ? null : args[index + 1];
   };
+  const requireInstruction = args => {
+    const instruction = flag(args, 'instruction');
+    if (!instruction || Buffer.byteLength(instruction, 'utf8') > MAX_INSTRUCTION_BYTES)
+      throw new Error('Invalid request: invalid wakeup: instruction must contain 1–12000 bytes');
+  };
   const ruleFrom = (args, ruleId, issueId) => {
     const kind = flag(args, 'kind') ?? 'event';
     const mode = flag(args, 'mode') ?? (kind === 'event' ? 'once' : 'continuous');
@@ -85,6 +91,7 @@ function wakePlatform({ issue = container(), children = staged(), rules = [], ch
     if (entity === 'issue' && action === 'wakeup' && sub === 'list')
       return structuredClone(stateFor(args[3]).rules);
     if (entity === 'issue' && action === 'wakeup' && sub === 'create') {
+      requireInstruction(args);
       const issueId = args[3];
       const rules = stateFor(issueId).rules;
       const rule = ruleFrom(args, `wake-${next++}`, issueId);
@@ -92,6 +99,7 @@ function wakePlatform({ issue = container(), children = staged(), rules = [], ch
       return structuredClone(rule);
     }
     if (entity === 'issue' && action === 'wakeup' && sub === 'update') {
+      requireInstruction(args);
       const issueId = args[3];
       const rules = stateFor(issueId).rules;
       const index = rules.findIndex(rule => rule.id === args[4]);
@@ -123,18 +131,25 @@ test('just wake creates the heartbeat and the park release once, and a rerun wri
   const heartbeat = platform.state.rules.find(rule => rule.kind === 'every');
   assert.deepEqual({
     agent_id: heartbeat.agent_id, kind: heartbeat.kind, mode: heartbeat.mode,
-    interval_seconds: heartbeat.interval_seconds, enabled: heartbeat.enabled,
-  }, { agent_id: PLANNER, kind: 'every', mode: 'continuous', interval_seconds: 86400, enabled: true });
+    interval_seconds: heartbeat.interval_seconds, instruction: heartbeat.instruction,
+    enabled: heartbeat.enabled,
+  }, {
+    agent_id: PLANNER, kind: 'every', mode: 'continuous', interval_seconds: 86400,
+    instruction: HEARTBEAT_INSTRUCTION, enabled: true,
+  });
   const park = platform.state.rules.find(rule => rule.condition);
   assert.deepEqual({
     agent_id: park.agent_id, kind: park.kind, mode: park.mode, max_fires: park.max_fires,
-    condition: park.condition, enabled: park.enabled,
+    condition: park.condition, instruction: park.instruction, enabled: park.enabled,
   }, {
     agent_id: PLANNER, kind: 'event', mode: 'continuous', max_fires: 1000,
-    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: PLANNER }, enabled: true,
+    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: PLANNER },
+    instruction: PARK_RELEASE_INSTRUCTION, enabled: true,
   });
-  assert.match(platform.writes()[0].join(' '), /issue wakeup create .* --kind every --every 24h --agent-id /);
-  assert.match(platform.writes()[1].join(' '), /issue wakeup create .* --until-assignee agent:.* --mode continuous --max-fires 1000 --agent-id /);
+  assert.match(platform.writes()[0].join(' '), /issue wakeup create .* --kind every --every 24h --agent-id .* --instruction /);
+  assert.ok(platform.writes()[0].includes(HEARTBEAT_INSTRUCTION), 'the heartbeat does not carry the catalogue instruction');
+  assert.match(platform.writes()[1].join(' '), /issue wakeup create .* --until-assignee agent:.* --mode continuous --max-fires 1000 --agent-id .* --instruction /);
+  assert.ok(platform.writes()[1].includes(PARK_RELEASE_INSTRUCTION), 'the park release does not carry the catalogue instruction');
   assert.match(wakeText(first), /heartbeat: create/);
 
   platform.calls.length = 0;
@@ -159,6 +174,7 @@ test('an ordinary container gets the heartbeat and its child a guard, and a dry 
     [[HEARTBEAT, 'create'], [GUARD, 'create']]);
   assert.equal(platform.state.rules.length, 1);
   assert.equal(platform.state.rules[0].kind, 'every');
+  assert.equal(platform.state.rules[0].instruction, HEARTBEAT_INSTRUCTION);
   assert.ok(!platform.state.rules.some(rule => rule.condition), 'an ordinary container was given a park release');
   const guard = platform.rulesOf(leaf().id);
   assert.equal(guard.length, 1);
@@ -286,6 +302,18 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
   const recorded = [{ type: 'comment', created_at: '2026-12-12T20:55:20Z',
     content: '**claimed** · `todo/implementer` → `in_progress`' }];
   assert.equal(planGuard({ issue: silent, timeline: recorded, runs, table, context }), null);
+  // MIR-742's healed shape: the guard's `stuck` record landed after the window and names the run
+  // in its note, so a re-armed guard reads the row as written and writes nothing.
+  const healed = { ...silent, status: 'blocked', status_category: 'blocked', assignee_type: 'agent',
+    assignee_id: agentId('planner') };
+  const healedRecord = [{ type: 'comment', created_at: '2026-12-12T20:59:00Z',
+    content: `**stuck** · \`in_progress/implementer\` → \`blocked\` · [@planner](mention://agent/${agentId('planner')})\n\nrun run-1 ended completed with no record` }];
+  assert.equal(planGuard({ issue: healed, timeline: healedRecord, runs, table, context }), null);
+  // The negative: a `stuck` record naming another run or a longer id is not this run's row.
+  for (const note of ['run run-2 ended completed with no record', 'run run-10 ended completed with no record'])
+    assert.ok(planGuard({ issue: silent, timeline: [{ ...healedRecord[0],
+      content: healedRecord[0].content.replace(/run run-1.*/, note) }], runs, table, context }),
+    `${note}: a record naming another run healed the silent run`);
   // A closed ticket is not a guard's to move.
   assert.equal(planGuard({ issue: { ...silent, status: 'done', status_category: 'done' }, timeline: [], runs, table, context }), null);
 });
@@ -365,15 +393,82 @@ test('the rules the recipe writes are the declared set\'s, and just audit prints
   };
   assert.deepEqual(drift({ table, catalog, declared, live }), []);
 
-  // The table is the source of the shapes: dropping the container member makes the recipe refuse
+  // The table is the source of the shapes: dropping either container member makes the recipe refuse
   // before any write rather than creating a rule the audit would print.
-  const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
-  assert.throws(() => planWake({ issue: root, children: staged(childContainer()), rules: [], plannerId: PLANNER, declared: withoutLoop }),
+  const withoutHeartbeat = { ...declared, wakes: declared.wakes.filter(member => member.name !== HEARTBEAT_NAME) };
+  assert.throws(() => planWake({ issue: root, children: staged(childContainer()), rules: [], plannerId: PLANNER, declared: withoutHeartbeat }),
     /heartbeat is outside the declared wake set/);
+  const withoutPark = { ...declared, wakes: declared.wakes.filter(member => member.name !== PARK_RELEASE_NAME) };
+  assert.throws(() => planWake({ issue: root, children: staged(childContainer()), rules: [], plannerId: PLANNER, declared: withoutPark }),
+    /park-release is outside the declared wake set/);
   // Dropping the guard member refuses every child guard before any write.
   const withoutGuard = { ...declared, wakes: declared.wakes.filter(member => member.name !== GUARD_NAME) };
   assert.throws(() => planWake({ issue: root, children: staged(leaf()), rules: [], plannerId: PLANNER, declared: withoutGuard }),
     /the terminal-run guard is outside the declared wake set/);
+});
+
+test('an armed member whose instruction is absent, empty or over the limit refuses before any write', () => {
+  const declared = loadDeclared(ROOT);
+  const mutated = (name, instruction) => ({
+    ...declared,
+    wakes: declared.wakes.map(member => {
+      if (member.name !== name) return member;
+      const copy = { ...member };
+      if (instruction === undefined) delete copy.instruction;
+      else copy.instruction = instruction;
+      return copy;
+    }),
+  });
+  for (const bad of [undefined, '', 'x'.repeat(MAX_INSTRUCTION_BYTES + 1)]) {
+    for (const [name, children, message] of [
+      [HEARTBEAT_NAME, staged(leaf()), /heartbeat floor instruction must contain 1–12000 bytes/],
+      [PARK_RELEASE_NAME, staged(childContainer()), /park release instruction must contain 1–12000 bytes/],
+      [GUARD_NAME, staged(leaf()), /terminal-run guard instruction must contain 1–12000 bytes/],
+    ]) {
+      const platform = wakePlatform({ children, childRules: {} });
+      assert.throws(() => executeWake({ runner: platform.runner, workspace: 'w', reference: id(500),
+        declared: mutated(name, bad) }), message);
+      assert.equal(platform.writes().length, 0, `an invalid ${name} instruction wrote a rule`);
+    }
+  }
+});
+
+test('the wake test double refuses a create or update whose --instruction is absent, empty or over the limit', () => {
+  const root = container();
+  const platform = wakePlatform({ children: staged(childContainer()) });
+  for (const flags of [[], ['--instruction', ''], ['--instruction', 'x'.repeat(MAX_INSTRUCTION_BYTES + 1)]]) {
+    assert.throws(() => platform.runner('w', 'issue', 'wakeup', 'create', root.id,
+      '--kind', 'every', '--every', '24h', '--agent-id', PLANNER, ...flags),
+    /instruction must contain 1–12000 bytes/);
+    assert.throws(() => platform.runner('w', 'issue', 'wakeup', 'update', root.id, 'wake-1',
+      '--kind', 'every', '--every', '24h', '--agent-id', PLANNER, ...flags),
+    /instruction must contain 1–12000 bytes/);
+  }
+  assert.equal(platform.rulesOf(root.id).length, 0);
+});
+
+test('a rule whose instruction is missing or differs is updated in place, and a matching one is unchanged', () => {
+  const root = container();
+  const platform = wakePlatform({
+    children: staged(childContainer()),
+    rules: [
+      { id: 'hand-hb', issue_id: root.id, agent_id: PLANNER, kind: 'every', mode: 'continuous',
+        enabled: true, interval_seconds: 86400, instruction: null, condition: null },
+      { id: 'hand-park', issue_id: root.id, agent_id: PLANNER, kind: 'event', mode: 'continuous',
+        enabled: true, max_fires: 1000, instruction: 'flip the park',
+        condition: { type: 'assignee', assignee_type: 'agent', assignee_id: PLANNER } },
+    ],
+  });
+  const plan = execute(platform, root);
+  assert.deepEqual(plan.operations.map(operation => [operation.key, operation.action, operation.existing.id]),
+    [[HEARTBEAT, 'update', 'hand-hb'], [PARK_RELEASE, 'update', 'hand-park']]);
+  assert.equal(platform.rulesOf(root.id).length, 2, 'a mismatched rule was replaced instead of updated');
+  assert.equal(platform.rulesOf(root.id)[0].instruction, HEARTBEAT_INSTRUCTION);
+  assert.equal(platform.rulesOf(root.id)[1].instruction, PARK_RELEASE_INSTRUCTION);
+  platform.calls.length = 0;
+  const rerun = execute(platform, root);
+  assert.equal(rerun.writes.length, 0);
+  assert.ok(rerun.operations.every(operation => operation.action === 'noop'));
 });
 
 test('the wake recipe is registered beside the creator it reconciles', () => {

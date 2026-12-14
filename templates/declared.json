@@ -28,10 +28,18 @@
       ]
     },
     {
-      "name": "the loop epic's two",
+      "name": "the heartbeat floor",
       "scope": "container",
+      "instruction": "The daily heartbeat re-reads this container and its children: promote a frontier child still in `backlog`, re-arm a spent guard with `just wake <epic>`, and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may park with the stall comment or refill an iteration that filed nothing, but it never re-decides a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.",
       "matches": [
-        { "kind": "every", "mode": "continuous" },
+        { "kind": "every", "mode": "continuous" }
+      ]
+    },
+    {
+      "name": "the park release",
+      "scope": "container",
+      "instruction": "Read the member's flip and the park: reassign this container to the Planner before the run ends — the member seat holds the assignment, so no status write dispatches anything — and start nothing else. The park is read and flipped, not implemented; left on the member seat, the next stage close notifies the member and starts nothing.",
+      "matches": [
         { "kind": "event", "mode": "continuous", "condition.type": ["assignee", "issue_assignee"], "condition.assignee_type": "agent" }
       ]
     },
