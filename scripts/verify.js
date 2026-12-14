@@ -68,7 +68,7 @@ export function candidateOf(comments) {
 /** The container's open work: a delivery child or a child container still open. The spec child is
  *  the spec run's own and the pair is not work, so neither holds the candidate verification. */
 export function openWork(children) {
-  return (children?.stages ?? []).flatMap(stage => stage.issues ?? [])
+  return [...(children?.stages ?? []).flatMap(stage => stage.issues ?? []), ...(children?.unstaged ?? [])]
     .filter(issue => open(issue) && WORK_KINDS.has(childKind(issue)));
 }
 

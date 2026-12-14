@@ -2092,6 +2092,17 @@ test('host candidate pin separation fixture keeps the default pin untouched and 
   assert.match(mismatch.block, /rollback target: sha256:previous/);
   assert.ok(mismatch.findings.some(finding => /host pin mismatch/.test(finding)
     && finding.includes('sha256:other') && finding.includes('sha256:candidate') && finding.includes('sha256:previous')));
+  // Negative: absent digests do not compare equal; the missing pair refuses the block.
+  const noDigests = readbackDecision({ ...evidence, host: { ...host, candidateDigest: undefined, installedDigest: undefined } });
+  assert.equal(noDigests.accepted, false);
+  assert.equal(noDigests.row, null);
+  assert.ok(noDigests.findings.some(finding => /host candidate digest/.test(finding)));
+  assert.ok(noDigests.findings.some(finding => /installed digest/.test(finding)));
+  // Negative: a missing default pin leaves pin separation unproven.
+  const noDefaultPin = readbackDecision({ ...evidence, host: { ...host, defaultPin: undefined } });
+  assert.equal(noDefaultPin.accepted, false);
+  assert.equal(noDefaultPin.row, null);
+  assert.ok(noDefaultPin.findings.some(finding => /pin separation/.test(finding)));
 });
 
 test('a nested release reads its parent container\'s branch as its base', () => {
@@ -2164,6 +2175,10 @@ test('just verify prints the candidate head, tree and verdict and refuses a non-
     reference: containerOnly.id, git: git.git }), /not a verification/);
   assert.throws(() => executeVerify({ runner: verifyPlatform({ children: { stages: [{ stage: 2, issues: [openWork] }] } }).runner,
     workspace: 'w', reference: verification.id, git: git.git }), /has open work \(MIR-63\)/);
+  // Negative: an open unstaged child holds the container open too.
+  const unstagedOpen = ticket({ id: id(704), identifier: 'MIR-64', status: 'todo', parent_issue_id: id(700), description: 'Kind: delivery' });
+  assert.throws(() => executeVerify({ runner: verifyPlatform({ children: { stages: [{ stage: 2, issues: [doneWork] }],
+    unstaged: [unstagedOpen] } }).runner, workspace: 'w', reference: verification.id, git: git.git }), /has open work \(MIR-64\)/);
   // The candidate line is one line and the one carrier: an inline mention is not evidence.
   assert.deepEqual(candidateOf([comment(`Evidence\n\n${candidateLine({ head: CANDIDATE_HEAD, tree: VERIFIED_TREE })}`)]),
     { head: CANDIDATE_HEAD, tree: VERIFIED_TREE });

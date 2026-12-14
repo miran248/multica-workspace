@@ -40,9 +40,13 @@ export function readbackDecision({ mergeSha, mergeTree, verifiedTree, catalogue,
   if (host) {
     if (host.isolated !== true)
       findings.push('host candidate pin separation: the candidate was not exercised in an isolated sandbox with the default pin untouched');
+    if (!host.defaultPin)
+      findings.push('host candidate pin separation: default pin is missing; pin separation is unproven');
     if (!host.candidateTag || host.candidateTag === host.defaultPin)
       findings.push(`host candidate pin separation: candidate tag ${host.candidateTag ?? 'none'} is not separate from the default pin ${host.defaultPin ?? 'none'}`);
     if (!host.rollbackTarget) findings.push('rollback target: none');
+    if (!host.candidateDigest) findings.push('host candidate digest: none');
+    if (!host.installedDigest) findings.push('installed digest: none');
     if (host.installedDigest !== host.candidateDigest)
       findings.push(`host pin mismatch: installed digest ${host.installedDigest ?? 'none'} ≠ candidate digest ${host.candidateDigest ?? 'none'}; rollback target ${host.rollbackTarget ?? 'none'}`);
     lines.push(
