@@ -436,9 +436,12 @@ boundary is the platform's own sub-issue wake: the parent's assignee is woken wh
 is closed. Nothing is filed ahead — no child of the next stage exists while this one is open — so
 the wake fires once, and the next iteration is what the woken run files. Stage numbers are per epic and
 never reused; `Highest stage used` in the body is the counter a run reads before it files. A
-stage that never closes never wakes, which is why the loop epic also carries a daily heartbeat:
-the heartbeat may look, refill an iteration that filed nothing and notice a stall, and it may
-never re-decide a live batch.
+stage that never closes never wakes, which is why `just wake <epic>` reconciles the container's two
+rules as operator state: the park release on a container that files child epics, so the member's
+reassignment back to the Planner wakes the run that reads the flip, and the daily heartbeat on every
+container, which may look, refill an iteration that filed nothing and notice a stall, and it may
+never re-decide a live batch. A rerun writes nothing, and a paused or spent rule is re-enabled in
+place.
 
 **The children are created started.** An iteration creates its child epic at `in_progress` on the
 Planner and that epic's stage-1 spec child at `in_progress`, in the same run, and files nothing else:

@@ -31,9 +31,8 @@
       "name": "the loop epic's two",
       "scope": "container",
       "matches": [
-        { "kind": ["every", "cron"] },
-        { "mode": "continuous", "condition.type": "issue_field", "condition.field": "status" },
-        { "mode": "continuous", "condition.type": ["assignee", "issue_assignee"] }
+        { "kind": "every", "mode": "continuous" },
+        { "kind": "event", "mode": "continuous", "condition.type": ["assignee", "issue_assignee"], "condition.assignee_type": "agent" }
       ]
     },
     {

@@ -1443,12 +1443,20 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   const graphRules = (id, wakes) => auditLines(graph, { [id]: wakes });
   // A container that files child epics is read from the graph: a container whose children include
   // a container — root and nested both have one — carries both declared rules with no label, at the
-  // root and at depth.
+  // root and at depth. The shapes are the recipe's own: one every-24h heartbeat and one continuous
+  // assignee park release with the raised budget.
+  assert.deepEqual(graphRules('root-1', [assignee, heartbeat]), []);
+  assert.deepEqual(graphRules('nested-1', [assignee, heartbeat]), []);
+  // The retired status-field park release, a cron cadence and a member assignee are outside the
+  // declared shapes now that the recipe owns both rules.
   assert.deepEqual(graphRules('root-1', [
     { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
     heartbeat,
-  ]), []);
-  assert.deepEqual(graphRules('nested-1', [assignee, heartbeat]), []);
+  ]), ['MIR-30: declared wake set ≠ continuous issue_field status=epic_progress']);
+  assert.deepEqual(graphRules('nested-1', [assignee, { ...heartbeat, kind: 'cron', cron_expression: '0 8 * * *' }]),
+    ['MIR-31: declared wake set ≠ continuous cron 0 8 * * *']);
+  assert.deepEqual(graphRules('nested-1', [{ ...assignee, condition: { ...assignee.condition, assignee_type: 'member' } }, heartbeat]),
+    ['MIR-31: declared wake set ≠ continuous assignee']);
   // A container that files children with an undeclared wake is a line by key.
   assert.deepEqual(graphRules('nested-1', [{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-31: declared wake set ≠ once comment.created']);

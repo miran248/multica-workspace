@@ -37,7 +37,7 @@
   mode selects, and it follows the release it verifies.
 - `done` at acceptance; the closing pair is the release and the verification that follows it, read by
   kind as the epic's two highest stages, because a release is always followed by one.
-- Slice in the spec run; stage wake promotes; `wakeup list`/`wakeup update`; release readback; cancelled sweep.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules; release readback; cancelled sweep.
 
 ## The close
 
@@ -103,15 +103,11 @@ An iteration files child epics, one per repository of the project: nothing else,
 
 ### The wakes
 
-Exactly two rules, armed by the run that creates the epic, one purpose each, and never a second rule for the same purpose:
+`just wake <epic>` reconciles the container's two rules, one purpose each, and never a second rule for the same purpose: the park release, armed only on a container that files child epics so the member's reassignment back to the Planner starts a run at the platform's check interval instead of at the heartbeat, and the heartbeat floor, armed on every container so a stall, a paused rule or an iteration that filed nothing is reached within a day. The recipe plans offline, reads the container's rules once, updates each in place, creates only what is absent, re-enables a paused or spent rule, and a rerun writes nothing.
 
-- `--until-assignee agent:<planner-id> --mode continuous --max-fires 1000` — the park release: the member's reassignment back to the Planner starts a run at the platform's check interval instead of at the heartbeat, and the raised budget keeps a long programme from pausing itself.
-- `--kind every --every 24h` — the heartbeat floor: a stall, a paused rule, an iteration that filed nothing.
+The park release is not re-armed by hand after each park — its continuous condition and its raised budget are the recipe's, so a rule that ran out is re-enabled by the recipe before the reassignment after it starts nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children close a stage; without its heartbeat it is silent from the moment its creation run ends: run `just wake <epic>` at creation, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run runs the recipe again.
 
-`wakeup list` first, then `wakeup update` in place: an update replaces the whole configuration, so supply every intended field. The park release is not re-armed after each park — a continuous condition whose predicate turned false at the park fires on the next true turn, and re-arming it while the epic is parked would queue a run the moment the current one ends. A continuous condition defaults to twenty fires, so the budget is raised to the maximum the platform accepts; a rule that ran out would pause with `max_fires` and the reassignment after that would start nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children
-close a stage; without its heartbeat it is silent from the moment its creation run ends: arm both rules, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run turns it back on.
-
-The heartbeat may refill an iteration that filed nothing, park with the stall comment, re-arm a paused rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
+The heartbeat may refill an iteration that filed nothing, park with the stall comment, run `just wake <epic>` to re-enable a paused rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
 
 ### The park
 
