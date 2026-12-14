@@ -92,10 +92,10 @@ const matchesFields = (alternative, rule) => Object.entries(alternative).every((
 /** The graph's container facts, read from the parent map the report already holds: a container is a
  *  ticket its children point at, and a container that files child epics is one whose children
  *  include a container. No label can forget or fake either, and no second page is read. A member
- *  scoped to a container reaches a container at any depth: its cadence alternative — the
- *  heartbeat, carrying no condition — is the floor every container carries, while its condition
- *  alternatives — the park release — are the loop's and reach only a container whose children
- *  include a container, so an ordinary epic's park release is outside the declared set. */
+ *  scoped to a container reaches a container at any depth: the heartbeat floor carries no
+ *  condition and is the floor every container carries, while the park release's condition
+ *  alternative reaches only a container whose children include a container, so an ordinary
+ *  epic's park release is outside the declared set. */
 const wakeInScope = (member, alternative, issue, { containers, filing }) => {
   if (member.scope === 'ticket') return !containers.has(issue.id);
   if (member.scope !== 'container') return true;

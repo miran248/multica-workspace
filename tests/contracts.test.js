@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROLES, ROOT, loadDeclared, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
 import { DECLARED_WAKES, catalogueDrift, collect, drift } from '../scripts/audit.js';
-import { GUARD_EVENTS, GUARD_INSTRUCTION, GUARD_NAME } from '../scripts/wake.js';
+import {
+  GUARD_EVENTS, GUARD_INSTRUCTION, GUARD_NAME, HEARTBEAT_INSTRUCTION, HEARTBEAT_NAME,
+  PARK_RELEASE_INSTRUCTION, PARK_RELEASE_NAME,
+} from '../scripts/wake.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
@@ -1396,7 +1399,8 @@ const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace',
   acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
 // Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
 // and every resting position silent. The two shapes this programme met have their own fixture.
-const heartbeatRule = { id: 'wake-hb', kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+const heartbeatRule = { id: 'wake-hb', kind: 'every', mode: 'continuous', enabled: true,
+  interval_seconds: 86400, instruction: HEARTBEAT_INSTRUCTION };
 const guardRule = (overrides = {}) => ({ id: 'wake-g', kind: 'event', mode: 'once', enabled: true,
   disabled_at: null, paused_reason: null, fire_count: 0, event_types: GUARD_EVENTS,
   instruction: GUARD_INSTRUCTION, ...overrides });
@@ -1448,8 +1452,10 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } }]), []);
   assert.deepEqual(rules([{ kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'pull_request', event: 'conflicts' } }]), []);
   const assignee = { kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000,
+    instruction: PARK_RELEASE_INSTRUCTION,
     condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
-  const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+  const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400,
+    instruction: HEARTBEAT_INSTRUCTION };
   const containerBody = '## WHAT\n\nA container.\n';
   // A container child names its gate: the child epic a container files carries `has-human-release`,
   // and a container child carrying no `has-human-*` label is the gate-less line below.
@@ -1465,6 +1471,16 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   // assignee park release with the raised budget.
   assert.deepEqual(graphRules('root-1', [assignee, heartbeat]), []);
   assert.deepEqual(graphRules('nested-1', [assignee, heartbeat]), []);
+  // Each container rule is the declared member only with its exact catalogue instruction: a
+  // missing or different instruction is drift, so the audit and the recipe's health read agree.
+  assert.deepEqual(graphRules('root-1', [assignee, { ...heartbeat, instruction: 're-read nothing' }]),
+    ['MIR-30: declared wake set ≠ continuous every 86400s']);
+  assert.deepEqual(graphRules('root-1', [{ ...heartbeat, instruction: undefined }, assignee]),
+    ['MIR-30: declared wake set ≠ continuous every 86400s']);
+  assert.deepEqual(graphRules('root-1', [{ ...assignee, instruction: 'flip the park' }, heartbeat]),
+    ['MIR-30: declared wake set ≠ continuous assignee']);
+  assert.deepEqual(graphRules('root-1', [heartbeat, Object.fromEntries(Object.entries(assignee).filter(([key]) => key !== 'instruction'))]),
+    ['MIR-30: declared wake set ≠ continuous assignee']);
   // The retired status-field park release, a cron cadence and a member assignee are outside the
   // declared shapes now that the recipe owns both rules.
   assert.deepEqual(graphRules('root-1', [
@@ -1486,13 +1502,13 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [heartbeat] }), []);
   assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [assignee, heartbeat] }),
     ['MIR-40: declared wake set ≠ continuous assignee']);
-  // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
+  // The set is the table's, not a literal: dropping the heartbeat member makes the heartbeat drift.
   const declared = loadDeclared(ROOT);
-  const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
+  const withoutHeartbeat = { ...declared, wakes: declared.wakes.filter(member => member.name !== HEARTBEAT_NAME) };
   // A rule outside the dropped member keeps the other tickets of the graph off the idle line: the
   // cross-ticket condition is declared under either table, and the guard is the ticket's own.
   const wired = { id: 'wake-w', kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } };
-  assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutLoop,
+  assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutHeartbeat,
     live: auditLive(graph, { 'nested-1': [heartbeat], 'root-1': [wired], 'deep-1': [wired], 'leaf-1': [guardRule()] }) }),
   ['MIR-31: declared wake set ≠ continuous every 86400s']);
   // Invented: a bare fire-once rule, and the self-status condition the platform retired.
@@ -1863,18 +1879,23 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   assert.match(planner, /The terminal-run guard is not that starter, because a ticket whose run wrote its record never reaches it\./);
 });
 
-test('the declared wake set is the same four names in the contract and in the audit', () => {
+test('the declared wake set is the same five names in the contract and in the audit', () => {
   const shared = flat(read('shared/instructions.md'));
-  assert.equal(DECLARED_WAKES.length, 4);
+  assert.equal(DECLARED_WAKES.length, 5);
   assert.ok(DECLARED_WAKES.some(member => member.name === GUARD_NAME));
+  assert.ok(DECLARED_WAKES.some(member => member.name === HEARTBEAT_NAME));
+  assert.ok(DECLARED_WAKES.some(member => member.name === PARK_RELEASE_NAME));
   for (const member of DECLARED_WAKES) assert.ok(shared.includes(member.name), `shared does not name ${member.name}`);
   assert.match(shared, /a condition that names another ticket or a pull request/);
   assert.match(shared, /never re-armed/);
   assert.match(shared, /declared in `templates\/declared\.json`/);
   for (const member of DECLARED_WAKES) assert.equal(shared.split(member.name).length - 1, 1, `shared names ${member.name} more than once`);
-  // The four names are the declaration; a fifth in either carrier is a second set.
-  assert.doesNotMatch(shared, /also declared|a fifth/i);
-  // The five seat briefs render the contract, so each carries the same three names: the bullet is
+  // For each container member the instruction is its own declared text, not a copy elsewhere.
+  assert.ok(HEARTBEAT_INSTRUCTION && PARK_RELEASE_INSTRUCTION);
+  assert.notEqual(HEARTBEAT_INSTRUCTION, PARK_RELEASE_INSTRUCTION);
+  // The five names are the declaration; a sixth in either carrier is a second set.
+  assert.doesNotMatch(shared, /also declared|a sixth/i);
+  // The five seat briefs render the contract, so each carries the same five names: the bullet is
   // the set's one prose copy, and no role file repeats it.
   const agents = resolve(syntheticBinding(), ROOT).agents;
   for (const role of ROLES) {
