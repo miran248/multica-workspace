@@ -7,7 +7,7 @@ this record and the set at the end. The set: this child in stage 18, two work ch
 and the closing pair — the release in stage 20 and its verification in stage 21 — every later stage
 published `backlog` with its planned owner.
 
-`deployed-surface: main`. The artefact is the catalogue on `main` at the release's merge sha: the
+`deployed-surface: none`. The artefact is the catalogue on `main` at the release's merge sha: the
 wake recipe's two container rules carry their declared instruction, and the audit's missing-row check
 accepts the guard's `stuck` record as the row a silent run wrote.
 
@@ -194,8 +194,10 @@ one review pass — then the closing pair.
 - **D1 — The instruction is a declared member's text; the container's two rules are two members.**
   `templates/declared.json`'s `wakes` array splits "the loop epic's two" into two members, the
   heartbeat floor and the park release, each with its own `instruction` string and its one match
-  alternative (the heartbeat's cadence; the park release's continuous agent-assignee condition,
-  retaining the legacy status shape the existing matcher accepts). The guard member and the other two
+  alternative (the heartbeat's cadence; the park release's single continuous agent-assignee
+  condition — `matchesWake` rejects the retired `issue_field` status shape and
+  `tests/contracts.test.js` pins it as drift, while the recipe keeps `purposeOf`'s legacy read so an
+  old park release is updated in place). The guard member and the other two
   members do not move, and the guard's instruction text is unchanged. The schema already carries
   `instruction` as a per-member string with a minimum length one; no schema field is added.
 - **D2 — The recipe passes, checks and refuses the instruction from the declaration.**
@@ -293,9 +295,10 @@ members, each with its instruction; the guard unchanged); `scripts/wake.js`'s me
 read, `heartbeatFlags`/`parkFlags`/`parkShape`, `healthy`, and the refusal before the first write;
 `shared/instructions.md`'s wake bullet and the pin that counts the declared names; `tests/wake.test.js`
 (the test double's required instruction and its refusal, the existing heartbeat/park assertions, the
-fixture that drops the flag); `tests/contracts.test.js`'s declared-wake fixtures and the without-loop
-fixture that names the member. The guide, the glossary and the role briefs name no instruction text
-and do not move.
+fixture that drops the flag, and its without-loop filter on "the loop epic's two" that refuses the
+plan before a write); `tests/contracts.test.js`'s declared-wake fixtures and the without-loop fixture
+that names the member. The guide, the glossary and the role briefs name no instruction text and do
+not move.
 
 ### Stage 19 — Healed: the guard's stuck record is the row a silent run wrote
 
