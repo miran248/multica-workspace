@@ -1013,6 +1013,58 @@ test('promote refuses the pair while a work child is open, and writes the positi
     /^stage 2\nnothing to promote\nskipped MIR-8: already todo\nskipped MIR-9: already todo$/);
 });
 
+test('a container child is work: a mixed stage promotes it, and a nested pair waits on its own work', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const context = { agents, human, humanName, records: [] };
+  // A container publishes no `Kind:` line — its shape is its children's — so the kind read that threw
+  // on its absence reads it as a container, and it is work to its parent's frontier: a mixed stage
+  // holding a delivery ticket and a child container promotes both, and the parent's pair waits on
+  // both keys rather than being promoted first or waiting on one of them.
+  const nested = child({ id: id(801), identifier: 'MIR-20', status: 'backlog', description: 'Repo: r\n\n## GOAL\n\nA child programme.\n' });
+  const delivery = child({ id: id(802), identifier: 'MIR-21', status: 'backlog', description: 'Kind: delivery' });
+  const release = child({ id: id(803), identifier: 'MIR-22', status: 'backlog', description: 'Kind: release' });
+  const verification = child({ id: id(804), identifier: 'MIR-23', status: 'backlog', description: 'Kind: verification' });
+  const mixed = planPromotion({ table, context, children: { stages: [stage(2, [nested, delivery]), stage(3, [release]), stage(4, [verification])] } });
+  assert.equal(mixed.stage, 2);
+  assert.deepEqual(mixed.plans.map(plan => plan.ticket), [nested.id, delivery.id]);
+  assert.deepEqual(mixed.skipped, [
+    { identifier: 'MIR-22', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
+    { identifier: 'MIR-23', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
+  ]);
+  // The negative: a work predicate that stopped at `delivery` makes the stage of a container child
+  // alone no work stage at all, so the pair's skip loses the key it waits on.
+  const containerOnly = planPromotion({ table, context, children: { stages: [stage(2, [nested]), stage(3, [release]), stage(4, [verification])] } });
+  assert.equal(containerOnly.stage, 2);
+  assert.deepEqual(containerOnly.plans.map(plan => plan.ticket), [nested.id]);
+  assert.deepEqual(containerOnly.skipped, [
+    { identifier: 'MIR-22', reason: 'pair waits on work stage 2 (MIR-20)' },
+    { identifier: 'MIR-23', reason: 'pair waits on work stage 2 (MIR-20)' },
+  ]);
+  // A nested container's pair waits on its own container's work alone and is promoted by its own
+  // frontier, never by its parent's: the parent's read holds its own children, so the nested pair's
+  // stage is never in this plan and the nested work's key is never what the parent's pair waits on.
+  const nestedWork = child({ id: id(810), identifier: 'MIR-26', status: 'backlog', description: 'Kind: delivery' });
+  const nestedRelease = child({ id: id(811), identifier: 'MIR-27', status: 'backlog', description: 'Kind: release' });
+  const nestedVerification = child({ id: id(812), identifier: 'MIR-28', status: 'backlog', description: 'Kind: verification' });
+  const parent = planPromotion({ table, context, children: { stages: [stage(2, [nested]), stage(3, [release]), stage(4, [verification])] } });
+  assert.deepEqual(parent.plans.map(plan => plan.ticket), [nested.id]);
+  assert.ok(parent.skipped.every(entry => !entry.reason.includes('MIR-26')), parent.skipped.map(entry => entry.reason).join(' | '));
+  // The nested container's own promotion: its pair waits on its own open delivery child.
+  const waitingPair = planPromotion({ table, context, children: { stages: [stage(1, [nestedWork]), stage(3, [nestedRelease]), stage(4, [nestedVerification])] } });
+  assert.equal(waitingPair.stage, 1);
+  assert.deepEqual(waitingPair.plans.map(plan => plan.ticket), [nestedWork.id]);
+  assert.deepEqual(waitingPair.skipped, [
+    { identifier: 'MIR-27', reason: 'pair waits on work stage 1 (MIR-26)' },
+    { identifier: 'MIR-28', reason: 'pair waits on work stage 1 (MIR-26)' },
+  ]);
+  // Once its own work is terminal, the nested container's own run promotes its pair.
+  const nestedClose = planPromotion({ table, context, children: { stages: [stage(1, [{ ...nestedWork, status: 'done' }]), stage(3, [nestedRelease]), stage(4, [nestedVerification])] } });
+  assert.equal(nestedClose.stage, 3);
+  assert.deepEqual(nestedClose.plans.map(plan => plan.ticket), [nestedRelease.id]);
+  assert.deepEqual(nestedClose.skipped, []);
+});
+
 // D2, A1–A3: the close is one call, its answer is its one line, and the promotion it applies is
 // `promote.js`'s plan. The line is read from the recipe's own render, the budget from the file that
 // declares it, and the record shape from the parser `just ticket` reads through.

@@ -1418,9 +1418,11 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
     condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
   const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
   const containerBody = '## WHAT\n\nA container.\n';
+  // A container child names its gate: the child epic a container files carries `has-human-release`,
+  // and a container child carrying no `has-human-*` label is the gate-less line below.
   const root = auditTicket({ ...holding, id: 'root-1', identifier: 'MIR-30', parent_issue_id: null, description: containerBody });
-  const nested = auditTicket({ ...holding, id: 'nested-1', identifier: 'MIR-31', parent_issue_id: 'root-1', description: containerBody });
-  const deep = auditTicket({ ...holding, id: 'deep-1', identifier: 'MIR-33', parent_issue_id: 'nested-1', description: containerBody });
+  const nested = auditTicket({ ...holding, id: 'nested-1', identifier: 'MIR-31', parent_issue_id: 'root-1', description: containerBody, labels: ['has-human-release'] });
+  const deep = auditTicket({ ...holding, id: 'deep-1', identifier: 'MIR-33', parent_issue_id: 'nested-1', description: containerBody, labels: ['has-human-release'] });
   const leaf = auditTicket({ id: 'leaf-1', identifier: 'MIR-32', parent_issue_id: 'deep-1', assignee_type: 'agent' });
   const graph = [root, nested, deep, leaf];
   const graphRules = (id, wakes) => auditLines(graph, { [id]: wakes });
@@ -1625,6 +1627,54 @@ test('a work child is measured against the pair in play, not one that has alread
     fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
     fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
   ] }), []);
+});
+
+test('a mixed stage reads a container child as work, and a gate-less container child is named by key', () => {
+  // A container child publishes no `Kind:` line — its shape is its children's — so its body is the
+  // container's own and never the child template's.
+  const childContainer = (parent, identifier, stage, { labels = [] } = {}) => ({
+    ...fixtureChild(parent, identifier, stage), description: '## WHAT\n\nA child epic.\n', labels,
+  });
+  // A stage may hold a delivery ticket and a container child: both are work, so the pair staged above
+  // the mixed stage waits on it and no slicing line prints for the stage.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-100'),
+    fixtureChild('MIR-100', 'MIR-101', 2),
+    childContainer('MIR-100', 'MIR-102', 2, { labels: ['has-human-release'] }),
+    fixtureChild('MIR-102', 'MIR-103', 1),
+    fixtureChild('MIR-100', 'MIR-104', 3, { kind: 'release' }),
+    fixtureChild('MIR-100', 'MIR-105', 4, { kind: 'verification' }),
+  ] }), []);
+  // The negative: the container child is work to the pair's own check too, so a pair published beside
+  // one is the line a check that stopped at `delivery` leaves silent.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-110'),
+    childContainer('MIR-110', 'MIR-111', 3, { labels: ['has-human-release'] }),
+    fixtureChild('MIR-111', 'MIR-112', 1),
+    fixtureChild('MIR-110', 'MIR-113', 3, { kind: 'release' }),
+  ] }), ['MIR-113: staged above the open work ≠ stage 3, work at 3']);
+  // A container child names its gate: carrying none of the catalogue's `has-human-*` family is the
+  // one illegal mixed shape, named by key. A container's runs are its own, so the child's silent
+  // comment-started run is not a missing record beside the line.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-120'),
+    childContainer('MIR-120', 'MIR-121', 2),
+    fixtureChild('MIR-121', 'MIR-122', 1),
+  ], runs: { 'MIR-121-id': [run()] } }), ['MIR-121: a gate named ≠ none']);
+  // A label outside the family is not a gate, and any member of the family names one: the gate read
+  // never treats the absence as the agent's.
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-130'),
+    { ...childContainer('MIR-130', 'MIR-131', 2), labels: ['bug'] },
+    fixtureChild('MIR-131', 'MIR-132', 1),
+  ] }), ['MIR-131: a gate named ≠ none']);
+  assert.deepEqual(fixtureLines({ issues: [
+    fixtureEpic('MIR-140'),
+    childContainer('MIR-140', 'MIR-141', 2, { labels: ['has-human-implementer'] }),
+    fixtureChild('MIR-141', 'MIR-142', 1),
+  ] }), []);
+  // A root epic names no gate at all: an absent label means the agent acts for a root, so it is silent.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-150'), fixtureChild('MIR-150', 'MIR-151', 1)] }), []);
 });
 
 // The residual is one state read in three directions, and each direction has a fixture: the

@@ -314,6 +314,19 @@ export function kindOf(child) {
   return kind;
 }
 
+/** A container publishes no `Kind:` line — its shape is its children's — so a child that publishes
+ *  none is read as a container at any depth, never as a ticket. The absence has one reading and a
+ *  `Kind:` outside the four keeps `kindOf`'s refusal: a wrong value is never read as a container. */
+export const CONTAINER = 'container';
+export function childKind(child) {
+  return /^Kind:/mi.test(String(child?.description ?? '')) ? kindOf(child) : CONTAINER;
+}
+
+/** The kinds that are work to a container's frontier: the `delivery` ticket and the container child.
+ *  A `spec` child's stage is the spec run's own and the pair is not work, so neither is in the set;
+ *  the promotion and the audit's slicing check both read this one set. */
+export const WORK_KINDS = new Set(['delivery', CONTAINER]);
+
 /** The base is derived from the kind, and there is no fallback: a `spec` and a `delivery` child's is
  *  its parent epic's key, and only the release crosses into `main` (the verification opens no pull
  *  request and its surface is `main`). An undeclared kind is refused, never read as a delivery
