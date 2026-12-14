@@ -288,7 +288,7 @@ keys over 19 steps, 14 of them custom, each naming a lane in the status; MIR-573
 because a column cannot branch on a label and because the conditional routes (promotion, the human
 gate, the gate's send-backs and triage) already had a run that reads the ticket. Under 0.15.1 a step
 handler binds a status to an agent or squad handler, and `route_by_instructions` reads `{{status:<key>}}`
-references — both are status-keyed; neither branches on the eleven events or derives the table's
+references — both are status-keyed; neither branches on the twelve events or derives the table's
 roles. Restoring near-twenty statuses would add statuses, handlers and status references without
 replacing a row, which is a new mechanism where the platform has one.
 
@@ -519,7 +519,7 @@ live evidence for the platform's shapes, and the verification is the released-he
 
 ## Proposed breakdown
 
-Iteration 1 of MIR-766. Stage 1 is this spec child; its merge approves the spec and the set. Stage 2
+Iteration 1 of [MIR-766](https://multica.ai/miran248/issues/MIR-766). Stage 1 is this spec child; its merge approves the spec and the set. Stage 2
 holds the two drills in parallel on the `general` seat; stage 3 is the floor carrier sweep; stage 4
 holds the code and the records tickets in parallel; stages 5 and 6 are the closing pair. Every child
 is published `backlog` by this run, with its `Repo:`, its `Kind:`, its planned owner, its stage and
@@ -528,13 +528,13 @@ epic to name.
 
 | stage | ticket | owner | Blocked by | delivers | check |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [MIR-767](https://multica.ai/miran248/issues/MIR-767) — Spec: platform alignment — handoff, routing and the 0.15.1 floor | planner | — | this page and the published set | this pull request merged on `MIR-766` |
+| 1 | [MIR-767](https://multica.ai/miran248/issues/MIR-767) — Spec: platform alignment — handoff, routing and the 0.15.1 floor | planner | — | this page and the published set | this pull request merged on [MIR-766](https://multica.ai/miran248/issues/MIR-766) |
 | 2 | [MIR-771](https://multica.ai/miran248/issues/MIR-771) — Drill: a throwaway handler workflow and route-by-instructions | general | — | the throwaway workflow with a real handler, `route_by_instructions`, `{{status:<key>}}` references, brief, queued-run/coalesce, wake and audit readings, per-row routing answer, step-instructions reading, and the evidence for the near-twenty-status decision | archived timelines and tool output; no diff, no pull request |
 | 2 | [MIR-772](https://multica.ai/miran248/issues/MIR-772) — Drill: the 0.15.1 live semantics on the live Factory | general | — | the live Factory walk of the promoted/claimed/delivered/pass/pass-nopr rows, which workarounds coalesce or stay, `no_agent_route` shapes, abnormal-stop vs silent-completed runs, wake shapes, `project create --workflow`, container close on branch merge, and the new reads | archived timelines and tool output; no diff, no pull request |
 | 3 | [MIR-773](https://multica.ai/miran248/issues/MIR-773) — Floor: Multica 0.15.1 in every carrier | implementer | — | `platform.floor` at 0.15.1, the four prose carriers and the guide's floor section, and `just sync --dry-run` read against the CLI and every bound runtime | `just validate`, `just test` green at the opened head; the refusal derived from the declaration |
 | 4 | [MIR-774](https://multica.ai/miran248/issues/MIR-774) — Routes and stops: delete the workarounds 0.15.1 owns | implementer | — | the workarounds the drills prove redundant deleted or rewritten, the starter and order kept where proved needed, `no_agent_route` as a diagnostic, the abnormal-stop guard and audit classification with fixtures, live wake shapes in the recipe/table/double, and observability adopted only as a replacement | `just validate`, `just test` green at the opened head; drill cases cited per change |
 | 4 | [MIR-775](https://multica.ai/miran248/issues/MIR-775) — Records and contract: the 0.15.1 alignment in the ADR, guide, glossary and briefs | implementer | — | the new ADR (adopted semantics, workarounds and refused alternatives, per-row routing answer, seven-position decision and reopening condition, floor); the guide, glossary, shared contract, briefs, skills and apply instructions citing it; `project create --workflow` bootstrap; dated amendments or named supersessions | `just validate`, `just test` green at the opened head, including the moved phrase pins |
-| 5 | [MIR-776](https://multica.ai/miran248/issues/MIR-776) — Release: align the Factory with Multica 0.15.1 | release | — | one squash onto `main` carrying the floor, the adopted semantics and the records, with the released-head readback of the suite, the CLI and every bound runtime at 0.15.1 and `just sync --dry-run` | `just validate` and `just test` green at the released head; the readback names MIR-768's pin and any below-floor refusal |
+| 5 | [MIR-776](https://multica.ai/miran248/issues/MIR-776) — Release: align the Factory with Multica 0.15.1 | release | — | one squash onto `main` carrying the floor, the adopted semantics and the records, with the released-head readback of the suite, the CLI and every bound runtime at 0.15.1 and `just sync --dry-run` | `just validate` and `just test` green at the released head; the readback names [MIR-768](https://multica.ai/miran248/issues/MIR-768)'s pin and any below-floor refusal |
 | 6 | [MIR-777](https://multica.ai/miran248/issues/MIR-777) — Verify the alignment with Multica 0.15.1 | general | — | the released-head live check of the floor and sync convergence, one record's one mention on the throwaway rows, the guard's stop classification, the wake reconciliation, `no_agent_route` as diagnostic, the new reads, and the ADR's trial reading and seven-position decision; a verdict at `in_review` on the general seat | verdict `pass` accepts the epic, `defect` files the next; throwaway fixtures archived and deleted |
 
 ### Stage 2 — the two drills
@@ -543,17 +543,17 @@ Both are `Kind: delivery`, planned to the `general` seat, evidence only: no pull
 diff; they complete on their archived `issue timeline` evidence by the drill's move to `done`, which
 the spec states so no reviewer waits for a pull request that will never exist. Their evidence gates
 the delivery tickets: a workaround is deleted only on the drill case that proves it, and the routing
-decision rests on the trial's per-row reading. **MIR-771** builds the throwaway project with
+decision rests on the trial's per-row reading. **[MIR-771](https://multica.ai/miran248/issues/MIR-771)** builds the throwaway project with
 `multica project create --workflow`, a real agent or squad handler with `route_by_instructions` and
 `{{status:<key>}}` references, and records the brief, queued-run/coalesce behaviour, wakes, audit and
-step-instructions persistence, per-row routing answer and the near-twenty-status answer. **MIR-772**
+step-instructions persistence, per-row routing answer and the near-twenty-status answer. **[MIR-772](https://multica.ai/miran248/issues/MIR-772)**
 builds a throwaway project on the live Factory workflow and records the row proof, the coalesce and
 suppression answers, `no_agent_route` shapes, the two stop cases, the wake shapes,
 `project create --workflow`, the container close on branch merge, and the new reads.
 
 ### Stage 3 — the floor sweep
 
-MIR-773 is the one pull request ADR-0043 requires for the floor: `templates/default.json`'s
+[MIR-773](https://multica.ai/miran248/issues/MIR-773) is the one pull request ADR-0043 requires for the floor: `templates/default.json`'s
 `platform.floor` at `0.15.1`, the four prose carriers (`README.md`, `docs/apply.md`'s paragraph and
 refusal row, `GLOSSARY.md`, `docs/factory.md`), and the suite deriving every version from the
 declaration. Its check is `just validate` and `just test` at the opened head plus `just sync --dry-run`
@@ -562,9 +562,9 @@ a convergence.
 
 ### Stage 4 — the two delivery children
 
-**MIR-774** owns the code and fixtures whose behaviour the drills decide: `scripts/route.js`,
+**[MIR-774](https://multica.ai/miran248/issues/MIR-774)** owns the code and fixtures whose behaviour the drills decide: `scripts/route.js`,
 `scripts/promote.js`, `scripts/workspace.js`, `scripts/wake.js`, `scripts/audit.js`,
-`templates/declared.json` and the corresponding fixtures under `tests/`. **MIR-775** owns the records
+`templates/declared.json` and the corresponding fixtures under `tests/`. **[MIR-775](https://multica.ai/miran248/issues/MIR-775)** owns the records
 and prose: a new ADR, the dated amendments or named supersessions it makes, `docs/factory.md`,
 `GLOSSARY.md`, `shared/instructions.md`, `roles/*.md`, `skills/*/SKILL.md` and `docs/apply.md`, with
 the phrase and render pins that read them. Each merges the base and its sibling's merged work before
