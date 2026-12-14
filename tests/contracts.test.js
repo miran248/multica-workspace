@@ -1420,11 +1420,13 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   const containerBody = '## WHAT\n\nA container.\n';
   const root = auditTicket({ ...holding, id: 'root-1', identifier: 'MIR-30', parent_issue_id: null, description: containerBody });
   const nested = auditTicket({ ...holding, id: 'nested-1', identifier: 'MIR-31', parent_issue_id: 'root-1', description: containerBody });
-  const leaf = auditTicket({ id: 'leaf-1', identifier: 'MIR-32', parent_issue_id: 'nested-1', assignee_type: 'agent' });
-  const graph = [root, nested, leaf];
+  const deep = auditTicket({ ...holding, id: 'deep-1', identifier: 'MIR-33', parent_issue_id: 'nested-1', description: containerBody });
+  const leaf = auditTicket({ id: 'leaf-1', identifier: 'MIR-32', parent_issue_id: 'deep-1', assignee_type: 'agent' });
+  const graph = [root, nested, deep, leaf];
   const graphRules = (id, wakes) => auditLines(graph, { [id]: wakes });
-  // A container that files child epics is read from the graph: its two declared rules are inside
-  // the set with no label, at the root and at depth.
+  // A container that files child epics is read from the graph: a container whose children include
+  // a container — root and nested both have one — carries both declared rules with no label, at the
+  // root and at depth.
   assert.deepEqual(graphRules('root-1', [
     { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
     heartbeat,
@@ -1433,10 +1435,14 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   // A container that files children with an undeclared wake is a line by key.
   assert.deepEqual(graphRules('nested-1', [{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-31: declared wake set ≠ once comment.created']);
-  // An ordinary container carrying the heartbeat and no park release is inside the declared set.
+  // An ordinary container — one whose children include no container — carries the heartbeat and no
+  // park release inside the declared set; a park release on it is a line, because only a container
+  // that files child epics parks.
   const ordinary = auditTicket({ ...holding, id: 'ordinary-1', identifier: 'MIR-40', parent_issue_id: null, description: containerBody });
   const ordinaryChild = auditTicket({ id: 'ordinary-child', identifier: 'MIR-41', parent_issue_id: 'ordinary-1', assignee_type: 'agent' });
   assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [heartbeat] }), []);
+  assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [assignee, heartbeat] }),
+    ['MIR-40: declared wake set ≠ continuous assignee']);
   // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
   const declared = loadDeclared(ROOT);
   const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
