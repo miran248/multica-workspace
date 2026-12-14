@@ -221,17 +221,21 @@ export function recordLine({ event, from, to, mention }) {
   return mention ? `${head} · ${mention}` : head;
 }
 
-/** The parser reads the first line, and only the first line: a comment whose first line is not a
- *  record is not a record, and one that begins as a record but is malformed is refused rather than
- *  skipped, so `author` and `previous` cannot read past a record someone meant to post. */
+/** The parser reads the first line for the record and keeps the note below it beside the record:
+ *  a comment whose first line is not a record is not a record, and one that begins as a record but
+ *  is malformed is refused rather than skipped, so `author` and `previous` cannot read past a record
+ *  someone meant to post. The note is the one prose the row takes, so a reader that needs the fact
+ *  the note carries reads it from the same parse rather than scanning the timeline again. */
 export function parseRecord(text, table) {
-  const first = String(text ?? '').split('\n')[0];
+  const lines = String(text ?? '').split('\n');
+  const first = lines[0];
   const line = RECORD_LINE.exec(first);
   if (!line) throw new Error(`The record is the comment's first line — \`**event**\` · \`from\` → \`to\` · the resolved seat's mention — and this line is ${JSON.stringify(first.slice(0, 120))}`);
   const [, event, from, to, chip] = line;
   if (!table.events.includes(event)) throw new Error(`The record event ${event} is not one of the twelve events`);
   if (!table.statuses.includes(to)) throw new Error(`The record target ${to} is not one of the seven positions`);
-  return { event, from: parseFrom(from, table), to, mention: chip === undefined ? null : parseMention(chip) };
+  const note = lines.slice(1).join('\n').trim();
+  return { event, from: parseFrom(from, table), to, mention: chip === undefined ? null : parseMention(chip), note };
 }
 
 function parseFrom(value, table) {

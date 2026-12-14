@@ -1791,6 +1791,22 @@ test('the residual reads in three directions, and each has its fixture', () => {
     timelines: { 'MIR-95-id': [positionMove('backlog', 'todo', '2026-12-12T20:59:00Z'), promotedRecord('2026-12-12T20:59:02Z')] },
     runs: { 'MIR-95-id': [run(), run({ id: 'run-2', created_at: '2026-12-12T20:58:50Z',
       started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
+  // MIR-742's healed shape: the guard's `stuck` record landed after the silent run's window and
+  // names it in the note, so the row is the silent run's and the ticket prints no missing record.
+  const stuckRecord = (created_at, note) => ({ type: 'comment', created_at,
+    content: `**stuck** · \`in_progress/implementer\` → \`blocked\` · [@planner](mention://agent/00000000-0000-4000-8000-000000000010)${note === null ? '' : `\n\n${note}`}` });
+  const healed = { issues: [fixtureEpic('MIR-96'), { ...fixtureChild('MIR-96', 'MIR-97', 1, { status: 'blocked' }),
+    properties: { 'prop-1': 'option-1' } }],
+    timelines: { 'MIR-97-id': [stuckRecord('2026-12-12T20:59:00Z', 'run run-1 ended completed with no record')] },
+    runs: { 'MIR-97-id': [run()] } };
+  assert.deepEqual(fixtureLines(healed), []);
+  // The negative: a `stuck` record naming another run, a longer id, or no run does not heal the
+  // silent run, so the missing-record line still prints.
+  for (const note of ['run run-2 ended completed with no record',
+    'run run-10 ended completed with no record', null, 'the guard wrote a record'])
+    assert.deepEqual(fixtureLines({ ...healed, timelines: { 'MIR-97-id': [stuckRecord('2026-12-12T20:59:00Z', note)] } }), [
+      'MIR-97: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still blocked)',
+    ], String(note));
 });
 
 // Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
