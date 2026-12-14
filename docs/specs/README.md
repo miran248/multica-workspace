@@ -33,3 +33,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [the-close-names-the-stage-it-moved.md](the-close-names-the-stage-it-moved.md) | The close names the stage it moved: the render's destination, the reading's one carrier and the row a verification can read |
 | [one-declared-set.md](one-declared-set.md) | One declared set: the retired rule, the container at depth and the wake |
 | [wake-write-and-healed-record.md](wake-write-and-healed-record.md) | The wake write and the healed record: the declared instruction on the container's two rules and the guard's `stuck` record as the row a silent run wrote |
+| [park-release-live-shape.md](park-release-live-shape.md) | The park release at the live condition shape: the recipe, the declared table and the test double read the platform's `issue_field`/`assignee` condition |
