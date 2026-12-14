@@ -41,6 +41,10 @@ ticket *args:
 pr *args:
     node scripts/pr.js "$@"
 
+# Gate a release ticket's preconditions before a head exists; writes nothing.
+release *args:
+    node scripts/release.js "$@"
+
 # Create a ticket: the only creator, with a required parent and stage and the budgets enforced.
 file *args:
     node scripts/file.js "$@"

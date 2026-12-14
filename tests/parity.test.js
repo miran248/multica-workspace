@@ -15,9 +15,10 @@ import { planPromotion, promotionText, frontier } from '../scripts/promote.js';
 import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/close.js';
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
+import { executeRelease, releaseText } from '../scripts/release.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift } from '../scripts/audit.js';
-import { id } from './support/platform.js';
+import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
@@ -1689,6 +1690,155 @@ test('the body closes only its own ticket', () => {
   assert.equal(executePr({ runner: platform.runner, workspace: 'w', reference: refused.ticket.id,
     title: refused.subject, workspaceUrl: WORKSPACE_URL, body: 'Closes MIR-645', git: gitStub, dryRun: true })
     .created, null);
+});
+
+// D13: `just release <ticket>` gates a release target before a head exists. The five
+// preconditions are named, refused one line each, and nothing is composed or written; MIR-633's
+// state is the fixture: a clean head, an open pull request and a behind base refuse, and a
+// two-online workspace does not.
+const releaseTicket = overrides => ticket({ id: id(560), identifier: 'MIR-725', status: 'in_progress', stage: 16,
+  parent_issue_id: id(600), description: 'Repo: miran248/multica-workspace\nKind: release\n', ...overrides });
+const releaseParent = (overrides = {}) => ticket({ id: id(600), identifier: 'MIR-640', status: 'todo',
+  assignee_id: agentId('planner'), description: '', ...overrides });
+const RELEASE_FLOOR = declaredFloor();
+const releaseRuntimes = () => [
+  { id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
+  { id: id(4), workspace_id: id(1), provider: 'dsh', status: 'online', metadata: { cli_version: RELEASE_FLOOR } },
+];
+
+function releasePlatform({ ticket: issue, parent = null, ancestor = null, links = [], runtimes, cli = RELEASE_FLOOR } = {}) {
+  const calls = [];
+  const state = { runtimes: runtimes ?? releaseRuntimes() };
+  const runner = (workspace, ...args) => {
+    calls.push(args);
+    const [entity, action] = args;
+    if (entity === 'issue' && action === 'get') {
+      const found = [issue, parent, ancestor].filter(Boolean).find(item => [item.id, item.identifier].includes(args[2]));
+      if (!found) throw new Error(`Missing issue ${args[2]}`);
+      return { ...found };
+    }
+    if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };
+    if (entity === 'workspace' && action === 'get') return { id: id(1), slug: 'fixture', name: 'Fixture' };
+    if (entity === 'workspace' && action === 'member') return { members: [{ user_id: id(3), role: 'owner', name: 'miran' }] };
+    if (entity === 'runtime' && action === 'list') return structuredClone(state.runtimes);
+    if (entity === 'version') return { version: cli };
+    throw new Error(`Unexpected command ${args.join(' ')}`);
+  };
+  return { runner, calls, state };
+}
+
+function releaseGit({ refs = ['main', 'MIR-725'], behind = false } = {}) {
+  const calls = [];
+  const git = args => {
+    calls.push(args);
+    if (args[0] === 'rev-parse') {
+      const name = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      if (!name || !refs.includes(name)) throw new Error(`unknown ref ${args.at(-1)}`);
+      return `${name.toLowerCase()}-sha\n`;
+    }
+    if (args[0] === 'merge-base') {
+      const base = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-2)))?.[1];
+      const head = /^refs\/remotes\/origin\/(.+)$/.exec(String(args.at(-1)))?.[1];
+      if (behind || !refs.includes(base) || !refs.includes(head)) throw new Error('not an ancestor');
+      return '';
+    }
+    throw new Error(`unexpected git ${args.join(' ')}`);
+  };
+  return { git, calls };
+}
+
+const executeReleaseCase = ({ ticket: issue = releaseTicket(), parent = releaseParent(), ancestor = null,
+  links = [], runtimes, refs, behind = false, cli } = {}) => {
+  const platform = releasePlatform({ ticket: issue, parent, ancestor, links, runtimes, cli });
+  const git = releaseGit({ refs, behind });
+  const result = executeRelease({ runner: platform.runner, workspace: 'w', reference: issue.id, git: git.git });
+  return { result, platform, git, text: releaseText(result) };
+};
+
+test('just release prints ready when all five preconditions hold and writes nothing', () => {
+  const { result, platform, text } = executeReleaseCase();
+  assert.equal(result.ok, true);
+  assert.equal(text, 'ready');
+  assert.equal(result.base, 'main');
+  assert.equal(result.head, 'MIR-725');
+  // A merged link is history, not an open pull request.
+  assert.equal(executeReleaseCase({ links: [{ number: 169, branch: 'MIR-725', state: 'merged' }], refs: ['main', 'MIR-725'] }).text, 'ready');
+  // The recipe writes nothing: every read is a platform or git read and no write endpoint is called.
+  assert.ok(platform.calls.some(args => args[0] === 'issue' && args[1] === 'pull-requests'));
+  for (const args of platform.calls)
+    assert.ok(!['status', 'assign', 'comment', 'property'].includes(args[1]) || args[0] === 'workspace', `write reached: ${args.join(' ')}`);
+  const source = readAsset('scripts/release.js');
+  assert.doesNotMatch(source, /gh pr (?:create|merge)|git (?:push|merge|commit)|issue status|issue assign|issue comment add/);
+});
+
+test('just release names each unmet precondition and MIR-633\'s state refuses before a head exists', () => {
+  const kind = executeReleaseCase({ ticket: releaseTicket({ description: 'Repo: miran248/multica-workspace\nKind: delivery\n' }),
+    refs: ['MIR-640', 'MIR-725'] });
+  assert.equal(kind.result.ok, false);
+  assert.match(kind.text, /^unmet release kind: MIR-725 is Kind: delivery, not a release$/m);
+
+  const head = executeReleaseCase({ refs: ['main'] });
+  assert.equal(head.result.ok, false);
+  assert.match(head.text, /^unmet head branch: origin\/MIR-725 is not on origin/m);
+
+  const base = executeReleaseCase({ refs: ['MIR-725'] });
+  assert.match(base.text, /^unmet base branch: origin\/main is not on origin$/m);
+
+  const behind = executeReleaseCase({ refs: ['main', 'MIR-725'], behind: true });
+  assert.match(behind.text, /^unmet base branch: origin\/main is not an ancestor of origin\/MIR-725/m);
+
+  const pull = executeReleaseCase({ links: [{ number: 170, branch: 'MIR-725', state: 'open' }], refs: ['main', 'MIR-725'] });
+  assert.match(pull.text, /^unmet open pull request: #170 is open on MIR-725/m);
+
+  const missingRuntime = executeReleaseCase({ refs: ['main', 'MIR-725'],
+    runtimes: [{ id: id(2), workspace_id: id(1), provider: 'pi', status: 'online', metadata: { cli_version: RELEASE_FLOOR } }] });
+  assert.match(missingRuntime.text, /^unmet workspace: .*No online dsh runtime/m);
+
+  const lowFloor = releaseRuntimes();
+  lowFloor.find(runtime => runtime.provider === 'dsh').metadata.cli_version = belowFloor();
+  const below = executeReleaseCase({ refs: ['main', 'MIR-725'], runtimes: lowFloor });
+  assert.match(below.text, /^unmet workspace: .*Platform floor/m);
+
+  // MIR-633's state: a clean head, an open pull request and a behind base refuse; the workspace's
+  // two online runtimes do not appear as a line. The same state with the base merged and the link
+  // closed is ready, so ADR-0056's two-online workspace never refuses.
+  const twoOnline = releaseRuntimes();
+  twoOnline.push({ ...twoOnline.find(runtime => runtime.provider === 'dsh'), id: id(8), created_at: '2026-12-12T00:00:00Z' });
+  const mir633 = executeReleaseCase({ refs: ['main', 'MIR-725'], behind: true,
+    links: [{ number: 164, branch: 'MIR-725', state: 'open' }], runtimes: twoOnline });
+  assert.equal(mir633.result.ok, false);
+  assert.deepEqual(mir633.result.unmet.map(item => item.key), ['base', 'pull-request']);
+  assert.doesNotMatch(mir633.text, /workspace/);
+  const clean = executeReleaseCase({ refs: ['main', 'MIR-725'], runtimes: twoOnline });
+  assert.equal(clean.result.ok, true);
+  assert.equal(clean.text, 'ready');
+});
+
+test('a nested release reads its parent container\'s branch as its base', () => {
+  const grandparent = ticket({ id: id(550), identifier: 'MIR-600', status: 'todo', assignee_id: agentId('planner'), description: '' });
+  const nestedParent = releaseParent({ parent_issue_id: id(550) });
+  // Only the parent container's branch is on origin: a fall back to main would refuse the base.
+  const nested = executeReleaseCase({ parent: nestedParent, ancestor: grandparent, refs: ['MIR-600', 'MIR-725'] });
+  assert.equal(nested.result.ok, true);
+  assert.equal(nested.result.base, 'MIR-600');
+  assert.notEqual(nested.result.base, 'main');
+  assert.ok(nested.git.calls.some(args => args[0] === 'merge-base'
+    && args.includes('refs/remotes/origin/MIR-600') && args.includes('refs/remotes/origin/MIR-725')));
+  assert.ok(nested.platform.calls.some(args => args[0] === 'issue' && args[1] === 'get' && args[2] === id(550)),
+    'the nested release did not read the parent ancestry');
+});
+
+test('the release lane states the act order preconditions first and cites the recipe', () => {
+  const release = readAsset('roles/release.md');
+  const order = ["read the target's preconditions", 'compose the head', 'open\n  the pull request', 'take the `delivered` row'];
+  let previous = -1;
+  for (const phrase of order) {
+    const index = release.indexOf(phrase);
+    assert.ok(index > previous, `roles/release.md: ${JSON.stringify(phrase)} is missing or out of order`);
+    previous = index;
+  }
+  assert.match(release, /`just release <ticket>`/);
+  assert.match(readAsset('docs/factory.md'), /`just release <ticket>`/);
 });
 
 // P3's brief half. The five briefs are the roles and the shared contract; the four skills that
