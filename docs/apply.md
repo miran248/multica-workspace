@@ -25,7 +25,7 @@ just sync
 just schedule           # optional: install the daily sync
 ```
 
-The catalog's platform floor is Multica 0.14.3 or newer, declared once in
+The catalog's platform floor is Multica 0.15.1 or newer, declared once in
 `templates/default.json`. The resolver refuses a lower version before any plan or write —
 `--dry-run` included — against the CLI that runs the sync and each bound runtime's
 `metadata.cli_version`, and a version it cannot read refuses rather than passing. Upgrade the CLI
@@ -40,13 +40,21 @@ platform floor:
 | no online runtime of a bound provider | start the runtime for that role's `provider`, or for `defaults.required_provider` when the role pins none (`pi`, `dsh` or `codex`) |
 | no `origin` | `git remote add origin <url>`; the rendered prompt uses it |
 | app not on `https://multica.ai` | `just sync --app-url <origin>` or `MULTICA_APP_URL=<origin>`; an https origin, no path, query, fragment or credentials |
-| CLI or runtime below the floor | upgrade the CLI and every bound runtime to Multica 0.14.3 or newer; the refusal names the syncing CLI version, and each failing role with its runtime id and `metadata.cli_version` |
+| CLI or runtime below the floor | upgrade the CLI and every bound runtime to Multica 0.15.1 or newer; the refusal names the syncing CLI version, and each failing role with its runtime id and `metadata.cli_version` |
 | uncommitted source | commit or stash the checkout |
 
 A second online runtime of a bound provider is not a refusal: the oldest registration binds (by
 `created_at`, then `id`) and the plan names it, so a duplicate never moves a role. That is the
 state a freshly upgraded built-in leaves beside a pinned profile — stop the duplicate when it is
 convenient, not to unblock a sync ([ADR-0056](../docs/adr/0056-the-oldest-online-runtime-binds.md)).
+
+## Create a project
+
+Create a Factory project with `multica project create --workflow Factory`, which binds the Factory
+workflow at creation. `just sync` still reconciles an existing project's binding, because an
+existing project has no create call to carry it; no project-creation recipe exists and no other
+bootstrap path is documented. [ADR-0057](../docs/adr/0057-the-alignment-with-multica-0-15-1.md)
+records the 0.15.1 reading behind both calls.
 
 ## Repository prerequisites
 

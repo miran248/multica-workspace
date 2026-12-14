@@ -37,7 +37,7 @@ skill. It is not a dependency: nothing fetches it, and a skill is a local file s
 **consumer workspace** — a live workspace the catalog is synced into. The same catalog
 applies unchanged to any number of them, each at or above the version floor.
 
-**version floor** — the minimum platform the catalog runs on: Multica 0.14.3, declared once and
+**version floor** — the minimum platform the catalog runs on: Multica 0.15.1, declared once and
 refused at the resolver before any plan or write, `--dry-run` included, against the syncing CLI
 and each bound runtime's `metadata.cli_version`, naming the role, the runtime and its version. A
 version that cannot be read refuses too. ADR-0030 owns the declaration and the refusal; ADR-0043
@@ -180,7 +180,9 @@ distinct stages, never a relation.
 `(status, event)` → `(status, role)`. Each row also declares `dispatch` (`mention` or `none`) and,
 on the two triage rows, the `hold-reason` operation. A pair with no row is refused, and nothing
 else — not a role file, not a skill, not the guide — may decide a transition. `just route`,
-`just promote`, `just close` and `just audit` are its only executors. ADR-0048.
+`just promote`, `just close` and `just audit` are its only executors. ADR-0048. The 0.15.1
+alignment — the floor, the platform's adopted semantics, the trial's per-row refusal and the
+seven-position decision — is [ADR-0057](docs/adr/0057-the-alignment-with-multica-0-15-1.md).
 
 **event** — the name of what happened, and the second half of a row's key: `promoted`, `claimed`,
 `delivered`, `pass`, `pass-nopr`, `merged`, `fail`, `changes`, `stuck`, `cleared`, `accepted`,

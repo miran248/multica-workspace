@@ -43,8 +43,9 @@ export function workStage(children) {
   return inStageOrder(children).find(stage => workOf(stage).length) ?? null;
 }
 
-/** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it — the order a `mention` row writes, so there is no
+/** `promoted` writes the position with `--no-start`, the owner with `--no-start` only when the child
+ *  does not already hold it (0.15.1's same-seat assign is a no-op), then the record whose one mention
+ *  of the child's planned owner starts it — the order a `mention` row writes, so there is no
  *  reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
@@ -90,8 +91,9 @@ export function promotionText({ stage, plans, skipped }) {
 const USAGE = `promote <epic> [--dry-run]
 
 Reads the epic's live children, takes the lowest open work stage, and applies \`promoted\` to each child
-still in \`backlog\` — the position and the owner with \`--no-start\`, then the record whose one mention
-of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
+still in \`backlog\` — the position and the owner with \`--no-start\` (the owner assign is omitted when
+the child already holds it, since 0.15.1's same-seat assign is a no-op), then the record whose one
+mention of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the body's
 \`Kind:\`, is promoted only when every work child under its own container — a \`delivery\` ticket or a
 container child, which publishes no \`Kind:\` line — is terminal; until then it is
 skipped with the work stage it waits on. It names every child it skipped and why, a second run makes

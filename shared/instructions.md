@@ -21,7 +21,7 @@
   opens no pull request and reads the branch its release landed on.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
-- A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
+- A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's, kept where the 0.15.1 drill showed them still needed (ADR-0057) — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
 - A seat applies the row it computes: a position, a role and a record are writable by a seat from any run, the record replies to its trigger where the plan's ticket is the run's, and a seat that declines a row it already holds is a defect, not a safeguard (ADR-0052).
 - A seat routes only a row the ticket assigns to it; a seat that finds another assignee reports and stops, because a mention is not an ownership transfer (ADR-0052).
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.
@@ -29,6 +29,7 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane. The body is the run's prose, written by the run: `just pr --body-file` renders `routes/pr.md`'s body slot — what the change is, why it exists and how it was verified — and closes it with the ticket's workspace link. GitHub already renders the commits and the diff, so the body restates neither, and an inline `--body` is refused. A receipt quotes the command bare — `just close` — and names a target as `<epic>` where the command needs one; what a key after a closing keyword links is ADR-0018's.
+- A comment that triggers no agent reports `no_agent_route` on stderr; it is a diagnostic, never a route — a member mention and a `none` row's record start nothing by design, so it writes no row, raises no hold and is not a missing run (ADR-0057).
 - A wakeup is only what wires tickets together, and five members are declared in
   `templates/declared.json`: cross-ticket conditions (a condition that names another ticket or a pull
   request), the heartbeat floor (every container's daily re-read), the park release (the member's

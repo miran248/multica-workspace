@@ -9,7 +9,7 @@ import {
   HEARTBEAT_INSTRUCTION, PARK_RELEASE_INSTRUCTION, MAX_INSTRUCTION_BYTES,
 } from '../scripts/wake.js';
 import { drift } from '../scripts/audit.js';
-import { loadTable } from '../scripts/route.js';
+import { loadBudgets, loadTable, parseRecord } from '../scripts/route.js';
 import { agentId, seats, ticket } from './support/routes.js';
 import { id } from './support/platform.js';
 
@@ -326,6 +326,55 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
     `${note}: a record naming another run healed the silent run`);
   // A closed ticket is not a guard's to move.
   assert.equal(planGuard({ issue: { ...silent, status: 'done', status_category: 'done' }, timeline: [], runs, table, context }), null);
+
+  // 0.15.1's abnormal stop: a `task.failed` run carries its error and failure_reason on the platform
+  // run record (there is no separate stop_reason field). The same missing-record guard applies and
+  // the note names the stop reason, read from the record and never inferred from the ticket's
+  // position.
+  const failed = { id: 'run-failed', kind: 'comment', status: 'failed',
+    error: 'pi RPC exited before agent_settled', failure_reason: 'agent_error.unknown',
+    created_at: '2026-12-12T20:55:10Z', started_at: '2026-12-12T20:55:10Z',
+    completed_at: '2026-12-12T20:56:40Z' };
+  const abnormal = planGuard({ issue: silent, timeline: [], runs: [failed], table, context });
+  assert.ok(abnormal, 'an abnormal failed run produced no stuck row');
+  assert.equal(abnormal.route.event, 'stuck');
+  assert.equal(abnormal.property.value, GUARD_HOLD);
+  const abnormalNote = parseRecord(abnormal.comment, table).note;
+  assert.match(abnormalNote, /^run run-failed ended failed \(pi RPC exited before agent_settled; agent_error\.unknown\) with no record$/);
+  // The silent completed run names no reason: only its status and run id.
+  assert.equal(parseRecord(plan.comment, table).note, 'run run-1 ended completed with no record');
+  // A reason longer than the note budget is truncated on a word boundary, keeping the run id whole
+  // so the healed-record check can still match it.
+  const verbatim = { ...failed, id: 'run-very-long', error: Array.from({ length: 40 }, (_, index) => `reason${index + 1}`).join(' ') };
+  const truncated = planGuard({ issue: silent, timeline: [], runs: [verbatim], table, context });
+  assert.ok(truncated);
+  const truncatedNote = parseRecord(truncated.comment, table).note;
+  assert.ok(truncatedNote.split(/\s+/).length <= loadBudgets(ROOT).note_words, truncatedNote);
+  assert.match(truncatedNote, /^run run-very-long ended failed \(reason1 /);
+  assert.match(truncatedNote, /…\) with no record$/);
+  // The stop reason can itself carry the line's event or target tokens (`stuck`, `blocked`); the
+  // guard sanitises them so renderComment's repeated-token refusal never stops the stuck row.
+  const colliding = { ...failed, id: 'run-colliding', error: 'worker blocked and stuck', failure_reason: 'task blocked' };
+  const sanitized = planGuard({ issue: silent, timeline: [], runs: [colliding], table, context });
+  assert.ok(sanitized, 'a stop reason carrying route tokens blocked the stuck row');
+  const sanitizedNote = parseRecord(sanitized.comment, table).note;
+  assert.match(sanitizedNote, /^run run-colliding ended failed \(worker blocked-state and stuck-state; task blocked-state\) with no record$/);
+  assert.ok(sanitizedNote.split(/\s+/).length <= loadBudgets(ROOT).note_words, sanitizedNote);
+  // The healed shape still reads the failed run's row: a `stuck` record naming that run silences the
+  // guard on the next firing.
+  const healedFailed = { ...silent, status: 'blocked', status_category: 'blocked', assignee_type: 'agent',
+    assignee_id: agentId('planner') };
+  const healedNote = [{ type: 'comment', created_at: '2026-12-12T20:59:00Z',
+    content: `**stuck** · \`in_progress/implementer\` → \`blocked\` · [@planner](mention://agent/${agentId('planner')})\n\n${abnormalNote}` }];
+  assert.equal(planGuard({ issue: healedFailed, timeline: healedNote, runs: [failed], table, context }), null);
+
+  // `no_agent_route` is a diagnostic only: a member mention or a non-dispatch comment with no run
+  // created is not a missing-record case, because no run exists to have ended. A comment-started
+  // run that did end without a record still plans `stuck`.
+  const mentionOnly = [{ type: 'comment', created_at: '2026-12-12T21:00:00Z',
+    content: `A note for [@miran](mention://member/${seats().human}) and no agent.` }];
+  assert.equal(planGuard({ issue: silent, timeline: mentionOnly, runs: [], table, context }), null);
+  assert.ok(planGuard({ issue: silent, timeline: mentionOnly, runs, table, context }));
 });
 
 test('a paused or spent rule is re-enabled in place, and another rule is left alone', () => {

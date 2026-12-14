@@ -6,6 +6,9 @@
   the Consequences bullet that read "a PR can complete only the ticket it names" is rewritten to
   the claim the live surface holds; approved by the merge of
   [the spec](../specs/the-closing-keyword-names-the-right-ticket.md) into `MIR-640`.
+- Amended: 2026-12-14, MIR-775 — a dated section records the 0.15.1 re-measure of the container
+  close on a branch merge and the workaround that stays; approved by the merge of
+  [the spec](../specs/platform-alignment-0-15-1.md) into `MIR-766`.
 - Supersedes: nothing
 
 ## Context
@@ -65,3 +68,18 @@ that keeps one out of that field is shared `## Handoffs`' clause, cited here rat
 - Two rules, one carrier each; a second copy in a role, skill or column is a defect.
 - The platform's link trigger and link table stay live facts; the suite pins the contract text
   and cannot prove either.
+
+## Amendment, 2026-12-14
+
+Multica 0.15.1 was measured on the container close MIR-649 recorded. On throwaway objects, a pull
+request merging into an epic's integration branch still moved the container `done` with `source:
+pr_automation` — both with a plain body (PR #206) and with a body naming another ticket after a
+closing keyword (PR #207); the named ticket also moved `done`, and the keyword did not prevent the
+container close. The finding is recorded on the epic `MIR-766`, and
+[ADR-0057](0057-the-alignment-with-multica-0-15-1.md) records the alignment it belongs to.
+
+The workaround this record decided therefore stays exactly as stated above and nothing is relaxed:
+the epic's key never appears in a pull request title or head, `just pr`'s body scan still refuses a
+closing keyword followed by any key that is not the head's, only the release merges into `main`, and
+auto-complete remains operator state; no owner or admin setting is changed by a run. The title and
+head rule, the link read-back, the body refusal and every consequence above stand as written.
