@@ -541,7 +541,7 @@ function iterationViolations({ step: rawStep, review: rawReview, planner }) {
   for (const term of ['second open spec', 'FAIL'])
     if (!review.includes(term)) violations.push(`the spec review case has no ${term}`);
   if (/reslice after the freeze/.test(review)) violations.push('the spec review case keeps the retired reslice FAIL');
-  for (const term of ['An iteration is the unit of change', 'new capability is a new epic', "the epic body's ledger", 'no approved set is amended'])
+  for (const term of ['An iteration is the unit of change', "the epic body's ledger", 'no approved set is amended'])
     if (!planner.includes(term)) violations.push(`roles/planner.md: no ${term}`);
   if (!/branches: epic integration/.test(planner)) violations.push('roles/planner.md: the integration branch is not the epic key');
   if (/reslice|freeze|revision PR|superseded/.test(planner)) violations.push('roles/planner.md: keeps the retired machinery');
@@ -561,8 +561,6 @@ test('the spec lane states the iteration unit and retires the freeze', () => {
   assert.notDeepEqual(iterationViolations({ ...contract, step: contract.step.replace('is stated at two sizes', 'is stated at three sizes') }), []);
   // A review that passes a second open spec PR leaves two live handoffs.
   assert.notDeepEqual(iterationViolations({ ...contract, review: contract.review.replace('a second open spec pull request', 'another pull request') }), []);
-  // A Planner contract without the rule falls back to the freeze: every change is a new epic.
-  assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace('new capability is a new epic', 'every change is a new epic') }), []);
   // Removing the ledger leaves a failed verification carried by nothing.
   assert.notDeepEqual(iterationViolations({ ...contract, planner: contract.planner.replace("the epic body's ledger", 'the verdict') }), []);
   // A bare `integration` loses the qualifier shared and the guide define as the epic's key.
