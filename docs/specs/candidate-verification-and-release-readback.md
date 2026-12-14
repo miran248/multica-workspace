@@ -3,9 +3,9 @@
 `integration: MIR-769` — the epic's branch, cut from `main` at `c3931b4` (MIR-766's release squash,
 the head the kickoff read). `issue: MIR-770` — the epic's stage-1 spec child, iteration 1 of MIR-769.
 The merge of this page's pull request into that branch approves this record and the set at the end.
-The set: this child in stage 1, three delivery children in stages 2 to 4, and the closing pair —
-the release in stage 5 and its verification in stage 6 — every later stage published `backlog` with
-its planned owner.
+The set: this child in stage 1, three delivery children in stages 2 to 4 (MIR-804, MIR-805,
+MIR-806), and the closing pair — the release MIR-807 in stage 5 and its verification MIR-808 in
+stage 6 — every later stage published `backlog` with its planned owner.
 
 `deployed-surface: none`. The artefact is the catalogue on `main` at the release's merge sha: the
 closing-pair order, the candidate identity and release gate, the recipes and their refusals, and the
@@ -591,13 +591,13 @@ child carries a `Blocked by` edge because there is no cross-slice dependency epi
 | stage | ticket | owner | Blocked by | delivers | check |
 | --- | --- | --- | --- | --- | --- |
 | 1 | MIR-770 — Spec: candidate verification before release and the release readback | planner | — | this page and the published set | this pull request merged on MIR-769 |
-| 2 | Pair: candidate verification first and the release last | implementer | — | the closing pair read by kind with verification below release; `just promote`/`just close` promote the verification once work is terminal and the release only on a verification PASS, naming a withheld release's class; `just audit`'s pair-in-play and staging reads; the verification's candidate surface read in `route.js`/`ticket.js`/`pr.js`/`file.js`; fixtures for candidate PASS and candidate `defect` rework | `just validate`, `just test` green at the opened head; a fixture epic's verification promotes first and a `defect` verdict promotes no release |
-| 3 | Candidate: the verified tree and the release gate | implementer | — | the read-only `just verify` recipe and `justfile` entry; `just release`'s `verified candidate`, `candidate tree`, `behind base` and `merge content` refusals before a head exists; the candidate evidence line and readback fields; fixtures for tree-mismatch refusal, post-merge readback and host candidate pin separation | `just validate`, `just test` green at the opened head; each refusal prints one named line |
-| 4 | Contract: the guide, glossary, briefs, skills and amended records | implementer | — | `docs/factory.md`, `GLOSSARY.md`, `shared/instructions.md`, the five briefs and the changed skills state the new closing shape, the candidate protocol and the readback once; ADR-0039/0054/0055 amended in place and ADR-0040/0041 superseded by name; the retired-order row in `templates/declared.json`; the moved bounded pins and guide live rows | `just validate`, `just test` green at the opened head; `just audit` prints no residue for the retired order; no old release-then-verify sentence instructs |
-| 5 | Release: verify the candidate before the release merges | release | — | one squash onto `main` carrying the new closing-pair contract, with the released-head readback of the suite, `just sync --dry-run` and the workspace reconciled | `just validate`, `just test` green at the released head; `just sync --dry-run` empty at the released head |
-| 6 | Verify the candidate-before-release contract | general | — | the released-head live walk: candidate PASS permits the release, a candidate `defect` reworks in the same iteration with no spec, the four release refusals, the post-merge readback and the host candidate pin separation, each on throwaway objects; a verdict at `in_review` on the general seat | verdict `pass` accepts the epic, `defect` files the next iteration; throwaway fixtures archived and deleted |
+| 2 | MIR-804 — Pair: candidate verification first and the release last | implementer | — | the closing pair read by kind with verification below release; `just promote`/`just close` promote the verification once work is terminal and the release only on a verification PASS, naming a withheld release's class; `just audit`'s pair-in-play and staging reads; the verification's candidate surface read in `route.js`/`ticket.js`/`pr.js`/`file.js`; fixtures for candidate PASS and candidate `defect` rework | `just validate`, `just test` green at the opened head; a fixture epic's verification promotes first and a `defect` verdict promotes no release |
+| 3 | MIR-805 — Candidate: the verified tree and the release gate | implementer | — | the read-only `just verify` recipe and `justfile` entry; `just release`'s `verified candidate`, `candidate tree`, `behind base` and `merge content` refusals before a head exists; the candidate evidence line and readback fields; fixtures for tree-mismatch refusal, post-merge readback and host candidate pin separation | `just validate`, `just test` green at the opened head; each refusal prints one named line |
+| 4 | MIR-806 — Contract: the guide, glossary, briefs, skills and amended records | implementer | — | `docs/factory.md`, `GLOSSARY.md`, `shared/instructions.md`, the five briefs and the changed skills state the new closing shape, the candidate protocol and the readback once; ADR-0039/0054/0055 amended in place and ADR-0040/0041 superseded by name; the retired-order row in `templates/declared.json`; the moved bounded pins and guide live rows | `just validate`, `just test` green at the opened head; `just audit` prints no residue for the retired order; no old release-then-verify sentence instructs |
+| 5 | MIR-807 — Release: verify the candidate before the release merges | release | — | one squash onto `main` carrying the new closing-pair contract, with the released-head readback of the suite, `just sync --dry-run` and the workspace reconciled | `just validate`, `just test` green at the released head; `just sync --dry-run` empty at the released head |
+| 6 | MIR-808 — Verify the candidate-before-release contract | general | — | the released-head live walk: candidate PASS permits the release, a candidate `defect` reworks in the same iteration with no spec, the four release refusals, the post-merge readback and the host candidate pin separation, each on throwaway objects; a verdict at `in_review` on the general seat | verdict `pass` accepts the epic, `defect` files the next iteration; throwaway fixtures archived and deleted |
 
-### Stage 2 — Pair: candidate verification first and the release last
+### Stage 2 — MIR-804: pair: candidate verification first and the release last
 
 Carriers: `scripts/promote.js` (the pair gate reads the verification's verdict; the frontier names a
 withheld release), `scripts/close.js` (the same plan and the one line), `scripts/audit.js` (the pair
@@ -606,14 +606,14 @@ the verification's candidate surface), `scripts/ticket.js`, `scripts/pr.js`, `sc
 usage, `tests/parity.test.js` (pair/promotion and `defect` rework fixtures) and the bounded prose
 pins that name the pair. The twelve rows of `routes/table.json` do not change.
 
-### Stage 3 — Candidate: the verified tree and the release gate
+### Stage 3 — MIR-805: candidate: the verified tree and the release gate
 
 Carriers: `scripts/release.js` and its four prefix preconditions and named refusals;
 a new `scripts/verify.js` and the `verify` recipe in the `justfile`; `tests/parity.test.js`'s
 refusal, readback and host-pin fixtures; the readback fields pinned where the lanes already pin
 their evidence block. `just release` stays a gate and composes nothing.
 
-### Stage 4 — Contract: the guide, glossary, briefs, skills and amended records
+### Stage 4 — MIR-806: contract: the guide, glossary, briefs, skills and amended records
 
 Carriers: `docs/factory.md` (`## An iteration is the unit of change`, `## The spec is a stage-1
 child`, `## One integration branch per epic`, `### The release child`, `### done has two scopes`,
@@ -626,7 +626,7 @@ child`, `slice release`, `verification`, `verdict class`, `deployed-surface`, `d
 `tests/contracts.test.js`, `tests/factory-workflow.test.js`, `tests/support/pins.js` and
 `tests/docs.test.js` if the live rows check moves. No other page or skill names the closing pair.
 
-### Stages 5 and 6 — the closing pair
+### Stages 5 and 6 — MIR-807 and MIR-808, the closing pair
 
 The release child carries `Kind: release` and its pull request is its own key into `main`; it merges
 the base, runs the suite and records the released-head readback. The verification child carries
