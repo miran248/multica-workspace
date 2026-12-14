@@ -7,8 +7,11 @@
   `just epic` is that one door, and its spec child carries `Kind: spec`. Then open the epic body's
   `## Iterations` section as its ledger, record the `human` readback, apply the labels the kickoff's
   one answer names, and write the spec and the proposed breakdown. The epic's start and the spec
-  child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by `just route`; no
-  seat writes a position or an assignee by hand.
+  child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by `just route`: the
+  kickoff applies `promoted` then `claimed` to the epic and its stage-1 spec child, so the container
+  enters `in_progress` in that run and holds it while its children run. A container's positions are
+  one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a
+  resting place. No seat writes a position or an assignee by hand.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
   and its tickets published by that run. The pair is filed last, as the container's two highest
   stages; while the pair is unstarted a change the delivery finds is a ticket below it at a stage
@@ -65,8 +68,9 @@ in `backlog` at the next stage by `just file` only on a `defect` verdict, and `j
 fires when a stage closes while a later stage holds `backlog` work and once more when every child is
 closed, so a child filed after that edge is invisible to it, and the close that files the child
 promotes it in the same run rather than waiting on an edge that has already gone by. A `pass` accepts
-the epic and files nothing: the `deployment` verdict is the host lane's act and an `unverifiable` one
-records the gap.
+the epic and files nothing, applying only the `accepted` row to the container already `in_progress`
+— no `claimed` row precedes it: the `deployment` verdict is the host lane's act and an `unverifiable`
+one records the gap.
 
 ## The loop
 
