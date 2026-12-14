@@ -1797,6 +1797,20 @@ test('the residual reads in three directions, and each has its fixture', () => {
     fixtureChild('MIR-90', 'MIR-91', 1, { status: 'done' }),
     fixtureChild('MIR-90', 'MIR-92', 1, { status: 'in_progress' }),
   ] }), ['MIR-92: a record from the run ≠ none (run run-1, ended 2026-12-12T20:56:40Z, still in_progress)']);
+  // 0.15.1's abnormal failed run is the same missing-record case as the silent completed run: the
+  // audit reads the platform run record's terminal status, error and failure_reason off the run,
+  // never the ticket's position, and prints the same missing-record line.
+  assert.deepEqual(fixtureLines({ ...mirror, timelines: { 'MIR-91-id': [mergedRecord('2026-12-12T20:58:02Z')], 'MIR-92-id': [] },
+    runs: { 'MIR-92-id': [run({ id: 'run-2', status: 'failed', error: 'pi RPC exited before agent_settled', failure_reason: 'agent_error.unknown' })] } }), [
+    'MIR-91: a position behind the record ≠ none (record 2026-12-12T20:58:02Z → done, still in_review)',
+    'MIR-92: a record from the run ≠ none (run run-2, ended 2026-12-12T20:56:40Z, still in_progress)',
+  ]);
+  // `no_agent_route` is a diagnostic only: a member mention or non-dispatch comment that created no
+  // run is not a missing record, because no comment-started run exists to have ended.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-98'), fixtureChild('MIR-98', 'MIR-99', 1, { status: 'in_progress' })],
+    timelines: { 'MIR-99-id': [{ type: 'comment', created_at: '2026-12-12T21:00:00Z',
+      content: 'A note for [@miran](mention://member/00000000-0000-4000-8000-000000000003) and no agent.' }] },
+    runs: { 'MIR-99-id': [] } }), []);
   // A run still in flight has not ended, so it owes no record yet; a run of another kind is not one
   // a row started; and a run the platform cannot place in a window is not read at all.
   for (const silence of [

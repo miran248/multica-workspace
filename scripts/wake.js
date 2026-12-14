@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { ROOT, loadDeclared } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { CONTAINER, childKind, loadTable, planRoute } from './route.js';
+import { CONTAINER, childKind, loadBudgets, loadTable, planRoute, words } from './route.js';
 import { matchesWake, missingRow, open } from './audit.js';
 
 export const HEARTBEAT = 'heartbeat';
@@ -237,17 +237,49 @@ export function wakeText(plan) {
   return lines.join('\n');
 }
 
+/** The stop reason the platform stores on a 0.15.1 run record: there is no separate `stop_reason`
+ *  field; the record carries the human `error` and its `failure_reason`, and both are read from
+ *  that record, never inferred from the ticket's position. A silent `completed` run carries none,
+ *  so the guard's note stays the plain status line. */
+export function stopReasonOf(run) {
+  const values = [run?.error, run?.failure_reason]
+    .map(value => String(value ?? '').trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
+  return [...new Set(values)].join('; ') || null;
+}
+
+/** The `stuck` note, bounded to the record's one note budget: the run, its terminal status, and —
+ *  when the run record names one — the stop reason, truncated on a word boundary if the reason
+ *  would take the note over the budget. The run id stays whole because `missingRow` heals the
+ *  ticket by matching this note's run id. */
+export function guardNote(started, noteWords = loadBudgets().note_words) {
+  const status = started.status ?? 'terminal';
+  const base = `run ${started.id} ended ${status} with no record`;
+  const reason = stopReasonOf(started);
+  if (!reason) return base;
+  const room = noteWords - words(base);
+  if (room < 1) return base;
+  const tokens = reason.split(/\s+/);
+  const bounded = tokens.length <= room ? reason
+    : room === 1 ? `${tokens[0].slice(0, 24)}…`
+      : `${tokens.slice(0, room - 1).join(' ')} …`;
+  return `run ${started.id} ended ${status} (${bounded}) with no record`;
+}
+
 /** The audit's missing-record check as the guard's whole body: a ticket that is open and whose
  *  latest comment-started run is terminal with no record inside its window plans one `stuck` row,
  *  naming the run it read and the reason that run left in the note; any other state writes nothing
- *  and posts nothing. It writes no row but `stuck`, so it is never a second transition owner. */
+ *  and posts nothing. A `failed` run with an abnormal stop reason and a silent `completed` run are
+ *  the same missing-record case, and the note names the stop reason reading the platform run record
+ *  so the Planner can tell them apart. It writes no row but `stuck`, so it is never a second
+ *  transition owner. */
 export function planGuard({ issue, timeline = [], runs = [], table = loadTable(), context, run = null } = {}) {
   if (!issue || !open(issue)) return null;
   if (!missingRow(issue, timeline, runs, table)) return null;
   const started = (runs ?? []).filter(item => item?.kind === 'comment')
     .sort((a, b) => String(a.created_at ?? a.started_at).localeCompare(String(b.created_at ?? b.started_at))).at(-1);
   if (!started) return null;
-  const note = `run ${started.id} ended ${started.status ?? 'terminal'} with no record`;
+  const note = guardNote(started);
   return planRoute({ table, ticket: issue, event: 'stuck', hold: GUARD_HOLD, note, context, run });
 }
 

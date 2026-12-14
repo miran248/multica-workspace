@@ -43,8 +43,9 @@ export function workStage(children) {
   return inStageOrder(children).find(stage => workOf(stage).length) ?? null;
 }
 
-/** `promoted` writes the position and the owner with `--no-start`, then the record whose one
- *  mention of the child's planned owner starts it — the order a `mention` row writes, so there is no
+/** `promoted` writes the position with `--no-start`, the owner with `--no-start` only when the child
+ *  does not already hold it (0.15.1's same-seat assign is a no-op), then the record whose one mention
+ *  of the child's planned owner starts it — the order a `mention` row writes, so there is no
  *  reversal here to keep (ADR-0006). */
 export function planPromotion({ table = loadTable(), children, context, run: executing }, options = {}) {
   const stage = frontier(children);
