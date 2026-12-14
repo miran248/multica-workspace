@@ -41,15 +41,16 @@
 ## The close
 
 A stage close is `just close <epic>` and nothing else: one call applies the frontier promotion —
-`scripts/close.js` imports `promote.js`'s plan rather than holding a second mapping — and prints one
-line, `close: stage 8 → stage 9 · MIR-665`, naming the event, the stage that closed, the stage it
-started and the children it moved, or `nothing to promote` when it moved none. The runtime posts a
-run's final answer as a comment on the ticket that started the run whenever the run delivered none
-there, so the close's answer is its one line: the line is the close's only comment, and a "stage
-closed" narrative beside it is the same fact written twice. `routes/budgets.json` declares
-`close_lines: 1`, and an answer that would need a second line fails rather than wrapping. Every
-transition is one comment — the record's line plus at most one `--note` inside
-`routes/budgets.json` — and a run with more to say edits the spec or the epic body.
+`scripts/close.js` imports `promote.js`'s plan rather than holding a second mapping — and prints the
+close's one line. The line's shape is the close's contract, not a copy here:
+`docs/specs/the-close-the-runtime-delivers.md` § D2 owns its grammar, the destination it names and
+the render that produces it, and this file cites that section rather than restating the fields.
+The runtime posts a run's final answer as a comment on the ticket that started the run whenever the
+run delivered none there, so the close's answer is its one line: the line is the close's only
+comment, and a "stage closed" narrative beside it is the same fact written twice.
+`routes/budgets.json` declares `close_lines: 1`, and an answer that would need a second line fails
+rather than wrapping. Every transition is one comment — the record's line plus at most one `--note`
+inside `routes/budgets.json` — and a run with more to say edits the spec or the epic body.
 
 An iteration close is four acts and no fifth: `just close <epic>`, one bounded
 `multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's

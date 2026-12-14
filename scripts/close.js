@@ -10,9 +10,11 @@
  *  answer on the ticket that started the run whenever the run delivered none there, so a close that
  *  ends with this line leaves the runtime exactly one thing to post: the event, the stage the close
  *  ended, the stage the promotion started and the children it moved, or `nothing to promote` when it
- *  moved none. `routes/budgets.json` declares `close_lines: 1` and the render fails rather than
- *  wrapping a fact onto a second line — the answer is one line because the runtime posts one
- *  comment, and a line that needs two has become the narrative again.
+ *  moved none. The destination is read off the plan the close already holds, never off the frontier:
+ *  a plan that writes nothing started no stage, so a spent frontier says `none` where the stage it
+ *  left alone would otherwise stand. `routes/budgets.json` declares `close_lines: 1` and the render
+ *  fails rather than wrapping a fact onto a second line — the answer is one line because the runtime
+ *  posts one comment, and a line that needs two has become the narrative again.
  *
  *  The line is prose, not a record: `recordHistory` opens a record on any first line shaped like
  *  one and refuses a record whose event or pair the table does not hold, while `just ticket`
@@ -65,15 +67,18 @@ function movedKeys(children, plans) {
   });
 }
 
-/** The answer and its budget: one line naming the event, the stage that closed, the stage that
- *  started and the children moved — or that it moved none. The budget counts the lines the answer
+/** The answer and its budget: one line naming the event, the stage that closed, the stage the plan
+ *  started and the children it moved — `none` for the destination when the plan carries no write, so
+ *  a spent frontier never names the stage it left alone. The budget counts the lines the answer
  *  carries, so a fact a newline has split is refused rather than posted as two comments' worth of
  *  prose, and nothing is truncated to fit. */
 export function renderClose({ children, stage, plans = [] }, { root = ROOT, budget = loadBudgets(root)[CLOSE_LINES] } = {}) {
   const moved = movedKeys(children, plans);
   const closed = closedStage(children, stage);
   const from = closed === null ? 'none' : `stage ${closed}`;
-  const to = stage === null || stage === undefined ? 'none' : `stage ${stage}`;
+  // The destination is a fact about the plan, not about the frontier: the frontier's stage is where
+  // the promotion looked, so naming it beside `nothing to promote` claims a start that never came.
+  const to = plans.length ? `stage ${stage}` : 'none';
   const line = `close: ${from} → ${to} · ${moved.length ? moved.join(', ') : NOTHING}`;
   if (!Number.isInteger(budget) || budget < 1)
     throw new Error(`routes/budgets.json: ${CLOSE_LINES} is not a positive integer`);
@@ -134,13 +139,14 @@ const USAGE = `close <epic> [--dry-run]
 Closes a stage in one call: reads the epic's live children, applies the frontier promotion the
 epic owes — the lowest open work stage, and a pair child only once every work child under the epic
 is terminal — and prints the close's one line, \`close: stage 8 → stage 9 · MIR-665\`: the event,
-the stage that closed, the stage it started and the children it moved, or \`nothing to promote\`
-when it moved none. The mapping is promote.js's plan and is imported, never copied, and no second
-promotion is called beside this one. The platform posts a run's final answer as a
-comment on the ticket that started the run when the run delivered none there, so this line is the
-close's only comment; routes/budgets.json declares \`close_lines: 1\` and the answer is never wrapped
-onto a second line. --dry-run prints the stage, the placement, the writes and the line, and writes
-nothing.`;
+the stage that closed, the stage the promotion started and the children it moved, or
+\`close: stage 8 → none · nothing to promote\` when it moved none, because the destination is the
+plan's and an empty plan started no stage. The mapping is promote.js's plan and is imported, never
+copied, and no second promotion is called beside this one. The platform posts a run's final
+answer as a comment on the ticket that started the run when the run delivered none there, so this
+line is the close's only comment; routes/budgets.json declares \`close_lines: 1\` and the answer is
+never wrapped onto a second line. --dry-run prints the stage, the placement, the writes and the
+line, and writes nothing.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
