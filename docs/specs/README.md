@@ -31,3 +31,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [the-close-the-runtime-delivers.md](the-close-the-runtime-delivers.md) | The close the runtime delivers: its one line, its order and the measurement's one method |
 | [the-closing-keyword-names-the-right-ticket.md](the-closing-keyword-names-the-right-ticket.md) | The closing keyword names the right ticket: the body's refusal and the receipt's one shape |
 | [the-close-names-the-stage-it-moved.md](the-close-names-the-stage-it-moved.md) | The close names the stage it moved: the render's destination, the reading's one carrier and the row a verification can read |
+| [one-declared-set.md](one-declared-set.md) | One declared set: the retired rule, the container at depth and the wake |
