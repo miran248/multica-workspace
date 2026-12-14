@@ -5,6 +5,11 @@
   fallback and the pair by its two kinds, and the Alternatives-rejected entry "A label or a property
   for the kind" is narrowed to refuse the property for now instead of for good. Approved by the
   merge of [the spec](../specs/one-container-one-method-one-gate.md) into `MIR-624`.
+- Amended: 2026-12-14, MIR-806 — the pair's location, promotion, base and publication clauses: the
+  verification is the lower pair kind, the release the highest and last publication promoted only on
+  a PASS, and the verification reads the container's integration branch head as the candidate tree.
+  Approved by the merge of [the spec](../specs/candidate-verification-and-release-readback.md) into
+  `MIR-769`.
 - Supersedes: [0041-every-release-is-followed-by-a-verification.md](0041-every-release-is-followed-by-a-verification.md)'s
   **stage-ordinal reading** — the pair as "stage 3 release, stage 4 verification", and the release as
   "the child of the stage before the verification". ADR-0041's pair rule stands: a release is always

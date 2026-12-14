@@ -139,6 +139,31 @@ test('every ADR is numbered and one decision long', () => {
   }
 });
 
+test('the closing-pair records are amended in place or superseded by name by the spec', () => {
+  const amended = [
+    'docs/adr/0039-verification-is-a-lane-on-the-general-seat.md',
+    'docs/adr/0054-every-change-is-an-iteration.md',
+    'docs/adr/0055-the-closing-pair-is-a-kind.md',
+  ];
+  for (const path of amended) {
+    const body = read(path);
+    assert.match(body, /^- Amended: 2026-12-14, MIR-806/m, `${path}: no dated MIR-806 amendment`);
+    assert.match(body, /candidate-verification-and-release-readback\.md/, `${path}: no spec citation`);
+  }
+  const superseded = [
+    'docs/adr/0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md',
+    'docs/adr/0041-every-release-is-followed-by-a-verification.md',
+  ];
+  for (const path of superseded) {
+    const body = read(path);
+    assert.doesNotMatch(body, /Amended: 2026-12-14, MIR-806/, `${path}: a superseded record was amended`);
+    assert.match(body, /^- Status: Accepted,/m, `${path}: the superseded record lost its text`);
+  }
+  const spec = read('docs/specs/candidate-verification-and-release-readback.md');
+  assert.match(spec, /0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec\.md\) \| superseded by name/);
+  assert.match(spec, /0041-every-release-is-followed-by-a-verification\.md\) \| superseded by name/);
+});
+
 test('no two ADRs share a number', () => {
   // The number is a directory fact (docs/adr/README.md): a duplicate is a defect fixed by
   // renumbering the later file, and this assertion is what makes one visible at review instead

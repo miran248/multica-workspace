@@ -18,6 +18,20 @@
         "path": "docs/specs/one-container-one-method-one-gate.md",
         "section": "D4"
       }
+    },
+    {
+      "id": "release-then-verification",
+      "terms": [
+        "the release and the verification that follows it",
+        "a release is always followed by a verification",
+        "verification child that follows it",
+        "after the release it verifies",
+        "reads the branch its release landed on"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/candidate-verification-and-release-readback.md",
+        "section": "D1/D2"
+      }
     }
   ],
   "wakes": [

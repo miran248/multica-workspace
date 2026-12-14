@@ -17,8 +17,14 @@
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: read the body's `Kind:` and
   the parent's ancestry, and merge the base in before review. A `spec` or a `delivery` child's pull
   request targets its parent container's key; the `release` targets the branch its parent container
-  descends from — the parent container's parent key, `main` only at the root — and the verification
-  opens no pull request and reads the branch its release landed on.
+  descends from — the parent container's parent key, `main` only at the root — and merges only the
+  verified candidate tree; the verification opens no pull request and reads its container's
+  integration branch head — the candidate tree — before the merge.
+- Candidate verification runs before the release merges on the container's integration branch head as
+  a tree; its PASS permits the release merge, an implementation defect reworks the candidate in the
+  same iteration with no new spec, and only a requirement gap opens the next iteration's spec; the
+  release readback after the merge proves the merged tree, installed host digest and catalogue sync
+  equal the verified candidate, and a host candidate changes no default pin before the merge.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
 - A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's, kept where the 0.15.1 drill showed them still needed (ADR-0057) — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.

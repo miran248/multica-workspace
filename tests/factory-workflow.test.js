@@ -298,7 +298,8 @@ test('the glossary reads the pair by kind and the base by ancestry', () => {
   assert.match(glossary, /a body marker, not a stage read/);
   assert.match(text, /the release targets the branch its container descends from/);
   assert.match(text, /`main` only at the root/);
-  assert.match(text, /reads the branch its release landed on/);
+  assert.match(text, /reads its container's integration branch head/);
+  assert.match(text, /the candidate tree/);
   assert.match(glossary, /\*\*release child\*\*/);
   assert.match(text, new RegExp(pin('release-child-published-slice')));
   assert.match(glossary, /whose `Kind:` is `release`/);
@@ -441,7 +442,7 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (planner.includes(BARRIER)) violations.push('roles/planner.md: arms a children-done barrier');
   if (planner.includes('gh pr list --base main')) violations.push('roles/planner.md: queries main heads');
   if (planner.includes(PREFIXED_HEAD)) violations.push('roles/planner.md: a prefixed head remains');
-  if (!/the closing pair is the release/.test(planner)) violations.push('roles/planner.md: no release-kind read');
+  if (!/the closing pair is candidate verification and the release/i.test(planner)) violations.push('roles/planner.md: no candidate-verification-then-release read');
   // The publisher writes the integration branch and every planned owner; the release writes main.
   const body = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(tickets)?.[1] ?? '';
   if (!/^Kind: delivery/m.test(body)) violations.push('to-tickets: no kind line in the template');
@@ -455,10 +456,10 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (!/the release child is `Kind: release` and its PR targets the branch its container descends from/.test(codeReview)) violations.push('code-review: the release child base does not read ancestry');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
-  if (!/verification child that follows it closes the set/.test(tickets))
-    violations.push('to-tickets: the verification child does not close the set');
-  if (!within(tickets, 'verification-child-last') || !within(tickets, 'verification-child-highest-stage') || !within(tickets, 'verification-child-empty-budget') || !/`Kind: verification`/.test(tickets))
-    violations.push('to-tickets: the verification child is not last, backlog, highest stage, empty and verifying its release branch');
+  if (!within(tickets, 'verification-child-published-backlog') || !within(tickets, 'verification-child-lower-stage') || !within(tickets, 'verification-child-empty-budget') || !/`Kind: verification`/.test(tickets))
+    violations.push('to-tickets: the verification child is not published first in backlog at the lower stage with an empty budget and Kind: verification');
+  if (!within(tickets, 'release-child-highest-last') || !within(tickets, 'release-child-held-backlog'))
+    violations.push('to-tickets: the release child is not highest and last and held in backlog until the verification PASS');
   for (const clause of ['release procedure', 'release branch', 'included children', '`## NON-GOALS` union', 'Create no child after the merge that approves its set'])
     if (!tickets.includes(clause)) violations.push(`to-tickets: missing ${clause}`);
   for (const term of DELETED_TOPOLOGY) if (tickets.includes(term)) violations.push('to-tickets: reintroduces the deleted topology');
@@ -721,7 +722,7 @@ function deliveryViolations({ shared, implementer, reviewer, guide: text, codeRe
   if (!/read the body's `Kind:`/.test(shared)) violations.push('shared: the base is not read from the kind');
   if (!/parent container's key/.test(shared)) violations.push('shared: the delivery base is not the parent container\'s key');
   if (!/`main` only at the root/.test(shared)) violations.push('shared: the release is not main only at the root');
-  if (!/branch its release landed on/.test(shared)) violations.push('shared: the verification does not read the branch its release landed on');
+  if (!/reads its container's\s+integration branch head/.test(shared)) violations.push('shared: the verification does not read its container\'s integration branch head');
   if (/absent means `main`|`Branch:`/.test(shared)) violations.push('shared: the retired base field or its fallback remains');
   // The five briefs render this paragraph from shared, so the derived base is what `just sync` deploys.
   for (const [role, instructions] of Object.entries(briefs)) {
@@ -767,7 +768,7 @@ test('the delivery contract, the base and the label read each have one home', ()
   assert.notDeepEqual(deliveryViolations({ ...contract,
     shared: contract.shared.replace('`main` only at the root', '`main` for the release') }), []);
   assert.notDeepEqual(deliveryViolations({ ...contract,
-    shared: contract.shared.replace('branch its release landed on', '`main`') }), []);
+    shared: contract.shared.replace(/reads its container's\s+integration branch head/, '`main`') }), []);
   // A reviewer that names a retired position instead of loading the rule is the second failure.
   const namesExit = { ...contract, reviewer: `${contract.reviewer} PASS moves to awaiting_merge.` };
   assert.notDeepEqual(deliveryViolations(namesExit), []);
@@ -1119,7 +1120,7 @@ test('the guide and the glossary state one container shape at any depth and one 
   const pair = flat(guideSection('## An iteration is the unit of change'));
   assert.match(pair, /filed last by the spec run of the iteration they close/);
   assert.match(pair, /while the pair is unstarted/);
-  assert.match(pair, /while the pair is in flight no second iteration opens/);
+  assert.match(pair, /while the pair is in flight no second iteration opens/i);
   assert.match(pair, /every work child of its own container/);
   const sweep = flat(guideSection('### The cancelled-epic sweep'));
   assert.match(sweep, /whole subtree once, deepest first/);
@@ -1167,7 +1168,7 @@ test('the briefs and the skills read the container, the pair and the base at dep
   const tickets = flat(carriers['skills/to-tickets/SKILL.md']);
   assert.match(tickets, /targets its parent container's key/);
   assert.match(tickets, /targets the branch its container descends from/);
-  assert.match(tickets, /reads the branch its release landed on/);
+  assert.match(tickets, /reads its container's integration branch head as the candidate tree/);
   const review = flat(carriers['skills/code-review/SKILL.md']);
   assert.match(review, /The ticket carries `Kind: release`/);
   assert.match(review, /release pull request under `has-human-release`/);
@@ -1184,17 +1185,20 @@ function verdictViolations({ text, table }) {
   if (!raw) violations.push('docs/factory.md: no verification lane section');
   const within = flat(raw);
   for (const [term, pattern] of [
-    ['the work seat', /the `general` seat runs the check at `in_progress`/],
+    ['the work seat', /[Tt]he `general`\s+seat runs candidate verification at `in_progress`/],
     ['the review seat', /the Reviewer judges the evidence at `in_review`/],
-    ['the pair rule', /A release is always followed by a verification/],
-    ['the pair after every release', /the closing pair follows every release/],
+    ['the pair rule', new RegExp(pin('verification-before-release'))],
     ['the published pair', new RegExp(pin('verification-published-like-others'))],
-    ['the pair\'s publication', new RegExp(`${pin('verification-highest-stage')}[\\s\\S]*${pin('verification-after-release')}`)],
+    ['the pair\'s publication', new RegExp(`${pin('verification-lower-pair-stage')}[\\s\\S]*${pin('verification-backlog-empty-budget')}[\\s\\S]*${pin('release-highest-last')}`)],
     ['the promotion of both', /promoted by the `promoted` row/],
     ['ADR-0041', /ADR-0041/],
     ['ADR-0054', /ADR-0054/],
-    ['the next iteration', /`defect` files the next iteration/],
-    ["the iteration's spec approval", /approved by that iteration's spec pull request/],
+    ['the candidate surface', new RegExp(pin('verification-candidate-surface'))],
+    ['the candidate line', new RegExp(pin('verification-candidate-line'))],
+    ['the tree identity', new RegExp(pin('verification-tree-identity'))],
+    ['the rework', new RegExp(pin('verification-defect-rework'))],
+    ['the requirement split', new RegExp(pin('verification-requirement-gap'))],
+    ['the completion is not a PASS', new RegExp(pin('verification-not-pass'))],
     ['the deployed-surface line', /`deployed-surface: <url \| package \| none>`/],
     ['none as a checked surface', /`none` is a valid and checked surface/],
     ['the defect class', /`defect`/],
@@ -1206,22 +1210,22 @@ function verdictViolations({ text, table }) {
     ['the ledger', /epic body's `## Iterations` ledger/],
     ['the measurement call', /`just measure <epic>`/],
     ['the completion on a verdict', /The completion is a verdict, not a merge/],
-    ['the epic acceptance', /The \*\*epic's\*\* acceptance reads that verdict/],
+    ['the epic acceptance', /The \*\*epic's\*\* acceptance reads the release/],
     ['the no-PR exception', /A verification opens no pull request/],
     ['the untouched shared rule', /shared `## Handoffs`/],
     ['the untouched shared rule, stated', /not edited for this lane/],
   ]) if (!pattern.test(within)) violations.push(`docs/factory.md: the verification section has no ${term}`);
   // The seat that acts and the seat that judges are named in Who moves what, each with its duty.
   const mover = (/^- \*\*General\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '').replace(/\s+/g, ' ');
-  if (!/Owns the verification at `in_progress` on the general seat/.test(mover))
-    violations.push('docs/factory.md: Who moves what has no General bullet owning the verification');
+  if (!/Owns candidate verification at `in_progress` on the general seat/.test(mover))
+    violations.push('docs/factory.md: Who moves what has no General bullet owning candidate verification');
   if (!/execute each acceptance check against the surface the spec\s+declares/.test(mover))
     violations.push('docs/factory.md: the General bullet does not name the check it runs');
   if (!/it opens no pull request/.test(mover)) violations.push('docs/factory.md: the General bullet does not state the no-PR duty');
   const reviewer = /^- \*\*Reviewer\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
   if (!/judges the evidence comment\s+where it was recorded/.test(reviewer))
     violations.push('docs/factory.md: the Reviewer evidence read is unstated');
-  if (!/the verification's verdict is the epic's acceptance/.test(oneLine)) violations.push('docs/factory.md: Live acceptance does not read the verdict');
+  if (!/the Planner's release readback after that merge is the epic's\s+acceptance/.test(oneLine)) violations.push('docs/factory.md: Live acceptance does not read the release readback');
   // A failure names its carrier: the epic body's ledger is where the next iteration is read, and
   // no position, status or second lane may take its place.
   if (!/epic body's `## Iterations` ledger/.test(oneLine))
@@ -1254,6 +1258,10 @@ test('a verification completes on its verdict and the class decides the route', 
   assert.deepEqual(verdictViolations(contract), []);
   // A guide without the no-PR exception leaves shared Handoffs contradicting the section.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/A verification opens no pull request/g, 'A verification opens a pull request') }), []);
+  // A guide that omits the candidate tree or the rework fails its own rule pin.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-candidate-surface') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-defect-rework') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-requirement-gap') }), []);
   // A deployment failure described as a defect is the code cycle the class exists to prevent.
   assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'fail-row-returns-author') }), []);
   // The completion row must be the no-PR one; the gate's row notifies the human instead.
@@ -1261,12 +1269,12 @@ test('a verification completes on its verdict and the class decides the route', 
   assert.notDeepEqual(verdictViolations({ ...contract, table: swapped }), []);
   // The published set ends on the release again if the verification stops being the last child.
   assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-published-like-others') }), []);
-  // A failure with no iteration named leaves the defect a parked ticket.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/`defect` files the next iteration[^.]*\./, 'A defect is added to the fix list.') }), []);
-  // A pair published by ordinal is the reading the kind replaces.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-after-release') }), []);
+  // A failure with no requirement split leaves the defect a parked ticket.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-requirement-gap') }), []);
+  // A pair published with the verification highest is the old order returning.
+  assert.notDeepEqual(verdictViolations({ ...contract, text: without(contract.text, 'verification-lower-pair-stage') }), []);
   // Without the ledger, a failing verification is carried by nothing.
-  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace("epic body's `## Iterations` ledger", 'the epic body') }), []);
+  assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replace(/epic body's\s+`## Iterations` ledger/, 'the epic body') }), []);
   // A General bullet that loses its duty is the position with no reader's instruction.
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replaceAll(/execute each acceptance\s+check against the surface the spec\s+declares/g, 'run the checks') }), []);
   assert.notDeepEqual(verdictViolations({ ...contract, text: contract.text.replaceAll('it opens no pull request.', 'it opens a pull request.') }), []);
@@ -1277,12 +1285,35 @@ test('a verification completes on its verdict and the class decides the route', 
   }), []);
   assert.notDeepEqual(verdictViolations({
     ...contract,
-    text: contract.text.replace('the release and its verification, all `backlog`', 'the release, all `backlog`'),
+    text: contract.text.replace('the verification and the release, all `backlog`', 'the release, all `backlog`'),
   }), []);
   // A supersession that names only the Planner's reading leaves the earlier topology ADRs live.
   const adr = read('docs/adr/0041-every-release-is-followed-by-a-verification.md');
   assert.match(adr, /Supersedes:[\s\S]*0009-release-the-spec-as-one-squash\.md/);
   assert.match(adr, /Supersedes:[\s\S]*0016-every-grilled-slice-takes-the-integration-topology\.md/);
+});
+
+test('the guide live acceptance table carries the candidate-before-release rows', () => {
+  const live = guide.slice(guide.indexOf('## Live acceptance'), guide.indexOf('## The platform floor'));
+  const rows = Object.fromEntries(live.split('\n').filter(line => /^\|/.test(line) && !/^\|\s*(?:Scenario|-)/.test(line))
+    .map(line => {
+      const cells = line.split('|').slice(1, -1).map(cell => cell.trim());
+      return [cells[0], cells];
+    }));
+  const expected = {
+    'candidate PASS': /PASS permits the release/,
+    'candidate defect': /rework delivery child and a fresh verification in the same iteration with no spec child/,
+    'tree-mismatch refusal': /one named line per unmet precondition/,
+    'post-merge readback': /merge sha's tree equal to the verified tree/,
+    'host candidate pin separation': /built\/tagged and tested in an isolated sandbox/,
+  };
+  for (const [scenario, pattern] of Object.entries(expected)) {
+    assert.ok(rows[scenario], `docs/factory.md: no live acceptance row ${scenario}`);
+    assert.match(rows[scenario][2], pattern, `docs/factory.md: the ${scenario} row has no expected evidence`);
+  }
+  // The negative: a missing row is a missing live promise.
+  assert.equal(Object.keys(rows).filter(name => name === 'candidate PASS').length, 1);
+  assert.equal(live.includes('| candidate PASS |'), true);
 });
 
 // The host lane is two positions on the seats that already exist, and it is act-only: the
@@ -1308,6 +1339,11 @@ function hostViolations({ text }) {
     ['the unreachable route', /`unreachable` takes `stuck` with `hold-reason` `host-unreachable`/],
     ['the own vocabulary', /a verdict vocabulary is a route table/],
     ['ADR-0044', /ADR-0044/],
+    ['the default pin untouched before merge', new RegExp(pin('host-candidate-default-pin'))],
+    ['the candidate built and tagged', new RegExp(pin('host-candidate-built-tagged'))],
+    ['the candidate isolated', new RegExp(pin('host-candidate-default-untouched'))],
+    ['the installed digest read back', new RegExp(pin('host-candidate-installed-readback'))],
+    ['the rollback target', new RegExp(pin('host-candidate-rollback-target'))],
   ]) if (!pattern.test(stated)) violations.push(`docs/factory.md: the host lane has no ${term}`);
   // The lane's own words are the old three, and the verification's classes never enter it.
   const own = stated.replace(/The verification's `defect[\s\S]*?does not have\./, '');
@@ -1325,6 +1361,9 @@ test('the host lane is act-only and its verdict is the completion', () => {
   assert.notDeepEqual(hostViolations({ ...contract, text: contract.text.replace(/The verification's `defect \| deployment \| unverifiable` is not reused/, 'The `deployment` class is reused') }), []);
   // A guide that loses the three words leaves both routes unstated.
   assert.notDeepEqual(hostViolations({ ...contract, text: contract.text.replace(/`unreachable` takes `stuck` with `hold-reason` `host-unreachable`/, 'an unreachable host parks the ticket') }), []);
+  // A host candidate protocol that drops the untouched default pin or the rollback fails its pin.
+  assert.notDeepEqual(hostViolations({ ...contract, text: without(contract.text, 'host-candidate-default-pin') }), []);
+  assert.notDeepEqual(hostViolations({ ...contract, text: without(contract.text, 'host-candidate-rollback-target') }), []);
   assert.notDeepEqual(hostViolations({ ...contract, text: contract.text.replace(/^## The host lane\n\n([\s\S]*?)\n\n## /m, '') }), []);
 });
 
@@ -1347,8 +1386,8 @@ function slicingSkillViolations({ spec, tickets }) {
   if (!/never a reason to widen one ticket/.test(tickets)) violations.push('to-tickets: a non-goal does not stop a widening');
   if (!/published like any other/.test(tickets) || !/the same `promoted` row/.test(tickets))
     violations.push('to-tickets: the verification child has no promotion');
-  if (!/its budget is\nempty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
-  if (!/its kind is `verification`[\s\S]{0,140}opens no pull request[\s\S]{0,80}surface is the branch its\s+release landed on/.test(tickets)) violations.push('to-tickets: the verification surface is not its release branch');
+  if (!/its\s+budget is\s+empty/.test(tickets)) violations.push('to-tickets: the verification child has no empty budget');
+  if (!/its kind is `verification`[\s\S]{0,140}opens no pull request[\s\S]{0,80}integration branch head[\s\S]{0,40}candidate tree/.test(tickets)) violations.push('to-tickets: the verification surface is not its container\'s integration branch candidate tree');
   return violations;
 }
 
@@ -1360,6 +1399,6 @@ test('the two slicing skills carry the design, the non-goals and the verificatio
   // A publisher that reads the solution instead of the design and the non-goals slices the prose.
   assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace("Read the spec's `## Design` and `## Non-goals` before slicing.", 'Slice the spec.') }), []);
   // A verification child with a full budget is a delivery child wearing another name.
-  assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace(/its budget is\nempty/, 'its budget is the slice') }), []);
+  assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace(/its\s+budget is\s+empty/, 'its budget is the slice') }), []);
   assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: contract.spec.replace(/^## Design$/m, '') }), []);
 });
