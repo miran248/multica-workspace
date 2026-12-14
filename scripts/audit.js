@@ -72,8 +72,13 @@ export const DECLARED_WAKES = loadDeclared().wakes;
 const valueAt = (object, path) => path.split('.').reduce((value, key) => value == null ? undefined : value[key], object);
 const matchesFields = (alternative, rule) => Object.entries(alternative).every(([field, expected]) => {
   const observed = valueAt(rule, field);
+  if (observed === undefined) return false;
+  if (Array.isArray(observed)) {
+    const wanted = (Array.isArray(expected) ? expected : [expected]).map(String).sort();
+    return canonical(observed.map(String).sort()) === canonical(wanted);
+  }
   const allowed = Array.isArray(expected) ? expected : [expected];
-  return observed !== undefined && allowed.includes(observed);
+  return allowed.includes(observed);
 });
 
 /** The graph's container facts, read from the parent map the report already holds: a container is a
@@ -84,6 +89,7 @@ const matchesFields = (alternative, rule) => Object.entries(alternative).every((
  *  alternatives — the park release — are the loop's and reach only a container whose children
  *  include a container, so an ordinary epic's park release is outside the declared set. */
 const wakeInScope = (member, alternative, issue, { containers, filing }) => {
+  if (member.scope === 'ticket') return !containers.has(issue.id);
   if (member.scope !== 'container') return true;
   if (!containers.has(issue.id)) return false;
   const cadence = !Object.keys(alternative).some(field => field === 'condition' || field.startsWith('condition.'));
@@ -91,6 +97,7 @@ const wakeInScope = (member, alternative, issue, { containers, filing }) => {
 };
 
 export function matchesWake(member, rule, issue, scope) {
+  if (member.instruction !== undefined && rule?.instruction !== member.instruction) return false;
   return (member.matches ?? []).some(alternative =>
     wakeInScope(member, alternative, issue, scope) && matchesFields(alternative, rule));
 }
@@ -249,7 +256,9 @@ const IN_FLIGHT = new Set(['queued', 'dispatched', 'running', 'waiting_local_dir
  *  latest comment-started run is terminal and posted no record inside its own window applied no row
  *  at all, so neither direction above has anything to read. A run still in flight is not a line, and
  *  comment-started is the only kind read, so a wake that legitimately writes nothing — the
- *  reviewer's conflicts watch, the iteration close — is not one either. */
+ *  reviewer's conflicts watch, the iteration close — is not one either. The terminal-run guard's
+ *  instruction reuses this same check: the reader and the recipe cannot disagree about which run
+ *  left its row unwritten. */
 export function missingRow(issue, timeline, runs, table) {
   const kind = readKind(issue);
   if (kind === null || kind === CONTAINER) return null;

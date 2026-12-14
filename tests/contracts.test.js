@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROLES, ROOT, loadDeclared, loadTemplate, readJSON, resolve, syntheticBinding } from '../scripts/config.js';
 import { DECLARED_WAKES, catalogueDrift, collect, drift } from '../scripts/audit.js';
+import { GUARD_EVENTS, GUARD_INSTRUCTION, GUARD_NAME } from '../scripts/wake.js';
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
@@ -1479,6 +1480,20 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
     ['MIR-10: declared wake set ≠ once comment.created']);
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['issue.status_changed'], condition: { type: 'issue_field', field: 'status', value: 'cancelled' } }]),
     ['MIR-10: declared wake set ≠ once issue_field status=cancelled']);
+  // The terminal-run guard is the declared rule only with its exact catalogue instruction, mode once
+  // and the three task events; a hand-typed guard or a continuous one is outside the set, and a
+  // container is exempt because its heartbeat covers its terminal runs.
+  const guard = { kind: 'event', mode: 'once', enabled: true, event_types: GUARD_EVENTS,
+    instruction: GUARD_INSTRUCTION };
+  assert.deepEqual(rules([guard]), []);
+  assert.deepEqual(rules([{ ...guard, instruction: 'apply stuck on any end' }]),
+    ['MIR-10: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(rules([{ ...guard, instruction: undefined }]),
+    ['MIR-10: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(rules([{ ...guard, mode: 'continuous' }]),
+    ['MIR-10: declared wake set ≠ continuous task.completed, task.failed, task.cancelled']);
+  assert.deepEqual(graphRules('root-1', [assignee, heartbeat, guard]),
+    ['MIR-30: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
   // The heartbeat is a container's, not a child ticket's; a disabled rule is not drift at all.
   assert.deepEqual(rules([heartbeat]), ['MIR-10: declared wake set ≠ continuous every 86400s']);
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]), []);
@@ -1756,14 +1771,15 @@ test('the residual reads in three directions, and each has its fixture', () => {
       started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
 });
 
-test('the declared wake set is the same three names in the contract and in the audit', () => {
+test('the declared wake set is the same four names in the contract and in the audit', () => {
   const shared = flat(read('shared/instructions.md'));
-  assert.equal(DECLARED_WAKES.length, 3);
+  assert.equal(DECLARED_WAKES.length, 4);
+  assert.ok(DECLARED_WAKES.some(member => member.name === GUARD_NAME));
   for (const member of DECLARED_WAKES) assert.ok(shared.includes(member.name), `shared does not name ${member.name}`);
   assert.match(shared, /a condition that names another ticket or a pull request/);
   assert.match(shared, /never re-armed/);
-  // The three names are the declaration; a fourth in either carrier is a second set.
-  assert.doesNotMatch(shared, /also declared|a fourth/i);
+  // The four names are the declaration; a fifth in either carrier is a second set.
+  assert.doesNotMatch(shared, /also declared|a fifth/i);
   // The five seat briefs render the contract, so each carries the same three names: the bullet is
   // the set's one prose copy, and no role file repeats it.
   const agents = resolve(syntheticBinding(), ROOT).agents;
