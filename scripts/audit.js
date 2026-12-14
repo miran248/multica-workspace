@@ -37,8 +37,6 @@ import { optionNames } from './deployment.js';
 import { ISSUE_HEADINGS, beginsAsRecord, kindOf, loadTable, lintIssue, parseRecord } from './route.js';
 
 const HOLD = 'hold-reason';
-/** The label a loop epic carries; its two wakes are the one container the set declares by name. */
-const LOOP = 'has-loop';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
 
 /** A ticket is open until its status category says otherwise; a fixture carrying no category is
@@ -47,8 +45,6 @@ const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${obs
  *  closed container set is read for. */
 const CLOSED = new Set(['done', 'cancelled', 'closed']);
 export const open = issue => (issue.status_category ? !CLOSED.has(issue.status_category) : !CLOSED.has(issue.status));
-
-const labelsOf = issue => (issue.labels ?? []).map(label => label?.name ?? label);
 
 /** The declared wake set — the whole list, read from the declared table. `shared/instructions.md`
  *  carries the same names in the bullet every seat brief renders, and a pin refuses a drift between
@@ -68,9 +64,10 @@ export function matchesWake(member, rule) {
     }));
 }
 
-/** A member scoped to a container applies only to the loop container today; the graph read that
- *  replaces the label is stage 5's, and the scope is the declared shape stage 5 reads. */
-const wakeInScope = (member, issue) => member.scope !== 'container' || labelsOf(issue).includes(LOOP);
+/** A member scoped to a container applies to a container the graph names — a ticket its children
+ *  point at — at any depth. The parent map already holds the fact, so no label can forget it or
+ *  fake it: a nested container is as much a container as the root. */
+const wakeInScope = (member, issue, containers) => member.scope !== 'container' || containers.has(issue.id);
 
 /** The offline catalogue scan: one line per live carrier still instructing a retired row. The scope
  *  is the tracked tree minus the records that keep their text by design and the declaring table
@@ -383,7 +380,7 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
       add(line(carrier, 'parent', 'absent'));
     // A disabled rule is not drift, and a rule inside the declared set is the set working.
     for (const rule of (live.wakes ?? {})[issue.id] ?? []) {
-      if (!enabled(rule) || declaredTable.wakes.some(member => wakeInScope(member, issue) && matchesWake(member, rule))) continue;
+      if (!enabled(rule) || declaredTable.wakes.some(member => wakeInScope(member, issue, containers) && matchesWake(member, rule))) continue;
       add(line(carrier, 'declared wake set', wakeShape(rule)));
     }
     // A blocked ticket carries its reason, and no ticket outside `blocked` carries one.

@@ -16,13 +16,14 @@ to infer from the conversation, and a run that guesses it files work nobody can 
   iterations ledger and closing pair live in its body.
 - **iteration N** — a stage of a root epic: the spec child at stage 1, then the tickets its spec
   publishes, in the stages that spec gives them.
-- **loop child** — a child epic of a `has-loop` container, one per repository of the project, filed
-  by that container's woken run at its own stage. It is an ordinary epic in every other respect.
+- **child epic** — a child container of a container whose children include a container, one per
+  repository of the project, filed by that container's woken run at its own stage. It is an ordinary
+  epic in every other respect.
 - **drill** — a throwaway project and disposable repositories that prove a graph change, or a change
   to how a wake, a park or an iteration behaves, on the platform before the catalogue reaches a live
   project.
 
-An iteration and a loop child carry **no** root ceremony: the packet, the labels and the readback are
+An iteration and a child epic carry **no** root ceremony: the packet, the labels and the readback are
 root-only facts, and a child epic filed with `has-human-spec` dies, because iterations run unattended
 and only `main` waits.
 

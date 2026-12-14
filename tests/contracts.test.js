@@ -757,7 +757,7 @@ function loopContractViolations({ glossary, planner, guide }) {
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
   const loop = /^## The loop epic\n\n([\s\S]*?)\n\n## /m.exec(guide)?.[1] ?? '';
-  for (const term of ['`has-loop`', '`in_progress`', 'charter'])
+  for (const term of ['children include a container', '`in_progress`', 'charter'])
     if (!loop.includes(term)) violations.push(`docs/factory.md: the loop section does not name ${term}`);
   return violations;
 }
@@ -1411,34 +1411,45 @@ test('a parentless ticket an agent seat owns is a line, and the human seat\'s ow
 test('a wakeup rule outside the declared set is a line naming the rule', () => {
   const holding = auditTicket({ assignee_type: 'agent', status: 'in_progress', status_category: 'in_progress', parent_issue_id: 'parent' });
   const rules = wakes => auditLines([holding], { 'ticket-1': wakes });
-  // Declared: what wires two tickets together, the reviewer's conflicts watch, and the loop's two.
+  // Declared: what wires two tickets together, the reviewer's conflicts watch, and the container's two.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } }]), []);
   assert.deepEqual(rules([{ kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'pull_request', event: 'conflicts' } }]), []);
-  const loop = auditTicket({ ...holding, labels: [{ name: 'has-loop' }] });
-  assert.deepEqual(auditLines([loop], { 'ticket-1': [
-    { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
-    { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 },
-  ] }), []);
-  // The park release the Planner's contract arms is a continuous assignee condition, not the
-  // retired status field: the declared table accepts the shape the contract actually arms.
   const assignee = { kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000,
     condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
   const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
-  assert.deepEqual(auditLines([loop], { 'ticket-1': [assignee, heartbeat] }), []);
+  const containerBody = '## WHAT\n\nA container.\n';
+  const root = auditTicket({ ...holding, id: 'root-1', identifier: 'MIR-30', parent_issue_id: null, description: containerBody });
+  const nested = auditTicket({ ...holding, id: 'nested-1', identifier: 'MIR-31', parent_issue_id: 'root-1', description: containerBody });
+  const leaf = auditTicket({ id: 'leaf-1', identifier: 'MIR-32', parent_issue_id: 'nested-1', assignee_type: 'agent' });
+  const graph = [root, nested, leaf];
+  const graphRules = (id, wakes) => auditLines(graph, { [id]: wakes });
+  // A container that files child epics is read from the graph: its two declared rules are inside
+  // the set with no label, at the root and at depth.
+  assert.deepEqual(graphRules('root-1', [
+    { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
+    heartbeat,
+  ]), []);
+  assert.deepEqual(graphRules('nested-1', [assignee, heartbeat]), []);
+  // A container that files children with an undeclared wake is a line by key.
+  assert.deepEqual(graphRules('nested-1', [{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
+    ['MIR-31: declared wake set ≠ once comment.created']);
+  // An ordinary container carrying the heartbeat and no park release is inside the declared set.
+  const ordinary = auditTicket({ ...holding, id: 'ordinary-1', identifier: 'MIR-40', parent_issue_id: null, description: containerBody });
+  const ordinaryChild = auditTicket({ id: 'ordinary-child', identifier: 'MIR-41', parent_issue_id: 'ordinary-1', assignee_type: 'agent' });
+  assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [heartbeat] }), []);
   // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
   const declared = loadDeclared(ROOT);
   const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
   assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutLoop,
-    live: auditLive([loop], { 'ticket-1': [heartbeat] }) }),
-  ['MIR-10: declared wake set ≠ continuous every 86400s']);
+    live: auditLive(graph, { 'nested-1': [heartbeat] }) }),
+  ['MIR-31: declared wake set ≠ continuous every 86400s']);
   // Invented: a bare fire-once rule, and the self-status condition the platform retired.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-10: declared wake set ≠ once comment.created']);
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['issue.status_changed'], condition: { type: 'issue_field', field: 'status', value: 'cancelled' } }]),
     ['MIR-10: declared wake set ≠ once issue_field status=cancelled']);
-  // The heartbeat is the loop epic's, not any ticket's; a disabled rule is not drift at all.
-  assert.deepEqual(rules([{ kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 }]),
-    ['MIR-10: declared wake set ≠ continuous every 86400s']);
+  // The heartbeat is a container's, not a child ticket's; a disabled rule is not drift at all.
+  assert.deepEqual(rules([heartbeat]), ['MIR-10: declared wake set ≠ continuous every 86400s']);
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]), []);
 });
 
