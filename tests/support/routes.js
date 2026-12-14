@@ -45,7 +45,7 @@ const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
  *  `just ticket` makes beside the ticket and its comments, and `parent` is the ticket `issue get`
  *  answers for a read of the parent's key — the double refuses any other reference, as the platform
  *  does. */
-export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, runs = [], messages = {}, children = { stages: [] }, links = [], parent = null } = {}) {
+export function platformDouble({ issue = ticket(), comments = [], agents = seats().agents, members = seats().members, commentTriggered = false, noAgentRoute = false, runs = [], messages = {}, children = { stages: [] }, links = [], parent = null } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
   // The epic's children are the promotion's own targets: a close writes each child's row, so the
@@ -77,7 +77,9 @@ export function platformDouble({ issue = ticket(), comments = [], agents = seats
       const posted = { ...comment(content), parent_id: flag('parent') };
       state.comments.push(posted);
       moved();
-      return { id: posted.id };
+      // 0.15.1 reports a comment that triggers no agent on the response and stderr; the response
+      // shape is modelled here so a row proves it treats the diagnostic as output and not a block.
+      return { id: posted.id, ...(noAgentRoute ? { no_agent_route: true } : {}) };
     }
     if (entity === 'issue' && action === 'status') {
       const target = held(args[2]) ?? state.issue;
