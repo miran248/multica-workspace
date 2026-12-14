@@ -66,7 +66,7 @@ records the gap.
 
 ## The loop
 
-A loop epic is the `has-loop` container, and its rules live in the guide's `## The loop epic`
+A loop epic is a container whose children include a container, and its rules live in the guide's `## The loop epic`
 section and the glossary's loop entries: the iteration, the dispatch, the park, the count, the
 standing constraint and the cascade sweep are stated there once, and this file states only what the
 seat does with them. Its children are ordinary epics, so their base, their head and their rework all

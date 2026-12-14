@@ -329,14 +329,14 @@ the verification reads. `none` is a valid and checked surface — the artefact i
 
 ## The loop
 
-**loop epic** — the `has-loop` container in the Factory workflow: one epic that files its own child
+**loop epic** — a container whose children include a container in the Factory workflow: one epic that files its own child
 epics, one iteration at a time, from the charter it keeps in its own body. It is a container, so it
 is exempt from the epic's shape — no acceptance readback, no integration branch, no release child, no
 spec child, no `Kind:` line — and from nothing else: it enters the workflow, reaches `done` or
 `cancelled`, and every child epic it files still lands on `main` through its own spec PR merge.
 Its children are child epics, one per repository of the project; a delivery ticket child is a
-finding. `done` retires the programme; `cancelled` runs the cascade sweep. The flag is `has-loop`,
-declared with `triage: false`.
+finding. `done` retires the programme; `cancelled` runs the cascade sweep. The fact is read from the
+graph, not from a label.
 
 **iteration on a loop epic** — one stage of the container, and its boundary is the platform's own
 sub-issue wake: the parent is woken when every sub-issue is closed, or when a stage closes while the

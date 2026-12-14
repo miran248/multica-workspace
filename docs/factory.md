@@ -416,9 +416,8 @@ have. ADR-0044 records the lane and the alternatives it rejects.
 
 ## The loop epic
 
-A loop epic is the one container in this workflow that files its own child epics. It carries the
-`has-loop` epic flag and lives in the project whose programme it runs; its children are child
-epics, one per repository of that project, and a delivery ticket child is a finding. It is exempt from the epic's shape and from nothing else: no
+A loop epic is one container in this workflow whose children include a container: it files its own child epics and lives in the project whose programme it runs; its children are child
+epics, one per repository of that project, and a delivery ticket child is a finding. The fact is read from the graph, never from a label. It is exempt from the epic's shape and from nothing else: no
 acceptance readback, no integration branch, no release child, no spec child, no repository line in
 any body it files, because it opens no pull request of its own. It is not exempt
 from the workflow — it enters these positions in a project, moves through them, reaches `done` or
@@ -458,8 +457,8 @@ open child epics, or a spec PR unmerged across two iterations: the loop parks wi
 the reason instead of filing again. The human merge queue is the de facto cap, since nothing past
 a spec merge can land.
 
-**The standing constraint.** A loop epic's destination may never include `has-loop`, the
-charter's loop section, its wakes or the `drill` entry. Those arrive as an ordinary epic with a
+**The standing constraint.** A loop epic's destination may never include its graph predicate,
+the charter's loop section, its wakes or the `drill` entry. Those arrive as an ordinary epic with a
 human spec merge — exactly as this slice arrived — because with no cap and no per-iteration gate
 that is what stops a loop from rewriting the rules it runs under. The Reviewer sends back a spec
 PR under a loop epic whose `## NON-GOALS` reaches them; the same change is ordinary work everywhere

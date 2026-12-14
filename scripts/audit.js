@@ -37,8 +37,6 @@ import { optionNames } from './deployment.js';
 import { ISSUE_HEADINGS, beginsAsRecord, kindOf, loadTable, lintIssue, parseRecord } from './route.js';
 
 const HOLD = 'hold-reason';
-/** The label a loop epic carries; its two wakes are the one container the set declares by name. */
-const LOOP = 'has-loop';
 const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${observed}`;
 
 /** A ticket is open until its status category says otherwise; a fixture carrying no category is
@@ -47,8 +45,6 @@ const line = (carrier, expected, observed) => `${carrier}: ${expected} ≠ ${obs
  *  closed container set is read for. */
 const CLOSED = new Set(['done', 'cancelled', 'closed']);
 export const open = issue => (issue.status_category ? !CLOSED.has(issue.status_category) : !CLOSED.has(issue.status));
-
-const labelsOf = issue => (issue.labels ?? []).map(label => label?.name ?? label);
 
 /** The declared wake set — the whole list, read from the declared table. `shared/instructions.md`
  *  carries the same names in the bullet every seat brief renders, and a pin refuses a drift between
@@ -59,18 +55,30 @@ export const DECLARED_WAKES = loadDeclared().wakes;
  *  value or values it accepts: all fields must hold for the alternative to match, and any
  *  alternative matching puts the rule inside the member's shape. */
 const valueAt = (object, path) => path.split('.').reduce((value, key) => value == null ? undefined : value[key], object);
-export function matchesWake(member, rule) {
-  return (member.matches ?? []).some(alternative =>
-    Object.entries(alternative).every(([field, expected]) => {
-      const observed = valueAt(rule, field);
-      const allowed = Array.isArray(expected) ? expected : [expected];
-      return observed !== undefined && allowed.includes(observed);
-    }));
-}
+const matchesFields = (alternative, rule) => Object.entries(alternative).every(([field, expected]) => {
+  const observed = valueAt(rule, field);
+  const allowed = Array.isArray(expected) ? expected : [expected];
+  return observed !== undefined && allowed.includes(observed);
+});
 
-/** A member scoped to a container applies only to the loop container today; the graph read that
- *  replaces the label is stage 5's, and the scope is the declared shape stage 5 reads. */
-const wakeInScope = (member, issue) => member.scope !== 'container' || labelsOf(issue).includes(LOOP);
+/** The graph's container facts, read from the parent map the report already holds: a container is a
+ *  ticket its children point at, and a container that files child epics is one whose children
+ *  include a container. No label can forget or fake either, and no second page is read. A member
+ *  scoped to a container reaches a container at any depth: its cadence alternative — the
+ *  heartbeat, carrying no condition — is the floor every container carries, while its condition
+ *  alternatives — the park release — are the loop's and reach only a container whose children
+ *  include a container, so an ordinary epic's park release is outside the declared set. */
+const wakeInScope = (member, alternative, issue, { containers, filing }) => {
+  if (member.scope !== 'container') return true;
+  if (!containers.has(issue.id)) return false;
+  const cadence = !Object.keys(alternative).some(field => field === 'condition' || field.startsWith('condition.'));
+  return cadence || filing.has(issue.id);
+};
+
+export function matchesWake(member, rule, issue, scope) {
+  return (member.matches ?? []).some(alternative =>
+    wakeInScope(member, alternative, issue, scope) && matchesFields(alternative, rule));
+}
 
 /** The offline catalogue scan: one line per live carrier still instructing a retired row. The scope
  *  is the tracked tree minus the records that keep their text by design and the declaring table
@@ -341,6 +349,11 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
   // a container, and the read that finds them is what keeps its epic off this report.
   const issues = live.issues ?? [];
   const containers = new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
+  // A container that files child epics has a child that is itself a container; both facts come
+  // from the one parent map, so the board is paged once.
+  const filing = new Set(issues.filter(issue => issue.parent_issue_id && containers.has(issue.id))
+    .map(issue => issue.parent_issue_id));
+  const scope = { containers, filing };
   const slicing = slicingDrift(issues);
   const tickets = [];
   for (const issue of issues) {
@@ -383,7 +396,7 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
       add(line(carrier, 'parent', 'absent'));
     // A disabled rule is not drift, and a rule inside the declared set is the set working.
     for (const rule of (live.wakes ?? {})[issue.id] ?? []) {
-      if (!enabled(rule) || declaredTable.wakes.some(member => wakeInScope(member, issue) && matchesWake(member, rule))) continue;
+      if (!enabled(rule) || declaredTable.wakes.some(member => matchesWake(member, rule, issue, scope))) continue;
       add(line(carrier, 'declared wake set', wakeShape(rule)));
     }
     // A blocked ticket carries its reason, and no ticket outside `blocked` carries one.

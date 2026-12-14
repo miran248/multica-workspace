@@ -71,7 +71,7 @@ test('two chained renames apply in order and keep the object identity', t => {
   const f = fixture(t);
   f.state.labels.push({ id: id(820), name: 'ancient-label', color: '#111111', description: 'x', resource_type: 'issue' });
   const path = join(f.root, 'templates/default.json'), catalog = JSON.parse(readFileSync(path, 'utf8'));
-  catalog.labels['has-loop'].name = 'loop-flag';
+  catalog.labels['has-human-spec'].name = 'loop-flag';
   writeFileSync(path, JSON.stringify(catalog));
   writeLedger(f, [
     { kind: 'rename', entity: 'label', from: 'ancient-label', to: 'middle-label' },
@@ -99,7 +99,7 @@ test('the two epic-label renames keep the live identity and their issues', t => 
   assert.equal(releases.name, 'has-human-release');
   assert.equal(releases.usage_count, 2);
   assert.ok(!f.state.labels.some(label => ['human-assigned', 'manual-merge'].includes(label.name)));
-  assert.equal(f.state.labels.length, 6);
+  assert.equal(f.state.labels.length, 5);
   assert.deepEqual(result.result.migrations, ['human-assigned→has-human-implementer', 'manual-merge→has-human-release']);
 });
 
@@ -130,9 +130,9 @@ test('a retired label still in use is refused until its own event is present', t
 test('purging a consumed rename leaves the catalog as the only declaration', t => {
   const f = fixture(t);
   const path = join(f.root, 'templates/default.json'), catalog = JSON.parse(readFileSync(path, 'utf8'));
-  catalog.labels['has-loop'].name = 'loop-flag';
+  catalog.labels['has-human-spec'].name = 'loop-flag';
   writeFileSync(path, JSON.stringify(catalog));
-  writeLedger(f, [{ kind: 'rename', entity: 'label', from: 'has-loop', to: 'loop-flag' }]);
+  writeLedger(f, [{ kind: 'rename', entity: 'label', from: 'has-human-spec', to: 'loop-flag' }]);
   sync({ ...options(f), repository: f.binding.repository });
   writeFileSync(ledgerPath(f.root), '');
   f.state.calls = [];

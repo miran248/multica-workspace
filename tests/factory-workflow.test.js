@@ -618,8 +618,8 @@ test('the container ceremony ends on one question and the kickoff creates, label
     guide,
   };
   assert.deepEqual(kickoffViolations(contract), []);
-  // The placement ladder is the skill's argument: root, iteration, loop child, drill.
-  for (const placement of ['root epic', 'iteration N', 'loop child', 'drill'])
+  // The placement ladder is the skill's argument: root, iteration, child epic, drill.
+  for (const placement of ['root epic', 'iteration N', 'child epic', 'drill'])
     assert.match(contract.epic, new RegExp(`\\*\\*${placement}\\*\\*`), `epic: no ${placement} placement`);
   // The container's shape is its children's, so the skill declares no kind line.
   assert.doesNotMatch(contract.epic, /`Kind: epic`/);
@@ -949,7 +949,7 @@ const COLUMN_SNAPSHOT = [
 ];
 
 const LOOP_GUIDE = [
-  ['the container', /`has-loop` epic flag/],
+  ['the container', /children include a container/],
   ['the container shape', new RegExp(pin('loop-one-container'))],
   ['the acceptance exemption', /no\s+acceptance readback/],
   ['the integration-branch exemption', /no integration branch/],
@@ -973,13 +973,13 @@ const LOOP_GUIDE = [
   ['the counting rule', /in-flight count by phase/],
   ['the revisit trigger', /more than five\s+open child epics/],
   ['the unmerged-spec trigger', /unmerged across two iterations/],
-  ['the standing constraint', /destination may never include `has-loop`[^.]*`drill` entry/],
+  ['the standing constraint', /destination may never include its graph predicate[^.]*`drill` entry/],
   ['the cascade sweep', /cancelled-epic sweep one level up/],
   ['the child sweep', /per-epic sweep/],
 ];
 
 const LOOP_CHARTER = [
-  ['the container', /`has-loop` container/],
+  ['the container', /container whose children include a container/],
   ['the charter template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
   ['the posture', /spec agent, release human/],
   ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
