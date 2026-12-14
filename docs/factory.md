@@ -105,7 +105,9 @@ declared in `templates/declared.json`, a delivery pull request based on `main`, 
 partial row in any of its three residual states (a `promoted` record with no position behind it, a
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
-declared set in `templates/declared.json`, and a `hold-reason` that disagrees with the position —
+declared set in `templates/declared.json`, a ticket nothing can start — open, blocker-free, no run in
+flight, no armed rule, and a position no lane rests in — and a `hold-reason` that disagrees with the
+position —
 writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
 

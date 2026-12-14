@@ -1392,13 +1392,28 @@ const auditTable = loadTable(ROOT);
 const auditCatalog = loadTemplate();
 const ticketBody = () => renderIssue({ repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'A goal.',
   acceptance: ['A criterion.'], traps: [], non_goals: ['No scope.'] });
+// Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
+// and every resting position silent. The two shapes this programme met have their own fixture.
+const heartbeatRule = { id: 'wake-hb', kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400 };
+const guardRule = (overrides = {}) => ({ id: 'wake-g', kind: 'event', mode: 'once', enabled: true,
+  disabled_at: null, paused_reason: null, fire_count: 0, event_types: GUARD_EVENTS,
+  instruction: GUARD_INSTRUCTION, ...overrides });
+// The woken board's rules: every container carries its heartbeat and every child ticket its guard, so
+// a fixture that does not name an issue's rules models the board `just wake <epic>` left behind. A
+// test silences the default for one ticket by naming it in `wakes` — an empty array is no rule.
+const woken = (issues, wakes = {}) => {
+  const containers = new Set(issues.map(issue => issue.parent_issue_id).filter(Boolean));
+  const filled = { ...wakes };
+  for (const issue of issues) if (!(issue.id in filled)) filled[issue.id] = [containers.has(issue.id) ? heartbeatRule : guardRule()];
+  return filled;
+};
 const auditLive = (issues, wakes = {}, pulls = []) => ({
   workflow: 'Factory',
   steps: auditTable.statuses.map(status => ({ status_key: status, handler: { type: 'none' } })),
   labels: Object.values(auditCatalog.labels).map(label => label.name),
   properties: [{ id: 'prop-1', name: 'hold-reason', type: 'select', config: { options: auditCatalog.properties['hold-reason'].options.map((name, index) => ({ id: `option-${index}`, name, color: '#6b7280' })) } }],
   issues,
-  wakes,
+  wakes: woken(issues, wakes),
   pulls,
 });
 const auditLines = (issues, wakes, pulls) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes, pulls) });
@@ -1472,8 +1487,11 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   // The set is the table's, not a literal: dropping the container member makes the heartbeat drift.
   const declared = loadDeclared(ROOT);
   const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
+  // A rule outside the dropped member keeps the other tickets of the graph off the idle line: the
+  // cross-ticket condition is declared under either table, and the guard is the ticket's own.
+  const wired = { id: 'wake-w', kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } };
   assert.deepEqual(drift({ table: auditTable, catalog: auditCatalog, declared: withoutLoop,
-    live: auditLive(graph, { 'nested-1': [heartbeat] }) }),
+    live: auditLive(graph, { 'nested-1': [heartbeat], 'root-1': [wired], 'deep-1': [wired], 'leaf-1': [guardRule()] }) }),
   ['MIR-31: declared wake set ≠ continuous every 86400s']);
   // Invented: a bare fire-once rule, and the self-status condition the platform retired.
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
@@ -1494,9 +1512,11 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
     ['MIR-10: declared wake set ≠ continuous task.completed, task.failed, task.cancelled']);
   assert.deepEqual(graphRules('root-1', [assignee, heartbeat, guard]),
     ['MIR-30: declared wake set ≠ once task.completed, task.failed, task.cancelled']);
-  // The heartbeat is a container's, not a child ticket's; a disabled rule is not drift at all.
+  // The heartbeat is a container's, not a child ticket's; a disabled rule is not wake drift at all,
+  // and a ticket it leaves with nothing armed reads on the idle line.
   assert.deepEqual(rules([heartbeat]), ['MIR-10: declared wake set ≠ continuous every 86400s']);
-  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]), []);
+  assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: false, event_types: ['comment.created'] }]),
+    ['MIR-10: a starter ≠ none (in_progress, no in-flight run, no armed rule)']);
 });
 
 test('a live body the writer refuses is a line by key, and legacy bodies are not drift', () => {
@@ -1538,7 +1558,7 @@ test('a delivery pull request on `main` and a live `Branch:` line each print one
 // hides cancelled issues unless `--include-closed`, and anything the audit has no business doing —
 // any write — throws, so a report that wrote fails the test instead of hiding it. The pull requests
 // are injected, so the read never reaches GitHub.
-const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...args) => {
+const fixtureRead = ({ issues, timelines = {}, runs = {}, wakes = {} }) => (workspace, ...args) => {
   const flag = name => { const index = args.indexOf(`--${name}`); return index === -1 ? null : args[index + 1]; };
   const [entity, action, third] = args;
   if (entity === 'workflow' && action === 'get')
@@ -1552,7 +1572,7 @@ const fixtureRead = ({ issues, timelines = {}, runs = {} }) => (workspace, ...ar
     const page = visible.slice(offset, offset + Number(flag('limit') ?? 50));
     return { issues: page, has_more: offset + page.length < visible.length };
   }
-  if (entity === 'issue' && action === 'wakeup') return [];
+  if (entity === 'issue' && action === 'wakeup') return woken(issues, wakes)[args[3]] ?? [];
   if (entity === 'issue' && action === 'timeline') return timelines[args[2]] ?? [];
   if (entity === 'issue' && action === 'runs') return runs[args[2]] ?? [];
   throw new Error(`the audit reached for ${args.join(' ')}`);
@@ -1769,6 +1789,65 @@ test('the residual reads in three directions, and each has its fixture', () => {
     timelines: { 'MIR-95-id': [positionMove('backlog', 'todo', '2026-12-12T20:59:00Z'), promotedRecord('2026-12-12T20:59:02Z')] },
     runs: { 'MIR-95-id': [run(), run({ id: 'run-2', created_at: '2026-12-12T20:58:50Z',
       started_at: '2026-12-12T20:58:50Z', completed_at: '2026-12-12T20:59:30Z' })] } }), []);
+});
+
+// Nothing may be left idle: one predicate, one line naming the fact that holds the ticket there,
+// and every resting position silent. The two shapes this programme met have their own fixture.
+test('the idle line names the fact that holds a ticket, and every resting position is silent', () => {
+  const epic = fixtureEpic('MIR-200');
+  const child = (overrides = {}) => fixtureChild('MIR-200', 'MIR-201', 1, { status: 'in_progress', ...overrides });
+  const one = (state) => fixtureLines({ issues: [epic, child()], ...state,
+    wakes: { 'MIR-200-id': [heartbeatRule], 'MIR-201-id': [], ...(state.wakes ?? {}) } });
+  // MIR-641's shape: the comment-started run ended writing nothing and the ticket still sits in a
+  // working position, no run in flight and its one guard spent. A spent guard is not armed — a
+  // check that ignored its fire would keep the line silent — so the line prints with the fact.
+  const idleLine = 'MIR-201: a starter ≠ none (in_progress, no in-flight run, no armed rule)';
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule({ enabled: false, disabled_at: '2026-12-14T00:00:00Z', fire_count: 1 })] } }), [idleLine]);
+  // A guard whose fire is spent while it still reads enabled is spent, not armed: it silences nothing.
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule({ fire_count: 1 })] } }), [idleLine]);
+  // A run still in flight is a starter, and so is an armed rule that has not spent its fire.
+  assert.deepEqual(one({ runs: { 'MIR-201-id': [run({ status: 'running', completed_at: null })] } }), []);
+  assert.deepEqual(one({ wakes: { 'MIR-201-id': [guardRule()] } }), []);
+  // A blocker still open means something is awaited; a closed one is history.
+  assert.deepEqual(one({ issues: [epic, { ...child(), blocked_by: [{ id: 'blocker', status: 'in_progress', closed: false }], blocked_count: 1 }] }), []);
+  assert.deepEqual(one({ issues: [epic, { ...child(), blocked_by: [{ id: 'blocker', status: 'done', closed: true }], blocked_count: 0 }] }), [idleLine]);
+  // The resting positions: a review gate, a hold, and the human lane's own queue — that lane is
+  // pulled by the person, so no rule is its starter by design.
+  for (const resting of [
+    child({ identifier: 'MIR-202', status: 'in_review' }),
+    { ...child({ identifier: 'MIR-203', status: 'blocked' }), properties: { 'prop-1': 'option-1' } },
+    { ...child({ identifier: 'MIR-204', status: 'todo' }), assignee_type: 'member' },
+  ]) assert.deepEqual(one({ issues: [epic, resting] }), [], resting.status);
+  // A child filed in `backlog` at a stage above the frontier is awaiting its promotion run.
+  assert.deepEqual(fixtureLines({ issues: [epic, child(), fixtureChild('MIR-200', 'MIR-205', 2)] }), []);
+  // A child under a container that has not started, or that the sweep cancelled, awaits the
+  // container's own position: the sweep's remainder is the cancelled run's.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-210', 'backlog'), fixtureChild('MIR-210', 'MIR-211', 1)],
+    wakes: { 'MIR-211-id': [] } }), []);
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-220', 'cancelled'),
+    fixtureChild('MIR-220', 'MIR-221', 1, { status: 'in_progress' })], wakes: { 'MIR-221-id': [] } }), []);
+  // MIR-663's shape: the child was filed in `backlog` after the promotion edge had already fired
+  // — it holds the frontier stage and nothing on the ticket is left to promote it. A backlog child
+  // one stage above is resting, so only the frontier one prints.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-230', 'in_progress'), fixtureChild('MIR-230', 'MIR-231', 8),
+    fixtureChild('MIR-230', 'MIR-232', 9)], wakes: { 'MIR-231-id': [], 'MIR-232-id': [] } }),
+  ['MIR-231: a starter ≠ none (backlog at frontier stage 8, no in-flight run, no armed rule)']);
+  // A container left in `todo` with open work and no armed rule is its own line, and its frontier
+  // child in `backlog` is the same state one level down.
+  assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-240', 'todo'), fixtureChild('MIR-240', 'MIR-241', 1)],
+    wakes: { 'MIR-240-id': [], 'MIR-241-id': [] } }), [
+    'MIR-240: a starter ≠ none (todo, no in-flight run, no armed rule)',
+    'MIR-241: a starter ≠ none (backlog at frontier stage 1, no in-flight run, no armed rule)',
+  ]);
+  // The guide names the class only: the heal path is named once, in the Planner's heartbeat
+  // contract, and the terminal-run guard is not that starter.
+  const guide = flat(read('docs/factory.md'));
+  const planner = flat(read('roles/planner.md'));
+  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in/);
+  assert.doesNotMatch(guide, /the starter the audit's idle line names/);
+  assert.equal(planner.split("the starter the audit's idle line names").length - 1, 1);
+  assert.match(planner, /The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard/);
+  assert.match(planner, /The terminal-run guard is not that starter, because a ticket whose run wrote its record never reaches it\./);
 });
 
 test('the declared wake set is the same four names in the contract and in the audit', () => {

@@ -22,7 +22,12 @@
  *  its iteration — above the published pair, or beside open work — was filed into a set that had
  *  already moved on, and a mixed stage reads a container child as the work it is. A container child
  *  that names no gate — no label of the catalogue's `has-human-*` family — is the one illegal shape
- *  a mixed stage has, and it is named by key. The offline half reads `templates/declared.json`: each
+ *  a mixed stage has, and it is named by key. Nothing may be left idle: a ticket that is open,
+ *  blocker-free, carries no run in flight and no armed rule, and holds a position no lane rests in is
+ *  a line naming the fact that makes it idle, while `backlog` awaiting its promotion run, `in_review`
+ *  at a gate, `blocked`'s hold, the cancelled sweep's remainder and the human lane's own queue stay
+ *  silent. That line starts nothing; the container's heartbeat is the starter that heals it. The
+ *  offline half reads `templates/declared.json`: each
  *  retired row's exact measured phrases are scanned over the tracked tree minus `docs/adr/**`, `docs/specs/**`,
  *  `CHANGELOG.md` and the declaring table itself, with only a line beginning `Retired:` stripped,
  *  and the declared wake set is the same table's `wakes` rather than a literal. "Inert" is
@@ -36,6 +41,7 @@ import { ROOT, canonical, loadDeclared, loadTemplate } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { optionNames } from './deployment.js';
+import { frontier } from './promote.js';
 import { CONTAINER, ISSUE_HEADINGS, WORK_KINDS, beginsAsRecord, childKind, loadTable, lintIssue, parseRecord } from './route.js';
 
 const HOLD = 'hold-reason';
@@ -272,6 +278,94 @@ export function missingRow(issue, timeline, runs, table) {
   return wrote ? null : `none (run ${started.id}, ended ${to}, still ${issue.status})`;
 }
 
+/** A rule is armed while the platform reports it enabled and it has not spent its fire: a mode-once
+ *  rule has its one fire, a continuous rule its budget, and the platform disables or pauses the
+ *  rule it spent. A spent guard must therefore read as spent and never as armed, or the idle line
+ *  would stay silent for the very run that ended writing nothing. */
+const armed = rule => enabled(rule) && !rule.paused_reason
+  && Number(rule.fire_count ?? 0) < (rule.mode === 'once' ? 1
+    : (Number.isFinite(rule.max_fires) ? rule.max_fires : Infinity));
+
+/** Blocker-free: no blocker relation is open and no open blocker is counted. A closed blocker is
+ *  history, so a ticket that waited on a finished one is reachable again. */
+const blockedBy = issue => (issue.blocked_by ?? [])
+  .some(blocker => !(blocker?.closed === true || CLOSED.has(blocker?.status)))
+  || Number(issue.blocked_count ?? 0) > 0;
+
+/** The positions a lane reads as at rest: a review gate, a hold, and the human lane's own queue —
+ *  that lane is pulled by the person, so no rule is its starter by design. */
+const AT_REST = new Set(['in_review', 'blocked']);
+/** A container that has not started, is held, or awaits its gate moves nothing beneath it: a child
+ *  in `backlog` under one waits on the container's own position. */
+const RESTING_CONTAINER = new Set(['backlog', 'in_review', 'blocked']);
+
+/** A ticket is under a cancelled container when `parent_issue_id` reaches a container the sweep
+ *  cancelled: those open children are the sweep's remainder, which the cancelled run owns. */
+function underCancelled(issue, byId) {
+  const seen = new Set();
+  let at = issue.parent_issue_id ? byId.get(issue.parent_issue_id) : null;
+  while (at && !seen.has(at.id)) {
+    if (at.status === 'cancelled' || at.status_category === 'cancelled') return true;
+    seen.add(at.id);
+    at = at.parent_issue_id ? byId.get(at.parent_issue_id) : null;
+  }
+  return false;
+}
+
+/** The children of each container grouped by stage, the shape `frontier` reads, so the idle line
+ *  cannot disagree with the stage a promotion would take. */
+const stageNumber = issue => ([null, undefined, ''].includes(issue.stage) ? null : Number(issue.stage));
+
+function stagesOf(issues) {
+  const grouped = new Map();
+  for (const issue of issues) {
+    if (!issue.parent_issue_id) continue;
+    if (!grouped.has(issue.parent_issue_id)) grouped.set(issue.parent_issue_id, new Map());
+    const stages = grouped.get(issue.parent_issue_id);
+    const at = stageNumber(issue);
+    if (at === null || !Number.isFinite(at)) continue;
+    if (!stages.has(at)) stages.set(at, []);
+    stages.get(at).push(issue);
+  }
+  return grouped;
+}
+
+/** A `backlog` ticket awaits its promotion run unless its stage is already the frontier's: its
+ *  container's own position is not resting, and the lowest open work stage it sits at is the one
+ *  the promotion would have taken — so the edge that would have promoted it has already fired
+ *  (MIR-663's child, filed `backlog` after the close that promoted). A child above the frontier is
+ *  resting; a child with no container, or one whose parent is unread, has nothing to promote it. */
+function awaitingPromotion(issue, { byId, stages }) {
+  const parent = issue.parent_issue_id ? byId.get(issue.parent_issue_id) : null;
+  if (!parent) return false;
+  if (RESTING_CONTAINER.has(parent.status)) return true;
+  const at = stageNumber(issue);
+  if (at === null || !Number.isFinite(at)) return false;
+  let frontierStage = null;
+  try {
+    const stage = frontier({ stages: [...(stages.get(parent.id) ?? new Map())]
+      .map(([number, issues]) => ({ stage: number, issues })) });
+    frontierStage = stage ? stage.stage : null;
+  } catch { return false; }
+  return frontierStage !== null && at > frontierStage;
+}
+
+/** The idle state, one predicate: a ticket nothing can start. It is open, blocker-free, carries no
+ *  run in flight and no armed rule, and holds a position no lane rests in. The fact returned names
+ *  why it is idle; `null` is silence. The line it feeds starts nothing — the container's heartbeat
+ *  is the starter that heals it (see roles/planner.md). */
+export function idleFact(issue, { byId, stages, runs, wakes }) {
+  if (AT_REST.has(issue.status)) return null;
+  if (issue.assignee_type === 'member') return null;
+  if (underCancelled(issue, byId)) return null;
+  if (issue.status === 'backlog' && awaitingPromotion(issue, { byId, stages })) return null;
+  if ((runs ?? []).some(item => IN_FLIGHT.has(item?.status))) return null;
+  if ((wakes ?? []).some(armed)) return null;
+  if (issue.status !== 'backlog') return `${issue.status}, no in-flight run, no armed rule`;
+  const at = stageNumber(issue);
+  return `${Number.isFinite(at) ? `backlog at frontier stage ${at}` : 'backlog with no stage'}, no in-flight run, no armed rule`;
+}
+
 /** An iteration is a spec child and its tickets in consecutive stages, and the closing pair is last.
  *  A delivery child staged above the pair in play was filed into a set that pair had already closed,
  *  and a pair in play sharing its stage with an open work child was published beside work that is
@@ -385,6 +479,8 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
   const filing = new Set(issues.filter(issue => issue.parent_issue_id && containers.has(issue.id))
     .map(issue => issue.parent_issue_id));
   const scope = { containers, filing };
+  const byId = new Map(issues.map(issue => [issue.id, issue]));
+  const stages = stagesOf(issues);
   const slicing = slicingDrift(issues);
   const tickets = [];
   for (const issue of issues) {
@@ -424,6 +520,13 @@ export function drift({ table, catalog, live, declared: declaredTable = loadDecl
     // label means the agent acts for a root epic and is never read so for a container child.
     if (open(issue) && issue.parent_issue_id && containers.has(issue.id) && !labelsOf(issue).some(name => gates.has(name)))
       add(line(carrier, 'a gate named', 'none'));
+    // Nothing may be left idle: a ticket that is open, blocker-free, carries no run in flight and no
+    // armed rule, in a position no lane rests in, is one line naming the fact that makes it idle.
+    // The line starts nothing — the container's heartbeat is the starter that heals it.
+    if (open(issue) && !blockedBy(issue)) {
+      const idle = idleFact(issue, { byId, stages, runs: (live.runs ?? {})[issue.id], wakes: (live.wakes ?? {})[issue.id] });
+      if (idle) add(line(carrier, 'a starter', `none (${idle})`));
+    }
     // A parentless ticket an agent seat owns has no parent and no promotion: nothing reaches it.
     // A container is exempt, because a container is a root by construction — `just file` requires a
     // parent and a stage, so it can only emit a child, and every epic therefore has no parent. The
@@ -468,7 +571,7 @@ export function collect(workspace, runner = run, { pulls = openPulls() } = {}) {
   const issues = [];
   for (let offset = 0; ;) {
     const page = runner(workspace, 'issue', 'list', '--limit', '100', '--offset', String(offset), '--include-closed',
-      '--fields', 'id,identifier,number,status,status_category,parent_issue_id,assignee_type,stage,labels,properties,description');
+      '--fields', 'id,identifier,number,status,status_category,parent_issue_id,assignee_type,stage,labels,properties,description,blocked_by,blocked_count');
     const items = unpack(page, 'issues');
     issues.push(...items);
     if (!page.has_more) break;
@@ -492,7 +595,9 @@ undeclared wakeup, body lint, a live body still carrying \`Branch:\`, a delivery
 \`main\`, a child staged outside its iteration, a container child that names no gate, and the residual
 of a partial row in three states: a \`promoted\` record whose position never landed, a ticket whose
 latest record states a \`to\` its live position does not hold, and a ticket carrying a \`Kind:\` whose
-latest comment-started run ended without writing a record. The offline catalogue scan reads
+latest comment-started run ended without writing a record. A ticket nothing can start is a line —
+open, blocker-free, with no run in flight, no armed rule and no resting position — starting nothing.
+The offline catalogue scan reads
 \`templates/declared.json\` and prints a
 line for every live carrier still instructing a retired row's exact phrase, over the tracked tree
 minus \`docs/adr/**\`, \`docs/specs/**\`, \`CHANGELOG.md\` and the table itself, with only a line
