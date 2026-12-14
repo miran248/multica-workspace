@@ -56,5 +56,5 @@ assignee only; it never creates, deletes, pauses or reschedules it.
 
 ## Requirements
 
-Node.js 26.12.0 (`.tool-versions`), npm, `just`, authenticated local `multica`, Git/GitHub CLI
+Node.js as pinned by `.tool-versions`, npm, `just`, authenticated local `multica`, Git/GitHub CLI
 and `zip` for skill imports.

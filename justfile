@@ -14,6 +14,7 @@ render-factory *args:
     node scripts/render-factory.js "$@"
 
 test:
+    node scripts/toolchain.js
     node --test
 
 # Resolve one row of routes/table.json from a ticket's live status and apply it.
