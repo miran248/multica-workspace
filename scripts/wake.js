@@ -23,6 +23,7 @@ export const HEARTBEAT_NAME = 'the heartbeat floor';
 export const PARK_RELEASE_NAME = 'the park release';
 export const GUARD_NAME = 'the terminal-run guard';
 export const GUARD_EVENTS = ['task.completed', 'task.failed', 'task.cancelled'];
+export const PARK_EVENTS = ['issue.assignee_changed'];
 export const GUARD_HOLD = 'needs-info';
 export const MAX_INSTRUCTION_BYTES = 12000;
 
@@ -80,23 +81,30 @@ const isTerminalEvent = rule =>
   rule?.kind === 'event' && !rule.condition && Array.isArray(rule.event_types)
   && rule.event_types.some(type => GUARD_EVENTS.includes(type));
 
-/** What purpose a live rule serves: a cadence rule is the heartbeat, a condition on the assignee (or
- *  the retired status field, so an old park release is updated in place) is the park release, and an
- *  event rule on a terminal task event is the guard. Everything else is another declared wake and is
- *  left alone. */
+/** What purpose a live rule serves: a cadence rule is the heartbeat, an assignee condition — the
+ *  live `issue_field`/`assignee` the platform stores, a legacy agent-assignee condition, or the
+ *  retired status field, so an old park release is found and updated in place — is the park
+ *  release, and an event rule on a terminal task event is the guard. Everything else is another
+ *  declared wake and is left alone. */
 export function purposeOf(rule) {
   if (rule?.kind === 'every' || rule?.kind === 'cron') return HEARTBEAT;
   if (isTerminalEvent(rule)) return GUARD;
   const condition = rule?.condition;
   if (!condition) return null;
   if (condition.type === 'assignee' || condition.type === 'issue_assignee') return PARK_RELEASE;
-  if (condition.type === 'issue_field' && condition.field === 'status') return PARK_RELEASE;
+  if (condition.type === 'issue_field' && (condition.field === 'assignee' || condition.field === 'status')) return PARK_RELEASE;
   return null;
 }
 
+/** The platform stores `--until-assignee` as an `issue_field`/`assignee` agent condition; the legacy
+ *  synthetic `assignee`/`issue_assignee` forms are still recognised so an old rule is updated in
+ *  place rather than duplicated. */
+const assigneeCondition = condition =>
+  (condition?.type === 'issue_field' && condition.field === 'assignee')
+  || condition?.type === 'assignee' || condition?.type === 'issue_assignee';
 const assigneeMatches = (condition, plannerId) =>
-  (condition?.type === 'assignee' || condition?.type === 'issue_assignee')
-  && condition.assignee_type === 'agent' && condition.assignee_id === plannerId;
+  assigneeCondition(condition) && condition.assignee_type === 'agent'
+  && condition.assignee_id === plannerId;
 
 const sameEvents = (left, right) => Array.isArray(left) && Array.isArray(right)
   && left.length === right.length && [...left].sort().join('\0') === [...right].sort().join('\0');
@@ -113,7 +121,9 @@ function healthy(rule, purpose, plannerId, instruction) {
     return rule.kind === 'event' && rule.mode === 'once' && !rule.condition
       && sameEvents(rule.event_types, GUARD_EVENTS) && rule.instruction === instruction;
   return rule.kind === 'event' && rule.mode === 'continuous' && rule.max_fires === PARK_MAX_FIRES
-    && assigneeMatches(rule.condition, plannerId) && rule.instruction === instruction;
+    && rule.condition?.type === 'issue_field' && rule.condition?.field === 'assignee'
+    && assigneeMatches(rule.condition, plannerId) && sameEvents(rule.event_types, PARK_EVENTS)
+    && rule.instruction === instruction;
 }
 
 const heartbeatFlags = (plannerId, instruction) =>
@@ -131,7 +141,9 @@ const heartbeatShape = (plannerId, instruction) => ({
 });
 const parkShape = (plannerId, instruction) => ({
   kind: 'event', mode: 'continuous', max_fires: PARK_MAX_FIRES,
-  condition: { type: 'assignee', assignee_type: 'agent', assignee_id: plannerId }, instruction,
+  event_types: [...PARK_EVENTS],
+  condition: { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: plannerId },
+  instruction,
 });
 const guardShape = (plannerId, instruction) => ({
   kind: 'event', mode: 'once', event_types: [...GUARD_EVENTS], agent_id: plannerId, instruction,

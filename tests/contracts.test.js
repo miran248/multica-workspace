@@ -1452,8 +1452,9 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   assert.deepEqual(rules([{ kind: 'event', mode: 'once', enabled: true, condition: { type: 'other_issue', value: 'a-ticket' } }]), []);
   assert.deepEqual(rules([{ kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'pull_request', event: 'conflicts' } }]), []);
   const assignee = { kind: 'event', mode: 'continuous', enabled: true, max_fires: 1000,
+    event_types: ['issue.assignee_changed'],
     instruction: PARK_RELEASE_INSTRUCTION,
-    condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
+    condition: { type: 'issue_field', field: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } };
   const heartbeat = { kind: 'every', mode: 'continuous', enabled: true, interval_seconds: 86400,
     instruction: HEARTBEAT_INSTRUCTION };
   const containerBody = '## WHAT\n\nA container.\n';
@@ -1478,19 +1479,27 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   assert.deepEqual(graphRules('root-1', [{ ...heartbeat, instruction: undefined }, assignee]),
     ['MIR-30: declared wake set ≠ continuous every 86400s']);
   assert.deepEqual(graphRules('root-1', [{ ...assignee, instruction: 'flip the park' }, heartbeat]),
-    ['MIR-30: declared wake set ≠ continuous assignee']);
+    ['MIR-30: declared wake set ≠ continuous issue_field assignee']);
   assert.deepEqual(graphRules('root-1', [heartbeat, Object.fromEntries(Object.entries(assignee).filter(([key]) => key !== 'instruction'))]),
-    ['MIR-30: declared wake set ≠ continuous assignee']);
+    ['MIR-30: declared wake set ≠ continuous issue_field assignee']);
   // The retired status-field park release, a cron cadence and a member assignee are outside the
-  // declared shapes now that the recipe owns both rules.
+  // declared shapes now that the recipe owns both rules. The live condition without its event type
+  // and the legacy synthetic assignee condition are outside the set too: the table matches only the
+  // shape the platform stores.
   assert.deepEqual(graphRules('root-1', [
     { kind: 'event', mode: 'continuous', enabled: true, condition: { type: 'issue_field', field: 'status', value: 'epic_progress' } },
     heartbeat,
   ]), ['MIR-30: declared wake set ≠ continuous issue_field status=epic_progress']);
+  assert.deepEqual(graphRules('root-1', [{ ...assignee, event_types: [] }, heartbeat]),
+    ['MIR-30: declared wake set ≠ continuous issue_field assignee']);
+  assert.deepEqual(graphRules('root-1', [
+    { ...assignee, condition: { type: 'assignee', assignee_type: 'agent', assignee_id: '00000000-0000-4000-8000-000000000010' } },
+    heartbeat,
+  ]), ['MIR-30: declared wake set ≠ continuous assignee']);
   assert.deepEqual(graphRules('nested-1', [assignee, { ...heartbeat, kind: 'cron', cron_expression: '0 8 * * *' }]),
     ['MIR-31: declared wake set ≠ continuous cron 0 8 * * *']);
   assert.deepEqual(graphRules('nested-1', [{ ...assignee, condition: { ...assignee.condition, assignee_type: 'member' } }, heartbeat]),
-    ['MIR-31: declared wake set ≠ continuous assignee']);
+    ['MIR-31: declared wake set ≠ continuous issue_field assignee']);
   // A container that files children with an undeclared wake is a line by key.
   assert.deepEqual(graphRules('nested-1', [{ kind: 'event', mode: 'once', enabled: true, event_types: ['comment.created'] }]),
     ['MIR-31: declared wake set ≠ once comment.created']);
@@ -1501,7 +1510,7 @@ test('a wakeup rule outside the declared set is a line naming the rule', () => {
   const ordinaryChild = auditTicket({ id: 'ordinary-child', identifier: 'MIR-41', parent_issue_id: 'ordinary-1', assignee_type: 'agent' });
   assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [heartbeat] }), []);
   assert.deepEqual(auditLines([ordinary, ordinaryChild], { 'ordinary-1': [assignee, heartbeat] }),
-    ['MIR-40: declared wake set ≠ continuous assignee']);
+    ['MIR-40: declared wake set ≠ continuous issue_field assignee']);
   // The set is the table's, not a literal: dropping the heartbeat member makes the heartbeat drift.
   const declared = loadDeclared(ROOT);
   const withoutHeartbeat = { ...declared, wakes: declared.wakes.filter(member => member.name !== HEARTBEAT_NAME) };
