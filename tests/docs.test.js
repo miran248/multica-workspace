@@ -164,3 +164,74 @@ test('every spec records its acceptance instead of a pending proposal', () => {
     assert.ok(!/^Proposed\./m.test(body), `${name} still reads as proposed`);
   }
 });
+
+/** One paragraph, from its opening line to the blank line that ends it. An amendment is written in
+ *  paragraphs, so a paragraph is the unit a pin reads. */
+const paragraph = (body, start) => {
+  const at = body.indexOf(start);
+  assert.notEqual(at, -1, `the page no longer holds the passage beginning "${start}"`);
+  const end = body.indexOf('\n\n', at);
+  return body.slice(at, end === -1 ? body.length : end);
+};
+
+/** A figure is a digit that is not a ticket key or an ADR number. The amended passages name the
+ *  call and the row that hold a reading, so any other digit in one is the second carrier
+ *  iteration 3 retired — a fresh number is the same defect as a stale one. */
+const quotesFigure = passage => /\d/.test(passage.replace(/MIR-\d+|ADR-\d+/g, ''));
+
+/** The rows of a page's live-acceptance table, as the cells a verification reads: the header and
+ *  the separator are not rows. */
+const liveRows = body => body.slice(body.indexOf('## Live acceptance')).split('\n')
+  .filter(line => /^\|/.test(line) && !/^\|\s*(?:Scenario|-)/.test(line))
+  .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+
+test('the page and the recipe cite the reading, and quote no set', () => {
+  // A reading is taken at a head, so it lives once: on the epic body's per-act line, written by one
+  // `just measure` call. The page's two amended passages and the recipe's docstring cite the call
+  // and the row; a figure in any of them would be the drift this iteration removes.
+  const page = read('docs/specs/the-close-the-runtime-delivers.md');
+  const docstring = read('scripts/measure.js').match(/\/\*\*[\s\S]*?\*\//)[0];
+  const violations = [];
+  const passages = [
+    ["the page's calibration passage", paragraph(page, '**The calibrated numbers'), ['`just measure', '`## Iterations`']],
+    ["the page's ledger-mirror paragraph", paragraph(page, '**The numbers are one call'), ['`just measure', '`## Iterations`']],
+    ["the measurement recipe's docstring", docstring, ['`## Iterations`']],
+  ];
+  for (const [name, passage, citations] of passages) {
+    if (quotesFigure(passage)) violations.push(`${name} quotes a figure`);
+    for (const citation of citations)
+      if (!passage.includes(citation)) violations.push(`${name} no longer cites ${citation}`);
+  }
+  // The block example renders the block's shape: five labels and the note each fact carries, no
+  // reading in it.
+  const block = page.match(/### D4[\s\S]*?```text\n([\s\S]*?)```/)?.[1];
+  if (block == null) violations.push("the page's D4 block example is missing");
+  else if (/\d/.test(block)) violations.push("the page's D4 block example quotes a figure");
+  assert.deepEqual(violations, []);
+});
+
+test('the live table asks for the stage close, not the close the verdict wakes', () => {
+  // A live row is a promise the verification can keep: an act downstream of its own verdict is
+  // unexecutable by construction, and a row quoting the ledger's set is a second carrier of it.
+  const rows = liveRows(read('docs/specs/the-close-the-runtime-delivers.md'));
+  const violations = [];
+  for (const [scenario, shape] of rows)
+    if (/iteration close/i.test(shape) && /this epic/i.test(shape))
+      violations.push(`the live row "${scenario}" names this epic's own iteration close`);
+  const at = scenario => rows.find(row => row[0] === scenario);
+  const delivery = at("the runtime's delivery");
+  if (!delivery) violations.push("the live table holds no runtime's-delivery row");
+  else {
+    if (!/stage close/.test(delivery[1])) violations.push("the runtime's delivery row does not name the stage close");
+    if (!/live epic/.test(delivery[1])) violations.push("the runtime's delivery row is not read on a live epic's own close");
+  }
+  const measurement = at('the measurement');
+  if (!measurement) violations.push('the live table holds no measurement row');
+  else {
+    if (!/`just measure/.test(measurement[1])) violations.push('the measurement row does not cite just measure');
+    if (!/baseline epic/.test(measurement[1]) || !/this epic/.test(measurement[1]))
+      violations.push('the measurement row does not name both epics the call reads');
+    if (quotesFigure(measurement.join(' '))) violations.push('the measurement row quotes a figure');
+  }
+  assert.deepEqual(violations, []);
+});

@@ -19,12 +19,12 @@
  *  The block is `routes/budgets.json`'s `measure_lines` and the render fails rather than truncating
  *  a fact or wrapping one onto a second line: five facts, one line each, and no line of padding.
  *
- *  Calibration, recorded rather than inferred. The counter reproduces MIR-624's 57 runs, 2,761 tool
- *  calls and 127 comments to the unit on a live read (the 48.4 calls per run the baseline carries).
- *  MIR-647's verdict is the corrected set the epic's ledger carries for this programme, cited here
- *  and restated nowhere else: 38 runs, 1,902 calls, 78 comments, 41 prose, 126,489 characters and
- *  52.8 calls per run over the 36 runs carrying a log. The numbers' home stays the ledger row and
- *  the verdict (ADR-0010); this docstring records the method that reads them. */
+ *  Calibration, as a claim this file can defend. The counter reproduces MIR-624's baseline to the
+ *  unit on a live read — the same `tool_use` rule, on an epic the method was not written for. The set
+ *  itself lives on the epic body's `## Iterations` row, written by `just measure <epic>` on both
+ *  epics in the run that writes the line. This docstring states the method and its calibration and
+ *  quotes no figure, because a number here is a second carrier of a reading taken at one head
+ *  (ADR-0010); `tests/docs.test.js` fails a figure in this block. */
 import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';

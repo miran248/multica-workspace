@@ -988,7 +988,7 @@ const CLOSE_RUN_COMMENT = /\b(?:the|a) run\b[^.]{0,80}?\b(?:posts?|writes?|adds?
 const CLOSE_CITE = /`roles\/planner\.md`'s `## The close`/g;
 const closeCalls = text => [...text.matchAll(CLOSE_CALL)].map(([, call]) => call);
 
-function closeContractViolations({ planner, guide, shared }) {
+function closeContractViolations({ planner, guide, shared, glossary = '' }) {
   const violations = [];
   const close = section(planner, '## The close');
   const passage = section(guide, '## An iteration is the unit of change');
@@ -1037,6 +1037,18 @@ function closeContractViolations({ planner, guide, shared }) {
   if (!/`just close <epic>`/.test(handoffs)) violations.push('shared/instructions.md: Handoffs does not name the close\'s one call');
   if (/the runtime posts|the close's answer is|close: stage/i.test(flat(handoffs)))
     violations.push('shared/instructions.md: Handoffs restates the close contract');
+  // A6: the line's shape is the close page's, so the Planner contract cites that page and no carrier
+  // keeps a copy of the line's fields. The copy is the enumeration — the stage that closed beside
+  // the children it moved — because a paraphrase of four fields is the second shape the one render
+  // exists to remove; a carrier that names one field is describing an act, and that stays.
+  if (!/`docs\/specs\/the-close-the-runtime-delivers\.md`/.test(close))
+    violations.push('roles/planner.md: the close does not cite the close\'s contract');
+  for (const [path, text] of [['roles/planner.md', close], ['docs/factory.md', passage],
+    ['shared/instructions.md', handoffs], ['GLOSSARY.md', glossary]]) {
+    const carried = flat(text);
+    if (/the stage that closed/.test(carried) && /the children it moved/.test(carried))
+      violations.push(`${path}: the close's line fields are restated, not cited`);
+  }
   return violations;
 }
 
@@ -1058,7 +1070,8 @@ test('the close is one call whose answer is its line, and the runtime delivers t
   const planner = read('roles/planner.md');
   const guide = read('docs/factory.md');
   const shared = read('shared/instructions.md');
-  const contract = { planner, guide, shared };
+  const glossary = read('GLOSSARY.md');
+  const contract = { planner, guide, shared, glossary };
   assert.deepEqual(closeContractViolations(contract), []);
   // The second carrier beside the close is the narrative the runtime already delivers, on either
   // carrier: a comment step named among the run's calls fails, and so does prose that has a run post
@@ -1100,6 +1113,18 @@ test('the close is one call whose answer is its line, and the runtime delivers t
     shared: shared.replace("`roles/planner.md`'s `## The close`", 'the planner contract') }), []);
   assert.notDeepEqual(closeContractViolations({ ...contract,
     shared: shared.replace('- A stage close is not a transition', '- The runtime posts the answer as a comment.\n- A stage close is not a transition') }), []);
+  // A6: the Planner contract cites the close's page instead of naming the line's four fields, and no
+  // copy of those fields survives in the guide, the shared identity or the glossary.
+  const fields = 'The line names the stage that closed and the children it moved.';
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    planner: planner.replace('The line\'s shape is the close\'s contract', `${fields} The line's shape is the close's contract`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    planner: planner.replace('`docs/specs/the-close-the-runtime-delivers.md` § D2', 'the close page § D2') }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    guide: guide.replace('The verdict is acceptance, not the merge', `${fields}\n\nThe verdict is acceptance, not the merge`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract,
+    shared: shared.replace('Cite it; restate neither.', `Cite it; restate neither. ${fields}`) }), []);
+  assert.notDeepEqual(closeContractViolations({ ...contract, glossary: `${glossary}\n${fields}\n` }), []);
   // A5: the rendering half is a fixture over the recipe's own render — the line alone passes, and one
   // line of prose under it is the answer the runtime would post becoming a narrative again.
   const answer = renderClose(closeParts());

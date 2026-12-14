@@ -1046,13 +1046,28 @@ test('close prints one line, applies promote\'s plan, and writes nothing under -
   assert.equal(live.state.issue.status, 'todo');
   // One promotion for the close: no call of this process moves the frontier a second time.
   assert.ok(!live.calls.some(call => call.some(argument => /promote/.test(String(argument)))));
-  // A close that promotes nothing still names the stage it started; an epic with no open stage names
-  // none. A rerun of the same frontier is the first shape: it writes nothing and says so.
+  // A1, A3: the destination is the plan's, so the same children at the same frontier stage render
+  // two lines that differ only in what the plan did — a plan with a write started that stage, and an
+  // empty plan started none. A render that reads the frontier instead names stage 9 in both of these
+  // and fails here, and so does a spent frontier that keeps its `nothing to promote` beside a stage
+  // this close never started.
   const spent = { stages: children.stages.map(item => ({ ...item,
     issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)) })) };
-  assert.equal(renderClose({ children: spent, stage: 9, plans: [] }).trimEnd(), 'close: stage 8 → stage 9 · nothing to promote');
+  assert.equal(renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] }).trimEnd(), line);
+  assert.equal(renderClose({ children: spent, stage: 9, plans: [] }).trimEnd(), 'close: stage 8 → none · nothing to promote');
   assert.equal(renderClose({ children: spent, stage: null, plans: [] }).trimEnd(), 'close: stage 9 → none · nothing to promote');
   assert.equal(closedStage(children, 9), 8);
+  // A4: the close page's D2 example and the render are one string, not two claims about it. The pin
+  // reads the example off the page and renders the spent frontier it names, so a page whose
+  // destination or tail differs from what the render prints fails instead of being read as the
+  // render's authority.
+  const page = readFileSync(join(ROOT, 'docs/specs/the-close-the-runtime-delivers.md'), 'utf8');
+  const example = page.match(/When\s+the promotion moves nothing:\s*`([^`]+)`/)?.[1];
+  assert.ok(example, 'the close page\'s D2 example of a spent frontier is missing');
+  const pageStage = Number(example.match(/^close: stage (\d+) → /)?.[1]);
+  assert.ok(Number.isInteger(pageStage), `the close page's D2 example names no closed stage: ${example}`);
+  const pageSpent = { stages: [stage(pageStage, [child({ id: id(720), identifier: 'MIR-720', status: 'todo', description: 'Kind: delivery' })])] };
+  assert.equal(renderClose({ children: pageSpent, stage: null, plans: [] }).trimEnd(), example);
   // A2: the line is prose. The parser that `just ticket` reads a ticket through opens nothing on it, so
   // an epic whose close has landed still renders its one read.
   const answer = renderClose({ children, stage: 9, plans: [{ ticket: id(702) }] });
