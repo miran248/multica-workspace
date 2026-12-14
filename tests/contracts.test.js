@@ -686,12 +686,13 @@ function glossaryViolations(glossary) {
   const violations = [];
   for (const term of ['integration branch', 'release branch', 'slice release', 'planned owner', 'backlog', 'rewrite/lease'])
     if (!glossary.includes(`**${term}**`)) violations.push(`GLOSSARY.md: no ${term} term`);
-  if (!/epic's key, forked from `main`/.test(glossary)) violations.push('GLOSSARY.md: the integration branch is not the epic key');
+  if (!/container's key, forked from its parent container's branch/.test(flat(glossary)))
+    violations.push('GLOSSARY.md: the integration branch is not the container key cut from its parent branch');
   if (!/release child's key, forked from the integration branch/.test(glossary)) violations.push('GLOSSARY.md: the release branch is not the release child key');
   if (!/created in\n?`backlog`/.test(glossary)) violations.push('GLOSSARY.md: the epic is not created in backlog');
   if (!/readback/.test(glossary)) violations.push('GLOSSARY.md: the seat is not a readback');
   if (/created in `todo`/.test(glossary)) violations.push('GLOSSARY.md: the epic is created in todo');
-  if (!/never an\n?open-head query/.test(glossary)) violations.push('GLOSSARY.md: the slice release still serializes');
+  if (!/never an\s+open-head query/.test(glossary)) violations.push('GLOSSARY.md: the slice release still serializes');
   return violations;
 }
 
