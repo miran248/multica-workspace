@@ -189,7 +189,7 @@ test('P6 both templates render byte for byte, and the record line refuses every 
   const plan = planRoute({ table, ticket: issue, event: 'delivered', context: contextFor(issue) });
   assert.deepEqual(parseRecord(plan.comment, table), {
     event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review',
-    mention: { kind: 'agent', label: 'reviewer', id: agentId('reviewer') },
+    mention: { kind: 'agent', label: 'reviewer', id: agentId('reviewer') }, note: '',
   });
   // The record is the comment's first line, and a row with no note is exactly one line.
   assert.equal(plan.comment.trimEnd(),
@@ -198,6 +198,8 @@ test('P6 both templates render byte for byte, and the record line refuses every 
   const noted = planRoute({ table, ticket: issue, event: 'delivered', note: 'Both checks are green.', context: contextFor(issue) });
   assert.match(noted.comment, /^\*\*delivered\*\*[^\n]*\n\nBoth checks are green\.\n$/);
   assert.doesNotThrow(() => parseRecord(noted.comment, table));
+  // The note stays beside the parsed record, so a reader of the note needs no second timeline read.
+  assert.equal(parseRecord(noted.comment, table).note, 'Both checks are green.');
   // A `none` row ends at the target status: no separator, no mention.
   const claimed = planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', context: contextFor(ticket({ status: 'todo' })) });
   assert.equal(claimed.comment.trimEnd(), '**claimed** · `todo/implementer` → `in_progress`');
