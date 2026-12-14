@@ -29,9 +29,10 @@
 
 ## Handoffs
 - Linked PR is the handoff: read `multica issue pull-requests <ticket>` after opening; move or merge last, only when listed. Empty: operator fix, `blocked` move, no started lane. The body is the run's prose, written by the run: `just pr --body-file` renders `routes/pr.md`'s body slot — what the change is, why it exists and how it was verified — and closes it with the ticket's workspace link. GitHub already renders the commits and the diff, so the body restates neither, and an inline `--body` is refused. A receipt quotes the command bare — `just close` — and names a target as `<epic>` where the command needs one; what a key after a closing keyword links is ADR-0018's.
-- A wakeup is only what wires tickets together, and three members are declared in
+- A wakeup is only what wires tickets together, and four members are declared in
   `templates/declared.json`: cross-ticket conditions (a condition that names another ticket or a pull
-  request), the loop epic's two (its park release and its heartbeat), and the reviewer's conflicts
+  request), the loop epic's two (its park release and its heartbeat), the terminal-run guard (one
+  spent rule per child ticket, its instruction the missing-record check), and the reviewer's conflicts
   watch (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with
   its mention, or routed again — never re-armed.
 - Verdict, finding: one comment whose first line is the record — `**event**` · `from` → `to` · the

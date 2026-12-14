@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, loadDeclared, loadTemplate } from '../scripts/config.js';
-import { executeWake, planWake, wakeText, HEARTBEAT, PARK_RELEASE } from '../scripts/wake.js';
+import {
+  executeWake, planWake, wakeText, planGuard, HEARTBEAT, PARK_RELEASE, GUARD, GUARD_EVENTS,
+  GUARD_HOLD, GUARD_INSTRUCTION, GUARD_NAME,
+} from '../scripts/wake.js';
 import { drift } from '../scripts/audit.js';
 import { loadTable } from '../scripts/route.js';
-import { agentId } from './support/routes.js';
+import { agentId, seats, ticket } from './support/routes.js';
 import { id } from './support/platform.js';
 
 const PLANNER = agentId('planner');
@@ -22,6 +25,7 @@ const leaf = (overrides = {}) => ({
   description: 'Repo: miran248/multica-workspace\nKind: delivery\n\n## GOAL\n\nA ticket.\n',
   labels: [], properties: {}, ...overrides,
 });
+const secondLeaf = (overrides = {}) => leaf({ id: id(503), identifier: 'MIR-503', ...overrides });
 const childContainer = (overrides = {}) => ({
   id: id(502), identifier: 'MIR-502', parent_issue_id: id(500), stage: 2,
   status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent',
@@ -37,11 +41,19 @@ const secondsOf = value => {
   return Number(match[1]) * scale;
 };
 
-/** A platform double for one container: its issue and children, the Planner agent, and one wakeup
- *  list whose create/update calls are stored in the shape `issue wakeup list` returns. */
-function wakePlatform({ issue = container(), children = staged(), rules = [] } = {}) {
+/** A platform double for one container and its children: each issue's wakeup list is separate, its
+ *  create/update calls are stored in the shape `issue wakeup list` returns, and the root's state is
+ *  the helper's `state` for the existing container assertions. */
+function wakePlatform({ issue = container(), children = staged(), rules = [], childRules = {} } = {}) {
   const calls = [];
-  const state = { rules: structuredClone(rules), next: 900 };
+  let next = 900;
+  const states = new Map();
+  const stateFor = (issueId, initial = []) => {
+    if (!states.has(issueId)) states.set(issueId, { rules: structuredClone(initial) });
+    return states.get(issueId);
+  };
+  const state = stateFor(issue.id, rules);
+  for (const [issueId, list] of Object.entries(childRules)) stateFor(issueId, list);
   const flag = (args, name) => {
     const index = args.indexOf(`--${name}`);
     return index < 0 ? null : args[index + 1];
@@ -52,10 +64,12 @@ function wakePlatform({ issue = container(), children = staged(), rules = [] } =
     const every = flag(args, 'every');
     const until = flag(args, 'until-assignee');
     const maxFires = flag(args, 'max-fires');
+    const event = flag(args, 'event');
     const [assigneeType, assigneeId] = until ? until.split(':') : [null, null];
     return {
       id: ruleId, issue_id: issueId, agent_id: flag(args, 'agent-id'), kind, mode,
-      enabled: true, disabled_at: null, paused_reason: null, event_types: [],
+      enabled: true, disabled_at: null, paused_reason: null,
+      event_types: event ? String(event).split(',') : [], instruction: flag(args, 'instruction'),
       interval_seconds: every ? secondsOf(every) : null, max_fires: maxFires === null ? null : Number(maxFires),
       fire_count: 0,
       condition: until ? { type: 'assignee', assignee_type: assigneeType, assignee_id: assigneeId } : null,
@@ -68,17 +82,22 @@ function wakePlatform({ issue = container(), children = staged(), rules = [] } =
     if (entity === 'issue' && action === 'children') return structuredClone(children);
     if (entity === 'agent' && action === 'list')
       return { agents: [{ id: PLANNER, name: 'planner' }] };
-    if (entity === 'issue' && action === 'wakeup' && sub === 'list') return structuredClone(state.rules);
+    if (entity === 'issue' && action === 'wakeup' && sub === 'list')
+      return structuredClone(stateFor(args[3]).rules);
     if (entity === 'issue' && action === 'wakeup' && sub === 'create') {
-      const rule = ruleFrom(args, `wake-${state.next++}`, args[3]);
-      state.rules.push(rule);
+      const issueId = args[3];
+      const rules = stateFor(issueId).rules;
+      const rule = ruleFrom(args, `wake-${next++}`, issueId);
+      rules.push(rule);
       return structuredClone(rule);
     }
     if (entity === 'issue' && action === 'wakeup' && sub === 'update') {
-      const index = state.rules.findIndex(rule => rule.id === args[4]);
+      const issueId = args[3];
+      const rules = stateFor(issueId).rules;
+      const index = rules.findIndex(rule => rule.id === args[4]);
       if (index < 0) throw new Error(`Missing wakeup ${args[4]}`);
-      const rule = ruleFrom(args, args[4], args[3]);
-      state.rules[index] = rule;
+      const rule = ruleFrom(args, args[4], issueId);
+      rules[index] = rule;
       return structuredClone(rule);
     }
     throw new Error(`Unexpected command ${args.join(' ')}`);
@@ -86,7 +105,8 @@ function wakePlatform({ issue = container(), children = staged(), rules = [] } =
   const writes = () => calls.filter(([entity, action, sub]) =>
     entity === 'issue' && action === 'wakeup' && ['create', 'update'].includes(sub));
   const lists = () => calls.filter(([entity, action, sub]) => entity === 'issue' && action === 'wakeup' && sub === 'list');
-  return { runner, calls, state, writes, lists };
+  const rulesOf = issueId => stateFor(issueId).rules;
+  return { runner, calls, state, states, writes, lists, rulesOf };
 }
 
 const execute = (platform, issue = container()) =>
@@ -126,20 +146,148 @@ test('just wake creates the heartbeat and the park release once, and a rerun wri
   assert.match(wakeText(rerun), /nothing to write/);
 });
 
-test('an ordinary container gets the heartbeat only, and a dry run writes nothing', () => {
+test('an ordinary container gets the heartbeat and its child a guard, and a dry run writes nothing', () => {
   const platform = wakePlatform({ children: staged(leaf()) });
   const dry = executeWake({ runner: platform.runner, workspace: 'w', reference: id(500), dryRun: true });
   assert.equal(dry.filing, false);
-  assert.deepEqual(dry.operations.map(operation => operation.key), [HEARTBEAT]);
-  assert.equal(dry.writes.length, 1, 'the dry run did not plan its one call');
+  assert.deepEqual(dry.operations.map(operation => operation.key), [HEARTBEAT, GUARD]);
+  assert.equal(dry.writes.length, 2, 'the dry run did not plan its two calls');
   assert.equal(platform.writes().length, 0, 'the dry run wrote a rule');
 
   const plan = execute(platform);
-  assert.deepEqual(plan.operations.map(operation => [operation.key, operation.action]), [[HEARTBEAT, 'create']]);
+  assert.deepEqual(plan.operations.map(operation => [operation.key, operation.action]),
+    [[HEARTBEAT, 'create'], [GUARD, 'create']]);
   assert.equal(platform.state.rules.length, 1);
   assert.equal(platform.state.rules[0].kind, 'every');
   assert.ok(!platform.state.rules.some(rule => rule.condition), 'an ordinary container was given a park release');
+  const guard = platform.rulesOf(leaf().id);
+  assert.equal(guard.length, 1);
+  assert.deepEqual({
+    agent_id: guard[0].agent_id, kind: guard[0].kind, mode: guard[0].mode,
+    event_types: guard[0].event_types, instruction: guard[0].instruction, condition: guard[0].condition,
+  }, {
+    agent_id: PLANNER, kind: 'event', mode: 'once', event_types: GUARD_EVENTS,
+    instruction: GUARD_INSTRUCTION, condition: null,
+  });
   assert.match(wakeText(plan), /ordinary container/);
+});
+
+test('just wake arms one spent guard on every child ticket, and a rerun writes nothing', () => {
+  const first = leaf();
+  const second = secondLeaf();
+  const platform = wakePlatform({ children: staged(first, childContainer(), second) });
+  const plan = execute(platform);
+  assert.deepEqual(plan.operations.map(operation => [operation.key, operation.action]),
+    [[HEARTBEAT, 'create'], [PARK_RELEASE, 'create'], [GUARD, 'create'], [GUARD, 'create']]);
+  assert.deepEqual(plan.operations.filter(operation => operation.key === GUARD).map(operation => operation.ticket.id),
+    [first.id, second.id]);
+  assert.equal(platform.rulesOf(childContainer().id).length, 0, 'a container child received a guard');
+  for (const child of [first, second]) {
+    const rules = platform.rulesOf(child.id);
+    assert.equal(rules.length, 1);
+    assert.equal(rules[0].mode, 'once', 'the guard was not spent once per arming');
+    assert.deepEqual(rules[0].event_types, GUARD_EVENTS);
+    assert.equal(rules[0].instruction, GUARD_INSTRUCTION);
+    assert.equal(rules[0].agent_id, PLANNER);
+  }
+  const guardWrite = platform.writes().find(call => call[3] === first.id);
+  assert.match(guardWrite.join(' '),
+    new RegExp(`issue wakeup create ${first.id} --kind event --event task\\.completed,task\\.failed,task\\.cancelled --mode once --agent-id .* --instruction `));
+  assert.ok(guardWrite.includes(GUARD_INSTRUCTION), 'the rule does not carry the catalogue instruction');
+  assert.match(wakeText(plan), /terminal-run-guard MIR-501: create/);
+
+  platform.calls.length = 0;
+  const rerun = execute(platform);
+  assert.equal(rerun.writes.length, 0);
+  assert.ok(rerun.operations.every(operation => operation.action === 'noop'));
+  assert.equal(platform.writes().length, 0, 'the rerun wrote a rule');
+  assert.equal(platform.rulesOf(first.id).length, 1);
+  assert.equal(platform.rulesOf(second.id).length, 1);
+  assert.match(wakeText(rerun), /nothing to write/);
+});
+
+test('a spent guard is re-enabled in place, a hand-typed guard is rewritten to once, and duplicates refuse', () => {
+  const child = leaf();
+  const platform = wakePlatform({ children: staged(child) });
+  execute(platform);
+  const [guard] = platform.rulesOf(child.id);
+  // Once fired, a mode-once rule is spent: the platform disables it. Its own completion cannot start
+  // another copy because the rule cannot fire twice; the recipe re-enables the same rule in place.
+  guard.enabled = false;
+  guard.disabled_at = '2026-12-14T00:00:00Z';
+  guard.fire_count = 1;
+  platform.calls.length = 0;
+  const rearmed = execute(platform);
+  assert.deepEqual(rearmed.operations.filter(operation => operation.key === GUARD)
+    .map(operation => [operation.action, operation.existing.id]), [['update', guard.id]]);
+  assert.equal(platform.rulesOf(child.id).length, 1, 'a spent guard was replaced instead of re-enabled');
+  assert.equal(platform.rulesOf(child.id)[0].id, guard.id);
+  assert.equal(platform.rulesOf(child.id)[0].enabled, true);
+  assert.equal(platform.rulesOf(child.id)[0].disabled_at, null);
+  assert.equal(platform.rulesOf(child.id)[0].mode, 'once');
+
+  // A hand-typed continuous terminal-event rule is the guard purpose, so the recipe rewrites it in
+  // place to the declared spent shape rather than leaving a rule that chains on its own completion.
+  const handTyped = { id: 'hand-1', issue_id: child.id, agent_id: PLANNER, kind: 'event', mode: 'continuous',
+    enabled: true, disabled_at: null, paused_reason: null, event_types: GUARD_EVENTS,
+    instruction: 'apply stuck', condition: null, fire_count: 0 };
+  const typed = wakePlatform({ children: staged(child), childRules: { [child.id]: [handTyped] } });
+  execute(typed);
+  assert.equal(typed.rulesOf(child.id).length, 1);
+  assert.equal(typed.rulesOf(child.id)[0].id, 'hand-1');
+  assert.equal(typed.rulesOf(child.id)[0].mode, 'once');
+  assert.equal(typed.rulesOf(child.id)[0].instruction, GUARD_INSTRUCTION);
+
+  // Two guard rules on one child are two rules for one purpose: refused before any write.
+  const duplicate = wakePlatform({ children: staged(child), childRules: { [child.id]: [handTyped, { ...handTyped, id: 'hand-2' }] } });
+  assert.throws(() => execute(duplicate), /2 terminal-run-guard rules; one purpose has one rule/);
+  assert.equal(duplicate.writes().length, 0, 'a duplicate wrote a rule');
+});
+
+test('the guard instruction is the catalogue text, pinned, and names the one row it may write', () => {
+  const declared = loadDeclared(ROOT);
+  const member = declared.wakes.find(item => item.name === GUARD_NAME);
+  assert.ok(member, 'the declared table carries the terminal-run guard');
+  assert.equal(member.instruction, GUARD_INSTRUCTION);
+  assert.match(GUARD_INSTRUCTION, /latest comment-started run/);
+  assert.match(GUARD_INSTRUCTION, /wrote no record inside its window/);
+  assert.match(GUARD_INSTRUCTION, new RegExp(`--hold ${GUARD_HOLD}`));
+  assert.match(GUARD_INSTRUCTION, /write nothing and post nothing/);
+  assert.match(GUARD_INSTRUCTION, /It writes no other row and is never a router/);
+  const planner = readFileSync(join(ROOT, 'roles/planner.md'), 'utf8');
+  assert.match(planner, /terminal-run guard/);
+  assert.match(planner, /mode once/);
+  assert.match(planner, /never a router/);
+  assert.doesNotMatch(planner, /wakeup (?:list|update|create)|--until-assignee|--max-fires|--kind every/);
+});
+
+test('a silent run applies stuck with the run named, and a run that wrote a record writes nothing', () => {
+  const table = loadTable(ROOT);
+  const silent = ticket({ status: 'in_progress', status_category: 'in_progress', assignee_type: 'agent',
+    assignee_id: agentId('implementer'),
+    description: 'Repo: miran248/multica-workspace\nKind: delivery\n\n## GOAL\n\nA ticket.\n' });
+  const runs = [{ id: 'run-1', kind: 'comment', status: 'completed',
+    created_at: '2026-12-12T20:55:10Z', started_at: '2026-12-12T20:55:10Z',
+    completed_at: '2026-12-12T20:56:40Z' }];
+  const context = { ticket: silent, agents: seats().agents, human: seats().human,
+    humanName: seats().members[0].name, records: [] };
+  const plan = planGuard({ issue: silent, timeline: [], runs, table, context });
+  assert.ok(plan, 'a silent run produced no stuck row');
+  assert.equal(plan.route.event, 'stuck');
+  assert.equal(plan.status, 'blocked');
+  assert.deepEqual(plan.property, { name: 'hold-reason', op: 'set', value: GUARD_HOLD });
+  assert.match(plan.comment, /^\*\*stuck\*\* · `in_progress\/implementer` → `blocked`/);
+  assert.match(plan.comment, /run run-1 ended completed with no record/);
+  assert.ok(plan.writes.some(({ command }) => command.join(' ') === `issue status ${silent.id} blocked --no-start`));
+  assert.ok(plan.writes.some(({ command }) => command.join(' ') ===
+    `issue property set ${silent.id} --name hold-reason --value ${GUARD_HOLD}`));
+
+  // A record inside the run's own window is the row landing: the guard writes nothing and posts nothing.
+  const recorded = [{ type: 'comment', created_at: '2026-12-12T20:55:20Z',
+    content: '**claimed** · `todo/implementer` → `in_progress`' }];
+  assert.equal(planGuard({ issue: silent, timeline: recorded, runs, table, context }), null);
+  // A closed ticket is not a guard's to move.
+  assert.equal(planGuard({ issue: { ...silent, status: 'done', status_category: 'done' }, timeline: [], runs, table, context }), null);
 });
 
 test('a paused or spent rule is re-enabled in place, and another rule is left alone', () => {
@@ -222,6 +370,10 @@ test('the rules the recipe writes are the declared set\'s, and just audit prints
   const withoutLoop = { ...declared, wakes: declared.wakes.filter(member => member.name !== "the loop epic's two") };
   assert.throws(() => planWake({ issue: root, children: staged(childContainer()), rules: [], plannerId: PLANNER, declared: withoutLoop }),
     /heartbeat is outside the declared wake set/);
+  // Dropping the guard member refuses every child guard before any write.
+  const withoutGuard = { ...declared, wakes: declared.wakes.filter(member => member.name !== GUARD_NAME) };
+  assert.throws(() => planWake({ issue: root, children: staged(leaf()), rules: [], plannerId: PLANNER, declared: withoutGuard }),
+    /the terminal-run guard is outside the declared wake set/);
 });
 
 test('the wake recipe is registered beside the creator it reconciles', () => {

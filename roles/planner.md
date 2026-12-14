@@ -37,7 +37,7 @@
   mode selects, and it follows the release it verifies.
 - `done` at acceptance; the closing pair is the release and the verification that follows it, read by
   kind as the epic's two highest stages, because a release is always followed by one.
-- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules; release readback; cancelled sweep.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; release readback; cancelled sweep.
 
 ## The close
 
@@ -107,7 +107,9 @@ An iteration files child epics, one per repository of the project: nothing else,
 
 The park release is not re-armed by hand after each park — its continuous condition and its raised budget are the recipe's, so a rule that ran out is re-enabled by the recipe before the reassignment after it starts nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children close a stage; without its heartbeat it is silent from the moment its creation run ends: run `just wake <epic>` at creation, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run runs the recipe again.
 
-The heartbeat may refill an iteration that filed nothing, park with the stall comment, run `just wake <epic>` to re-enable a paused rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
+`just wake <epic>` also arms one spent terminal-run guard on every child ticket that is not a container — a container's terminal runs are its heartbeat's, never a guard's. The guard is one event rule on `task.completed`, `task.failed` and `task.cancelled`, `mode once`, carrying one instruction: if the ticket is open and its latest comment-started run ended without a record, apply `stuck` naming the run it read and why it left; otherwise write nothing and post nothing. It writes no row but `stuck` and is never a router. A spent guard is re-enabled in place by the heartbeat's `just wake <epic>`.
+
+The heartbeat may refill an iteration that filed nothing, park with the stall comment, run `just wake <epic>` to re-enable a paused or spent rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing.
 
 ### The park
 
