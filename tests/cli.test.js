@@ -92,6 +92,7 @@ const REACHED_HERE = [
   { name: 'verdict', refusal: [] },
   { name: 'finding', refusal: ['bogus'] },
   { name: 'wake', refusal: [] },
+  { name: 'property', refusal: ['bogus'] },
 ];
 
 const invokeRecipe = (name, args) =>
@@ -173,6 +174,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/wake.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
+    'node scripts/property.js "$@"',
   ]) assert.ok(justfile.includes(command), `justfile lost: ${command}`);
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts.validate, 'node scripts/config.js');
