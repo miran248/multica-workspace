@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://multica.ai/schemas/routes.schema.json",
   "title": "The route table",
-  "description": "One row per (status, event). Every set is closed: the seven positions, the twelve events, the ten role keys and the two dispatch values. A member of any set that the spec does not declare is refused, as are an unknown key, a duplicated (from, event) pair and a `previous` target on any role but `previous`.",
+  "description": "One row per (status, event). Every set is closed: the seven positions, the twelve events, the ten role keys and the two dispatch values, with a row's dispatch either a value or the two-key `{ container, ticket }` map keyed by the body's `Kind:` reader. No row carries `todo` as its target; `todo` appears only as a `from`. A member of any set that the spec does not declare is refused, as are an unknown key, a duplicated (from, event) pair and a `previous` target on any role but `previous`.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "workflow", "statuses", "events", "roles", "routes"],
@@ -73,6 +73,22 @@
     "roleKey": {
       "enum": ["planner", "implementer", "reviewer", "release", "general", "human", "owner", "author", "previous", "none"]
     },
+    "dispatchValue": { "enum": ["mention", "none"] },
+    "dispatch": {
+      "anyOf": [
+        { "$ref": "#/$defs/dispatchValue" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["container", "ticket"],
+          "properties": {
+            "container": { "$ref": "#/$defs/dispatchValue" },
+            "ticket": { "$ref": "#/$defs/dispatchValue" }
+          }
+        }
+      ],
+      "description": "`mention` renders the record's one mention of the resolved seat — the starter on an agent seat, the notification on the member seat; `none` renders no mention and starts nothing. A kind-keyed map applies its `container` value to a ticket with no `Kind:` line and its `ticket` value to a leaf, read through the body's one kind reader."
+    },
     "agentPlanner": {
       "type": "object", "additionalProperties": false, "required": ["assignee"],
       "properties": { "assignee": { "const": "agent:planner" } }
@@ -141,13 +157,10 @@
         },
         "event": { "$ref": "#/$defs/event" },
         "to": {
-          "enum": ["backlog", "todo", "in_progress", "in_review", "blocked", "done", "cancelled", "previous"]
+          "enum": ["backlog", "in_progress", "in_review", "blocked", "done", "cancelled", "previous"]
         },
         "role": { "$ref": "#/$defs/roleKey" },
-        "dispatch": {
-          "enum": ["mention", "none"],
-          "description": "`mention` renders the record's one mention of the resolved seat — the starter on an agent seat, the notification on the member seat; `none` renders no mention and starts nothing."
-        },
+        "dispatch": { "$ref": "#/$defs/dispatch" },
         "property": {
           "type": "object",
           "additionalProperties": false,
