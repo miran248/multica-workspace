@@ -123,8 +123,8 @@ export function renderTicket(parts, { root = ROOT, table = loadTable(root), budg
 
 /** The reads one call makes, in order, and no read twice: the ticket, its comments, its linked pull
  *  requests and its children — the four a seat makes today — then the parent whose key the state
- *  line and the base need, the ancestor a release or verification at depth reads, and the roster
- *  when the ticket's assignee is an agent. */
+ *  line and the base need, the ancestor a release at depth reads, and the roster when the ticket's
+ *  assignee is an agent. */
 export function readTicket({ runner = run, workspace, reference }) {
   const calls = [];
   const read = (...args) => {
@@ -138,7 +138,7 @@ export function readTicket({ runner = run, workspace, reference }) {
   const parent = ticket.parent_issue_id ? read('issue', 'get', ticket.parent_issue_id) : null;
   const kind = readKind(ticket);
   let ancestor = null;
-  if ((kind === 'release' || kind === 'verification') && parent?.parent_issue_id) {
+  if (kind === 'release' && parent?.parent_issue_id) {
     try { ancestor = read('issue', 'get', parent.parent_issue_id); } catch { ancestor = null; }
   }
   const agents = ticket.assignee_type === 'agent' ? unpack(read('agent', 'list'), 'agents') ?? [] : [];

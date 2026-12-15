@@ -14,11 +14,17 @@
   resting place. No seat writes a position or an assignee by hand. The 0.15.1 alignment — the floor,
   the adopted platform semantics and the trial's per-row refusal — is ADR-0057.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
-  and its tickets published by that run. The pair is filed last, as the container's two highest
-  stages; while the pair is unstarted a change the delivery finds is a ticket below it at a stage
-  above the work it corrects, and while the pair is in flight no second iteration opens, so the change is the
-  next iteration's, opened after the pair's verdict; no approved set is amended, and a later
-  requirement joins the epic as the next iteration's spec
+  and its tickets published by that run. The closing pair is candidate verification and the release:
+  the verification child at the lower of the container's two highest stages and the release child
+  highest and last, held in `backlog` until the verification is `done` with a PASS naming a verified
+  candidate tree; while the release is unstarted, an implementation `defect` at candidate verification
+  reworks the candidate in the same iteration: a rework `Kind: delivery` child at a stage above the
+  work it corrects and below the pair, and a fresh candidate verification above the rework, the
+  unstarted release re-staged above the fresh verification, and no spec child; only a `requirement`
+  remedy files the next iteration's spec and cancels the old unmerged release child `abandoned`. A
+  change the delivery finds joins the epic as a ticket below the pair at a stage above the work it
+  corrects while its iteration is open; while the pair is in flight no second iteration opens,
+  no approved set is amended, and a later requirement joins the epic as the next iteration's spec
   (`docs/specs/one-container-one-method-one-gate.md` D4, `docs/specs/one-declared-set.md` D12). One
   open spec PR per epic holds, and a verdict is carried by the epic body's ledger, never by a
   position: the woken run rewrites that line and applies the acts `## The close` states.
@@ -39,14 +45,16 @@
   by `just file` and `just pr`; no body names a base, nothing falls back to `main`, and `just file`
   writes the kind and creates the child in `backlog`.
 - A verification child is promoted by the same `promoted` row as any other; it is the one kind no
-  mode selects, and it follows the release it verifies.
-- `done` at acceptance; the closing pair is the release and the verification that follows it, read by
-  kind as the epic's two highest stages, because a release is always followed by one.
+  mode selects, and it sits before the release it gates: the release is promoted only on a
+  verification PASS naming a verified candidate tree.
+- `done` at acceptance; candidate verification's PASS permits the release merge, and the Planner's
+  release readback records the merged tree, the host installed digest and the catalogue sync against
+  the verified candidate.
 - A container is one shape at any depth: its own integration branch cut from its parent container's
   branch — `main` only at the root — its own stage-1 spec child, delivery stages and closing pair. A
   nested container is work to its parent's frontier and its parent's pair waits on it; cancelling a
   container walks its whole subtree once, deepest first, in the cancelling run.
-- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; release readback; cancelled sweep.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; `just verify <ticket>` prints the candidate head, tree and verdict; release readback; cancelled sweep.
 
 ## The close
 
@@ -64,12 +72,17 @@ inside `routes/budgets.json` — and a run with more to say edits the spec or th
 
 An iteration close is four acts and no fifth: `just close <epic>`, one bounded
 `multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's
-section, so it is edited in place and never restated as a comment — the next iteration's spec child
-in `backlog` at the next stage by `just file` only on a `defect` verdict, and `just close <epic>` again. The platform's sub-issue wake is edge-triggered: it
+section, so it is edited in place and never restated as a comment — the verdict's remedy by
+`just file`: an implementation `defect` files the rework `Kind: delivery` child and a fresh candidate
+verification below the pair and re-stages the unstarted release above them, no spec child; only on a `requirement` remedy
+does it file the next iteration's spec child in `backlog` at the next stage and
+cancel the old unmerged release child `abandoned` — and `just close <epic>` again. The platform's sub-issue
+wake is edge-triggered: it
 fires when a stage closes while a later stage holds `backlog` work and once more when every child is
 closed, so a child filed after that edge is invisible to it, and the close that files the child
 promotes it in the same run rather than waiting on an edge that has already gone by. A `pass` accepts
-the epic and files nothing, applying only the `accepted` row to the container already `in_progress`
+the epic on the release readback and files nothing, applying only the `accepted` row to the container
+already `in_progress`
 — no `claimed` row precedes it: the `deployment` verdict is the host lane's act and an `unverifiable`
 one records the gap.
 

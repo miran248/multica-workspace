@@ -1,6 +1,10 @@
 # 0054 — Every change is an iteration, and only the release reaches `main`
 
 - Status: Accepted 2026-12-11 (MIR-609; approved by its merge into the integration branch `MIR-608`)
+- Amended: 2026-12-14, MIR-806 — the change-on-defect clause: an implementation defect found at
+  candidate verification reworks the release candidate in the same iteration, and only a requirement
+  gap is the next iteration's spec. Approved by the merge of
+  [the spec](../specs/candidate-verification-and-release-readback.md) into `MIR-769`.
 - Supersedes: [0019-the-slice-freezes-at-the-first-started-child.md](0019-the-slice-freezes-at-the-first-started-child.md)
   **by name** — its reslice window, its freeze latch, its revision PR and its superseded-criterion
   ceremony. It also replaces [0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md](0040-a-released-epic-takes-a-fix-cycle-not-a-new-spec.md)'s
