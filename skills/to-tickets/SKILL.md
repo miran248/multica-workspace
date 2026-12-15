@@ -7,7 +7,7 @@ description: Break a plan, spec, or the current conversation into a set of trace
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring its **stage** in the slice.
 
-The issue tracker and triage label vocabulary come from the workspace agent contract; work lives in Multica.
+The issue tracker and triage label vocabulary come from the workspace agent contract; work lives in Multica. `routes/surfaces.json` is the declared table of agent-authored message surfaces, and the guide's `## Agent message surfaces` section states their classes and the free-prose boundary.
 
 ## Process
 
@@ -67,37 +67,17 @@ Publish one Multica child issue per ticket in stage order. Create every child `-
 - **Every child is created `--status backlog`; the promotion wake starts the frontier by the `promoted` row in `routes/table.json`, applied by `just promote`.** The planned owner you publish is the seat that row hands the ticket to, so a host ticket published to the `general` seat is promoted like any other; a mode's labels select the planned owner at publish, never a lane at promotion. A non-backlog status on an agent-assigned issue enqueues its assignee at create time, so a started child would begin work before the merge approved it. Never create a child `todo` or in a started position in the spec run; promotion lands `in_progress` and never `todo`.
 - **Publish the whole set before the spec child closes.** The platform re-evaluates the stage barrier when the child set changes; a set that is final before stage 1 closes wakes the Planner once. Creating delivery children after the merge is what produces the duplicate wake.
 
-**Record the repository and the kind in every ticket body.** Write `Repo: <owner/name>` above `Kind: <spec|delivery|release|verification>` at the top of every published child's body: the repository its pull request opens in, then the kind that carries the base. The repository is written at publish from the container's: a container is single-repo by construction — its own integration branch cut from its parent container's branch, `main` only at the root, and only a root container's release lands on `main` — so the spec child's `Repo:` is the container's and every later child inherits it, and a child naming a different repository in the same project is a slicing defect, fixed by a second epic, never by a relation. Absent `Repo:`, the project's only resource repository; a project that binds more than one and a child without the line is a finding, not an inference. The kind is the base's only carrier: a spec or delivery child's pull request targets its parent container's key; the release child writes `Kind: release` and targets the branch its container descends from — its parent container's key, `main` only at the root; the verification child writes `Kind: verification`, opens no pull request and reads its container's integration branch head as the candidate tree. No body names a base, and no seat infers one or falls back to `main`. A slice is one iteration, and each iteration publishes its own set: the delivery children, then the closing pair last — candidate verification first, the release last. Every published iteration takes the one topology: the verification child is published in `backlog` at the lower of the epic's two highest stages, with an empty budget and `Kind: verification`; the release child is published in `backlog`, never in a started status, highest and last, held in `backlog` until the verification's PASS. A single-ticket breakdown is the smallest epic — one delivery child, the verification and the release. The release body carries only its instance — the same `Repo:` and `Kind: release`, the release branch `<release-key>` into the branch its container descends from — its parent container's key, `main` only at the root — the included children with their keys and merged PRs, and the `## NON-GOALS` union; the release procedure lives once in `roles/release.md`, and every event in `routes/table.json` (ADR-0048; the 0.15.1 alignment is ADR-0057). Create no child after the merge that approves its set.
+**Record the repository and the kind through the template.** Publish every child through `just file`; `routes/issue.md` is the `ticket-body` template (`routes/surfaces.json`), rendered with the container's repository above the child's kind, and the repository is written at publish from the container's: a container is single-repo by construction — its own integration branch cut from its parent container's branch, `main` only at the root, and only a root container's release lands on `main` — so the spec child's repository is the container's and every later child inherits it, and a child naming a different repository in the same project is a slicing defect, fixed by a second epic, never by a relation. Absent a container repository, the project's only resource repository; a project that binds more than one and a child without the repository line is a finding, not an inference. The kind is the base's only carrier: a spec or delivery child's pull request targets its parent container's key; the release child writes `Kind: release` and targets the branch its container descends from — its parent container's key, `main` only at the root; the verification child writes `Kind: verification`, opens no pull request and reads its container's integration branch head as the candidate tree. No body names a base, and no seat infers one or falls back to `main`. A slice is one iteration, and each iteration publishes its own set: the delivery children, then the closing pair last — candidate verification first, the release last. Every published iteration takes the one topology: the verification child is published in `backlog` at the lower of the epic's two highest stages, with an empty budget and `Kind: verification`; the release child is published in `backlog`, never in a started status, highest and last, held in `backlog` until the verification's PASS. A single-ticket breakdown is the smallest epic — one delivery child, the verification and the release. The release body carries only its instance — the same repository and `Kind: release`, the release branch `<release-key>` into the branch its container descends from — its parent container's key, `main` only at the root — the included children with their keys and merged PRs, and the `## NON-GOALS` union; the release procedure lives once in `roles/release.md`, and every event in `routes/table.json` (ADR-0048; the 0.15.1 alignment is ADR-0057). Create no child after the merge that approves its set.
 
 Check the staged layout with `multica issue children <parent-id>` before opening the spec PR: every child must be `backlog`, every later stage must be higher than the stage that precedes it, and a `--blocked-by` edge sits only on a delivery child and only names the dependency's epic.
 
+Link every issue a body names as its workspace URL, never a bare key; the review reads the PR body, the proposed breakdown and the comments.
+
 Do NOT close or modify any parent issue.
-
-<issue-template>
-
-Repo: <owner/name> — the repository the pull request opens in, written at publish from the epic's repository and always above `Kind:`; every later child inherits it, and the release child carries the same `Repo:`.
-
-Kind: delivery — the child's kind, one of `spec`, `delivery`, `release` or `verification`, and always present on a published child: a body with no line is refused, never read as a delivery. A spec or delivery child's pull request targets its parent container's key; the release child writes `Kind: release` and targets the branch its container descends from — its parent container's key, `main` only at the root; the verification writes `Kind: verification` and opens no pull request, reading its container's integration branch head as the candidate tree.
-
-Link every issue this body names as its workspace URL, never a bare key; the review reads the PR body, the proposed breakdown and the comments.
-
-## GOAL
-
-The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
-
-## ACCEPTANCE
-
-- Criterion 1
-- Criterion 2
-
-## NON-GOALS
-
-- What this ticket will not do, when that is not already stated by its acceptance; the paths it may change stay in its acceptance and the spec's budget.
-
-</issue-template>
 
 Acceptance criteria are statements, not a checklist: the ticket closes on a merge or the row that
 completes it, so nobody ticks boxes afterwards. The Reviewer records the evidence per criterion in
-the PASS verdict; a criterion that cannot be observed there is not acceptance.
+the PASS verdict `just verdict <ticket>` renders (`routes/verdict.md`); a criterion that cannot be
+observed there is not acceptance.
 
 In the issue body, avoid specific file paths or code snippets: they go stale fast. `to-spec` states the one exception — a prototype's snippet that encodes a decision — and it holds here too.

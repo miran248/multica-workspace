@@ -444,16 +444,13 @@ function specRunViolations({ planner, step: raw, tickets, specSkill, codeReview 
   if (planner.includes('gh pr list --base main')) violations.push('roles/planner.md: queries main heads');
   if (planner.includes(PREFIXED_HEAD)) violations.push('roles/planner.md: a prefixed head remains');
   if (!/the closing pair is candidate verification and the release/i.test(planner)) violations.push('roles/planner.md: no candidate-verification-then-release read');
-  // The publisher writes the integration branch and every planned owner; the release writes main.
-  const body = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(tickets)?.[1] ?? '';
-  if (!/^Kind: delivery/m.test(body)) violations.push('to-tickets: no kind line in the template');
-  if (!/^Repo: <owner\/name>/m.test(body)) violations.push('to-tickets: no repository line in the template');
-  if (!/above `Kind:`/.test(body)) violations.push('to-tickets: the repository is not above the kind');
-  if (!/always present/.test(body)) violations.push('to-tickets: the Kind line is conditional');
-  if (!/release child writes `Kind: release`/.test(body)) violations.push('to-tickets: the release child base is not main');
-  if (!/same `Repo:`/.test(body)) violations.push('to-tickets: the release child repository is not the epic\'s');
-  if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: the publish step does not write the repository');
-  if (!/writes `Kind: release`/.test(tickets)) violations.push('to-tickets: the release body base is not main');
+  // The publisher cites the one ticket-body template and its recipe instead of restating them.
+  if (/<issue-template>/.test(tickets)) violations.push('to-tickets: restates the ticket template');
+  if (!/routes\/issue\.md/.test(tickets) || !/`ticket-body`/.test(tickets)) violations.push('to-tickets: does not cite the ticket template');
+  if (!/`just file`/.test(tickets)) violations.push('to-tickets: does not name the ticket recipe');
+  if (!/`Kind: release`/.test(tickets)) violations.push('to-tickets: the release child base is not main');
+  if (!/`Kind: verification`/.test(tickets)) violations.push('to-tickets: the verification kind is not named');
+  if (!/`Repo:`/.test(tickets) && !/repository line/.test(tickets)) violations.push('to-tickets: does not name the repository field');
   if (!/the release child is `Kind: release` and its PR targets the branch its container descends from/.test(codeReview)) violations.push('code-review: the release child base does not read ancestry');
   if (!/planned owner/.test(tickets)) violations.push('to-tickets: no planned owner');
   if (!/no child is unassigned/.test(tickets)) violations.push('to-tickets: a child may be unassigned');
@@ -496,10 +493,10 @@ test('the spec run forks, records and targets the integration branch', () => {
   // prefixed head, a barrier, a main query, a restated lease and an ownerless child.
   const mainOnly = { ...contract, step: contract.step.replace('against the integration branch', 'against `main`') };
   assert.notDeepEqual(specRunViolations(mainOnly), []);
-  const noBase = { ...contract, tickets: contract.tickets.replace(/^Kind: delivery.*$/m, '') };
+  const noBase = { ...contract, tickets: contract.tickets.replace(/`ticket-body`/g, 'the body') };
   assert.notDeepEqual(specRunViolations(noBase), []);
-  // A ticket body with no repository leaves a two-repository project to a guess.
-  const noRepo = { ...contract, tickets: contract.tickets.replace(/^Repo: <owner\/name>.*$/m, '') };
+  // A publisher that stops naming the ticket template leaves two shapes to drift.
+  const noRepo = { ...contract, tickets: contract.tickets.replaceAll('routes/issue.md', 'the body') };
   assert.notDeepEqual(specRunViolations(noRepo), []);
   // A publish step without the repository never writes the line the body must carry.
   const silentStep = { ...contract, step: contract.step.replace(/`Repo: <owner\/name>`/g, 'its repository') };
@@ -943,13 +940,12 @@ function repositoryViolations({ guide: text, tickets }) {
   const release = /^### The release child\n\n([\s\S]*?)\n\n### /m.exec(text)?.[1] ?? '';
   if (!/`Repo: <owner\/name>`[^.]*`Kind:/.test(publish))
     violations.push('docs/factory.md: the publish does not name the repository beside the kind');
-  if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: no repository in the publish step');
+  if (!/routes\/issue\.md/.test(tickets) || !/`just file`/.test(tickets)) violations.push('to-tickets: does not cite the ticket template and recipe');
   if (!/`Repo:`/.test(human)) violations.push('docs/factory.md: the human PR is not opened in the ticket repository');
-  if (!/`Repo: <owner\/name>`[^.]*`Kind:/.test(planner))
-    violations.push('docs/factory.md: the Planner publish does not name the repository beside the kind');
-  if (!/`Repo:`/.test(implementer)) violations.push('docs/factory.md: the Implementer read does not name the repository');
+  if (!/`just file`/.test(planner) || !/routes\/issue\.md/.test(planner))
+    violations.push('docs/factory.md: the Planner publish does not cite the ticket template');
+  if (!/routes\/issue\.md/.test(implementer)) violations.push('docs/factory.md: the Implementer read does not cite the ticket template');
   if (!/same `Repo:`/.test(release)) violations.push('docs/factory.md: the release child does not carry the same repository');
-  if (!/`Repo: <owner\/name>`/.test(tickets)) violations.push('to-tickets: no repository in the publish step');
   return violations;
 }
 
@@ -958,10 +954,10 @@ test('the repository is published beside the base and read beside it', () => {
   assert.deepEqual(repositoryViolations(contract), []);
   // A guide that names the branch alone leaves a two-repository project to a guess.
   assert.notDeepEqual(repositoryViolations({ ...contract, guide: contract.guide.replaceAll('`Repo:', 'the repository ') }), []);
-  // A Planner publish that names the branch alone contradicts the publish section.
+  // A Planner publish that stops citing the ticket template contradicts the publish section.
   assert.notDeepEqual(repositoryViolations({
     ...contract,
-    guide: contract.guide.replace(/^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m, (body) => body.replaceAll('`Repo: <owner/name>` and ', '')),
+    guide: contract.guide.replace(/^- \*\*Planner\.\*\*[\s\S]*?(?=\n- \*\*)/m, (body) => body.replaceAll('routes/issue.md', 'the body')),
   }), []);
   // A release child without the repository leaves its pull request unanchored.
   assert.notDeepEqual(repositoryViolations({
@@ -1017,7 +1013,7 @@ const LOOP_GUIDE = [
 
 const LOOP_CHARTER = [
   ['the container', /container whose children include a container/],
-  ['the charter template', /## Destination[\s\S]*## Standing constraints[\s\S]*## Decisions so far[\s\S]*## Not yet specified[\s\S]*## Out of scope[\s\S]*## Highest stage used/],
+  ['the charter template', /`routes\/charter\.md` is the `loop-charter` template/],
   ['the posture', /spec agent, release human/],
   ['the posture applied', /carries `has-human-release` and no `has-human-spec`/],
   ['the journal', /One journal comment per iteration/],
@@ -1200,7 +1196,7 @@ function verdictViolations({ text, table }) {
     ['ADR-0041', /ADR-0041/],
     ['ADR-0054', /ADR-0054/],
     ['the candidate surface', new RegExp(pin('verification-candidate-surface'))],
-    ['the candidate line', new RegExp(pin('verification-candidate-line'))],
+    ['the candidate line', /`just evidence <ticket>` \(`routes\/evidence\.md`\)/],
     ['the tree identity', new RegExp(pin('verification-tree-identity'))],
     ['the rework', new RegExp(pin('verification-defect-rework'))],
     ['the requirement split', new RegExp(pin('verification-requirement-gap'))],
@@ -1229,7 +1225,7 @@ function verdictViolations({ text, table }) {
     violations.push('docs/factory.md: the General bullet does not name the check it runs');
   if (!/it opens no pull request/.test(mover)) violations.push('docs/factory.md: the General bullet does not state the no-PR duty');
   const reviewer = /^- \*\*Reviewer\.\*\*[\s\S]*?(?=\n- \*\*)/m.exec(text)?.[0] ?? '';
-  if (!/judges the evidence comment\s+where it was recorded/.test(reviewer))
+  if (!/judges the evidence\s+`just evidence <ticket>` rendered \(`routes\/evidence\.md`\) where it was recorded/.test(reviewer))
     violations.push('docs/factory.md: the Reviewer evidence read is unstated');
   if (!/the Planner's release readback after that merge is the epic's\s+acceptance/.test(oneLine)) violations.push('docs/factory.md: Live acceptance does not read the release readback');
   // A failure names its carrier: the epic body's ledger is where the next iteration is read, and
@@ -1303,7 +1299,7 @@ const LIVE_ROW_SCENARIOS = {
   'candidate PASS': /PASS permits the release/,
   'candidate defect': /rework delivery child and a fresh verification in the same iteration with no spec child/,
   'tree-mismatch refusal': /one named line per unmet precondition/,
-  'post-merge readback': /merge sha's tree equal to the verified tree/,
+  'post-merge readback': /`just readback <epic>` renders \(`routes\/readback\.md`\)/,
   'host candidate pin separation': /built\/tagged and tested in an isolated sandbox/,
 };
 
@@ -1347,9 +1343,9 @@ function hostViolations({ text }) {
     ['the review seat', /the Reviewer at `in_review` for the verdict/],
     ['the act-only rule', new RegExp(pin('host-act-state-evidence'))],
     ['the no-PR rule', /opens no pull request/],
-    ['the evidence block', /the commands run and what each returned, the host identity/],
-    ['the state read', /the state read before and after, and the timestamp/],
-    ['the one evidence shape', /the same block the verification lane writes and later reads/],
+    ['the evidence block', /`just evidence <ticket>`/],
+    ['the evidence template', /`routes\/evidence\.md`/],
+    ['the one evidence shape', /share one evidence surface/],
     ['the independent verdict', new RegExp(pin('host-judges-block'))],
     ['the pass route', new RegExp(pin('host-pass-route'))],
     ['the fail route', new RegExp(pin('host-fail-route'))],
@@ -1388,16 +1384,13 @@ test('the host lane is act-only and its verdict is the completion', () => {
 // writes the non-goals and the design, and the publisher reads both before it slices.
 function slicingSkillViolations({ spec, tickets }) {
   const violations = [];
-  const template = /<spec-template>([\s\S]*?)<\/spec-template>/.exec(spec)?.[1] ?? '';
-  if (!/^## Non-goals$/m.test(template)) violations.push('to-spec: the template has no Non-goals section');
-  if (!/^## Design$/m.test(template)) violations.push('to-spec: the template has no Design section');
-  if (template.indexOf('## Non-goals') < template.indexOf('## Solution')) violations.push('to-spec: Non-goals is before Solution');
-  if (template.indexOf('## Design') < template.indexOf('## Non-goals')) violations.push('to-spec: Design is before Non-goals');
-  if (!/`## Design: none — single ticket, <n> files`/.test(template)) violations.push('to-spec: no one-line design escape');
-  if (!/deliberately does not do/.test(template)) violations.push('to-spec: the non-goal section restates nothing');
-  if (!/deletion test/.test(template)) violations.push('to-spec: the design section names no seam test');
-  // The two sections' content is the template's; the process names them instead of restating it.
-  if (!/`## Non-goals` and `## Design` sections filled/.test(spec)) violations.push('to-spec: the process does not name the two sections');
+  // The spec page is declared free prose: the skill cites its surface and the boundary, teaching
+  // no template or field list.
+  if (/<spec-template>/.test(spec)) violations.push('to-spec: restates the spec template');
+  if (!/`spec-page` free-prose surface/.test(spec)) violations.push('to-spec: the spec page surface is not named');
+  if (!/`## Agent message surfaces`/.test(spec)) violations.push('to-spec: the boundary section is not cited');
+  if (!/`## Non-goals` and `## Design`/.test(spec)) violations.push('to-spec: the process does not name the two sections');
+  if (!/design is none/.test(spec)) violations.push('to-spec: no single-ticket design answer');
   if (!/Read the spec's `## Design` and `## Non-goals` before slicing/.test(tickets)) violations.push('to-tickets: the design and non-goals are not read');
   if (!/partition the\nspec's declared budget/.test(tickets)) violations.push('to-tickets: the children do not partition the budget');
   if (!/never a reason to widen one ticket/.test(tickets)) violations.push('to-tickets: a non-goal does not stop a widening');
@@ -1411,13 +1404,13 @@ function slicingSkillViolations({ spec, tickets }) {
 test('the two slicing skills carry the design, the non-goals and the verification child', () => {
   const contract = { spec: read('skills/to-spec/SKILL.md'), tickets: read('skills/to-tickets/SKILL.md') };
   assert.deepEqual(slicingSkillViolations(contract), []);
-  // A template without the escape makes every one-ticket slice pay for a design essay.
-  assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: contract.spec.replaceAll('`## Design: none — single ticket, <n> files`', 'a design') }), []);
+  // A skill that restates the spec template is the second carrier of a shape declared free prose.
+  assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: `${contract.spec}\n<spec-template>## Solution</spec-template>\n` }), []);
   // A publisher that reads the solution instead of the design and the non-goals slices the prose.
   assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace("Read the spec's `## Design` and `## Non-goals` before slicing.", 'Slice the spec.') }), []);
   // A verification child with a full budget is a delivery child wearing another name.
   assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace(/its\s+budget is\s+empty/, 'its budget is the slice') }), []);
-  assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: contract.spec.replace(/^## Design$/m, '') }), []);
+  assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: contract.spec.replaceAll('`## Design`', 'the design') }), []);
 });
 
 test('the role briefs and the guide cite the table and recipes with bounded pins and mutations', () => {

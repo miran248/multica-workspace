@@ -23,6 +23,15 @@ export function sync(options = {}) {
   return { ...resolved, result };
 }
 
+/** The plan `--dry-run` prints and the readback reads: the resolved binding and the plan against
+ *  live state, writing nothing. */
+export function syncPlan({ root = ROOT, runner = run, appUrl, keepUnmanaged = false } = {}) {
+  const resolved = resolveWorkspace({ root, runner, appUrl });
+  if (!resolved.repository) throw new Error("No GitHub origin: the rendered prompt must carry this catalog's own URL. Add one with `git remote add origin <url>`.");
+  const plan = buildPlan(resolved.binding, { root, runner, keepUnmanaged });
+  return { resolved, plan };
+}
+
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     'app-url': { type: 'string' },
@@ -31,16 +40,17 @@ function main(args = process.argv.slice(2)) {
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
   if (parsed.positionals.length) throw new Error('sync takes no positional arguments');
-  const resolved = resolveWorkspace({ root: ROOT, appUrl: parsed.values['app-url'] });
-  if (!resolved.repository) throw new Error("No GitHub origin: the rendered prompt must carry this catalog's own URL. Add one with `git remote add origin <url>`.");
-  const { binding } = resolved;
   if (parsed.values['dry-run']) {
-    const plan = buildPlan(binding, { root: ROOT, runner: run, keepUnmanaged: parsed.values['keep-unmanaged'] });
+    const { resolved, plan } = syncPlan({ root: ROOT, runner: run, appUrl: parsed.values['app-url'], keepUnmanaged: parsed.values['keep-unmanaged'] });
+    const { binding } = resolved;
     console.log(JSON.stringify({ workspace: binding.identity.workspace_slug, repository: resolved.repository,
       versions: binding.versions, ...plan, source: sourceIdentity(ROOT),
       status: plan.operations.length ? 'pending' : 'configured', verification: 'plan only; not applied' }, null, 2));
     return;
   }
+  const resolved = resolveWorkspace({ root: ROOT, appUrl: parsed.values['app-url'] });
+  if (!resolved.repository) throw new Error("No GitHub origin: the rendered prompt must carry this catalog's own URL. Add one with `git remote add origin <url>`.");
+  const { binding } = resolved;
   const result = deploy(binding, true, { keepUnmanaged: parsed.values['keep-unmanaged'] });
   console.log(JSON.stringify({
     workspace: binding.identity.workspace_slug, repository: resolved.repository,

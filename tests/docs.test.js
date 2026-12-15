@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { ROOT } from '../scripts/config.js';
-import { PINS, mutated, pinViolations } from './support/pins.js';
+import { PINS, mutated, pinViolations, flat } from './support/pins.js';
+import { boundaryViolations, FREE_PROSE_IDS } from './support/surfaces.js';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 
@@ -31,7 +32,7 @@ test('every relative link in the catalog documentation resolves', () => {
   assert.deepEqual(dangling, []);
 });
 
-test('the review is the record line and one-line findings, and no cap returns', () => {
+test('the review cites the verdict and finding surfaces and no cap returns', () => {
   const readme = read('README.md');
   const shared = read('shared/instructions.md');
   // Length is the author's judgement, not a gate: no byte or word cap survives in the README
@@ -40,11 +41,16 @@ test('the review is the record line and one-line findings, and no cap returns', 
   for (const cap of ['1 KB', '800 bytes', '340 words', '130 words', '100 characters', 'over-cap'])
     for (const [path, text] of [['README.md', readme], ['shared/instructions.md', shared]])
       assert.ok(!text.includes(cap), `${path} restates the ${cap} cap`);
-  // The review opens with the record line and keeps one-line findings, with no line or byte cap.
-  assert.match(shared, /one comment whose first line is the record/);
+  // The review cites the verdict and finding surfaces by recipe and template, and restates neither
+  // layout, with no line or byte cap.
+  assert.match(shared, /`just verdict <ticket>`/);
+  assert.match(shared, /`routes\/verdict\.md`/);
+  assert.match(shared, /`just finding`/);
+  assert.match(shared, /`routes\/finding\.md`/);
+  assert.doesNotMatch(flat(shared), /\*\*event\*\*/);
+  assert.doesNotMatch(flat(shared), /P2 — file:line/);
   for (const retired of ['## WHAT', '## EVIDENCE', '## NEXT', '```route'])
     assert.ok(!shared.includes(retired), `shared still names ${retired}`);
-  assert.match(shared, /one-line findings/);
   assert.doesNotMatch(shared, /10 rendered lines/);
   assert.doesNotMatch(shared, /findings list|evidence table/i);
   assert.doesNotMatch(readme, /10 rendered lines/);
@@ -259,4 +265,46 @@ test('the guide, glossary and shared contract cite the table and recipes with bo
   const guide = read('docs/factory.md');
   for (const call of ['`just route', '`just promote', '`just close', '`just guard', '`just kickoff'])
     assert.ok(guide.includes(call), `docs/factory.md does not cite ${call}`);
+});
+
+const liveCarriers = () => {
+  const carriers = {
+    'docs/factory.md': read('docs/factory.md'),
+    'GLOSSARY.md': read('GLOSSARY.md'),
+    'shared/instructions.md': read('shared/instructions.md'),
+    'docs/apply.md': read('docs/apply.md'),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md'))
+      .map(name => [`roles/${name}`, read(`roles/${name}`)])),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => [`skills/${entry.name}/SKILL.md`, read(`skills/${entry.name}/SKILL.md`)])),
+  };
+  return carriers;
+};
+
+test('the guide states the free-prose boundary once and a carrier teaching one a template fails', () => {
+  const carriers = liveCarriers();
+  const guide = carriers['docs/factory.md'];
+  assert.deepEqual(boundaryViolations({ guide, carriers }), []);
+  for (const id of FREE_PROSE_IDS)
+    assert.ok(boundaryViolations({ guide: guide.replaceAll(id, 'a free surface'), carriers }).length, `${id} is not pinned`);
+  // A carrier that teaches a free-prose surface a template fails the boundary.
+  assert.ok(boundaryViolations({ guide, carriers: { ...carriers,
+    'skills/to-spec/SKILL.md': `${carriers['skills/to-spec/SKILL.md']}\n<spec-template>## Solution</spec-template>\n` } }).length);
+  // A second carrier stating the boundary section is the copy the one home forbids.
+  assert.ok(boundaryViolations({ guide, carriers: { ...carriers,
+    'shared/instructions.md': `${carriers['shared/instructions.md']}\n## Agent message surfaces\n\nFree prose.\n` } }).length);
+  // The guide section itself is the boundary; losing it leaves no carrier stating the classes.
+  assert.ok(boundaryViolations({ guide: guide.replace(/^## Agent message surfaces\n+[\s\S]*?\n\n## /m, '## '), carriers }).length);
+});
+
+test('just measure is the one reading and no live carrier quotes a reading', () => {
+  const carriers = liveCarriers();
+  const lane = /^## The verification lane\n\n([\s\S]*?)\n\n## /m.exec(carriers['docs/factory.md'])?.[1] ?? '';
+  assert.match(flat(lane), /`just measure <epic>` is the one reading the verification/);
+  assert.match(flat(lane), /no reading is quoted in a carrier/);
+  for (const [path, text] of Object.entries(carriers)) {
+    assert.doesNotMatch(text, /\b\d+\s+tools?\b|\b\d+\s+calls\b|\b\d+\s+tool calls\b/, `${path} quotes a call reading`);
+    assert.doesNotMatch(text, /calls per run\b[^.]*\b\d+/, `${path} quotes a calls-per-run reading`);
+  }
 });

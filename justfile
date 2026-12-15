@@ -49,6 +49,22 @@ verify *args:
 release *args:
     node scripts/release.js "$@"
 
+# Render the release readback and acceptance comment for an epic from the merged release, verified tree, host evidence and catalogue sync; writes nothing.
+readback *args:
+    node scripts/readback.js "$@"
+
+# Render the shared five-field evidence block for a verification or host act, from the ticket read and the run's observations; writes nothing.
+evidence *args:
+    node scripts/evidence.js "$@"
+
+# Render the Reviewer verdict through the one route executor and apply its row.
+verdict *args:
+    node scripts/verdict.js "$@"
+
+# Render the one-line finding from its severity, file, line, trigger, consequence and fix.
+finding *args:
+    node scripts/finding.js "$@"
+
 # Create a ticket: the only creator, with a required parent and stage and the budgets enforced.
 file *args:
     node scripts/file.js "$@"

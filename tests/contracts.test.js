@@ -12,11 +12,11 @@ import {
 import { loadTable, renderIssue } from '../scripts/route.js';
 import { closeAnswer, renderClose } from '../scripts/close.js';
 import { catalogFiles, catalogText, fixture, read } from './support/helpers.js';
-import { EXACT, PIN_WORDS, PINS, entry, flat, mutated, pin, pinViolations, section, substitute, unheldTokens, without, words } from './support/pins.js';
+import { CITATIONS, EXACT, PIN_WORDS, PINS, citationViolations, entry, flat, mutated, pin, pinViolations, section, substitute, unheldTokens, without, words } from './support/pins.js';
 
 // Two shapes, each authored once: a ticket body from to-tickets, a comment from the shared
 // contract. Everything else either names the shape or carries its own rule.
-const ticket = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(read('skills/to-tickets/SKILL.md'))[1];
+const ticket = read('routes/issue.md');
 
 // The prose pins are one table, read here first: a rule is held by a bounded phrase in the section
 // that owns it, never by the paragraph it was written in. The budget is the rule and the mutation
@@ -38,6 +38,15 @@ test('every prose pin is one bounded phrase, in its section, and fails when the 
 // `retired` with nothing reading them — a whole route (`pass` … `done`), a list (`a check or a
 // required section`), a restraint (`and nothing more`). The scan is over the table and needs no
 // route vocabulary, so the class closes for every pin.
+test('every carrier cites a declared surface with a bounded phrase, and a lost citation fails', () => {
+  assert.deepEqual(citationViolations(), []);
+  for (const entry of CITATIONS) {
+    assert.ok(words(entry.phrase) <= PIN_WORDS, `${entry.key}: ${words(entry.phrase)} words is not a bounded phrase`);
+    const carriers = { [entry.file]: mutated(entry.file, entry) };
+    assert.equal(citationViolations([entry], carriers).length, 1, `${entry.key}: the citation holds on a carrier that lost it`);
+  }
+});
+
 test('every item a pinned rule replaced is named by a pin', () => {
   assert.deepEqual(unheldTokens(), []);
   const lane = PINS.filter(p => p.file === 'docs/factory.md' && p.section === '## The host lane');
@@ -61,29 +70,40 @@ test('the pins that stay exact are named with their reason', () => {
   }
 });
 
-test('a ticket body is Repo: over Kind: plus Goal, Acceptance and Non-goals', () => {
-  assert.match(ticket, /^Repo: <owner\/name>/m);
-  assert.match(ticket, /^Kind: delivery/m);
-  // The repository sits above the kind: the pair is read as one selector, the repo first.
+test('the ticket body template is the one shape and to-tickets cites it', () => {
+  // The shape lives in the declared template; the publisher cites the template and the recipe.
+  assert.match(ticket, /^Repo: \{\{repository\}\}$/m);
+  assert.match(ticket, /^Kind: \{\{kind\}\}$/m);
   assert.ok(ticket.indexOf('Repo: ') < ticket.indexOf('Kind: '), 'the repository is not above the kind');
-  // The kind is the base's one carrier, and the retired field is named nowhere: a body that could
-  // still spell a base is the fallback the derivation exists to remove.
   assert.doesNotMatch(ticket, /^Branch:/m);
-  assert.match(ticket, /the release child writes `Kind: release`/);
-  assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['GOAL', 'ACCEPTANCE', 'NON-GOALS']);
+  assert.deepEqual([...ticket.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ['GOAL', 'ACCEPTANCE', 'TRAPS', 'NON-GOALS']);
   assert.doesNotMatch(ticket, /^## Parent$/m);
   assert.doesNotMatch(ticket, /^## Blocked by$/m);
+  const tickets = read('skills/to-tickets/SKILL.md');
+  assert.match(tickets, /routes\/issue\.md/);
+  assert.match(tickets, /`ticket-body`/);
+  assert.match(tickets, /`just file`/);
+  assert.doesNotMatch(tickets, /<issue-template>/);
+  assert.doesNotMatch(tickets, /^Repo: <owner\/name>/m);
+  assert.doesNotMatch(tickets, /^Kind: delivery/m);
 });
 
-test('a comment is the record line, authored once in the shared contract', () => {
+function recordCitationViolations(shared) {
+  const violations = [];
+  const handoffs = flat(section(shared, '## Handoffs'));
+  for (const phrase of ['`just verdict <ticket>`', '`routes/verdict.md`', '`routes/comment.md`', '`routes/table.json`', '`just finding`', '`routes/finding.md`'])
+    if (!handoffs.includes(phrase)) violations.push(`shared Handoffs: no ${phrase}`);
+  if (/\*\*event\*\*/.test(handoffs)) violations.push('shared Handoffs: restates the record line');
+  if (/P2 —/.test(handoffs)) violations.push('shared Handoffs: restates the finding line');
+  return violations;
+}
+
+test('a comment is cited by its recipe and template, never restated in the shared contract', () => {
   const shared = read('shared/instructions.md');
   assert.match(shared, /^## Handoffs$/m);
-  // The line is the comment's shape: one record on the first line, the prose below it, and the
-  // fence it replaced named nowhere.
-  assert.match(flat(shared), /one comment whose first line is the record/);
-  assert.match(shared, /`\*\*event\*\*` · `from` → `to`/);
-  assert.match(shared, /exactly as `routes\/comment\.md` renders it/);
-  assert.match(flat(shared), /P2 — file:line: trigger; consequence; fix/);
+  assert.deepEqual(recordCitationViolations(shared), []);
+  assert.notDeepEqual(recordCitationViolations(shared.replace('`routes/verdict.md`', '`the verdict`')), []);
+  assert.notDeepEqual(recordCitationViolations(shared.replace('## Handoffs\n', '## Handoffs\nOne-line findings \`P2 — file:line: trigger; consequence; fix\`.\n')), []);
   for (const retired of ['status:', 'role:', 'reason:', '```route', '## WHAT'])
     assert.ok(!shared.includes(retired), `shared still names ${retired}`);
   assert.doesNotMatch(read('roles/planner.md'), /^## (What|Evidence|Next)$/m);
@@ -773,7 +793,7 @@ function loopContractViolations({ glossary, planner, guide }) {
     violations.push("roles/planner.md: the park's release omits the reassignment");
   if (!flat(planner).includes(pin('cold-start-no-move')) || !flat(planner).includes(pin('cold-start-silent')))
     violations.push("roles/planner.md: the cold start is not dated from the creation run's end");
-  if (!/shared `## Handoffs`/.test(planner)) violations.push('roles/planner.md: the journal does not route to shared Handoffs');
+  if (!/`iteration-journal`/.test(planner)) violations.push('roles/planner.md: the journal does not cite its free-prose surface');
   if (!/shared `## Delivery`/.test(planner)) violations.push('roles/planner.md: the charter does not route to shared Delivery');
   // The guide states the readable rule once and reads the charter rather than copying its table.
   if (count(guide, '## The loop epic') !== 1) violations.push('docs/factory.md: the loop is not one section');
@@ -1341,7 +1361,7 @@ const GOAL_TERMS = {
   '**goal**': 'checked by a reader against a diff, never by a count',
   '**non-goals**': 'changed before the diff rather than explained after it',
   '**declared budget**': 'Size is judged in files cited, never in a number',
-  '**design section**': '`## Design: none — single ticket, <n> files`',
+  '**design section**': 'otherwise the slice states that its design is none',
   '**verification**': 'A verification opens no pull request',
   '**verdict class**': '`unverifiable` completes the ticket with an `inconclusive` verdict',
   '**deployed surface**': '`none` is a valid and checked surface',

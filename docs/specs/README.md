@@ -37,3 +37,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [platform-alignment-0-15-1.md](platform-alignment-0-15-1.md) | Platform alignment with Multica 0.15.1: the floor, the platform-owned workarounds, the trial on step routing and the seven-position decision |
 | [candidate-verification-and-release-readback.md](candidate-verification-and-release-readback.md) | Verify the candidate before the release merges: the tree identity, the release gate, the readback, candidate rework and the retired order |
 | [one-row-per-transition.md](one-row-per-transition.md) | One row per transition, and `todo` kept as a route out: `promoted` lands `in_progress`, containers start quietly, one row per ticket per run, comments before the position, `just guard` and `just kickoff` |
+| [agent-message-surfaces.md](agent-message-surfaces.md) | Declared agent message surfaces: the surface table, templates, machine-field recipes and the free-prose boundary |

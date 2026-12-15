@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { WORK_KINDS, childKind, kindOf, loadTable } from './route.js';
+import { WORK_KINDS, assertSurfaceSlots, childKind, kindOf, loadBudgets, loadTable, renderTemplate, surfaceTemplate } from './route.js';
 import { verdictOf } from './promote.js';
 
 const TERMINAL = new Set(['done', 'cancelled']);
@@ -79,13 +79,40 @@ export function verdictWord(verdict) {
   return verdict === 'pass' ? 'PASS' : verdict;
 }
 
-export function verifyText({ candidate, verdict }) {
-  return [candidateLine(candidate), `verdict: ${verdictWord(verdict)}`].join('\n');
+export function verifyText({ candidate, verdict }, { root = ROOT } = {}) {
+  const values = { candidate: candidateLine(candidate), verdict: verdictWord(verdict) };
+  assertSurfaceSlots('candidate-identity', values, root);
+  const rendered = renderTemplate(surfaceTemplate('candidate-identity', root), values);
+  const lines = rendered.replace(/\n+$/, '').split('\n');
+  const budget = loadBudgets(root).candidate_lines;
+  if (lines.length > budget)
+    throw new Error(`just verify rendered ${lines.length} lines; routes/budgets.json declares candidate_lines: ${budget} — a fact is never truncated to fit`);
+  return rendered.trimEnd();
 }
 
-/** The reads one call makes: the verification ticket, its parent container, the container's live
- *  children that answer the open-work refusal, its comments that answer the recorded verdict, and
- *  the container's integration head and tree. Nothing is written. */
+/** The candidate read `just verify` and `just evidence` share: the ticket's parent container, the
+ *  open-work refusal, and the integration branch head and tree from origin. Nothing is written. */
+export function readCandidate({ runner = run, workspace, ticket, git = gitText, label = 'verify' } = {}) {
+  const key = ticket?.identifier ?? ticket?.id;
+  const parent = ticket.parent_issue_id ? runner(workspace, 'issue', 'get', ticket.parent_issue_id) : null;
+  const container = parent?.identifier ?? parent?.id;
+  if (!container)
+    throw new Error(`${label}: ${key} names no parent container it can read; the candidate is its container's integration branch, never main`);
+  const children = runner(workspace, 'issue', 'children', parent.id);
+  const waiting = openWork(children);
+  if (waiting.length)
+    throw new Error(`${label}: container ${container} has open work (${waiting.map(child => child.identifier ?? child.id).join(', ')}); candidate verification reads the candidate only once every work child is terminal`);
+  const head = refSha(git, container);
+  if (!head)
+    throw new Error(`${label}: origin/${container} is not on origin; the candidate head cannot be read`);
+  const tree = refTree(git, container);
+  if (!tree)
+    throw new Error(`${label}: origin/${container} has no readable tree; the candidate identity is its tree`);
+  return { parent, container, candidate: { head, tree } };
+}
+
+/** The reads one call makes: the verification ticket, its parent container's candidate read, and the
+ *  comments that answer the recorded verdict. Nothing is written. */
 export function executeVerify({ runner = run, workspace, reference, git = gitText, root = ROOT } = {}) {
   const ticket = runner(workspace, 'issue', 'get', reference);
   const key = ticket?.identifier ?? ticket?.id;
@@ -95,23 +122,10 @@ export function executeVerify({ runner = run, workspace, reference, git = gitTex
   }
   if (kind !== 'verification')
     throw new Error(`verify: ${key} is ${kind ? `Kind: ${kind}` : 'a container'}, not a verification; just verify reads a verification child's candidate`);
-  const parent = ticket.parent_issue_id ? runner(workspace, 'issue', 'get', ticket.parent_issue_id) : null;
-  const container = parent?.identifier ?? parent?.id;
-  if (!container)
-    throw new Error(`verify: ${key} names no parent container it can read; the candidate is its container's integration branch, never main`);
-  const children = runner(workspace, 'issue', 'children', parent.id);
-  const waiting = openWork(children);
-  if (waiting.length)
-    throw new Error(`verify: container ${container} has open work (${waiting.map(child => child.identifier ?? child.id).join(', ')}); candidate verification reads the candidate only once every work child is terminal`);
-  const head = refSha(git, container);
-  if (!head)
-    throw new Error(`verify: origin/${container} is not on origin; the candidate head cannot be read`);
-  const tree = refTree(git, container);
-  if (!tree)
-    throw new Error(`verify: origin/${container} has no readable tree; the candidate identity is its tree`);
+  const { parent, container, candidate } = readCandidate({ runner, workspace, ticket, git });
   const comments = unpack(runner(workspace, 'issue', 'comment', 'list', ticket.id), 'comments') ?? [];
   const verdict = verdictOf(comments, loadTable(root));
-  return { ticket, parent, container, candidate: { head, tree }, verdict, text: verifyText({ candidate: { head, tree }, verdict }) };
+  return { ticket, parent, container, candidate, verdict, text: verifyText({ candidate, verdict }) };
 }
 
 /* ---------------------------------------------------------------- the recipe */

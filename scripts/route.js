@@ -38,7 +38,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, ROLES, canonical, loadTemplate, parseJSON, readAsset } from './config.js';
+import { ROOT, ROLES, canonical, loadSurfaces, loadTemplate, parseJSON, readAsset } from './config.js';
+export { loadSurfaces };
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 
@@ -59,6 +60,7 @@ export const TABLE = 'routes/table.json';
 export const SCHEMA = 'schemas/routes.schema.json';
 export const ISSUE_TEMPLATE = 'routes/issue.md';
 export const COMMENT_TEMPLATE = 'routes/comment.md';
+export const SURFACES = 'routes/surfaces.json';
 export const BUDGETS = 'routes/budgets.json';
 /** The resolved content paths a plan carries until `applyPlan` writes the bytes beside it. */
 export const RECORD = '<record>';
@@ -302,6 +304,89 @@ export function renderTemplate(template, values) {
   return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }
 
+/* ---------------------------------------------------------------- the declared surfaces */
+
+/** One surface row from the declared table, or a refusal naming the ids the table holds. */
+export function surfaceRow(id, root = ROOT) {
+  const table = loadSurfaces(root);
+  const row = table.surfaces.find(item => item.id === id);
+  if (!row)
+    throw new Error(`Unknown message surface ${id}; ${SURFACES} declares ${table.surfaces.map(item => item.id).join(', ')}`);
+  return row;
+}
+
+/** A renderer supplies exactly the slots its surface declares: a renamed, missing or extra slot is
+ *  refused before the template is read, so the row and the renderer cannot drift apart. */
+export function assertSurfaceSlots(id, values, root = ROOT) {
+  const row = surfaceRow(id, root);
+  const declared = row.slots.map(slot => slot.name).sort();
+  const supplied = Object.keys(values).sort();
+  if (declared.length !== supplied.length || declared.some((name, index) => name !== supplied[index]))
+    throw new Error(`Surface ${id}: the renderer supplies ${supplied.join(', ') || 'no slots'}; ${SURFACES} declares ${declared.join(', ')}`);
+  return row;
+}
+
+/** The template file a surface's row owns, read once from the declaration. */
+export function surfaceTemplate(id, root = ROOT) {
+  const row = surfaceRow(id, root);
+  if (row.class === 'free-prose' || !row.template)
+    throw new Error(`Surface ${id} is free prose and owns no template file`);
+  return readAsset(row.template, root);
+}
+
+/** A shaped surface's line budgets bound its rendered bytes; an over-budget render fails rather
+ *  than truncating or wrapping a fact onto a line the budget did not declare. */
+export function assertSurfaceBudget(row, text, { root = ROOT } = {}) {
+  if (!Array.isArray(row.budgets)) return text;
+  const budgets = loadBudgets(root);
+  for (const key of row.budgets) {
+    const limit = budgets[key];
+    if (!Number.isInteger(limit) || limit < 1)
+      throw new Error(`routes/budgets.json: ${key} is not a positive integer`);
+    if (!key.endsWith('_lines')) continue;
+    const lines = String(text).replace(/\n+$/, '').split('\n');
+    if (lines.length > limit)
+      throw new Error(`Surface ${row.id} rendered ${lines.length} lines; routes/budgets.json declares ${key}: ${limit} — a fact is never truncated to fit`);
+  }
+  return text;
+}
+
+/** One surface rendered through the one template renderer: the closed map below refuses a surface
+ *  id outside the table and outside the shaped classes, the slots are checked against the row and
+ *  the line budgets are enforced on the rendered bytes. */
+export function renderSurface(id, values, { root = ROOT } = {}) {
+  const row = surfaceRow(id, root);
+  if (!Object.hasOwn(SURFACE_RENDERERS, id))
+    throw new Error(`Surface ${id} is ${row.class} and has no renderer in scripts/route.js's closed renderer map`);
+  if (!row.template)
+    throw new Error(`Surface ${id} is ${row.class} and owns no template file`);
+  assertSurfaceSlots(id, values, root);
+  const text = renderTemplate(readAsset(row.template, root), values);
+  return assertSurfaceBudget(row, text, { root });
+}
+
+/** The closed renderer map: every shaped surface id has one renderer and nothing else does. A new
+ *  template, recipe or renderer id without a row fails the surface parity guard. */
+const surfaceRenderer = id => function render(values, options = {}) {
+  return renderSurface(id, values, options);
+};
+export const SURFACE_RENDERERS = Object.freeze({
+  'ticket-body': surfaceRenderer('ticket-body'),
+  'pull-request-body': surfaceRenderer('pull-request-body'),
+  'transition-record': surfaceRenderer('transition-record'),
+  'stage-close-line': surfaceRenderer('stage-close-line'),
+  'candidate-identity': surfaceRenderer('candidate-identity'),
+  'release-readback': surfaceRenderer('release-readback'),
+  'evidence-block': surfaceRenderer('evidence-block'),
+  'reviewer-verdict': surfaceRenderer('reviewer-verdict'),
+  'finding': surfaceRenderer('finding'),
+  'kickoff-readback': surfaceRenderer('kickoff-readback'),
+  'stall-comment': surfaceRenderer('stall-comment'),
+  'cancelled-container-record': surfaceRenderer('cancelled-container-record'),
+  'iterations-ledger-row': surfaceRenderer('iterations-ledger-row'),
+  'loop-charter': surfaceRenderer('loop-charter'),
+});
+
 /** The titles are all caps; a template that spells one in another case is refused. The path is
  *  optional because the body lint applies this same reader to a live body, where the reader is the
  *  whole report (the audit prefixes the ticket key) and the failure is the fact it returns. */
@@ -418,14 +503,16 @@ export function renderIssue(parts, { root = ROOT, template = readAsset(ISSUE_TEM
   if (traps.length > budgets.trap_bullets) throw new Error(`TRAPS has ${traps.length} bullets; the budget is ${budgets.trap_bullets}`);
   for (const trap of traps) if (words(trap) > budgets.trap_words) throw new Error(`A TRAP is ${words(trap)} words; the budget is ${budgets.trap_words}`);
   if (nonGoals.length > budgets.non_goals_bullets) throw new Error(`NON-GOALS has ${nonGoals.length} bullets; the budget is ${budgets.non_goals_bullets}`);
-  return renderTemplate(template, {
+  const values = {
     repository: String(parts.repository ?? ''), kind,
     goal, acceptance: numbered(acceptance),
     // A whole-line empty value is dropped by the renderer, so a section with no trap would vanish
     // and take its heading with it: no trap renders as the one bullet that says so.
     traps: bulletText(traps.length ? traps : ['none known']),
     non_goals: bulletText(nonGoals),
-  });
+  };
+  assertSurfaceSlots('ticket-body', values, root);
+  return renderTemplate(template, values);
 }
 
 /** The record is one line plus an optional note, and the note is the only prose the row takes: a
@@ -444,10 +531,12 @@ export function renderComment(parts, { root = ROOT, template = readAsset(COMMENT
     const repeated = [event, to].find(token => token && new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`, 'i').test(note));
     if (repeated) throw new Error(`The note repeats \`${repeated}\`, which the line already states; a note says only what the line does not`);
   }
-  const rendered = renderTemplate(template, {
+  const values = {
     record: recordLine({ event, from: parts.from, to, mention: parts.mention ?? '' }),
     note,
-  });
+  };
+  assertSurfaceSlots('transition-record', values, root);
+  const rendered = renderTemplate(template, values);
   // The finding sits below the line the way the note does: the record stays the comment's first
   // line, so a quoted record under it is still not a record.
   return evidence.length ? `${rendered.trimEnd()}\n\n${bulletText(evidence)}\n` : rendered;

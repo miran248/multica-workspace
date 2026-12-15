@@ -6,11 +6,11 @@
 - Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner:
   `just epic` is that one door, and its spec child carries `Kind: spec`. Then run the kickoff's
   mechanical acts with `just kickoff <epic> --label <name>` — apply the labels the kickoff's one
-  answer names, record the `human` readback, open the epic body's `## Iterations` ledger, apply one
-  `promoted` row per ticket and reconcile the wakes — and write the spec and the proposed breakdown.
-  The kickoff applies one `promoted` row to the epic and one to its stage-1 spec child through the
-  route plan: a container is quiet, a leaf is mention-started by `routes/table.json`'s kind-keyed
-  dispatch, and no `claimed` row is ever applied. A container's positions are one sequence —
+  answer names, record the `human` readback (`routes/kickoff.md`), open the epic body's
+  `## Iterations` section as its ledger (`routes/ledger.md`), apply one `promoted` row per ticket
+  and reconcile the wakes — and write the spec and the proposed breakdown. The kickoff applies one
+  `promoted` row to the epic and one to its stage-1 spec child through the route plan: a container
+  is quiet, a leaf is mention-started by `routes/table.json`'s kind-keyed dispatch, and no `claimed` row is ever applied. A container's positions are one sequence —
   `backlog`, `todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a resting place: it
   is a recovery-only position, and a ticket a person sets there is recovered by
   `just route <ticket> claimed`. No seat writes a position or an assignee by hand. The 0.15.1
@@ -51,13 +51,13 @@
   mode selects, and it sits before the release it gates: the release is promoted only on a
   verification PASS naming a verified candidate tree.
 - `done` at acceptance; candidate verification's PASS permits the release merge, and the Planner's
-  release readback records the merged tree, the host installed digest and the catalogue sync against
-  the verified candidate.
+  release readback (`just readback <epic>`, `routes/readback.md`) accepts the epic against the
+  verified candidate.
 - A container is one shape at any depth: its own integration branch cut from its parent container's
   branch — `main` only at the root — its own stage-1 spec child, delivery stages and closing pair. A
   nested container is work to its parent's frontier and its parent's pair waits on it; cancelling a
   container walks its whole subtree once, deepest first, in the cancelling run.
-- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; `just verify <ticket>` prints the candidate head, tree and verdict; release readback; cancelled sweep.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; `just verify <ticket>` prints the candidate head, tree and verdict; `just readback <epic>` renders the release readback; cancelled sweep.
 
 ## The close
 
@@ -75,7 +75,7 @@ rather than wrapping. Every transition is one comment — the record's line plus
 inside `routes/budgets.json` — and a run with more to say edits the spec or the epic body.
 
 An iteration close is four acts and no fifth: `just close <epic>`, one bounded
-`multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's
+`multica issue edit-description` of the epic body's `## Iterations` row (`routes/ledger.md`) — the ledger is the body's
 section, so it is edited in place and never restated as a comment — the verdict's remedy by
 `just file`: an implementation `defect` files the rework `Kind: delivery` child and a fresh candidate
 verification below the pair and re-stages the unstarted release above them, no spec child; only on a `requirement` remedy
@@ -96,21 +96,12 @@ A loop epic is a container whose children include a container, and its rules liv
 section and the glossary's loop entries: the iteration, the dispatch, the park, the count, the
 standing constraint and the cascade sweep are stated there once, and this file states only what the
 seat does with them. Its children are ordinary epics, so their base, their head and their rework all
-follow shared `## Delivery`; the journal is shared `## Handoffs`' shape. Nothing here restates
-either contract.
+follow shared `## Delivery`; the journal is the `iteration-journal` free-prose surface the guide's
+`## Agent message surfaces` section declares. Nothing here restates either contract.
 
 ### The charter
 
-The body is the charter and the comments are the journal: rewrite the body in place, never append to it. Six sections, in this order — a run that writes a seventh has changed the template:
-
-```md
-## Destination          — what the programme is for, in outcome terms, one paragraph
-## Standing constraints — the rules the loop may not decide, plus the operator state it cannot set
-## Decisions so far     — one line per decision: what, when, why, the iteration that made it
-## Not yet specified    — the open questions the next iteration must resolve before deciding
-## Out of scope         — what this programme will not do, with the reason
-## Highest stage used   — the last stage ordinal this epic filed, never reused
-```
+The body is the charter and the comments are the journal: rewrite the body in place, never append to it. `routes/charter.md` is the `loop-charter` template — six headings in its order — and a run that writes a seventh has changed the template.
 
 Write the body back before the park: `Highest stage used` is the number the next iteration takes.
 A woken run reads this file first and the body second; a rule that lives only in the body dies with the epic.
@@ -150,7 +141,7 @@ iteration. A first park is creation's, and a human who means to abandon the prog
 
 ### The journal
 
-One journal comment per iteration, in the shape shared `## Handoffs` already fixes, posted before the park: a run that writes none has not run. It states the decision and what this iteration files, what it read before deciding — each child's terminal status, its acceptance comment, the P2 findings filed against it, the in-flight count per phase — the stage filed or the park and its trigger, and what the next iteration needs to know. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
+One journal comment per iteration, posted before the park: a run that writes none has not run. The journal is the `iteration-journal` free-prose surface the guide's `## Agent message surfaces` section declares — no template and no field list, only its declared budget — and it states the in-flight count by phase the guide's `## The loop epic` section requires. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
 
 ### The drill
 

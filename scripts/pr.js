@@ -3,9 +3,10 @@
  *  ticket's key appended, the head is that key (ADR-0022), the base is the one the body's `Kind:`
  *  derives (ADR-0055), and the body is the run's own description of the change: `routes/pr.md`
  *  renders its `{{body}}` slot from `--body-file` and closes with the ticket's workspace link.
- *  GitHub already renders the branch's commits and its diff, so the body restates neither; it says
- *  what the change is, why it exists and how it was verified, for a reader who cannot open the
- *  ticket. The refs are resolved from `origin`, so the prose describes the branch that was pushed.
+ *  GitHub already renders the branch's commits and its diff, so the body restates neither; it is
+ *  the run's free prose under the guide's `## Agent message surfaces` boundary, for a reader who
+ *  cannot open the ticket. The refs are resolved from `origin`, so the prose describes the branch
+ *  that was pushed.
  *
  *  Four facts are refused before anything is created, because each one is a link the platform would
  *  make differently from the one the ticket reads: a title that already carries a key of this
@@ -29,7 +30,7 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_APP_URL, ROOT, readAsset } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { NO_BASE, ancestryOf, baseOf, kindOf, renderTemplate } from './route.js';
+import { NO_BASE, ancestryOf, assertSurfaceSlots, baseOf, kindOf, loadBudgets, renderTemplate, words } from './route.js';
 import { openLinks } from './ticket.js';
 
 /** The pull-request body's one carrier: the template declares the slots and the recipe fills them
@@ -155,7 +156,11 @@ export function renderPr({ ticket, workspaceUrl, body }, { root = ROOT, template
   if (!workspaceUrl) throw new Error('The pull request body names the ticket\'s workspace link and no workspace origin was read');
   const prose = String(body ?? '').trim();
   if (!prose) throw new Error('The pull request body renders `{{body}}` and nothing filled it; the description is the run\'s `--body-file`');
-  return renderTemplate(template, { body: prose, link: `[${key}](${workspaceUrl}/issues/${key})` });
+  const budget = loadBudgets(root).pr_body_words;
+  if (words(prose) > budget) throw new Error(`The pull request body is ${words(prose)} words; the budget is ${budget}`);
+  const values = { body: prose, link: `[${key}](${workspaceUrl}/issues/${key})` };
+  assertSurfaceSlots('pull-request-body', values, root);
+  return renderTemplate(template, values);
 }
 
 /** The pushed refs, resolved before anything is created: the prose describes the branch the
@@ -311,9 +316,9 @@ for a \`spec\` or \`delivery\` child, the branch its container descends from for
 its container's integration branch — the release candidate — for the verification, \`main\` only at
 the root, and a \`verification\` is refused because it opens none),
 and the body is
-${PR_TEMPLATE} rendered: the run's own prose from --body-file — what the change is, why it exists and
-how it was verified — closed by the ticket's workspace link as its last line. GitHub already renders
-the commits and the diff, so the body restates neither, and --body is refused. A closing keyword
+${PR_TEMPLATE} rendered: the run's own free prose from --body-file, closed by the ticket's workspace
+link as its last line. GitHub already renders the commits and the diff, so the body restates neither,
+and --body is refused. A closing keyword
 followed by a key that is not the head's is refused, because the platform links it and the merge
 would complete that ticket: quote the command bare (\`just close\`) or name its target as
 \`just close <epic>\`. A ticket that already holds an open linked pull request is refused, and the
