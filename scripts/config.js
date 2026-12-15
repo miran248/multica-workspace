@@ -32,6 +32,42 @@ export function loadDeclared(root = ROOT) {
   return declared;
 }
 
+/** The declared agent message surface table: one inventory validated by its closed schema and the
+ *  cross-file rules JSON Schema cannot state — unique surface ids, distinct slot names and every
+ *  budget key present and positive in `routes/budgets.json`. A malformed table fails the offline
+ *  check before any run reads it. */
+export const SURFACES_FILE = 'routes/surfaces.json';
+export const BUDGETS_FILE = 'routes/budgets.json';
+
+export function validateSurfaces(surfaces, root = ROOT) {
+  validateSchema(surfaces, 'surfaces', root);
+  const budgets = parseJSON(readAsset(BUDGETS_FILE, root));
+  const seen = new Set();
+  for (const row of surfaces.surfaces) {
+    if (seen.has(row.id)) throw new Error(`Invalid surfaces /${row.id}: duplicate surface id`);
+    seen.add(row.id);
+    if (row.class !== 'free-prose') {
+      const names = new Set();
+      for (const slot of row.slots) {
+        if (names.has(slot.name)) throw new Error(`Invalid surfaces /${row.id}: slot ${slot.name} repeats; a slot list is distinct`);
+        names.add(slot.name);
+      }
+    }
+    if (Array.isArray(row.budgets)) {
+      for (const key of row.budgets) {
+        if (key === 'none') throw new Error(`Invalid surfaces /${row.id}: \`none\` is the whole answer, not a budget key`);
+        if (!Number.isInteger(budgets[key]) || budgets[key] < 1)
+          throw new Error(`Invalid surfaces /${row.id}: budget key ${key} is absent from ${BUDGETS_FILE}`);
+      }
+    }
+  }
+  return surfaces;
+}
+
+export function loadSurfaces(root = ROOT) {
+  return validateSurfaces(parseJSON(readAsset(SURFACES_FILE, root)), root);
+}
+
 /** The provider each role binds: a role may pin its own provider family in the catalog, and an
  *  absent pin means `defaults.required_provider`. The selector reads this map; no script
  *  repeats the enum — the schema is its only carrier. */
@@ -258,8 +294,9 @@ function resolveChecked(catalog, binding, root) {
   validateSchema(binding, 'binding', root);
   // Before any plan or write, `--dry-run` included: the floor is the first refusal.
   assertPlatformFloor(catalog.platform.floor, binding.versions);
-  // The declared table is catalogue state, so a malformed one refuses in the offline check too.
+  // The declared tables are catalogue state, so a malformed one refuses in the offline check too.
   loadDeclared(root);
+  loadSurfaces(root);
   validateDefaults(catalog.defaults);
   sameKeys(Object.keys(catalog.agents), ROLES, 'agents');
   sameKeys(Object.keys(catalog.autopilots), AUTOPILOTS, 'catalog autopilots');

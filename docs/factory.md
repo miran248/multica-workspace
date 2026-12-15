@@ -79,22 +79,27 @@ condition that reopens it.
 - **`role`** is the seat the row assigns: one of the five agent roles, the `human` seat, `owner`
   (the live assignee), `author` (the role in the latest `delivered` record), `previous` (the pair
   in the latest `stuck` record) or `none`.
-- **`dispatch`** is `mention` or `none`: whether the record carries one mention of the resolved
-  seat. An agent mention starts that agent's run and the record is its evidence; the member
-  mention notifies and starts nothing. A `none` row carries no mention: its position is the starter,
-  and the wake that position starts is ADR-0006's.
+- **`dispatch`** is `mention`, `none`, or the `promoted` row's kind-keyed map: whether the record
+  carries one mention of the resolved seat. An agent mention starts that agent's run and the record
+  is its evidence; the member mention notifies and starts nothing. `just promote` and `just close`
+  read the row's map by the ticket's kind, so a container's promotion is quiet and a leaf's record
+  mentions its planned owner. A `none` row carries no mention: its position is the starter, and the
+  wake that position starts is ADR-0006's.
 - **`property`** is absent, or the route's `hold-reason` operation.
 
-`just route <ticket> <event>` resolves the row from the ticket's live position and, unless
-`--dry-run`, applies it: the writes and their order, its `--no-start` suppression and the residual it
-leaves are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
-mention, with a note below it only when there is one; it is the comment's first line, and on a
-`mention` row its mention is the starter. A transition is exactly one comment — the line plus at
-most one note inside `routes/budgets.json`'s budget — and a run with more to say edits the ledger or
-the spec rather than posting beside it. A record that would carry a second mention, one of a seat
-the row did not resolve to, or any mention on a `none` row is refused before anything is written,
-and the ticket's revision is read again before the first write, so a board that already moved is
-refused with nothing written.
+`just route <ticket> <event> [--prose-file <path>]` resolves the row from the ticket's live
+position and, unless `--dry-run`, applies it: the writes and their order, its `--no-start`
+suppression and the residual it leaves are ADR-0006's, and one row is applied per ticket per run.
+`just route` writes the run's handoff prose before the position write. The record is the
+`transition-record` template (`routes/comment.md`), which `just route` renders with the mention the
+row resolves; it is one line on the comment's first line — `**event**` · `from` → `to` · the
+resolved seat's mention — with a note below it only when there is one, and on a `mention` row its
+mention is the starter and last write. A transition is exactly one comment — the record plus at
+most one note inside `routes/budgets.json`'s budget — and a run with more to say edits the ledger
+or the spec rather than posting beside it. A record that would carry a second mention, one of a
+seat the row did not resolve to, or any mention on a `none` row is refused before anything is
+written, and the ticket's revision is read again before the first write, so a board that already
+moved is refused with nothing written.
 
 A seat learns where a ticket stands in one call: `just ticket <key>` prints the state line, the latest
 record per event, the open linked pull request with its head and base, and, for a container, the
@@ -108,24 +113,61 @@ No platform step handler or workflow status reference is a carrier beside this t
 trial refused a move for every row, and [ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md)
 records the per-row reading and the condition a row would move on.
 
-`just promote <epic>` walks the live children and applies the
-`promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
-the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
+`just promote <epic>` walks the live children and applies the `promoted` row, with its kind-keyed
+dispatch, to the frontier stage's `backlog` children; `just audit` reports every drift between the
+table, the catalogue, the live workflow and the open tickets — the ticket's body against the
 writer's lint, a live body still carrying `Branch:`, a live carrier still instructing a retired rule
 declared in `templates/declared.json`, a delivery pull request based on `main`, a
 partial row in any of its three residual states (a `promoted` record with no position behind it, a
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
 declared set in `templates/declared.json`, a ticket nothing can start — open, blocker-free, no run in
-flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an
-open child, which prints whatever rules it carries — and a `hold-reason` that disagrees with the
-position —
+flight, no armed rule, and a position no lane rests in — an open ticket left at `todo`, one line
+naming the `claimed` recovery row, and a `hold-reason` that disagrees with the position —
 writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
+
+`todo` is a recovery-only position: no row in `routes/table.json` lands a ticket there, and a
+promotion moves a ticket straight to `in_progress`. A ticket a person sets to `todo` is recovered by
+one call, `just route <ticket> claimed` — the declared `claimed` row — and `just audit` prints one
+line for any open ticket sitting there.
+
+The terminal-run guard is `just guard <ticket>`: the recipe reads the platform's run record for the
+ticket's latest comment-started run and owns the whole condition. When it is unmet it writes nothing
+and posts nothing, and when a run ended without a record it applies the table's `stuck` row naming
+the run and its stop reason.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
 workspace's approval owner; `owner` is the ticket's live assignee, so promotion never changes who
 owns the work; `none` assigns nobody.
+
+## Agent message surfaces
+
+`routes/surfaces.json`, validated by `just validate` against `schemas/surfaces.schema.json`, is the
+declared inventory of agent-authored message surfaces; `routes/budgets.json` holds each budget it
+names. Every surface has one of three closed classes and one carrier:
+
+- **template** — a fixed shape in a template file under `routes/`, filled from declared slots by the
+  one renderer within its budget: `ticket-body` (`just file`, `just epic`; `routes/issue.md`),
+  `pull-request-body` (`just pr --body-file`; `routes/pr.md`), `transition-record` (`just route`;
+  `routes/comment.md`), `kickoff-readback` (Planner's kickoff; `routes/kickoff.md`),
+  `stall-comment` (heartbeat's stall comment; `routes/stall.md`), `cancelled-container-record`
+  (cancelled sweep's record; `routes/cancelled.md`), `iterations-ledger-row` (Planner's ledger edit;
+  `routes/ledger.md`) and `loop-charter` (loop epic body; `routes/charter.md`).
+- **recipe** — a template whose machine slots a justfile recipe fills from live reads, the caller
+  supplying only the declared run slots: `stage-close-line` (`just close`; `routes/close.md`),
+  `candidate-identity` (`just verify`; `routes/candidate.md`), `release-readback` (`just readback
+  <epic>`; `routes/readback.md`), `evidence-block` (`just evidence <ticket>`; `routes/evidence.md`),
+  `reviewer-verdict` (`just verdict <ticket>`; `routes/verdict.md` over `routes/comment.md`) and
+  `finding` (`just finding`; `routes/finding.md`).
+- **free-prose** — explicit no shape: no template file, no slots, no renderer, only the declared
+  budget. The free-prose boundary is stated here and nowhere else: the prose slot of
+  `pull-request-body` (`routes/pr.md`; budget `pr_body_words`), `iteration-journal` (budget
+  `journal_words`) and `spec-page` and `epic-body-narrative` (budget `none`, length the author's
+  judgement) have no template and no field list, and no carrier teaches one.
+
+Every carrier cites a surface by its row id, template or recipe name and restates neither its field
+list nor its layout.
 
 ## The gate
 
@@ -187,7 +229,10 @@ children above it — `issue update --stage` on those two tickets, no position, 
 because the platform's stage barrier orders children by number; once the release has started the pair
 is in flight and is not moved. The number is bookkeeping for the barrier; the kind is what every seat
 and every recipe reads. [The merged spec's D12](specs/one-declared-set.md) states the one pair shape
-and the in-flight case.
+and the in-flight case; the closing-pair contract is the released
+[closing-pair spec](specs/candidate-verification-and-release-readback.md): candidate verification
+reads the container's integration branch head before the release merges, and the Planner's release
+readback is the epic's acceptance.
 
 The verdict is acceptance, not the merge: a PASS permits the release merge, and the epic's acceptance
 reads the Planner's release readback after that merge, so a non-PASS completes the verification
@@ -240,12 +285,15 @@ A human act reads the one `human` seat — the table's `human` role, which is th
 
 `just epic` is the door for a container: it creates the epic in `backlog` and the stage-1 spec child
 with the project and the planned owner, the child rendered `Kind: spec`, and a rerun of the same
-command writes nothing. The Planner applies the answer at the kickoff: it applies the labels to the
-epic, records the `human` seat on the epic as a readback, then applies the `promoted` and `claimed`
-rows to the epic and to its stage-1 spec child, so both sit in `in_progress` on the Planner. A
-container's positions are one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` —
-and `todo` is never a resting place: the container holds `in_progress` while its children run, and
-its resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
+command writes nothing. `just kickoff <epic> --label <name>` carries the kickoff's mechanical acts:
+it applies the answered labels to the epic, records the `human` seat on the epic as a readback,
+opens the `## Iterations` ledger, applies one `promoted` row per ticket through the route plan — a
+container's promotion is quiet, the stage-1 spec child mention-started, never `claimed` — and
+reconciles the wakes; a rerun writes nothing. A container's positions are one sequence — `backlog`,
+`todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a resting place: it is a
+recovery-only position, and a ticket a person sets there is recovered by
+`just route <ticket> claimed`. The container holds `in_progress` while its children run, and its
+resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
 spec PR exists, so the whole slice shares them; a label added later applies at the next PASS.
 
 The acts select the planned owner at publication, not a position: a `has-human-implementer` child is
@@ -263,7 +311,7 @@ a status and not a second lane.
 ## The spec is a stage-1 child
 
 The Planner creates the spec as the epic's stage-1 child in `backlog`, moves it through the
-kickoff's `promoted` and `claimed` rows, and in that child's run writes the spec,
+kickoff's `promoted` row (never `claimed`), and in that child's run writes the spec,
 forks the integration branch — the epic's key — from its
 parent container's branch, `main` only at the root, at the spec sha before the spec PR exists,
 publishes the whole iteration with `to-tickets` — every delivery child under that container, in
@@ -340,7 +388,8 @@ The candidate verification child is published in the spec run first, and the rel
 in `backlog`, as the epic's highest stage and last publication. Its body carries its instance —
 the same `Repo:` and `Kind: release`, the release branch into the branch its container descends
 from, the included children and the `## NON-GOALS` union; the procedure itself lives in
-`roles/release.md`. The release is held in `backlog` until the candidate verification is `done` with
+`roles/release.md`, within the released
+[closing-pair contract](specs/candidate-verification-and-release-readback.md). The release is held in `backlog` until the candidate verification is `done` with
 a PASS naming a verified candidate tree; then the `promoted` row hands it to the release seat at
 `in_progress`, and its verdict is the Reviewer's `in_review`. The lane's act order is the target's
 preconditions first, then the head, the pull request and `delivered`: `just release <ticket>` runs
@@ -365,14 +414,11 @@ the refreshed head; children that are already `done` stay `done`.
 `done` has two scopes: branch-scoped `done` for a child and container-scoped `done` for the
 container, `main`-scoped at the root. A child's `done` means it was delivered and reviewed on the
 integration branch. A container's `done` is granted by the Planner's acceptance run after its own
-release merge, and it records one **release readback** block on the epic: the release merge sha and
-its tree, the verified candidate tree and whether the two trees are equal, for a host surface the
-candidate digest and the installed pin/digest read back from the host with the rollback target, and
-the catalogue sync at the merged head (`just sync --dry-run` converged or the delta), each with the
-command or read it came from and the timestamp. Agreement applies the `accepted` row; disagreement
-records both values, applies no `accepted`, files the next iteration's spec child with the finding in
-the ledger, and for a host mismatch the host lane rolls back to the named rollback target. No second
-full test pass runs. The release child is the visible "this spec is not on its base yet" marker; no
+release merge, and it posts the **release readback** surface: `just readback <epic>` renders
+`routes/readback.md` from the live reads, and the Planner posts those bytes unchanged. Agreement
+applies the `accepted` row; disagreement records both values, applies no `accepted`, files the next
+iteration's spec child with the finding in the ledger, and for a host mismatch the host lane rolls
+back to the named rollback target. No second full test pass runs. The release child is the visible "this spec is not on its base yet" marker; no
 new position is introduced for the meaning between the two.
 
 ### Release order
@@ -414,18 +460,20 @@ class.
 throwaway project; the Reviewer's job is the independent verdict and never a re-run of the check.
 The spec declares `deployed-surface: <url | package | none>`, and `none` is a valid and checked
 surface rather than an exemption: the artefact is consumable on the candidate tree the verification
-reads, which is the container's integration branch head. The verification records the candidate head
-and its tree on its evidence as one fixed line, `candidate: <head-sha> tree <tree-sha>`; the
-verified identity for the release gate and the release readback is the **tree**, never the candidate
-head sha and never the merge sha, because a squash merge always makes a new commit. Candidate
+reads, which is the container's integration branch head. The verification records its evidence
+through `just evidence <ticket>` (`routes/evidence.md`), whose candidate line `just verify <ticket>`
+prints (`routes/candidate.md`); the verified identity for the release gate and the release readback
+is the **tree**, never the candidate head sha and never the merge sha, because a squash merge always
+makes a new commit. Candidate
 verification reads the container's integration branch head once every work child is terminal — the
 release candidate — never `main`: for a catalogue surface it creates a throwaway project with
 `multica project create --workflow Factory`, syncs it from the candidate tree, and archives and
 deletes it after the verdict; for a host surface it exercises the candidate under the host candidate
 protocol in the host lane below.
 
-The evidence's numbers are one call's: `just measure <epic>` prints the epic's runs, tool calls,
-comments, prose characters and calls per run, and that block is what the evidence cites (ADR-0010).
+The evidence's numbers are one call's: `just measure <epic>` is the one reading the verification
+compares for the call-count claim, and its block is what the evidence cites; no reading is quoted in
+a carrier (ADR-0010).
 
 The verdict names one of three classes, and the class decides the row:
 
@@ -449,7 +497,8 @@ The verdict names one of three classes, and the class decides the row:
 
 The completion is a verdict, not a merge. The ticket is at `in_review` on the Reviewer, and the
 no-pull-request row completes it at `done` while `fail` returns it to its author: the Reviewer
-posts the verdict with its class and the evidence per criterion, then applies that row. Completing
+posts the verdict `just verdict <ticket>` renders (`routes/verdict.md` over `routes/comment.md`) and
+applies its row. Completing
 the verification ticket is not a candidate PASS: a `defect` or `unverifiable` row promotes no
 release, and only a PASS opens the release's stage. The **epic's** acceptance reads the release
 readback after the release merge as `### done has two scopes` states, and applies the `accepted` row
@@ -468,13 +517,13 @@ two texts side by side cites this section rather than "fixing" shared.
 Some tickets deliver a host state rather than a diff — apply a manifest, install or restart a
 service, provision an environment — and no sandboxed seat can run one. The lane is one seat and
 two positions: `general` at `in_progress` for the act, and the Reviewer at `in_review` for the
-verdict. The evidence comment is the same five-field block the verification lane writes.
+verdict. The evidence comment is the `evidence-block` recipe surface (`just evidence <ticket>`,
+`routes/evidence.md`) the verification lane also posts.
 
 The lane is act-only. A host ticket's deliverable is an applied host state plus its evidence, so it
 opens no pull request: there is no diff and no link to read back, and the evidence
-comment is the handoff. The comment carries the commands run and what each returned, the host
-identity the act applied to, the state read before and after, and the timestamp — the same block
-the verification lane writes and later reads for a host act, so the two lanes never keep a second
+comment is the handoff: the run fills `just evidence <ticket>`'s declared run slots and the recipe
+fills the rest from reads, so the two lanes share one evidence surface and never keep a second
 format.
 
 **The host candidate protocol.** The default host pin is never changed before the merge. Before the
@@ -483,9 +532,9 @@ the default pin — by the candidate tree sha or an equivalent candidate tag —
 isolated sandbox with the default pin untouched, and records the candidate identity/digest and the
 isolated run's result on the verification ticket; the host's default pin, installed binary and
 config are not switched. After the merge, the `general` seat installs or re-pins the default to the
-verified candidate, reads the installed digest/pin back from the host, and reports it on the release
-readback against the candidate digest and the rollback target — the previously installed
-pin/digest. On a mismatch the host lane rolls back to the named rollback target and the readback
+verified candidate, reads the installed digest/pin back from the host, and reports it through
+`just readback <epic>` (`routes/readback.md`) against the candidate digest and the rollback target —
+the previously installed pin/digest. On a mismatch the host lane rolls back to the named rollback target and the readback
 records both digests. A candidate test that installs on the default host pin is not pre-merge
 verification.
 
@@ -597,11 +646,14 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child with `just epic`; at the
-  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows to the epic and its stage-1 spec child. In that child's run, fork the integration
+  kickoff run `just kickoff <epic> --label <name>` for the chosen labels, record the one `human`
+  seat — the workspace's approval owner — on the epic as a readback, open the ledger, apply one
+  `promoted` row per ticket (the container quiet, its stage-1 spec child mention-started, never
+  `claimed`) and reconcile the wakes. In that child's run, fork the integration
   branch — the epic's key — from its parent container's branch, `main` only at the root, at the
   spec sha, write the spec recording `integration:`,
-  and publish every delivery child in `backlog` with its planned owner, its stage, its
-  `Repo: <owner/name>` and its `Kind:`, then the pair last — the candidate verification child below
+  and publish every delivery child in `backlog` through `just file` with its planned owner, its
+  stage and the body `routes/issue.md` renders, then the pair last — the candidate verification child below
   and the release child above it, the release highest and last. Then link the spec PR, targeted at
   the integration branch, to the child only. The merge approves the set and wakes you to promote, not
   to slice: create no child after the merge that approves its set, and keep the release in `backlog`
@@ -615,12 +667,14 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   runtime delivers as the close's comment; keep later stages in `backlog`. Release order is the
   repository's up-to-date requirement and the Reviewer's `mergeStateStatus`, so there is no open-head
   query and no park. Triage `blocked` with the `cleared` row, accept the epic on evidence after the
-  release merge with the release readback, delete the integration branch, and run the cancelled sweep
-  in the run that cancels the epic.
-- **Reviewer.** Owns every `in_review` verdict on a ticket: one verdict at the exact head, evidence
-  per criterion, then the row the exit rule chooses — `fail` or `changes` back to the author, `pass`
-  to the gate, or `merged`/`pass-nopr` as the exit rule names. Post the verdict first, at the
-  reviewed head, before the row, because the record's mention starts the next run. A spec PASS
+  release merge through `just readback <epic>` (`routes/readback.md`), delete the integration branch,
+  and run the cancelled sweep in the run that cancels the epic.
+- **Reviewer.** Owns every `in_review` verdict on a ticket: one verdict at the exact head through
+  `just verdict <ticket>` (`routes/verdict.md` over `routes/comment.md`), evidence per criterion,
+  then the row the exit rule chooses — `fail` or `changes` back to the author, `pass` to the gate,
+  or `merged`/`pass-nopr` as the exit rule names. Post the verdict first, at the reviewed head,
+  before the row, because the record's mention starts the next run; the Reviewer's merge comment
+  precedes the `merged` row, and every handoff prose precedes the position write. A spec PASS
   reviews the spec and its proposed breakdown and applies the exit rule's first act: under
   `has-human-spec` it leaves the PR open and takes `pass`, and without the label the merge is the
   Reviewer's, at the reviewed head. Never enable auto-merge on a spec PR. A delivery or release PASS posts the verdict at the exact head and
@@ -628,11 +682,12 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   against the current base first and means the release PR carries the verified candidate tree, not a
   second full verification. A pull-request review starts from an open pull request: with no
   open link, comment the state and send the ticket back rather than judging or completing it. A
-  verification's verdict is a review with nothing to read back — it judges the evidence comment
-  where it was recorded, and the ticket's completion is that verdict rather than a merge. The host
+  verification's verdict is a review with nothing to read back — it judges the evidence
+  `just evidence <ticket>` rendered (`routes/evidence.md`) where it was recorded, and the ticket's
+  completion is that verdict rather than a merge. The host
   act's block is read the same way. The Reviewer never reviews its own work.
-- **Implementer.** Owns the work at `in_progress` on the implementer seat: read the ticket's `Repo:`
-  and `Kind:` lines at the top of its body, open the PR in that repository with
+- **Implementer.** Owns the work at `in_progress` on the implementer seat: read the repository and
+  kind from the `routes/issue.md` body, open the PR in that repository with
   `just pr <key> --title "type(scope): summary"` — the call derives the base from the kind and reads
   the link back — merge the base in before review, then implement and validate before applying
   `delivered`.
@@ -640,22 +695,25 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   deploy-time `production:` approval live in `roles/release.md`.
 - **General.** Owns candidate verification at `in_progress` on the general seat: execute each acceptance
   check against the surface the spec declares — a throwaway project for a catalogue
-  surface, or the candidate image in an isolated sandbox for a host surface — record the candidate
-  `candidate: <head-sha> tree <tree-sha>` line, the command, what it returned and the sha it ran
-  against — or that it could not be reached — and apply `delivered` when the evidence is complete.
+  surface, or the candidate image in an isolated sandbox for a host surface — record the evidence
+  through `just evidence <ticket>` (`routes/evidence.md`) and apply `delivered` when the evidence is
+  complete.
   Its host candidate is built and tagged apart from the default pin before the merge; after the
   merge it installs or re-pins the default to the verified candidate and reads the installed
   digest/pin back against the candidate digest and the rollback target. It is the only seat on the
   host, so a verification that needs a host step is its work; it opens no pull request. Owns the
-  host act too: apply the host state the ticket asks for and record the same block before applying
-  `delivered`.
+  host act too: apply the host state the ticket asks for and record the same evidence surface before
+  applying `delivered`.
 
 ## The handoff is proved
 
 The linked pull request is the delivery handoff. The record and its one mention are the dispatch on a
-`mention` row: the position and the role are written with `--no-start`, and the mention of the
-resolved seat starts that seat's run, or — for the member seat — notifies without starting one. The
-order and its one exception are ADR-0006's. The record is one
+`mention` row — a `none` row, and a container's kind-keyed `promoted` row, carries none: the position
+and the role are written with `--no-start`, and the mention of the resolved seat starts that seat's
+run, or — for the member seat — notifies without starting one. `just route <ticket> <event>
+--prose-file <path>` writes the run's handoff prose before the position write, so a position-started
+wake reads it; on a mention row the record is the starter and last write. The order and its one
+exception are ADR-0006's. The record is the `routes/comment.md` template (`transition-record`), one
 line on the comment's first line — `**event**` · `from` → `to` · the resolved seat's mention — so the
 transition is stated once, and the prose a seat needs sits below it. The link comes
 first: after a run opens a pull request it reads the ticket's linked pull requests and moves
@@ -665,12 +723,10 @@ link the ticket does not list. An empty read is the operator's fix — the wrong
 the repository integration — and a `blocked` move, never a started lane. A ticket holds one open
 linked PR: a second open link, or a link to a ticket the PR does not deliver, is a blocking finding
 at review. Nothing advances a ticket when a run ends, so the seat that holds it makes the next
-move; the link, the record and its mention are the whole handoff. The body is the run's prose,
-written by the run and never generated for it: `just pr` renders `routes/pr.md`'s `{{body}}` from
-`--body-file` and closes it with the ticket's workspace link, so the description says what the
-change is, why it exists and how it was verified for a reader who cannot open the ticket. GitHub
-already renders the commits and the diff, so the body restates neither; an inline `--body` is
-refused.
+move; the link, the record and its mention are the whole handoff. The body is the run's free prose
+under the boundary `## Agent message surfaces` declares: `just pr --body-file` renders
+`routes/pr.md`'s prose slot and closes it with the ticket's workspace link. GitHub already renders
+the commits and the diff, so the body restates neither; an inline `--body` is refused.
 
 ## Commits
 
@@ -779,7 +835,7 @@ acceptance.
 | candidate PASS | a throwaway epic whose work is terminal on an integration branch | verification promoted first and its PASS permits the release; `just verify` prints the candidate head and tree; `just release` prints `ready`; the release merges the verified tree; no wakeup on the release child is registered |
 | candidate defect | a candidate that fails an approved criterion | the Reviewer records `defect` with the failing criterion; the close promotes no release, names the class, and the Planner files a rework delivery child and a fresh verification in the same iteration with no spec child; the ledger's row records it |
 | tree-mismatch refusal | `just release` with no PASS, a head whose tree differs, a behind base and changed merge content | one named line per unmet precondition and no head composed |
-| post-merge readback | the released head after the release merge | the acceptance run's one block names the merge sha's tree equal to the verified tree, a host surface's candidate and installed digests with the rollback target, and `just sync --dry-run` converges on the catalogue; a mismatch records both values and applies no `accepted` |
+| post-merge readback | the released head after the release merge | the acceptance run posts the bytes `just readback <epic>` renders (`routes/readback.md`); the recipe's decision accepts the epic only on agreement, and a mismatch records both values and applies no `accepted` |
 | host candidate pin separation | a host-surface dry walk with a candidate image/launcher | the candidate is built/tagged and tested in an isolated sandbox with the default pin read unchanged before the merge; after the merge the installed digest/pin is read back equal to the candidate and the rollback target is named |
 | cancelled sweep | a container cancelled before its release merges | the run that cancels it sweeps the subtree once and deepest first: each container closes its open PRs, deletes its integration branch, cancels its remaining children and records what merged and what is abandoned |
 | autonomous | epic, spec child + three parallel children + one serial child | the whole slice already exists in `backlog` when the spec PR is reviewed; the human merge closes the child under `code-review`'s completion rule and a **single** Planner wake promotes the parallel stage (no child is created after the merge); each PASS is posted before its delivery PR merges and closes the ticket |
@@ -793,7 +849,7 @@ acceptance.
 | dependency wait | a delivery child waiting on another slice's epic | it starts nothing while the blocker is open and stays in its lane, or in `backlog` until promoted; the platform starts its run when the blocker ends |
 | stage wait | a later-stage child beside an earlier-stage sibling | it lists every earlier-stage sibling as the platform's stage blocker; no manual edge duplicates it, and a `--remove-blocked-by` returns success while the relation persists |
 | cancelled blocker | a dependency epic cancelled while a child waits | the wait releases; the woken run records the finding as the build-ready rule states |
-| verification | an epic whose spec declares `deployed-surface: none` | candidate verification is promoted before the release; `general` runs the checks on the candidate tree at `in_progress` and posts the evidence with the candidate head and tree, and the Reviewer's verdict on `in_review` names its class and completes the ticket to `done` with no pull request; a PASS permits the release merge and the release readback accepts the epic |
+| verification | an epic whose spec declares `deployed-surface: none` | candidate verification is promoted before the release; `general` runs the checks on the candidate tree at `in_progress` and posts the evidence `just evidence <ticket>` renders, and the Reviewer's verdict through `just verdict <ticket>` on `in_review` names its class and completes the ticket to `done` with no pull request; a PASS permits the release merge and the release readback accepts the epic |
 | next iteration | a `requirement` remedy on candidate verification | the verdict names its class and remedy; the epic body's `## Iterations` row cites them; the next spec child is filed `backlog` and promoted, and the old unmerged release child is cancelled `abandoned` |
 | one unit | the guide, the glossary, `to-tickets` and the loop spec | the unit is stated once; no carrier names the pair by ordinal; no live carrier names an epic by a generation number |
 

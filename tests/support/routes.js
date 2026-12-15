@@ -45,7 +45,7 @@ const WRITE_ACTIONS = new Set(['status', 'assign', 'property']);
  *  `just ticket` makes beside the ticket and its comments, and `parent` is the ticket `issue get`
  *  answers for a read of the parent's key — the double refuses any other reference, as the platform
  *  does. */
-export function platformDouble({ issue = ticket(), comments = [], commentsFor = {}, agents = seats().agents, members = seats().members, commentTriggered = false, noAgentRoute = false, runs = [], messages = {}, children = { stages: [] }, links = [], parent = null } = {}) {
+export function platformDouble({ issue = ticket(), comments = [], commentsFor = {}, agents = seats().agents, members = seats().members, commentTriggered = false, noAgentRoute = false, runs = [], timeline = [], messages = {}, children = { stages: [] }, links = [], parent = null } = {}) {
   const calls = [];
   const state = { issue: { ...issue }, comments: [...comments], properties: {} };
   // The epic's children are the promotion's own targets: a close writes each child's row, so the
@@ -66,6 +66,7 @@ export function platformDouble({ issue = ticket(), comments = [], commentsFor = 
       throw new Error(`Missing issue ${sub}`);
     }
     if (entity === 'issue' && action === 'runs') return structuredClone(typeof runs === 'function' ? runs(sub) : runs);
+    if (entity === 'issue' && action === 'timeline') return structuredClone(typeof timeline === 'function' ? timeline(sub) : timeline);
     if (entity === 'issue' && action === 'run-messages') return structuredClone(messages[sub] ?? []);
     if (entity === 'issue' && action === 'children') return structuredClone(children);
     if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };

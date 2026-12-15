@@ -61,15 +61,18 @@ belongs to the container that files it. The container carries no `Kind:` line �
 its children's — and the spec child carries `Kind: spec`, which is what makes its pull request the
 spec pull request.
 
-Then the kickoff writes the epic body's `## Iterations` ledger, applies the labels, records the
-readback, and moves the epic and the spec child by the `promoted` and `claimed` rows in
-`routes/table.json` (ADR-0048; the 0.15.1 alignment is ADR-0057). The published closing pair is
-candidate verification then the release: `to-tickets` publishes the verification child below the
-release child, the release highest and last and held in `backlog` until the verification's PASS. A container's positions are one
-sequence — `backlog`, `todo`, `in_progress`,
-`done` or `cancelled` — and `todo` is never a resting place: the kickoff claims the epic beside its
-stage-1 spec child, and the container holds `in_progress` through every iteration until the closing
-run applies only the `accepted` row. No seat writes a position or an assignee by hand.
+Then the kickoff's mechanical acts are `just kickoff <epic> --label <name>`: it writes the epic
+body's `## Iterations` ledger, applies the labels the human's one answer names, records the
+readback, applies one `promoted` row per ticket through `routes/table.json`'s kind-keyed dispatch —
+the container quiet, its stage-1 spec child mention-started, never `claimed` — and reconciles the
+wakes (ADR-0048; the 0.15.1 alignment is ADR-0057). Promotion lands `in_progress` and never `todo`.
+The published closing pair is candidate verification then the release: `to-tickets` publishes the
+verification child below the release child, the release highest and last and held in `backlog` until
+the verification's PASS. A container's positions are one sequence — `backlog`, `todo`, `in_progress`,
+`done` or `cancelled` — and `todo` is never a resting place: it is a recovery-only position, and a
+ticket a person sets there is recovered by `just route <ticket> claimed`. The container holds
+`in_progress` through every iteration until the closing run applies only the `accepted` row. No seat
+writes a position or an assignee by hand.
 
 Grilling is the interview that decides *what* to build and creates nothing; this skill is the one that
 places it.

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
+import { ROOT, ROLES, loadDeclared, loadSurfaces, loadTemplate, readAsset, resolve, syntheticBinding, validateSurfaces } from '../scripts/config.js';
 import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
-  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord,
+  holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord, assertPlanOrder,
+  SURFACE_RENDERERS, renderSurface, surfaceRow, assertSurfaceSlots,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText, frontier, verdictOf } from '../scripts/promote.js';
@@ -16,12 +17,16 @@ import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { executeRelease, releaseText } from '../scripts/release.js';
-import { candidateLine, candidateOf, executeVerify } from '../scripts/verify.js';
-import { READBACK_FIELDS, readbackDecision } from '../scripts/readback.js';
+import { candidateLine, candidateOf, executeVerify, verifyText } from '../scripts/verify.js';
+import { READBACK_FIELDS, readbackDecision, catalogueText, executeReadback, hostEvidenceOf } from '../scripts/readback.js';
+import { executeEvidence, renderEvidence } from '../scripts/evidence.js';
+import { findingLinesOf, isFindingLine, renderFinding } from '../scripts/finding.js';
+import { executeVerdict, renderVerdict, verdictEvent } from '../scripts/verdict.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
-import { drift, slicingDrift } from '../scripts/audit.js';
+import { catalogueDrift, drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
+import { boundaryViolations, surfaceViolations } from './support/surfaces.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
 // here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
@@ -101,6 +106,26 @@ test('P1a the table closes on the seven positions, the twelve events and the ten
   assert.throws(() => validateTable(mutate(value => { value.routes.push({ ...value.routes[0] }); })), /pair repeats/);
   assert.throws(() => validateTable(mutate(value => { value.routes.find(row => row.event === 'cleared').role = 'owner'; })),
     /previous/);
+});
+
+test('the table lands promoted in_progress, keys dispatch by kind, and no row targets todo', () => {
+  const promoted = resolveRow(table, 'backlog', 'promoted');
+  assert.equal(promoted.to, 'in_progress');
+  assert.equal(promoted.role, 'owner');
+  assert.deepEqual(promoted.dispatch, { container: 'none', ticket: 'mention' });
+  const claimed = resolveRow(table, 'todo', 'claimed');
+  assert.equal(claimed.to, 'in_progress');
+  assert.equal(claimed.role, 'owner');
+  assert.equal(claimed.dispatch, 'mention');
+  for (const route of table.routes) assert.notEqual(route.to, 'todo', `${route.event}: a row targets todo`);
+  assert.ok(table.routes.some(route => [route.from].flat().includes('todo')), 'todo appears as a from');
+  // The schema refuses a todo target and any dispatch outside the closed value or two-key map.
+  const mutate = change => { const copy = structuredClone(table); change(copy); return copy; };
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].to = 'todo'; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].dispatch = { container: 'none' }; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].dispatch = { container: 'none', ticket: 'mention', extra: 'none' }; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].dispatch = { container: 'always', ticket: 'mention' }; })), /Invalid route table/);
+  assert.throws(() => validateTable(mutate(value => { value.routes[0].dispatch = []; })), /Invalid route table/);
 });
 
 test('P2 every role resolves through the catalogue or the workspace, and the two derived roles read one record', () => {
@@ -202,10 +227,17 @@ test('P6 both templates render byte for byte, and the record line refuses every 
   assert.doesNotThrow(() => parseRecord(noted.comment, table));
   // The note stays beside the parsed record, so a reader of the note needs no second timeline read.
   assert.equal(parseRecord(noted.comment, table).note, 'Both checks are green.');
+  // `claimed` is the mention-started recovery row out of `todo`: one line carrying its owner.
+  const claimedIssue = ticket({ status: 'todo', assignee_id: agentId('implementer') });
+  const claimed = planRoute({ table, ticket: claimedIssue, event: 'claimed', context: contextFor(claimedIssue) });
+  assert.equal(claimed.comment.trimEnd(),
+    `**claimed** · \`todo/implementer\` → \`in_progress\` · [@implementer](mention://agent/${agentId('implementer')})`);
+  assert.equal(claimed.comment.trimEnd().split('\n').length, 1, 'a row with no note is one line');
   // A `none` row ends at the target status: no separator, no mention.
-  const claimed = planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed', context: contextFor(ticket({ status: 'todo' })) });
-  assert.equal(claimed.comment.trimEnd(), '**claimed** · `todo/implementer` → `in_progress`');
-  assert.equal(claimed.comment.trimEnd().split('\n').length, 1, 'a none row with no note is one line');
+  const noprIssue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const nopr = planRoute({ table, ticket: noprIssue, event: 'pass-nopr', context: contextFor(noprIssue) });
+  assert.equal(nopr.comment.trimEnd(), '**pass-nopr** · `in_review/reviewer` → `done`');
+  assert.equal(nopr.comment.trimEnd().split('\n').length, 1, 'a none row with no note is one line');
 
   // The line refuses every shape it does not declare: an event the table does not hold, a target
   // outside the seven, a from that is not a pair or a seat, and a trailing field that is no chip.
@@ -478,9 +510,13 @@ test('P7 the budgets hold, and each fails one word or one bullet over the number
 });
 
 test('P8 a mention row carries exactly one mention, on its line, and a none row carries none', () => {
-  const mentionRows = table.routes.filter(route => route.dispatch === 'mention').map(route => route.event).sort();
-  assert.deepEqual(mentionRows, ['changes', 'cleared', 'delivered', 'fail', 'pass', 'promoted', 'stuck']);
-  for (const route of table.routes) assert.ok(['mention', 'none'].includes(route.dispatch), route.event);
+  const declaration = route => typeof route.dispatch === 'string' ? route.dispatch : route.dispatch.ticket;
+  const mentionRows = table.routes.filter(route => declaration(route) === 'mention').map(route => route.event).sort();
+  assert.deepEqual(mentionRows, ['changes', 'claimed', 'cleared', 'delivered', 'fail', 'pass', 'promoted', 'stuck']);
+  for (const route of table.routes) {
+    if (typeof route.dispatch === 'string') assert.ok(['mention', 'none'].includes(route.dispatch), route.event);
+    else assert.deepEqual(Object.keys(route.dispatch).sort(), ['container', 'ticket'], route.event);
+  }
 
   const implementer = agentSeat('implementer');
   const reviewer = agentSeat('reviewer');
@@ -488,7 +524,7 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   const member = memberSeat;
   const recordLine = (event, from, to, seat) => ({ event, from, to, mention: mentionLine(seat) });
   const cases = [
-    { event: 'promoted', issue: ticket({ status: 'backlog' }), seat: implementer },
+    { event: 'promoted', issue: ticket({ status: 'backlog', description: 'Kind: delivery' }), seat: implementer },
     { event: 'delivered', issue: ticket({ status: 'in_progress' }), seat: reviewer },
     { event: 'pass', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: member },
     // The two derived rows read the line: `author` is the seat the latest `delivered` line names,
@@ -500,7 +536,7 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
     { event: 'stuck', issue: ticket({ status: 'todo' }), seat: planner, hold: 'external' },
     { event: 'cleared', issue: ticket({ status: 'blocked', assignee_id: agentId('planner') }), seat: member, status: 'in_review',
       records: recordHistory([record(recordLine('stuck', { status: 'in_review', role: 'human' }, 'blocked', planner))], table) },
-    { event: 'claimed', issue: ticket({ status: 'todo' }), seat: null },
+    { event: 'claimed', issue: ticket({ status: 'todo' }), seat: implementer },
     { event: 'pass-nopr', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
     { event: 'merged', issue: ticket({ status: 'in_review', assignee_id: agentId('reviewer') }), seat: null },
     { event: 'accepted', issue: ticket({ status: 'in_progress' }), seat: null },
@@ -553,8 +589,9 @@ test('P8 a mention row carries exactly one mention, on its line, and a none row 
   const wrongSeat = renderComment({ event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(implementer) });
   assert.throws(() => assertRecord(wrongSeat, row), /not the seat the row resolved/);
   // And any mention on a none row is refused.
-  assert.throws(() => planRoute({ table, ticket: ticket({ status: 'todo' }), event: 'claimed',
-    note: `Set by [@owner](mention://agent/${agentId('implementer')}).`, context: contextFor(ticket({ status: 'todo' })) }),
+  const noprIssue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  assert.throws(() => planRoute({ table, ticket: noprIssue, event: 'pass-nopr',
+    note: `Set by [@owner](mention://agent/${agentId('implementer')}).`, context: contextFor(noprIssue) }),
   /carries no mention/);
 });
 
@@ -571,11 +608,15 @@ const PLACEMENT = id(950);
 const DELIVERED = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
 const STUCK = { event: 'stuck', from: { status: 'in_review', role: 'human' }, to: 'blocked', mention: mentionLine(agentSeat('planner')) };
 
-/** One row, planned from a ticket in its own `from` position: the event, the role, the property and
- *  the dispatch are the table's, and nothing here restates a row. */
-function planForRow(route) {
-  const issue = ticket({ status: [route.from].flat()[0], assignee_id: agentId('implementer') });
-  return planRoute({ table, ticket: issue, event: route.event, parent: PLACEMENT,
+const dispatchFor = (route, kind) => typeof route.dispatch === 'string' ? route.dispatch : route.dispatch[kind];
+
+/** One row, planned from a ticket in its own `from` position for a container or a leaf: the event,
+ *  the role, the property and the kind-keyed dispatch are the table's, and nothing here restates a
+ *  row. */
+function planForRow(route, kind = 'container', extra = {}) {
+  const issue = ticket({ status: [route.from].flat()[0], assignee_id: agentId('implementer'),
+    description: kind === 'container' ? 'Repo: r\n\n## GOAL\n\nA container.\n' : 'Repo: r\nKind: delivery\n\n## GOAL\n\nA leaf.\n' });
+  return planRoute({ table, ticket: issue, event: route.event, parent: PLACEMENT, ...extra,
     // Only the row that declares the property takes its value, and only the row that sends the
     // ticket back to its author takes a finding.
     hold: route.property?.op === 'set' ? 'external' : undefined,
@@ -584,7 +625,7 @@ function planForRow(route) {
 }
 
 /** The plan's order, its starter, its suppression, its one mention and its placement, as violations
- *  so a mutation can drive the same check the rows' own assertions read. The shape is the row's
+ *  so a mutation can drive the same check the rows' own assertions read. The shape is the resolved
  *  `dispatch` and nothing else: `mention` writes `[status, (assign), (property), comment]`, `none`
  *  writes `[comment, (assign), (property), status]`, with the assign omitted only when the ticket
  *  already holds the resolved seat (the 0.15.1 same-seat no-op). */
@@ -594,7 +635,7 @@ function orderViolations(plan) {
   const conditional = plan.property ? ['property'] : [];
   const sameSeat = plan.seat.kind !== 'none' && plan.origin.status !== null && plan.origin.role === plan.seat.role;
   const role = sameSeat ? [] : ['assign'];
-  const wanted = plan.route.dispatch === 'mention'
+  const wanted = plan.dispatch === 'mention'
     ? ['status', ...role, ...conditional, 'comment']
     : ['comment', ...role, ...conditional, 'status'];
   if (shape.join() !== wanted.join()) violations.push(`the writes are ${shape.join(' → ')}, not ${wanted.join(' → ')}`);
@@ -617,7 +658,7 @@ function orderViolations(plan) {
   if (!record || !record.command.includes('--parent') || record.command.at(-1) !== PLACEMENT)
     violations.push('the record is not placed where the row declared');
   const mentions = [...plan.comment.matchAll(MENTION)].map(([link]) => link);
-  if (plan.route.dispatch === 'mention') {
+  if (plan.dispatch === 'mention') {
     if (mentions.length !== 1) violations.push(`${plan.route.event}: ${mentions.length} mentions on a mention row`);
     else if (mentions[0] !== mentionLine(plan.seat)) violations.push(`${plan.route.event}: the mention is not the resolved seat`);
   } else if (mentions.length) violations.push(`${plan.route.event}: ${mentions.length} mentions on a none row`);
@@ -625,24 +666,46 @@ function orderViolations(plan) {
 }
 
 test('every row writes the order its dispatch derives, and its starter is its last write', () => {
-  for (const route of table.routes)
-    assert.deepEqual(orderViolations(planForRow(route)), [], `${route.event} from ${[route.from].flat().join('/')}`);
+  const kinds = ['container', 'ticket'];
+  for (const kind of kinds) for (const route of table.routes)
+    assert.deepEqual(orderViolations(planForRow(route, kind)), [], `${route.event}/${kind} from ${[route.from].flat().join('/')}`);
+  // No row targets todo; promoted lands in_progress and keys its dispatch by ticket kind.
+  for (const route of table.routes) assert.notEqual(route.to, 'todo', `${route.event}: a row targets todo`);
+  const promoted = resolveRow(table, 'backlog', 'promoted');
+  assert.equal(promoted.to, 'in_progress');
+  assert.deepEqual(promoted.dispatch, { container: 'none', ticket: 'mention' });
+  // A container promotion carries no mention, no starter and no bare write.
+  const container = planForRow(promoted, 'container');
+  assert.equal(container.dispatch, 'none');
+  assert.equal(container.starter, null);
+  assert.deepEqual([...container.comment.matchAll(MENTION)], []);
+  assert.deepEqual(container.writes.map(write => (write.content ? 'comment' : write.command[1])), ['comment', 'status']);
+  assert.ok(container.writes.every(write => write.content || write.command.includes('--no-start')));
+  // A leaf promotion is one mention-started row: position suppressed, one mention of the planned
+  // owner, record last.
+  const leaf = planForRow(promoted, 'ticket');
+  assert.equal(leaf.dispatch, 'mention');
+  assert.equal(leaf.starter, 'record');
+  assert.deepEqual(leaf.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'comment']);
+  assert.ok(leaf.writes[0].command.includes('--no-start'));
+  assert.deepEqual([...leaf.comment.matchAll(MENTION)].map(([link]) => link), [mentionLine(agentSeat('implementer'))]);
   // The negative: a reversed plan is the second order, and `none` rows must not take it either.
-  for (const route of table.routes) {
-    const plan = planForRow(route);
-    assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}: a reversed plan passed`);
+  for (const kind of kinds) for (const route of table.routes) {
+    const plan = planForRow(route, kind);
+    assert.notDeepEqual(orderViolations({ ...plan, writes: [...plan.writes].reverse() }), [], `${route.event}/${kind}: a reversed plan passed`);
   }
   // The third order the pin refuses: a `none` row that writes its position before its record, which
   // is the order the recipe shipped for every row before this change.
-  for (const route of table.routes.filter(item => item.dispatch === 'none')) {
-    const plan = planForRow(route);
+  for (const kind of kinds) for (const route of table.routes.filter(item => dispatchFor(item, kind) === 'none')) {
+    const plan = planForRow(route, kind);
     const position = plan.writes.at(-1);
     assert.notDeepEqual(orderViolations({ ...plan, writes: [position, ...plan.writes.slice(0, -1)] }), [],
-      `${route.event}: a none row that writes its position first passed`);
+      `${route.event}/${kind}: a none row that writes its position first passed`);
   }
-  // One row starts nothing, and it is the one whose run is already live: `claimed`. Its record, its
-  // role and its position are all suppressed, so no bare status write lands on a live run (A2).
-  assert.deepEqual(table.routes.filter(route => planForRow(route).starter === null).map(route => route.event), ['claimed']);
+  // One row starts nothing: the container's promotion, whose resolved owner already holds it.
+  const silent = kinds.flatMap(kind => table.routes.filter(route => planForRow(route, kind).starter === null)
+    .map(route => `${route.event}/${kind}`));
+  assert.deepEqual(silent, ['promoted/container']);
 });
 
 // The 0.15.1 drill (MIR-772 A2): a status write with no waiting run, a status write while a run is
@@ -655,12 +718,21 @@ test('the 0.15.1 drill keeps every suppression and drops only the same-seat assi
   const promoted = overrides => planRoute({ table, ticket: ticket({ status: 'backlog', ...overrides }), event: 'promoted', context: context(ticket({ status: 'backlog', ...overrides })) });
   const implementer = agentId('implementer');
 
-  // Same seat: the ticket already holds the resolved owner, so no assign is written; the position
-  // stays suppressed and the record is the one starter.
-  const same = promoted({ assignee_id: implementer });
+  // Same seat leaf promotion: the ticket already holds the resolved owner, so no assign is written;
+  // the position stays suppressed and the record's one mention is the starter.
+  const same = promoted({ assignee_id: implementer, description: 'Kind: delivery' });
+  assert.equal(same.dispatch, 'mention');
   assert.deepEqual(same.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'comment']);
   assert.ok(same.writes[0].command.includes('--no-start'));
   assert.equal([...same.comment.matchAll(MENTION)].length, 1);
+
+  // A container promotion is quiet: no mention, no starter and no bare write.
+  const container = promoted({ assignee_id: implementer, description: 'Repo: r\n\n## GOAL\n\nA child programme.\n' });
+  assert.equal(container.dispatch, 'none');
+  assert.equal(container.starter, null);
+  assert.deepEqual(container.writes.map(write => (write.content ? 'comment' : write.command[1])), ['comment', 'status']);
+  assert.ok(container.writes.at(-1).command.includes('--no-start'));
+  assert.equal([...container.comment.matchAll(MENTION)].length, 0);
 
   // Changed seat: the assign is written with --no-start, because a bare assign to a different seat
   // started a direct run in the drill.
@@ -670,19 +742,131 @@ test('the 0.15.1 drill keeps every suppression and drops only the same-seat assi
     ['issue', 'assign', moved.id, '--to-id', agentId('reviewer'), '--no-start']);
   assert.deepEqual(delivered.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'assign', 'comment']);
 
-  // Claimed is same-seat by definition and starts nothing: no assign, the record first, the position
-  // suppressed with --no-start because a bare status while a run is running created a second run.
+  // Claimed is the mention-started recovery out of todo: same-seat owner, no assign, the position
+  // suppressed and written before the record, whose one mention starts the owner from in_progress.
   const claimIssue = ticket({ status: 'todo', assignee_id: implementer });
   const claimed = planRoute({ table, ticket: claimIssue, event: 'claimed', context: context(claimIssue) });
-  assert.equal(claimed.starter, null);
-  assert.deepEqual(claimed.writes.map(write => (write.content ? 'comment' : write.command[1])), ['comment', 'status']);
-  assert.ok(claimed.writes.at(-1).command.includes('--no-start'));
+  assert.equal(claimed.starter, 'record');
+  assert.deepEqual(claimed.writes.map(write => (write.content ? 'comment' : write.command[1])), ['status', 'comment']);
+  assert.ok(claimed.writes[0].command.includes('--no-start'));
+  assert.equal([...claimed.comment.matchAll(MENTION)].length, 1);
 
   // A none row's unassign stays bare: `--unassign --no-start` is still refused on 0.15.1.
   const noneIssue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
   const none = planRoute({ table, ticket: noneIssue, event: 'pass-nopr', context: context(noneIssue) });
   assert.deepEqual(none.writes.find(write => write.command[1] === 'assign').command, ['issue', 'assign', noneIssue.id, '--unassign']);
   assert.deepEqual(none.writes.find(write => write.command[1] === 'status').command, ['issue', 'status', noneIssue.id, 'done']);
+});
+
+test('a ticket set to todo is recovered by claimed in one call and starts its owner', () => {
+  const issue = ticket({ status: 'todo', assignee_id: agentId('implementer') });
+  const double = platformDouble({ issue });
+  const plan = executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'claimed' });
+  assert.equal(plan.status, 'in_progress');
+  assert.equal(double.state.issue.status, 'in_progress');
+  assert.equal(double.state.issue.assignee_id, agentId('implementer'));
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)), ['status', 'comment add']);
+  const post = double.state.comments.at(-1).content;
+  const parsedPost = parseRecord(post, table);
+  assert.equal(parsedPost.to, 'in_progress');
+  assert.deepEqual(parsedPost.mention, { kind: 'agent', label: 'implementer', id: agentId('implementer') });
+  assert.deepEqual([...post.matchAll(MENTION)].map(([link]) => link), [mentionLine(agentSeat('implementer'))]);
+});
+
+test('every row plans its handoff prose first and refuses a mention or a position before it', () => {
+  const prose = 'The change is ready for the next seat.';
+  for (const kind of ['container', 'ticket']) for (const route of table.routes) {
+    const plan = planForRow(route, kind, { prose });
+    assert.doesNotThrow(() => assertPlanOrder(plan));
+    assert.equal(plan.writes[0].prose, prose, `${route.event}/${kind}: prose is not first`);
+    assert.ok(plan.writes[0].command.includes('--parent'), `${route.event}/${kind}: prose is not placed`);
+    const positionIndex = plan.writes.findIndex(write => write.command[1] === 'status');
+    const commentIndexes = plan.writes.map((write, index) => (write.command[1] === 'comment' && write.command[2] === 'add' ? index : -1))
+      .filter(index => index >= 0);
+    assert.ok(positionIndex > 0, `${route.event}/${kind}: prose does not precede the position`);
+    if (plan.dispatch === 'mention') {
+      assert.ok(plan.writes.at(-1).content !== undefined, `${route.event}/${kind}: the record is not last`);
+      assert.ok(positionIndex < plan.writes.length - 1, `${route.event}/${kind}: the position follows the record`);
+    } else {
+      assert.equal(positionIndex, plan.writes.length - 1, `${route.event}/${kind}: the position is not last`);
+      assert.ok(commentIndexes.every(index => index < positionIndex), `${route.event}/${kind}: a comment follows the position`);
+    }
+  }
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  assert.throws(() => planRoute({ table, ticket: issue, event: 'pass-nopr',
+    prose: `Ping [@implementer](mention://agent/${agentId('implementer')}).`, context: contextFor(issue) }),
+  /handoff prose carries a mention/);
+  const normal = planForRow(resolveRow(table, 'in_progress', 'delivered'), 'ticket', { prose });
+  const moved = { ...normal, writes: [normal.writes[1], normal.writes[0], ...normal.writes.slice(2)] };
+  assert.throws(() => assertPlanOrder(moved), /prose.*first|position before its prose/);
+  assert.throws(() => assertPlanOrder({ writes: [normal.writes.at(-1), normal.writes[1]] }),
+    /status write after a comment carrying a mention/);
+  // The applied plan writes the prose first, then the row's record and position.
+  const double = platformDouble({ issue });
+  const applied = executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'pass-nopr', prose });
+  assert.equal(applied.prose, prose);
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'comment add', 'assign', 'status']);
+  assert.equal(double.state.comments[0].content.trim(), prose);
+  assert.equal(double.state.comments[1].content, applied.comment);
+  assert.equal(parseRecord(double.state.comments[1].content, table).mention, null);
+  const refused = platformDouble({ issue });
+  assert.throws(() => executeRoute({ runner: refused.runner, workspace: 'w', ticket: issue.id, event: 'pass-nopr',
+    prose: `See [@reviewer](mention://agent/${agentId('reviewer')}).` }), /handoff prose carries a mention/);
+  assert.deepEqual(refused.writes(), [], 'a refused prose file made a write');
+});
+
+test('a two-row plan, a status after a mention and a duplicate-ticket plan set are refused', () => {
+  const leaf = planForRow(resolveRow(table, 'backlog', 'promoted'), 'ticket');
+  const delivered = planForRow(resolveRow(table, 'in_progress', 'delivered'), 'ticket');
+  assert.throws(() => assertPlanOrder({ writes: [leaf.writes[1], leaf.writes[0]] }),
+    /status write after a comment carrying a mention/);
+  assert.throws(() => assertPlanOrder({ writes: [...leaf.writes, ...delivered.writes] }), /one row to one ticket/);
+  const child = ticket({ id: id(970), identifier: 'MIR-97', status: 'backlog', description: 'Kind: delivery' });
+  const context = { agents, human, humanName, records: [] };
+  assert.throws(() => planPromotion({ table, context,
+    children: { stages: [{ stage: 2, issues: [child, { ...child, identifier: 'MIR-97' }] }] } }),
+  /two plans for MIR-97 in one plan set/);
+  const epic = ticket({ id: id(971), identifier: 'MIR-98', status: 'in_progress', assignee_id: null, description: 'Repo: r' });
+  const duplicate = platformDouble({ issue: epic, children: { stages: [{ stage: 2, issues: [child, { ...child }] }] } });
+  assert.throws(() => executeClose({ runner: duplicate.runner, workspace: id(1), epic: epic.identifier, task: null }),
+    /two plans for MIR-97 in one plan set/);
+  assert.deepEqual(duplicate.writes(), [], 'a refused duplicate plan made a write');
+});
+
+test('a second row from the same run is refused before the first write, naming the record it read', () => {
+  const task = id(960);
+  const recordTime = '2026-12-15T10:05:00Z';
+  const provenance = { event: 'delivered', from: { status: 'in_progress', role: 'implementer' }, to: 'in_review', mention: mentionLine(agentSeat('reviewer')) };
+  const issue = ticket({ status: 'in_review', assignee_id: agentId('reviewer') });
+  const runs = [{ id: task, kind: 'assignment', started_at: '2026-12-15T10:00:00Z', completed_at: '2026-12-15T10:10:00Z' }];
+  const double = platformDouble({ issue, comments: [comment(`${line(provenance)}\n`, recordTime)], runs });
+  assert.throws(() => executeRoute({ runner: double.runner, workspace: 'w', ticket: issue.id, event: 'changes',
+    evidence: ['P2 — a finding.'], task }), /already routed this ticket.*delivered.*2026-12-15T10:05:00Z/);
+  assert.deepEqual(double.writes(), [], 'a refused second row made a write');
+  // A record outside the run's window is not this run's row, so the plan proceeds.
+  const outside = platformDouble({ issue, comments: [comment(`${line(provenance)}\n`, '2026-12-15T09:59:00Z')], runs });
+  assert.equal(executeRoute({ runner: outside.runner, workspace: 'w', ticket: issue.id, event: 'changes',
+    evidence: ['P2 — a finding.'], task }).status, 'in_progress');
+  assert.notDeepEqual(outside.writes(), []);
+  // The same window refuses a promotion of a child whose ticket this run already routed.
+  const child = ticket({ id: id(961), identifier: 'MIR-96', status: 'backlog', description: 'Kind: delivery', assignee_id: agentId('implementer') });
+  const childPrior = comment(`${line({ event: 'promoted', from: { status: 'backlog', role: 'implementer' }, to: 'in_progress', mention: mentionLine(agentSeat('implementer')) })}\n`, recordTime);
+  assert.throws(() => planPromotion({ table, children: { stages: [{ stage: 2, issues: [child] }] },
+    context: { agents, human, humanName, records: [] },
+    run: { id: task, kind: 'assignment', started_at: '2026-12-15T10:00:00Z', completed_at: '2026-12-15T10:10:00Z' },
+    recordsFor: item => (item.id === child.id ? recordHistory([childPrior], table) : []) }),
+  /already routed this ticket.*promoted.*2026-12-15T10:05:00Z/);
+  // The comment that started a comment-started run is its trigger, never a row the run wrote,
+  // even when its second-precision timestamp sits at the run's start.
+  const triggerId = id(962);
+  const triggerIssue = ticket({ status: 'in_progress' });
+  const triggerRecord = { ...comment(`${line({ event: 'promoted', from: { status: 'backlog', role: 'implementer' }, to: 'in_progress', mention: mentionLine(agentSeat('implementer')) })}\n`, '2026-12-15T10:00:00Z'), id: triggerId };
+  const allowed = planRoute({ table, ticket: triggerIssue, event: 'delivered',
+    run: { id: task, kind: 'comment', trigger: triggerId, ticket: triggerIssue.id,
+      started_at: '2026-12-15T10:00:00Z', completed_at: null },
+    context: contextFor(triggerIssue, recordHistory([triggerRecord], table)) });
+  assert.equal(allowed.status, 'in_review');
 });
 
 // `no_agent_route` is a diagnostic on the response and stderr only (0.15.1, #12671): a member
@@ -1038,6 +1222,53 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, issues: [{ id: 'MIR-4', identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-4'),
   } }), []);
+  // A ticket left at `todo` is one line naming the `claimed` recovery row, whatever rules it
+  // carries; a container in `todo` gets the same line, and a closed ticket is history.
+  const todo = { id: 'MIR-5', identifier: 'MIR-5', status: 'todo', properties: {}, description: valid };
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [todo], wakes: armed('MIR-5'),
+  } }), ['MIR-5: the claimed recovery row ≠ none (still todo)']);
+  const containerTodo = { ...todo, id: 'MIR-6', identifier: 'MIR-6', description: '## WHAT\n\nA container.\n' };
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [containerTodo], wakes: armed('MIR-6'),
+  } }), ['MIR-6: the claimed recovery row ≠ none (still todo)']);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ ...todo, status: 'done' }], wakes: {},
+  } }), []);
+});
+
+test('the routing carriers cite the table and recipes, and the retirements point at the spec', () => {
+  const carriers = [
+    'docs/factory.md', 'GLOSSARY.md', 'shared/instructions.md',
+    'roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md', 'roles/reviewer.md',
+    'skills/epic/SKILL.md', 'skills/to-tickets/SKILL.md', 'skills/code-review/SKILL.md', 'skills/pr/SKILL.md',
+  ];
+  for (const path of carriers) {
+    const text = readAsset(path);
+    assert.ok(text.includes('routes/table.json'), `${path}: does not cite routes/table.json`);
+  }
+  const calls = {
+    'docs/factory.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'GLOSSARY.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'shared/instructions.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'roles/planner.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'skills/epic/SKILL.md': ['just kickoff', 'just route'],
+    'skills/to-tickets/SKILL.md': ['just promote', 'just kickoff'],
+    'skills/code-review/SKILL.md': ['just route'],
+    'skills/pr/SKILL.md': ['just route'],
+  };
+  for (const [path, expected] of Object.entries(calls))
+    for (const call of expected) assert.ok(readAsset(path).includes(`\`${call}`), `${path}: does not cite ${call}`);
+  // The declared retirements for this contract name the spec as their replacement and exist.
+  const declared = loadDeclared(ROOT);
+  assert.deepEqual(catalogueDrift({ declared, root: ROOT }), [], 'a live carrier re-adds a retired term');
+  for (const id of ['promoted-lands-todo', 'claimed-starts-nothing',
+    'guard-instruction-prose', 'container-promotion-mention']) {
+    const row = declared.retired.find(entry => entry.id === id);
+    assert.ok(row, `${id} is not declared`);
+    assert.equal(row.replaced_by.path, 'docs/specs/one-row-per-transition.md');
+    assert.ok(readFileSync(join(ROOT, row.replaced_by.path), 'utf8').includes('## Design'), `${id}: replacement spec is unreadable`);
+  }
 });
 
 test('P8 a member mention displays the approval owner\'s roster name, never the seat role', () => {
@@ -1066,15 +1297,15 @@ test('promote takes the frontier stage, its backlog children only, and a rerun m
   const context = { agents, human, humanName, records: [] };
   const { stage: frontier, plans, skipped } = planPromotion({ table, children, context });
   assert.equal(frontier, 2);
-  assert.deepEqual(plans.map(plan => [plan.status, plan.seat.role]), [['todo', 'implementer']]);
+  assert.deepEqual(plans.map(plan => [plan.status, plan.seat.role]), [['in_progress', 'implementer']]);
   assert.deepEqual(skipped, [{ identifier: 'MIR-4', reason: 'already todo' }]);
   for (const write of plans[0].writes.filter(entry => ['status', 'assign'].includes(entry.command[1])))
     assert.ok(write.command.includes('--no-start'));
   assert.match(plans[0].comment, /\[@implementer\]\(mention:\/\/agent\//);
-  assert.equal(recordHistory([record({ event: 'promoted', from: { status: null, role: 'none' }, to: 'todo', mention: mentionLine(agentSeat('implementer')) })], table).length, 1);
+  assert.equal(recordHistory([record({ event: 'promoted', from: { status: null, role: 'none' }, to: 'in_progress', mention: mentionLine(agentSeat('implementer')) })], table).length, 1);
   // The rerun reads the same stage with nothing left in backlog, so it applies nothing.
   const after = { stages: children.stages.map(item => ({
-    ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'todo' } : issue)),
+    ...item, issues: item.issues.map(issue => (issue.status === 'backlog' ? { ...issue, status: 'in_progress' } : issue)),
   })) };
   assert.deepEqual(planPromotion({ table, children: after, context }).plans, []);
 });
@@ -1195,6 +1426,12 @@ test('a container child is work: a mixed stage promotes it, and a nested pair wa
   const mixed = planPromotion({ table, context, children: { stages: [stage(2, [nested, delivery]), stage(3, [release]), stage(4, [verification])] } });
   assert.equal(mixed.stage, 2);
   assert.deepEqual(mixed.plans.map(plan => plan.ticket), [nested.id, delivery.id]);
+  // The kind-keyed dispatch distinguishes the two in one plan: the container's promotion is quiet,
+  // the leaf's is one mention-started row.
+  assert.deepEqual(mixed.plans.map(plan => [plan.dispatch, plan.starter]), [['none', null], ['mention', 'record']]);
+  assert.deepEqual([...mixed.plans[0].comment.matchAll(MENTION)], []);
+  assert.ok(mixed.plans[0].writes.every(write => write.content || write.command.includes('--no-start')));
+  assert.equal([...mixed.plans[1].comment.matchAll(MENTION)].length, 1);
   assert.deepEqual(mixed.skipped, [
     { identifier: 'MIR-22', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
     { identifier: 'MIR-23', reason: 'pair waits on work stage 2 (MIR-20, MIR-21)' },
@@ -1262,7 +1499,7 @@ test('close prints one line, applies promote\'s plan, and writes nothing under -
   assert.equal(applied.text.split('\n').filter(Boolean).length, 1);
   assert.deepEqual(live.writes().map(call => call[1]), ['status', 'comment']);
   assert.ok(live.writes()[0].includes('--no-start'));
-  assert.equal(liveChildren.stages[1].issues[0].status, 'todo');
+  assert.equal(liveChildren.stages[1].issues[0].status, 'in_progress');
   assert.equal(live.state.issue.status, 'todo');
   // One promotion for the close: no call of this process moves the frontier a second time.
   assert.ok(!live.calls.some(call => call.some(argument => /promote/.test(String(argument)))));
@@ -1337,6 +1574,31 @@ const closeSourceViolations = source => {
     violations.push(`scripts/close.js holds a mapping of its own (${token})`);
   return violations;
 };
+
+test('close applies the kind-keyed promotion: a container child is quiet and a leaf is mentioned', () => {
+  const stage = (number, issues) => ({ stage: number, issues });
+  const child = overrides => ({ ...ticket(overrides), identifier: overrides.identifier });
+  const epic = child({ id: id(730), identifier: 'MIR-73', status: 'in_progress', assignee_id: null, description: 'Repo: r' });
+  const container = child({ id: id(731), identifier: 'MIR-731', status: 'backlog', description: 'Repo: r\n\n## GOAL\n\nA child programme.\n' });
+  const leaf = child({ id: id(732), identifier: 'MIR-732', status: 'backlog', description: 'Kind: delivery' });
+  const children = { stages: [stage(2, [container, leaf])] };
+  const liveChildren = structuredClone(children);
+  const double = platformDouble({ issue: epic, children: liveChildren });
+  const closed = executeClose({ runner: double.runner, workspace: id(1), epic: epic.identifier, task: null });
+  assert.deepEqual(closed.plans.map(plan => [plan.ticket, plan.dispatch, plan.starter]), [
+    [container.id, 'none', null], [leaf.id, 'mention', 'record'],
+  ]);
+  assert.equal([...closed.plans[0].comment.matchAll(MENTION)].length, 0);
+  assert.equal([...closed.plans[1].comment.matchAll(MENTION)].length, 1);
+  assert.equal(liveChildren.stages[0].issues[0].status, 'in_progress');
+  assert.equal(liveChildren.stages[0].issues[1].status, 'in_progress');
+  // The container's record and suppressed position are written before the leaf's position and
+  // mention record, in each row's own order, and no write is bare.
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['comment add', 'status', 'status', 'comment add']);
+  for (const write of double.writes().filter(([, action]) => action === 'status'))
+    assert.ok(write.includes('--no-start'), write.join(' '));
+});
 
 test('close imports the frontier mapping and calls nothing that moves it twice', () => {
   const source = readFileSync(join(ROOT, 'scripts/close.js'), 'utf8');
@@ -2633,4 +2895,454 @@ test('just audit reads the swapped pair in play and the released-order bootstrap
     row('MIR-97', 6, { parent: 'MIR-95', kind: 'delivery', status: 'todo' }),
     row('MIR-98', 7, { parent: 'MIR-95', kind: 'verification' }),
   ]), ['MIR-97: staged below the pair ≠ stage 6, pair at 5']);
+});
+
+/* ---------------------------------------------------------------- the declared surfaces */
+
+test('A1 the declared surface table is the closed seventeen-row inventory and validate refuses each malformed shape', () => {
+  const surfaces = loadSurfaces(ROOT);
+  assert.deepEqual(surfaces.severities, ['P2']);
+  assert.equal(surfaces.surfaces.length, 17);
+  assert.deepEqual(surfaces.surfaces.map(row => row.id), [
+    'ticket-body', 'pull-request-body', 'transition-record', 'stage-close-line', 'candidate-identity',
+    'release-readback', 'evidence-block', 'reviewer-verdict', 'finding', 'kickoff-readback',
+    'iteration-journal', 'stall-comment', 'cancelled-container-record', 'iterations-ledger-row',
+    'loop-charter', 'spec-page', 'epic-body-narrative',
+  ]);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'template').length, 8);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'recipe').length, 6);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'free-prose').length, 3);
+  const mutate = change => { const copy = structuredClone(surfaces); change(copy); return copy; };
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[0].class = 'prose'; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[1].id = value.surfaces[0].id; })), /duplicate surface id/);
+  assert.throws(() => validateSurfaces(mutate(value => { delete value.surfaces[0].carrier; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { delete value.surfaces[0].template; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[10].template = 'routes/journal.md'; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[0].slots.push({ ...value.surfaces[0].slots[0] }); })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => {
+    value.surfaces[0].slots[1].name = value.surfaces[0].slots[0].name;
+    value.surfaces[0].slots[1].kind = 'machine';
+  })), /slot repository repeats/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces.find(row => row.id === 'finding').budgets = ['absent_key']; })), /budget key absent_key is absent/);
+});
+
+test('A5 the surface parity guard passes the clean table and fails on every declared mutation', () => {
+  const surfaces = loadSurfaces(ROOT);
+  const templates = Object.fromEntries(readdirSync(join(ROOT, 'routes'))
+    .filter(name => name.endsWith('.md'))
+    .map(name => [`routes/${name}`, readAsset(`routes/${name}`)]));
+  const recipes = {};
+  let current = null;
+  for (const source of readAsset('justfile').split('\n')) {
+    if (!source.trim()) continue;
+    if (!source.startsWith(' ')) {
+      const header = /^([a-z][a-z0-9-]*)(?:\s+[^:]*)?:$/.exec(source);
+      current = header ? header[1] : null;
+      if (current) recipes[current] = [];
+      continue;
+    }
+    if (current) recipes[current].push(source.trim());
+  }
+  const messageRecipes = Object.entries(recipes).filter(([, commands]) => commands.some(command => {
+    const script = /node scripts\/([a-z-]+)\.js/.exec(command);
+    if (!script) return false;
+    if (script[1] === 'route') return true;
+    return /import\s*\{[^}]*\b(?:renderIssue|renderComment|renderTemplate|surfaceTemplate|renderSurface)\b[^}]*\}\s*from\s*'\.\/route\.js'/s
+      .test(readAsset(`scripts/${script[1]}.js`));
+  })).map(([name]) => name).sort();
+  assert.deepEqual(messageRecipes, ['close', 'epic', 'evidence', 'file', 'finding', 'kickoff', 'pr', 'readback', 'route', 'verdict', 'verify']);
+  const base = () => ({ surfaces: structuredClone(surfaces), templates: { ...templates }, budgets: { ...budgets },
+    renderers: { ...SURFACE_RENDERERS }, messageRecipes: [...messageRecipes] });
+  assert.deepEqual(surfaceViolations(base()), []);
+  const mutate = change => { const copy = base(); change(copy); return surfaceViolations(copy); };
+  assert.ok(mutate(value => { delete value.templates['routes/readback.md']; })
+    .some(line => /release-readback: template routes\/readback\.md is missing/.test(line)));
+  assert.deepEqual(mutate(value => { value.templates['routes/extra.md'] = '{{x}}\n'; }), ['template file routes/extra.md is absent from the table']);
+  assert.ok(mutate(value => { value.templates['routes/finding.md'] = value.templates['routes/finding.md'].replace('{{fix}}', '{{repair}}'); })
+    .some(line => /finding: template slots/.test(line)));
+  assert.ok(mutate(value => { delete value.renderers.finding; }).some(line => /finding: no renderer in the closed map/.test(line)));
+  assert.ok(mutate(value => { value.renderers.extra = () => ''; }).some(line => /renderer extra is absent from the table/.test(line)));
+  assert.ok(mutate(value => { delete value.budgets.finding_lines; }).some(line => /finding: budget key finding_lines is absent/.test(line)));
+  assert.ok(mutate(value => { value.templates['routes/spec-page.md'] = 'A template.\n'; }).some(line => /spec-page: free-prose row has a template file/.test(line)));
+  assert.ok(mutate(value => { value.surfaces.surfaces.find(row => row.id === 'spec-page').template = 'routes/spec-page.md'; })
+    .some(line => /spec-page: free-prose row owns a template/.test(line)));
+  assert.ok(mutate(value => { value.messageRecipes.push('narrate'); }).some(line => /justfile message recipe narrate is absent from the table/.test(line)));
+  assert.ok(mutate(value => { value.messageRecipes = value.messageRecipes.filter(name => name !== 'readback'); })
+    .some(line => /release-readback: carrier recipe just readback is absent from the justfile/.test(line)));
+  // The renderer supplies exactly the slots its surface declares: a missing or extra slot fails.
+  const finding = { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'a', consequence: 'b', fix: 'c' };
+  assert.doesNotThrow(() => assertSurfaceSlots('finding', finding));
+  assert.throws(() => assertSurfaceSlots('finding', { ...finding, extra: 'x' }), /Surface finding: the renderer supplies/);
+  const { fix, ...missing } = finding;
+  assert.throws(() => assertSurfaceSlots('finding', missing), /Surface finding: the renderer supplies/);
+  assert.throws(() => renderSurface('not-a-surface', {}), /Unknown message surface not-a-surface/);
+});
+
+test('A2 A6 every new template renders a live-shaped input at its budget, and one line over fails', () => {
+  const fixtures = {
+    'ticket-body': { repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'Land the declared table.',
+      acceptance: 'A1. The table renders.', traps: '- none known', non_goals: '- no runtime.' },
+    'pull-request-body': { body: 'The change declares the surfaces.',
+      link: '[MIR-831](https://multica.ai/miran248/issues/MIR-831)' },
+    'transition-record': { record: '**pass** · `in_review/reviewer` → `done`', note: 'both checks are green' },
+    'stage-close-line': { close_line: 'close: stage 8 → stage 9 · MIR-665' },
+    'candidate-identity': { candidate: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`, verdict: 'PASS' },
+    'release-readback': { merge_sha: 'e'.repeat(40), merge_tree: VERIFIED_TREE, verified_tree: VERIFIED_TREE,
+      verified_tree_equality: 'equal', host_candidate_digest: 'sha256:candidate', installed_digest: 'sha256:candidate',
+      rollback_target: 'sha256:previous', catalogue_sync: 'converged', decision: 'accepted', findings: '' },
+    'evidence-block': { ticket: 'MIR-834 (verification)', candidate_line: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`,
+      timestamp: '2026-12-15T13:00:00Z', commands: 'just validate -> exit 0', host_identity: 'host: local',
+      state_before: 'uninstalled', state_after: 'installed' },
+    'reviewer-verdict': { record: '**pass** · `in_review/reviewer` → `done`', mention: '', class: 'pass',
+      criterion: 'none', remedy: 'none', commit: CANDIDATE_HEAD, evidence: 'A1 — green',
+      commands: 'just test -> 341 pass', limits: 'offline only' },
+    'finding': { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
+      consequence: 'the consequence', fix: 'the fix' },
+    'kickoff-readback': { seat_name: 'miran', seat_id: '0f44a477-a117-47b0-9a39-22f9a3b43c0e', role: 'owner',
+      mode: 'has-human-release', labels: '`main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge' },
+    'stall-comment': { container: 'MIR-640', trigger: 'a stage is open across two heartbeats',
+      in_flight: 'spec 1, delivery 2, release 0, merge queue 1', what_was_read: 'children, comments, the charter' },
+    'cancelled-container-record': { container: 'MIR-640', children: 'MIR-641, MIR-642', merged: 'MIR-641',
+      abandoned: 'MIR-642', reason: 'the programme was abandoned' },
+    'iterations-ledger-row': { iteration: '1', spec_child: '[MIR-830](https://multica.ai/miran248/issues/MIR-830)',
+      stages: '2–4', verdict: 'pass', link: 'https://multica.ai/miran248/issues/MIR-831' },
+    'loop-charter': { destination: 'Ship the programme.', standing_constraints: 'spec agent, release human.',
+      decisions_so_far: 'Iteration 1 opened.', not_yet_specified: 'None.', out_of_scope: 'Other repositories.',
+      highest_stage_used: '1', readback: '' },
+  };
+  const overflowSlot = {
+    'stage-close-line': 'close_line', 'candidate-identity': 'verdict', 'release-readback': 'findings',
+    'evidence-block': 'commands', 'reviewer-verdict': 'evidence', 'finding': 'fix',
+    'kickoff-readback': 'labels', 'stall-comment': 'what_was_read',
+    'cancelled-container-record': 'reason', 'iterations-ledger-row': 'verdict', 'loop-charter': 'destination',
+  };
+  const newIds = Object.keys(overflowSlot);
+  for (const [id, values] of Object.entries(fixtures)) {
+    const rendered = SURFACE_RENDERERS[id](values);
+    assert.ok(rendered.trim(), `${id}: rendered nothing`);
+    assert.ok(!rendered.includes('{{'), `${id}: unresolved placeholder`);
+  }
+  assert.equal(SURFACE_RENDERERS['finding'](fixtures.finding), 'P2 — scripts/route.js:42: the trigger; the consequence; the fix\n');
+  assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^verified tree equality: equal$/m);
+  assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^decision: accepted$/m);
+  assert.equal(SURFACE_RENDERERS['kickoff-readback'](fixtures['kickoff-readback']).trimEnd(),
+    '**Operator state, read back once for the programme.** The `human` seat is **miran** (`0f44a477-a117-47b0-9a39-22f9a3b43c0e`), role `owner` — the table\'s `human` role and the workspace\'s approval owner. Mode is `has-human-release` only: `main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge.');
+  const hostEvidence = SURFACE_RENDERERS['evidence-block']({ ...fixtures['evidence-block'], candidate_line: '' });
+  assert.doesNotMatch(hostEvidence, /^candidate:/m, 'a host act carries no candidate line');
+  assert.match(hostEvidence, /^timestamp: 2026-12-15T13:00:00Z$/m);
+  // Every new template fails one line past the budget its row names, rather than truncating.
+  for (const id of newIds) {
+    const row = surfaceRow(id);
+    const key = row.budgets.find(name => name.endsWith('_lines'));
+    assert.ok(key, `${id}: no line budget declared`);
+    const limit = budgets[key];
+    const clean = SURFACE_RENDERERS[id](fixtures[id]);
+    const lines = clean.replace(/\n+$/, '').split('\n').length;
+    assert.ok(lines <= limit, `${id}: live-shaped render is ${lines} lines over ${key}: ${limit}`);
+    const extra = limit + 1 - lines;
+    const slot = overflowSlot[id];
+    const filler = Array.from({ length: extra }, (_, index) => `overflow ${index + 1}`).join('\n');
+    const over = { ...fixtures[id], [slot]: fixtures[id][slot] ? `${fixtures[id][slot]}\n${filler}` : filler };
+    assert.throws(() => renderSurface(id, over), new RegExp(`routes/budgets.json declares ${key}: ${limit}`), `${id} did not fail over ${key}`);
+  }
+  // The PR body's prose slot carries its own word ceiling, pinned from both sides.
+  const prose = Array.from({ length: budgets.pr_body_words }, () => 'word').join(' ');
+  assert.doesNotThrow(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: prose }));
+  assert.throws(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: `${prose} word` }), /The pull request body is/);
+});
+
+test('A4 the free-prose boundary reads once and a carrier teaching a free-prose surface a template fails', () => {
+  const guide = readAsset('docs/factory.md');
+  const carriers = {
+    'docs/factory.md': guide,
+    'GLOSSARY.md': readAsset('GLOSSARY.md'),
+    'shared/instructions.md': readAsset('shared/instructions.md'),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md'))
+      .map(name => [`roles/${name}`, readAsset(`roles/${name}`)])),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => [`skills/${entry.name}/SKILL.md`, readAsset(`skills/${entry.name}/SKILL.md`)])),
+  };
+  assert.deepEqual(boundaryViolations({ guide, carriers }), []);
+  // A free-prose surface taught a template fails from the carrier side...
+  assert.notDeepEqual(boundaryViolations({ guide, carriers: { ...carriers,
+    'skills/pr/SKILL.md': `${carriers['skills/pr/SKILL.md']}\n## Merge Danger\n\nA template.\n` } }), []);
+  // ...and a template file for a free-prose row fails from the table side.
+  const surfaces = loadSurfaces(ROOT);
+  const templates = Object.fromEntries(readdirSync(join(ROOT, 'routes')).filter(name => name.endsWith('.md'))
+    .map(name => [`routes/${name}`, readAsset(`routes/${name}`)]));
+  assert.ok(surfaceViolations({ surfaces: structuredClone(surfaces), templates: { ...templates, 'routes/spec-page.md': 'A template.\n' },
+    budgets: { ...budgets }, renderers: { ...SURFACE_RENDERERS },
+    messageRecipes: ['close', 'epic', 'evidence', 'file', 'finding', 'pr', 'readback', 'route', 'verdict', 'verify'] })
+    .some(line => /spec-page: free-prose row has a template file/.test(line)));
+  // Losing the guide's one boundary section fails the boundary pin.
+  assert.notDeepEqual(boundaryViolations({ guide: guide.replace(/^## Agent message surfaces\n+[\s\S]*?\n\n## /m, '## '), carriers }), []);
+});
+
+test('A3 a free-prose surface owns no template, no slots and no renderer, and every budget key exists', () => {
+  for (const id of ['iteration-journal', 'spec-page', 'epic-body-narrative']) {
+    const row = surfaceRow(id);
+    assert.equal(row.class, 'free-prose');
+    assert.equal(row.template, undefined);
+    assert.equal(row.slots, undefined);
+    assert.ok(!Object.hasOwn(SURFACE_RENDERERS, id), `${id}: free prose has a renderer`);
+    assert.throws(() => renderSurface(id, {}), /has no renderer/);
+    if (row.budgets !== 'none') for (const key of row.budgets) assert.ok(Number.isInteger(budgets[key]) && budgets[key] > 0, key);
+  }
+  // The existing scripts read their new templates: the rendered bytes are the template render.
+  const stage9 = { stage: 9, issues: [{ id: id(2), identifier: 'MIR-665', status: 'backlog' }] };
+  const closeLine = 'close: stage 8 → stage 9 · MIR-665';
+  assert.equal(renderClose({ children: { stages: [{ stage: 8, issues: [] }, stage9] }, stage: 9, plans: [{ ticket: id(2) }] }),
+    renderSurface('stage-close-line', { close_line: closeLine }));
+  assert.equal(verifyText({ candidate: { head: CANDIDATE_HEAD, tree: VERIFIED_TREE }, verdict: 'pass' }),
+    renderSurface('candidate-identity', { candidate: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`, verdict: 'PASS' }).trimEnd());
+});
+
+/* ---------------------------------------------------------------- the machine-field recipes */
+
+test('A4 just finding is the one renderer of the line and refuses a missing slot, undeclared severity or over-budget wrap', () => {
+  const slots = { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
+    consequence: 'the consequence', fix: 'the fix' };
+  const line = renderFinding(slots);
+  assert.equal(line, 'P2 — scripts/route.js:42: the trigger; the consequence; the fix');
+  assert.ok(isFindingLine(line));
+  assert.deepEqual(findingLinesOf(`narrative\n${line}\n- a bullet, not a finding`), [line]);
+  assert.throws(() => renderFinding({ ...slots, trigger: ' ' }), /trigger is missing/);
+  assert.throws(() => renderFinding({ ...slots, severity: 'P9' }), /not one of the declared severities/);
+  // finding_lines: 1 — a newline inside a slot wraps the fact and refuses rather than truncating.
+  assert.throws(() => renderFinding({ ...slots, fix: 'line one\nline two' }), /finding_lines: 1/);
+  // just finding prints the line and writes nothing.
+  assert.match(readAsset('justfile'), /^finding \*args:\n    node scripts\/finding\.js "\$@"$/m);
+});
+
+test('A2 just evidence renders the shared verification and host block, reads the candidate line and refuses a missing observation', () => {
+  const verification = ticket({ id: id(801), identifier: 'MIR-834', status: 'in_review', parent_issue_id: id(800),
+    description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  const container = ticket({ id: id(800), identifier: 'MIR-829', status: 'in_progress', description: 'Repo: miran248/multica-workspace' });
+  const candidateGit = args => {
+    if (args[0] !== 'rev-parse') throw new Error(`unexpected git ${args.join(' ')}`);
+    return String(args.at(-1)).endsWith('^{tree}') ? `${VERIFIED_TREE}\n` : `${CANDIDATE_HEAD}\n`;
+  };
+  const observations = { commands: 'just validate -> exit 0', host_identity: 'host: local',
+    state_before: 'uninstalled', state_after: 'installed' };
+  const now = () => new Date('2026-12-15T13:00:00.000Z');
+  const verificationPlatform = platformDouble({ issue: verification, parent: container, children: { stages: [] } });
+  const verificationBlock = executeEvidence({ runner: verificationPlatform.runner, workspace: 'w', reference: verification.id,
+    git: candidateGit, now, observations });
+  assert.equal(verificationBlock.timestamp, '2026-12-15T13:00:00Z');
+  assert.equal(verificationBlock.text,
+    `ticket: MIR-834 (verification)\ncandidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}\ntimestamp: 2026-12-15T13:00:00Z\n\ncommands:\njust validate -> exit 0\nhost identity: host: local\nstate before: uninstalled\nstate after: installed\n`);
+  assert.deepEqual(verificationPlatform.writes(), []);
+
+  // A host act carries no candidate line and reads no git.
+  const hostTicket = ticket({ id: id(802), identifier: 'MIR-835', status: 'in_review',
+    description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const hostPlatform = platformDouble({ issue: hostTicket });
+  const hostBlock = executeEvidence({ runner: hostPlatform.runner, workspace: 'w', reference: hostTicket.id,
+    git: () => { throw new Error('a host act reads no git'); }, now, observations });
+  assert.equal(hostBlock.kind, 'delivery');
+  assert.doesNotMatch(hostBlock.text, /^candidate:/m);
+  assert.match(hostBlock.text, /^ticket: MIR-835 \(delivery\)$/m);
+  assert.match(hostBlock.text, /^timestamp: 2026-12-15T13:00:00Z$/m);
+
+  // A missing observation field refuses before any platform read or byte.
+  const untouched = platformDouble({ issue: hostTicket });
+  assert.throws(() => executeEvidence({ runner: untouched.runner, workspace: 'w', reference: hostTicket.id,
+    git: () => { throw new Error('no git'); }, now, observations: { ...observations, state_after: '  ' } }),
+  /missing observation field state-after/);
+  assert.deepEqual(untouched.calls, []);
+  // One line past evidence_lines refuses rather than truncating.
+  const many = Array.from({ length: 17 }, (_, index) => `command ${index}`).join('\n');
+  assert.throws(() => renderEvidence({ ticket: hostTicket, kind: 'delivery', timestamp: '2026-12-15T13:00:00Z',
+    ...observations, commands: many }), /evidence_lines: 20/);
+});
+
+test('A1 just readback renders the acceptance bytes from the merge, verified tree, host evidence and catalogue sync and writes nothing', () => {
+  const epic = ticket({ id: id(820), identifier: 'MIR-829', status: 'in_progress', description: 'Repo: miran248/multica-workspace' });
+  const verification = ticket({ id: id(821), identifier: 'MIR-834', status: 'done', stage: 5, parent_issue_id: id(820),
+    description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  const release = ticket({ id: id(822), identifier: 'MIR-835', status: 'done', stage: 6, parent_issue_id: id(820),
+    description: 'Repo: miran248/multica-workspace\nKind: release\n' });
+  const children = { stages: [{ stage: 5, issues: [verification] }, { stage: 6, issues: [release] }] };
+  const MERGE_SHA = 'e'.repeat(40);
+  const git = ({ mergeTree = VERIFIED_TREE, missing = false } = {}) => args => {
+    if (args[0] !== 'rev-parse') throw new Error(`unexpected git ${args.join(' ')}`);
+    if (missing) throw new Error('unknown ref');
+    return String(args.at(-1)).endsWith('^{tree}') ? `${mergeTree}\n` : `${MERGE_SHA}\n`;
+  };
+  const platform = ({ links = [{ number: 220, branch: 'MIR-835', state: 'merged' }], comments = candidateComments() } = {}) =>
+    platformDouble({ issue: epic, children, links, commentsFor: { [verification.id]: comments } });
+  const acceptedPlatform = platform();
+  const accepted = executeReadback({ runner: acceptedPlatform.runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }) });
+  assert.equal(accepted.decision.accepted, true);
+  assert.equal(accepted.decision.row, 'accepted');
+  assert.equal(accepted.text, `merge sha: ${MERGE_SHA}
+merge tree: ${VERIFIED_TREE}
+verified tree: ${VERIFIED_TREE}
+verified tree equality: equal
+host candidate digest: none
+installed digest: none
+rollback target: none
+catalogue sync: converged
+
+decision: accepted
+`);
+  for (const field of READBACK_FIELDS) assert.ok(accepted.text.includes(`${field}:`), `readback has no ${field}`);
+  assert.deepEqual(acceptedPlatform.writes(), []);
+
+  // A merge tree unlike the verified tree keeps both values, records the finding and accepts nothing.
+  const mismatch = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git({ mergeTree: OTHER_TREE }), sync: () => ({ operations: [] }) });
+  assert.equal(mismatch.decision.accepted, false);
+  assert.equal(mismatch.decision.row, null);
+  assert.match(mismatch.text, new RegExp(`^merge tree: ${OTHER_TREE}$`, 'm'));
+  assert.match(mismatch.text, new RegExp(`^verified tree: ${VERIFIED_TREE}$`, 'm'));
+  assert.match(mismatch.text, /^verified tree equality: differ$/m);
+  assert.match(mismatch.text, /^decision: not accepted$/m);
+  assert.match(mismatch.text, new RegExp(`^tree mismatch: merge tree ${OTHER_TREE} ≠ verified tree ${VERIFIED_TREE}$`, 'm'));
+
+  // A catalogue delta is a disagreement too, and the delta is the sync plan's own.
+  const pending = { operations: [{ entity: 'workflow', key: 'factory', action: 'update' }] };
+  assert.equal(catalogueText(pending), '1 operation pending: workflow factory (update)');
+  const delta = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => pending });
+  assert.equal(delta.decision.accepted, false);
+  assert.match(delta.text, /^catalogue sync: 1 operation pending: workflow factory \(update\)$/m);
+  assert.match(delta.text, /^decision: not accepted$/m);
+
+  // Host evidence: the accepted pin reads its candidate/installed digests and rollback target; a
+  // mismatch keeps both digests and the target and accepts nothing.
+  const host = { isolated: true, candidateTag: 'candidate-tree-abc', defaultPin: 'sha256:previous',
+    candidateDigest: 'sha256:candidate', installedDigest: 'sha256:candidate', rollbackTarget: 'sha256:previous' };
+  const hostAccepted = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }), host });
+  assert.equal(hostAccepted.decision.accepted, true);
+  assert.match(hostAccepted.text, /^host candidate digest: sha256:candidate$/m);
+  assert.match(hostAccepted.text, /^installed digest: sha256:candidate$/m);
+  assert.match(hostAccepted.text, /^rollback target: sha256:previous$/m);
+  const hostMismatch = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }), host: { ...host, installedDigest: 'sha256:other' } });
+  assert.equal(hostMismatch.decision.accepted, false);
+  assert.match(hostMismatch.text, /^decision: not accepted$/m);
+  assert.match(hostMismatch.text, /^installed digest: sha256:other$/m);
+  assert.ok(hostMismatch.decision.findings.some(finding => /host pin mismatch/.test(finding)
+    && finding.includes('sha256:other') && finding.includes('sha256:candidate') && finding.includes('sha256:previous')));
+  assert.equal(hostEvidenceOf({}), null);
+  assert.equal(hostEvidenceOf({ 'host-isolated': true, 'host-candidate-digest': 'sha256:candidate' }).isolated, true);
+
+  // Refusals: a merged release, a PASS and a verification child below the release are required.
+  assert.throws(() => executeReadback({ runner: platform({ links: [{ number: 220, branch: 'MIR-835', state: 'open' }] }).runner,
+    workspace: 'w', epic: epic.id, git: git(), sync: () => ({ operations: [] }) }), /no merged pull request/);
+  assert.throws(() => executeReadback({ runner: platform({ comments: candidateComments({ cls: 'defect' }) }).runner,
+    workspace: 'w', epic: epic.id, git: git(), sync: () => ({ operations: [] }) }), /verdict class defect is not a PASS/);
+  const releaseOnly = platformDouble({ issue: epic, children: { stages: [{ stage: 6, issues: [release] }] },
+    links: [{ number: 220, branch: 'MIR-835', state: 'merged' }] });
+  assert.throws(() => executeReadback({ runner: releaseOnly.runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }) }), /no verification child below release MIR-835/);
+  const childAsEpic = platformDouble({ issue: ticket({ id: id(823), identifier: 'MIR-836', description: 'Kind: delivery' }) });
+  assert.throws(() => executeReadback({ runner: childAsEpic.runner, workspace: 'w', epic: id(823),
+    git: git(), sync: () => ({ operations: [] }) }), /publishes a `Kind:`/);
+  assert.match(readAsset('justfile'), /^readback \*args:\n    node scripts\/readback\.js "\$@"$/m);
+});
+
+test('A3 just verdict renders the record first and the verdict block below it, reads every class back through verdictOf, and applies the one row', () => {
+  const finding = renderFinding({ severity: 'P2', file: 'scripts/x.js', line: '1', trigger: 'a', consequence: 'b', fix: 'c' });
+  const deliveredGeneral = comment(line({ event: 'delivered', from: { status: 'in_progress', role: 'general' },
+    to: 'in_review', mention: mentionOf(agentSeat('reviewer')) }));
+  const deliveredImplementer = comment(line({ event: 'delivered', from: { status: 'in_progress', role: 'implementer' },
+    to: 'in_review', mention: mentionOf(agentSeat('reviewer')) }));
+  const baseFields = { commit: CANDIDATE_HEAD, commands: 'just test -> 345 pass', limits: 'offline only' };
+
+  // Candidate verification: PASS, defect and unverifiable complete with pass-nopr; deployment
+  // returns to the author with fail. verdictOf reads the class from the rendered record for every class.
+  const verificationIssue = () => ticket({ id: id(810), identifier: 'MIR-834', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  for (const cls of ['pass', 'defect', 'unverifiable']) {
+    const issue = verificationIssue();
+    const platform = platformDouble({ issue });
+    const plan = executeVerdict({ runner: platform.runner, workspace: 'w', reference: issue.id,
+      class: cls, criterion: cls === 'pass' ? undefined : 'A2', remedy: cls === 'defect' ? 'rework' : undefined,
+      evidence: 'A1 — green', task: null, ...baseFields });
+    assert.equal(verdictOf(platform.state.comments, table), cls);
+    assert.match(plan.comment, new RegExp(`^class: ${cls}$`, 'm'));
+    assert.equal(plan.comment.split('\n')[0], '**pass-nopr** · `in_review/reviewer` → `done`');
+    assert.equal(platform.state.issue.status, 'done');
+  }
+  const deploymentIssue = verificationIssue();
+  const deploymentPlatform = platformDouble({ issue: deploymentIssue, comments: [deliveredGeneral] });
+  const deployment = executeVerdict({ runner: deploymentPlatform.runner, workspace: 'w', reference: deploymentIssue.id,
+    class: 'deployment', criterion: 'A1', evidence: `A1 — failed\n${finding}`, task: null, ...baseFields });
+  assert.equal(verdictOf(deploymentPlatform.state.comments, table), 'deployment');
+  assert.deepEqual(deployment.evidence, [finding]);
+  assert.ok(deployment.comment.includes(finding), 'the verdict did not embed the finding renderer\'s line');
+  assert.equal(deploymentPlatform.state.issue.status, 'in_progress');
+  assert.equal(deploymentPlatform.state.issue.assignee_id, agentId('general'));
+  // The author row refuses without a finding line rendered by just finding, before any write.
+  const noFindingPlatform = platformDouble({ issue: verificationIssue(), comments: [deliveredGeneral] });
+  assert.throws(() => executeVerdict({ runner: noFindingPlatform.runner, workspace: 'w', reference: verificationIssue().id,
+    class: 'deployment', criterion: 'A1', evidence: 'A1 — failed', task: null, ...baseFields }), /just finding/);
+  assert.deepEqual(noFindingPlatform.writes(), []);
+  // A defect names its remedy; a missing commit refuses before any write.
+  assert.throws(() => executeVerdict({ runner: platformDouble({ issue: verificationIssue() }).runner, workspace: 'w',
+    reference: verificationIssue().id, class: 'defect', criterion: 'A2', evidence: 'A1 — green', task: null, ...baseFields }),
+  /remedy as rework or requirement/);
+  assert.throws(() => executeVerdict({ runner: platformDouble({ issue: verificationIssue() }).runner, workspace: 'w',
+    reference: verificationIssue().id, class: 'pass', evidence: 'A1 — green', task: null, commands: 'just test', limits: 'local' }),
+  /missing input --commit/);
+  assert.throws(() => verdictEvent({ lane: 'pr', class: 'defect' }), /not a verdict class on a pull request/);
+  assert.throws(() => verdictEvent({ lane: 'pr', class: 'pass', event: 'fail' }), /takes event pass or merged/);
+
+  // Pull request: pass waits at the human gate (or merges with --event merged), changes returns to
+  // the author with the finding line as the row's evidence.
+  const prIssue = () => ticket({ id: id(830), identifier: 'MIR-832', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const openLink = [{ number: 219, branch: 'MIR-832', state: 'open' }];
+  const gateIssue = prIssue();
+  const gatePlatform = platformDouble({ issue: gateIssue, links: openLink });
+  const gatePlan = executeVerdict({ runner: gatePlatform.runner, workspace: 'w', reference: gateIssue.id,
+    class: 'pass', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.match(gatePlan.comment, new RegExp(`^\\*\\*pass\\*\\* · \`in_review/reviewer\` → \`in_review\` · \\[@miran\\]\\(mention://member/${human}\\)$`, 'm'));
+  assert.equal(gatePlatform.state.issue.status, 'in_review');
+  assert.equal(gatePlatform.state.issue.assignee_id, human);
+  const mergedIssue = prIssue();
+  const mergedPlatform = platformDouble({ issue: mergedIssue, links: openLink });
+  executeVerdict({ runner: mergedPlatform.runner, workspace: 'w', reference: mergedIssue.id,
+    class: 'pass', event: 'merged', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.equal(mergedPlatform.state.issue.status, 'done');
+  const changesIssue = prIssue();
+  const changesPlatform = platformDouble({ issue: changesIssue, links: openLink, comments: [deliveredImplementer] });
+  const changes = executeVerdict({ runner: changesPlatform.runner, workspace: 'w', reference: changesIssue.id,
+    class: 'changes', criterion: 'A2', evidence: `A1 — green\n${finding}`, task: null, ...baseFields });
+  assert.deepEqual(changes.evidence, [finding]);
+  assert.ok(changes.comment.includes(finding));
+  assert.match(changes.comment, /^\*\*changes\*\* · `in_review\/reviewer` → `in_progress` · \[@implementer\]/m);
+  assert.equal(changesPlatform.state.issue.assignee_id, agentId('implementer'));
+
+  // Host act: no linked pull request, pass completes, unreachable is stuck with host-unreachable.
+  const hostIssue = () => ticket({ id: id(840), identifier: 'MIR-840', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const passHost = hostIssue();
+  const passHostPlatform = platformDouble({ issue: passHost });
+  executeVerdict({ runner: passHostPlatform.runner, workspace: 'w', reference: passHost.id,
+    class: 'pass', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.equal(passHostPlatform.state.issue.status, 'done');
+  assert.equal(verdictOf(passHostPlatform.state.comments, table), 'pass');
+  const unreachableHost = hostIssue();
+  const unreachablePlatform = platformDouble({ issue: unreachableHost });
+  const unreachable = executeVerdict({ runner: unreachablePlatform.runner, workspace: 'w', reference: unreachableHost.id,
+    class: 'unreachable', criterion: 'host identity', evidence: 'host read refused', task: null, ...baseFields });
+  assert.match(unreachable.comment, /^\*\*stuck\*\* · `in_review\/reviewer` → `blocked` · \[@planner\]/m);
+  assert.equal(unreachablePlatform.state.issue.status, 'blocked');
+  assert.equal(unreachablePlatform.state.properties['hold-reason'], 'host-unreachable');
+  const failHostPlatform = platformDouble({ issue: hostIssue(), comments: [deliveredGeneral] });
+  const failHost = executeVerdict({ runner: failHostPlatform.runner, workspace: 'w', reference: hostIssue().id,
+    class: 'fail', criterion: 'A2', evidence: `A2 — half applied\n${finding}`, task: null, ...baseFields });
+  assert.match(failHost.comment, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · \[@general\]/m);
+
+  // The verdict template's line budget refuses a render past verdict_lines rather than truncating.
+  const over = Array.from({ length: budgets.verdict_lines }, (_, index) => `evidence ${index}`).join('\n');
+  assert.throws(() => renderVerdict({ record: '**pass** · `in_review/reviewer` → `done`', class: 'pass',
+    criterion: 'none', remedy: 'none', ...baseFields, evidence: over }), /verdict_lines: 60/);
+  assert.match(readAsset('justfile'), /^verdict \*args:\n    node scripts\/verdict\.js "\$@"$/m);
 });
