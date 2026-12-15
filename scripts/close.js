@@ -30,7 +30,7 @@ import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { planPromotion, promotionText, verdictReader } from './promote.js';
-import { applyPlan, assertSurfaceSlots, loadBudgets, loadTable, renderTemplate, startedBy, surfaceTemplate } from './route.js';
+import { applyPlan, assertSurfaceSlots, loadBudgets, loadTable, recordHistory, renderTemplate, startedBy, surfaceTemplate } from './route.js';
 import { resolveOwners } from './workspace.js';
 
 /** The budget's key: the lines the answer can carry, declared beside the body's budgets. */
@@ -129,8 +129,11 @@ export function executeClose({ runner = run, workspace, epic, root = ROOT, dryRu
     records: [],
   };
   const started = startedBy({ runner, workspace, ticket, task });
+  const recordsFor = started?.started_at
+    ? child => recordHistory(unpack(runner(workspace, 'issue', 'comment', 'list', child.id), 'comments') ?? [], table)
+    : null;
   const promotion = planPromotion({
-    table, children, context, run: started, verdict: verdictReader({ runner, workspace, table }),
+    table, children, context, run: started, verdict: verdictReader({ runner, workspace, table }), recordsFor,
   });
   const answer = renderClose({ children, ...promotion }, { root });
   if (!dryRun) for (const plan of promotion.plans) applyPlan(plan, { runner, workspace, root });

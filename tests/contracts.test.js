@@ -146,7 +146,7 @@ test("the write rights live once in shared, and their order is the recipe's", ()
     shared: contract.shared.replace('ADR-0006', 'the recipe') }), []);
   // An order restated in shared is the second copy the record exists to remove.
   assert.notDeepEqual(writeRightViolations({ ...contract,
-    shared: contract.shared.replace('applies it —', 'applies it, and posts the record first —') }), []);
+    shared: contract.shared.replace('`just route <ticket> <event>`', '`just route <ticket> <event>`, and posts the record first') }), []);
 });
 
 test('shared instructions keep only generic rules; operational gates live in roles', () => {
@@ -1126,7 +1126,7 @@ test('the close is one call whose answer is its line, and the runtime delivers t
   assert.notDeepEqual(closeContractViolations({ ...contract, planner: planner.replace('The runtime posts a', 'The run posts a') }), []);
   // A second call that moves the frontier is the order this epic removes.
   assert.notDeepEqual(closeContractViolations({ ...contract,
-    planner: planner.replace('one call applies the frontier promotion —', 'one call runs `just promote <epic>` —') }), []);
+    planner: planner.replace('one call applies the kind-keyed frontier', 'one call runs `just promote <epic>` —') }), []);
   assert.notDeepEqual(closeContractViolations({ ...contract,
     guide: guide.replace('A stage close is `just close <epic>` and nothing else', 'A stage close is `just promote <epic>` and nothing else') }), []);
   // A spec child filed on every class is a new iteration after a pass, on either carrier.
@@ -1445,7 +1445,7 @@ const auditLive = (issues, wakes = {}, pulls = []) => ({
   pulls,
 });
 const auditLines = (issues, wakes, pulls) => drift({ table: auditTable, catalog: auditCatalog, live: auditLive(issues, wakes, pulls) });
-const auditTicket = (overrides = {}) => ({ id: 'ticket-1', identifier: 'MIR-10', status: 'todo', status_category: 'todo', description: ticketBody(), properties: {}, ...overrides });
+const auditTicket = (overrides = {}) => ({ id: 'ticket-1', identifier: 'MIR-10', status: 'in_progress', status_category: 'in_progress', description: ticketBody(), properties: {}, ...overrides });
 
 test('a parentless ticket an agent seat owns is a line, and the human seat\'s own is not', () => {
   // The exemption is the human lane: its tickets are pulled by the person, not by a promotion.
@@ -1660,19 +1660,19 @@ test('a fixture read prints the closed container, the stalled promotion and the 
     // started from a position the board never held.
     fixtureEpic('MIR-10'),
     fixtureChild('MIR-10', 'MIR-7', 1),
-    fixtureChild('MIR-10', 'MIR-8', 1, { status: 'todo' }),
+    fixtureChild('MIR-10', 'MIR-8', 1, { status: 'in_progress' }),
     fixtureChild('MIR-10', 'MIR-9', 1, { status: 'in_progress' }),
-    fixtureChild('MIR-10', 'MIR-11', 1, { status: 'todo' }),
+    fixtureChild('MIR-10', 'MIR-11', 1, { status: 'in_progress' }),
     // A delivery child staged above a published pair, and a pair child beside an open work stage.
     fixtureEpic('MIR-20'),
-    fixtureChild('MIR-20', 'MIR-21', 2, { status: 'todo' }),
+    fixtureChild('MIR-20', 'MIR-21', 2, { status: 'in_progress' }),
     fixtureChild('MIR-20', 'MIR-22', 1, { kind: 'release' }),
     fixtureEpic('MIR-30'),
     fixtureChild('MIR-30', 'MIR-23', 3, { kind: 'verification' }),
-    fixtureChild('MIR-30', 'MIR-24', 3, { status: 'todo' }),
+    fixtureChild('MIR-30', 'MIR-24', 3, { status: 'in_progress' }),
     // The pair last is the rule working: two work stages, then the release and the verification.
     fixtureEpic('MIR-40'),
-    fixtureChild('MIR-40', 'MIR-25', 1, { status: 'todo' }),
+    fixtureChild('MIR-40', 'MIR-25', 1, { status: 'in_progress' }),
     fixtureChild('MIR-40', 'MIR-26', 2),
     fixtureChild('MIR-40', 'MIR-27', 3, { kind: 'release' }),
     fixtureChild('MIR-40', 'MIR-28', 4, { kind: 'verification' }),
@@ -1707,7 +1707,7 @@ test('a work child is measured against the pair in play, not one that has alread
     fixtureEpic('MIR-50'),
     fixtureChild('MIR-50', 'MIR-51', 6, { status: 'done', kind: 'release' }),
     fixtureChild('MIR-50', 'MIR-52', 7, { status: 'done', kind: 'verification' }),
-    fixtureChild('MIR-50', 'MIR-53', 8, { status: 'todo' }),
+    fixtureChild('MIR-50', 'MIR-53', 8, { status: 'in_progress' }),
     fixtureChild('MIR-50', 'MIR-54', 9, { status: 'in_progress' }),
     fixtureChild('MIR-50', 'MIR-55', 10, { kind: 'release' }),
     fixtureChild('MIR-50', 'MIR-56', 11, { kind: 'verification' }),
@@ -1717,12 +1717,12 @@ test('a work child is measured against the pair in play, not one that has alread
   assert.deepEqual(fixtureLines({ issues: [
     fixtureEpic('MIR-60'),
     fixtureChild('MIR-60', 'MIR-61', 4, { kind: 'release' }),
-    fixtureChild('MIR-60', 'MIR-62', 5, { status: 'todo' }),
+    fixtureChild('MIR-60', 'MIR-62', 5, { status: 'in_progress' }),
   ] }), ['MIR-62: staged below the pair ≠ stage 5, pair at 4']);
   assert.deepEqual(fixtureLines({ issues: [
     fixtureEpic('MIR-70'),
     fixtureChild('MIR-70', 'MIR-71', 3, { kind: 'release' }),
-    fixtureChild('MIR-70', 'MIR-72', 3, { status: 'todo' }),
+    fixtureChild('MIR-70', 'MIR-72', 3, { status: 'in_progress' }),
   ] }), ['MIR-71: staged above the open work ≠ stage 3, work at 3']);
   // A pair that ran is history on both arms: a later iteration's open pair is the ruler, so the
   // finished pair above is not read as one published beside running work. The board such a release
@@ -1731,7 +1731,7 @@ test('a work child is measured against the pair in play, not one that has alread
   assert.deepEqual(fixtureLines({ issues: [
     fixtureEpic('MIR-80'),
     fixtureChild('MIR-80', 'MIR-81', 3, { status: 'done', kind: 'release' }),
-    fixtureChild('MIR-80', 'MIR-82', 3, { status: 'todo' }),
+    fixtureChild('MIR-80', 'MIR-82', 3, { status: 'in_progress' }),
     fixtureChild('MIR-80', 'MIR-83', 5, { kind: 'release' }),
   ] }), []);
 });
@@ -1895,8 +1895,12 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   for (const resting of [
     child({ identifier: 'MIR-202', status: 'in_review' }),
     { ...child({ identifier: 'MIR-203', status: 'blocked' }), properties: { 'prop-1': 'option-1' } },
-    { ...child({ identifier: 'MIR-204', status: 'todo' }), assignee_type: 'member' },
   ]) assert.deepEqual(one({ issues: [epic, resting] }), [], resting.status);
+  // A ticket at `todo` is never silent: the recovery-only position prints one line naming the
+  // `claimed` row, whoever holds it.
+  for (const holder of [{}, { assignee_type: 'member' }])
+    assert.deepEqual(one({ issues: [epic, { ...fixtureChild('MIR-200', 'MIR-204', 1, { status: 'todo' }), ...holder }] }),
+      ['MIR-204: the claimed recovery row ≠ none (still todo)']);
   // A child filed in `backlog` at a stage above the frontier is awaiting its promotion run.
   assert.deepEqual(fixtureLines({ issues: [epic, child(), fixtureChild('MIR-200', 'MIR-205', 2)] }), []);
   // A child under a container that has not started, or that the sweep cancelled, awaits the
@@ -1911,12 +1915,11 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-230', 'in_progress'), fixtureChild('MIR-230', 'MIR-231', 8),
     fixtureChild('MIR-230', 'MIR-232', 9)], wakes: { 'MIR-231-id': [], 'MIR-232-id': [] } }),
   ['MIR-231: a starter ≠ none (backlog at frontier stage 8, no in-flight run, no armed rule)']);
-  // A container left in `todo` with open work is its own line even with its heartbeat armed —
-  // `todo` is the unstarted column and never a resting place — and its frontier child in `backlog`
-  // is the same state one level down.
+  // A container left in `todo` prints the same recovery line even with its heartbeat armed, and
+  // its frontier child in `backlog` is the idle state one level down.
   assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-240', 'todo'), fixtureChild('MIR-240', 'MIR-241', 1)],
     wakes: { 'MIR-240-id': [heartbeatRule], 'MIR-241-id': [] } }), [
-    'MIR-240: a starter ≠ none (todo with an open child, no in-flight run)',
+    'MIR-240: the claimed recovery row ≠ none (still todo)',
     'MIR-241: a starter ≠ none (backlog at frontier stage 1, no in-flight run, no armed rule)',
   ]);
   // An `in_progress` container whose child is in flight and whose rules are armed is the programme
@@ -1933,7 +1936,7 @@ test('the idle line names the fact that holds a ticket, and every resting positi
   // contract, and the terminal-run guard is not that starter.
   const guide = flat(read('docs/factory.md'));
   const planner = flat(read('roles/planner.md'));
-  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an open child, which prints whatever rules it carries/);
+  assert.match(guide, /a ticket nothing can start — open, blocker-free, no run in flight, no armed rule, and a position no lane rests in — an open ticket left at `todo`, one line naming the `claimed` recovery row/);
   assert.doesNotMatch(guide, /the starter the audit's idle line names/);
   assert.equal(planner.split("the starter the audit's idle line names").length - 1, 1);
   assert.match(planner, /The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard/);
@@ -1997,6 +2000,43 @@ test('a retired row prints one line for a carrier that re-adds its phrase, and a
   assert.deepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), []);
   assert.throws(() => assert.equal(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }).length, 1), assert.AssertionError);
   assert.notDeepEqual(catalogueDrift({ declared: dropped, root, tracked: ['docs/carrier.md'] }), expected);
+});
+
+test('an open ticket at todo prints one line naming the claimed recovery row', () => {
+  const todo = auditTicket({ identifier: 'MIR-300', status: 'todo', status_category: 'todo' });
+  assert.deepEqual(auditLines([todo]), ['MIR-300: the claimed recovery row ≠ none (still todo)']);
+  // Whether or not it carries rules: the default wake fixture arms every ticket.
+  const container = auditTicket({ identifier: 'MIR-301', status: 'todo', status_category: 'todo', description: '## WHAT\n\nA container.\n' });
+  assert.deepEqual(auditLines([container]), ['MIR-301: the claimed recovery row ≠ none (still todo)']);
+  // Closed is history, and a ticket at any other position carries no todo line.
+  assert.deepEqual(auditLines([{ ...todo, status: 'done', status_category: 'done' }]), []);
+  assert.deepEqual(auditLines([{ ...todo, status: 'in_progress', status_category: 'in_progress' }]), []);
+});
+
+test('the routing retirements are declared with this spec, absent live and named when re-added', t => {
+  const declared = loadDeclared(ROOT);
+  const spec = 'docs/specs/one-row-per-transition.md';
+  const ids = ['promoted-lands-todo', 'claimed-starts-nothing', 'guard-instruction-prose', 'container-promotion-mention'];
+  const rows = ids.map(id => {
+    const row = declared.retired.find(entry => entry.id === id);
+    assert.ok(row, `${id} is not declared`);
+    assert.equal(row.replaced_by.path, spec, `${id}: replacement is not this spec`);
+    assert.match(row.replaced_by.section, /^D[1-9]/, `${id}: replacement names no section`);
+    assert.ok(row.terms.length >= 1, `${id}: no measured terms`);
+    return row;
+  });
+  // No live carrier holds a measured term: the tracked tree outside the record trees is clean.
+  assert.deepEqual(catalogueDrift({ declared, root: ROOT }), []);
+  // Each exact measured term a carrier re-adds prints its one line and fails the scan.
+  const root = mkdtempSync(join(tmpdir(), 'routing-retired-scan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  for (const row of rows) for (const term of row.terms) {
+    writeFileSync(join(root, 'docs/carrier.md'), `An instruction.\n${term}.\n`);
+    assert.deepEqual(catalogueDrift({ declared, root, tracked: ['docs/carrier.md'] }), [
+      `docs/carrier.md:2: no retired rule ${row.id} ≠ ${JSON.stringify(term)}`,
+    ]);
+  }
 });
 
 test('the retired order is declared with its measured terms, absent live and named when re-added', t => {

@@ -17,8 +17,8 @@
     "none":        { "assignee": null }
   },
   "routes": [
-    { "from": "backlog",  "event": "promoted",  "to": "todo",        "role": "owner",    "dispatch": "mention" },
-    { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "none" },
+    { "from": "backlog",  "event": "promoted",  "to": "in_progress", "role": "owner",    "dispatch": { "container": "none", "ticket": "mention" } },
+    { "from": "todo",     "event": "claimed",   "to": "in_progress", "role": "owner",    "dispatch": "mention" },
     { "from": "in_progress", "event": "delivered", "to": "in_review", "role": "reviewer", "dispatch": "mention" },
     { "from": "in_review", "event": "pass",      "to": "in_review",   "role": "human",    "dispatch": "mention" },
     { "from": "in_review", "event": "pass-nopr", "to": "done",        "role": "none",     "dispatch": "none" },

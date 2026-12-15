@@ -140,11 +140,13 @@ declares exactly these and no custom status. Whose turn it is, is the assignee; 
 next is a `route table` row.
 
 **backlog** — the position of a published but unstarted ticket. Nothing dispatches from here; the
-`promoted` row moves a ticket to `todo` and assigns the seat its planned owner already names.
+`promoted` row in `routes/table.json` moves a ticket to `in_progress` — a leaf by its record's one
+mention of its planned owner, a container quietly — and `just promote <epic>` applies it.
 
-**todo** — the promoted frontier, waiting for its owner to start. `claimed` moves it to
-`in_progress` and starts nothing, because the run that applies it is the one the `promoted`
-record's mention already started; its position stays suppressed for that reason (ADR-0006).
+**todo** — a recovery-only position. No row in `routes/table.json` lands a ticket there; a promotion
+moves a ticket straight to `in_progress`. A ticket a person sets to `todo` is recovered by the
+declared `claimed` row through `just route <ticket> claimed`, which moves it to `in_progress` and
+starts its owner; `just audit` prints one line for any open ticket sitting there.
 
 **in_progress** — a run is live on the assigned seat. The seat is the role the row wrote: one of
 the five agents, or the member for human work.
@@ -184,16 +186,26 @@ the catalog adds no manual intra-epic edge, and a same-stage dependency is a sli
 distinct stages, never a relation.
 
 **route table** — `routes/table.json`: the whole route vocabulary, as rows of
-`(status, event)` → `(status, role)`. Each row also declares `dispatch` (`mention` or `none`) and,
-on the two triage rows, the `hold-reason` operation. A pair with no row is refused, and nothing
-else — not a role file, not a skill, not the guide — may decide a transition. `just route`,
-`just promote`, `just close` and `just audit` are its only executors. ADR-0048. The 0.15.1
-alignment — the floor, the platform's adopted semantics, the trial's per-row refusal and the
-seven-position decision — is [ADR-0057](docs/adr/0057-the-alignment-with-multica-0-15-1.md).
+`(status, event)` → `(status, role)`. Each row also declares `dispatch` (`mention`, `none`, or the
+kind-keyed map for `promoted`) and, on the two triage rows, the `hold-reason` operation. A pair with
+no row is refused, and nothing else — not a role file, not a skill, not the guide — may decide a
+transition. `just route`, `just promote`, `just close` and `just audit` are its only executors.
+ADR-0048. The 0.15.1 alignment — the floor, the platform's adopted semantics, the trial's per-row
+refusal and the seven-position decision — is
+[ADR-0057](docs/adr/0057-the-alignment-with-multica-0-15-1.md).
+
+**dispatch** — how a row starts a run, read from `routes/table.json`: `mention`, `none`, or the
+kind-keyed map for `promoted`, where a leaf mentions its planned owner and a container is quiet.
+`just route`, `just promote` and `just close` read the same value.
+
+**starter** — the row's last write: a `mention` row's record, or a `none` row's position. `just
+route` writes the handoff prose before the position write, and on a mention row the record stays
+last so the queued run is bound to the position the row already wrote.
 
 **event** — the name of what happened, and the second half of a row's key: `promoted`, `claimed`,
 `delivered`, `pass`, `pass-nopr`, `merged`, `fail`, `changes`, `stuck`, `cleared`, `accepted`,
-`abandoned`. An event is chosen, never invented: a pair the table does not declare has no row.
+`abandoned`. An event is chosen, never invented: a pair the table does not declare has no row, and
+`just route <ticket> <event>` applies the row.
 
 **record** — the comment a route row posts, rendered from `routes/comment.md` (`transition-record`)
 through `just route`; its note lies inside the budget `routes/budgets.json` declares. It is both the
@@ -210,14 +222,17 @@ vocabulary lives here instead.
 
 **handoff** — the record and its one mention, after the linked pull request exists. Its write order,
 its `--no-start` suppression and the residual it can leave are ADR-0006's, and the mention of the
-resolved seat is the starter of a `mention` row: an agent mention starts that agent's run, and the
-member mention notifies and starts nothing. No seat writes a position or an assignee by hand. The
-PR's title and head branch carry the delivering ticket's key, never the epic's; the link is read
-back (`multica issue pull-requests`) and the move waits until the PR is listed. The link goes first
-and the record last, so the run the mention starts reads the record. An empty read is the operator's
-fix and a `blocked` move, never a started lane. The PR body is the run's free prose under the
-guide's `## Agent message surfaces` boundary: `--body-file` hands it to `just pr`, which renders
-`routes/pr.md` and closes it with the ticket's link; GitHub already renders the commits and the
+resolved seat is the starter of a `mention` row: an agent mention starts
+that agent's run, and the member mention notifies and starts nothing. `just route <ticket> <event>
+--prose-file <path>` writes the handoff prose before the position write; the Reviewer's merge
+comment precedes the `merged` row. No seat writes a
+position or an assignee by hand. The PR's title and head branch carry the delivering ticket's key,
+never the epic's; the link is read back (`multica issue pull-requests`) and the move waits until
+the PR is listed. The link goes first and the record last, so the run the mention starts reads the
+record. An empty read is the operator's fix and a `blocked` move, never a started lane. The PR body
+is the run's free prose under the guide's `## Agent message surfaces` boundary: `--body-file` hands
+it to `just pr`, which renders `routes/pr.md` and closes it with the ticket's link; GitHub already
+renders the commits and the
 diff, so the body restates neither, and an inline `--body` is refused.
 
 **handoff gate** — the one question that ends the kickoff and starts the factory: **which acts does
@@ -229,13 +244,28 @@ one, and an absent label means the agent acts. A human act reads the one `human`
 readback, never a per-epic choice. `just epic` is the container's door, and the epic with its
 stage-1 spec child is
 created in
-`backlog` on the planned owner; the answer is the yes that starts the spec run, through the
-`promoted` and `claimed` rows. A change after the spec's merge is the next iteration's spec, never an edit to an approved set.
+`backlog` on the planned owner; the answer is the yes that starts the spec run: `just kickoff
+<epic> --label <name>` applies the labels, records the readback, opens the ledger, applies one
+`promoted` row per ticket through the route plan — a container quiet, its stage-1 spec child
+mention-started, never `claimed` — and reconciles the wakes. A change after the spec's merge is the
+next iteration's spec, never an edit to an approved set.
 One prose copy in `skills/epic`; the Planner contract names the route.
+
+**kickoff** — `just kickoff <epic> --label <name>`: the recipe for the kickoff's mechanical acts —
+the answered labels, the one `human` seat readback, the `## Iterations` ledger row, one `promoted`
+row per ticket through `routes/table.json` and the wake reconciliation — idempotent on a rerun. The
+label answer, the placement, the epic prose and the slicing stay the Planner's.
+
+**terminal-run guard** — `just guard <ticket>`: the recipe reading the platform's run record for the
+ticket's latest comment-started run. When that run ended without a record it applies the table's
+`stuck` row naming the run and its stop reason; when the condition is unmet it writes and posts
+nothing. The declared instruction in `templates/declared.json` is that recipe call, and `just audit`
+shares the missing-record read.
 
 **planned owner** — the assignee an issue carries from creation: the seat the `promoted` row's
 `owner` resolves to, paired with `--project` at create time, so a child published to the `general`
-seat starts on `general` and one published to the human seat starts on the member. Every
+seat starts on `general` and one published to the human seat starts on the member. The row's
+kind-keyed dispatch starts a leaf by mention; a container holds its planned owner quietly. Every
 agent-created issue carries one, and the Planner is the fallback when the catalog cannot name the
 seat. The human lane's planned owner is the `human` seat — the table's `human` role, the
 workspace's approval owner — read at create time; no ticket is unassigned. The mode labels select the planned

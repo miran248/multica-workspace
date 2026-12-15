@@ -29,7 +29,7 @@
   candidate changes no default pin before the merge.
 - Diff in `## NON-GOALS`; merge only green at exact-head; never push `main`, self-merge, auto-merge.
 - `--blocked-by` blocker, not a status; an open blocker starts nothing. `blocked` is triage only.
-- A transition is one route row: `just route <ticket> <event>` applies it — the write order, its `--no-start` suppression and its one residual are ADR-0006's, kept where the 0.15.1 drill showed them still needed (ADR-0057) — and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
+- A transition is one row of `routes/table.json`, applied once per ticket per run by `just route <ticket> <event>` and the frontier recipes `just promote <epic>` and `just close <epic>` — the kind-keyed dispatch, the write order, its `--no-start` suppression and its one residual are the table's and ADR-0006's, kept where the 0.15.1 drill showed them still needed (ADR-0057). The run's handoff prose lands before the position write, passed with `--prose-file`, and the record it posts replies under `--parent`, or under the comment that started the run when the plan's ticket is the ticket the run was started on. The record's one mention is what starts the run, or, for the member seat, what notifies without starting one. Never write a position, an assignee or a mention for a transition by hand.
 - A seat applies the row it computes: a position, a role and a record are writable by a seat from any run, the record replies to its trigger where the plan's ticket is the run's, and a seat that declines a row it already holds is a defect, not a safeguard (ADR-0052).
 - A seat routes only a row the ticket assigns to it; a seat that finds another assignee reports and stops, because a mention is not an ownership transfer (ADR-0052).
 - A rework commits to the same head; rewrite only when they must not remain: own PR head, after a fetch, `--force-with-lease=<remote-ref>:<expected-sha>`; never `--force`, `-f`, `--mirror`, `+`, `main` or integration branch.
@@ -42,9 +42,10 @@
   `templates/declared.json`: cross-ticket conditions (a condition that names another ticket or a pull
   request), the heartbeat floor (every container's daily re-read), the park release (the member's
   flip read and the container reassigned to the Planner), the terminal-run guard (one spent rule per
-  child ticket, its instruction the missing-record check), and the reviewer's conflicts watch
-  (`pull_request: conflicts`). Any other rule is drift, and a failed hand-off is re-posted with its
-  mention, or routed again — never re-armed.
+  child ticket, its instruction the `just guard <ticket>` recipe call), and the reviewer's conflicts
+  watch (`pull_request: conflicts`). The kickoff's mechanical acts are `just kickoff <epic>`; both
+  recipes own their whole act and write nothing when there is nothing to do. Any other rule is drift,
+  and a failed hand-off is re-posted with its mention, or routed again — never re-armed.
 - Verdict, finding: post the Reviewer verdict as `just verdict <ticket>` renders it — `routes/verdict.md`
   below the `routes/comment.md` record line, applying the row `routes/table.json` resolves — and a
   finding through `just finding` (`routes/finding.md`); the guide's `## Agent message surfaces`

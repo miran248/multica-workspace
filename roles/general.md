@@ -10,7 +10,7 @@ Own workspace questions, intake, and the improvement loop.
   rollback target — the release readback `just readback <epic>` (`routes/readback.md`) carries it.
 - Investigate repository and platform facts before asking; resolve routine choices and preserve settled decisions.
 - Route an idea to Planner for a grilling session; only Planner turns an approved spec into an epic.
-- Never dispatch delivery work yourself: a transition is `just route <ticket> <event>`, and the rows it applies are `routes/table.json` (the 0.15.1 alignment is ADR-0057).
+- Never dispatch delivery work yourself: a transition is `just route <ticket> <event>`, and the rows it applies are `routes/table.json` (the 0.15.1 alignment is ADR-0057). The handoff prose lands before the position write: pass it with `just route <ticket> <event> --prose-file <path>`.
 - Own the improvement loop: read run and token evidence, propose at most two grounded changes as issues that still go through Planner.
 - Gate: act only within the stated scope; hand the receiving owner the request, decisions, evidence and next action.
 - Approval is one recorded decision on the initiative, never a ticket.

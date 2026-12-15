@@ -25,10 +25,14 @@ renders the commits and the diff, so the body restates neither.
 
 Link the originating ticket or spec and the exact PR head. Every issue reference in the body,
 a review comment and the handoff is a link — `[MIR-123](<issue-url>)`, never the bare
-identifier; the shared contract renders the workspace base, so this skill defines none. Keep
-implementation's own checks distinct from Reviewer acceptance, and hand the next owner the request,
-decisions, evidence and next action. A review fix changes the head: name the new revision and
-request fresh independent acceptance rather than inheriting the old verdict. Deliver the requested
-handoff — including the parent epic — to its required destination. For a production decision give
-the exact revision and the approval packet; notification is not approval or deployment evidence.
-Routine short handoffs may be written directly without this skill.
+identifier; the shared contract renders the workspace base, so this skill defines none. Map
+each approved acceptance criterion to the evidence that satisfies it, and hand the next owner the
+request, decisions, evidence and next action; state checks run and not run, unresolved risks,
+blockers and the next owner or action. Keep implementation's own checks distinct from Reviewer
+acceptance. A review fix changes the head: name the new revision and request fresh independent
+acceptance rather than inheriting the old verdict. Deliver the requested handoff — including the
+parent epic — to its required destination. The handoff prose precedes the position write: open the
+pull request with `just pr`, then apply the row from `routes/table.json` with
+`just route <ticket> <event> --prose-file <path>`. For a production decision give the exact
+revision and the approval packet; notification is not approval or deployment evidence. Routine
+short handoffs may be written directly without this skill.

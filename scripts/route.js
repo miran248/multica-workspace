@@ -1,25 +1,29 @@
 /** One route row is data and one recipe call. The table is the only route vocabulary and the comment
- *  template is its only writer; the record carries exactly one mention of the seat the row resolved,
- *  so a stray mention is the one way a route can start a run nobody asked for — which is why it is
- *  refused before anything is written. Which write starts a run — the record's mention, or a `none`
- *  row's position — and the suppression that puts a starter last are the paragraph below and
- *  ADR-0006's; a `none` seat's bare `--unassign` is the one write the CLI refuses to suppress
- *  ("--no-start cannot be used with --unassign"), and an unassign starts nothing either way.
+ *  template is its only writer; the record carries exactly one mention of the seat the row resolved
+ *  where the row's dispatch says `mention`, so a stray mention is the one way a route can start a run
+ *  nobody asked for — which is why it is refused before anything is written. A row's dispatch is
+ *  resolved for the ticket's kind first: a leaf promotion is a `mention` row, a container promotion a
+ *  `none` row whose resolved owner already holds it, so it starts nothing. Which write starts a run —
+ *  the record's mention, or a `none` row's position — and the suppression that puts a starter last
+ *  are the paragraph below and ADR-0006's; a `none` seat's bare `--unassign` is the one write the CLI
+ *  refuses to suppress ("--no-start cannot be used with --unassign"), and an unassign starts nothing
+ *  either way.
  *
- *  The order is the row's `dispatch`, and the starter is the row's last write (ADR-0006): a `mention`
- *  row writes the position, the role (omitted when the ticket already holds the resolved seat, since
- *  0.15.1's same-seat assign is a no-op) and the property with `--no-start`, then the record whose
- *  one mention starts the next run; a `none` row writes the record first, then the role and the
- *  property, then the position, whose bare write is the platform's own wake — so the run a row
- *  starts reads a position and a record that already exist either way. A `none` row that resolves
- *  the seat the ticket already holds starts nothing and keeps its position suppressed, because that
- *  run is the one already live on the row. The 0.15.1 drill proved every other `--no-start` and the
- *  order still needed: a bare position write with no waiting queued run, or while a run is running,
- *  starts a second direct run; a bare assign to a changed seat starts a direct run; and a comment
- *  mention never coalesces into the waiting run. Where the record goes is a declared input
- *  (`--parent`), never an inference, and the ticket's revision is read again before the first write,
- *  so a plan the board has moved past costs nothing. This module and `promote` write that one
- *  derivation.
+ *  The order is the resolved `dispatch`, and the starter is the row's last write (ADR-0006): the
+ *  handoff prose, when a run brings one, is written first; a `mention` row writes the position, the
+ *  role (omitted when the ticket already holds the resolved seat, since 0.15.1's same-seat assign is
+ *  a no-op) and the property with `--no-start`, then the record whose one mention starts the next
+ *  run; a `none` row writes the record first, then the role and the property, then the position,
+ *  whose bare write is the platform's own wake — so the run a row starts reads a position and a
+ *  record that already exist either way. A `none` row that resolves the seat the ticket already
+ *  holds starts nothing and keeps its position suppressed. The 0.15.1 drill proved every other
+ *  `--no-start` and the order still needed: a bare position write with no waiting queued run, or
+ *  while a run is running, starts a second direct run; a bare assign to a changed seat starts a
+ *  direct run; and a comment mention never coalesces into the waiting run. Where the record goes is
+ *  a declared input (`--parent`), never an inference, and the ticket's revision is read again before
+ *  the first write, so a plan the board has moved past costs nothing. A plan set holds one row per
+ *  ticket, and a run whose window already holds a record on the ticket is refused its second row
+ *  before the first write. This module and `promote` write that one derivation.
  *
  *  The run itself is a read: a comment-started run is refused a top-level comment on the ticket it
  *  was started on by the platform (#5383, open; PR #5627 closed unmerged on 0.14.3 and the platform
@@ -30,7 +34,7 @@
  *  on that ticket, because a comment lives on one ticket and a child cannot carry the epic's. The row
  *  that sends the ticket back to its author carries the finding it wakes that seat with, and is
  *  refused without one: a `fail` whose verdict is prose elsewhere is a run with nothing to rework. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -58,8 +62,9 @@ export const ISSUE_TEMPLATE = 'routes/issue.md';
 export const COMMENT_TEMPLATE = 'routes/comment.md';
 export const SURFACES = 'routes/surfaces.json';
 export const BUDGETS = 'routes/budgets.json';
-/** The resolved content path a plan carries until `applyPlan` writes the bytes beside it. */
+/** The resolved content paths a plan carries until `applyPlan` writes the bytes beside it. */
 export const RECORD = '<record>';
+export const PROSE = '<prose>';
 
 /** The five agent seats are the catalogue's own bindings; `human` is the approval owner. */
 export const SEATS = [...ROLES, 'human'];
@@ -68,6 +73,7 @@ export const ISSUE_HEADINGS = ['## GOAL', '## ACCEPTANCE', '## TRAPS', '## NON-G
 /** A side-effecting mention: an agent mention starts a run, a member mention notifies. An issue
  *  mention is a link and nothing else, so it is not what this rule counts. */
 export const MENTION = /\[@[^\]\n]*\]\(mention:\/\/(?:agent|member)\/[^)\s]+\)/g;
+export const hasMention = text => [...String(text ?? '').matchAll(MENTION)].length > 0;
 /** One mention chip, as the line renders it and the parser reads it. */
 const CHIP = /^\[@([^\]\n]+)\]\(mention:\/\/(agent|member)\/([^)\s]+)\)$/;
 
@@ -419,6 +425,21 @@ export function childKind(child) {
   return /^Kind:/mi.test(String(child?.description ?? '')) ? kindOf(child) : CONTAINER;
 }
 
+/** The row's effective dispatch for a ticket: a value applies to every ticket; the kind-keyed map
+ *  reads the body's one kind reader — a container (no `Kind:` line) takes `container`, a leaf takes
+ *  `ticket`. The schema closes the map's keys and values, so a row cannot name a kind or value the
+ *  reader does not know. */
+export function dispatchOf(route, ticket) {
+  const declaration = route?.dispatch;
+  if (declaration === 'mention' || declaration === 'none') return declaration;
+  if (declaration && typeof declaration === 'object' && !Array.isArray(declaration)) {
+    const key = childKind(ticket) === CONTAINER ? 'container' : 'ticket';
+    const resolved = declaration[key];
+    if (resolved === 'mention' || resolved === 'none') return resolved;
+  }
+  throw new Error(`Route ${route?.event}: dispatch is neither \`mention\`, \`none\` nor the kind-keyed \`{ container, ticket }\` map`);
+}
+
 /** The kinds that are work to a container's frontier: the `delivery` ticket and the container child.
  *  A `spec` child's stage is the spec run's own and the pair is not work, so neither is in the set;
  *  the promotion and the audit's slicing check both read this one set. */
@@ -523,15 +544,18 @@ export function renderComment(parts, { root = ROOT, template = readAsset(COMMENT
 
 /** The record is self-checking: the line is the row it was planned for, the mention on it is the
  *  identity of the seat the row resolved, and no other mention appears anywhere in the comment. */
-export function assertRecord(text, { table, route, target, origin, seat }) {
+export function assertRecord(text, { table, route, target, origin, seat, dispatch }) {
   const parsed = parseRecord(text, table);
   const expected = { event: route.event, from: origin, to: target };
   if (parsed.event !== expected.event || canonical(parsed.from) !== canonical(expected.from) || parsed.to !== expected.to)
     throw new Error(`The record line ${JSON.stringify(parsed)} is not the row it was planned for ${JSON.stringify(expected)}`);
   const found = [...text.matchAll(MENTION)].map(([link]) => link);
-  const wanted = route.dispatch === 'mention' ? seat : null;
+  const active = dispatch ?? route.dispatch;
+  if (active !== 'mention' && active !== 'none')
+    throw new Error(`A row's dispatch is not resolved to \`mention\` or \`none\`; it is ${JSON.stringify(active)}`);
+  const wanted = active === 'mention' ? seat : null;
   if (!wanted) {
-    if (found.length) throw new Error(`A ${route.dispatch} row's record carries no mention; it carries ${found.join(', ')}`);
+    if (found.length) throw new Error(`A ${active} row's record carries no mention; it carries ${found.join(', ')}`);
     return parsed;
   }
   // The identity is the id: the mention's label is prose, the seat it dispatches is not.
@@ -606,7 +630,8 @@ export function startedBy({ runner = run, workspace, ticket, task = process.env[
   if (!task) return null;
   const mine = (unpack(runner(workspace, 'issue', 'runs', ticket.id), 'runs') ?? []).find(item => item.id === task);
   if (!mine) return null;
-  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null, ticket: ticket.id };
+  return { id: mine.id, kind: mine.kind ?? null, trigger: mine.trigger_comment_id ?? null, ticket: ticket.id,
+    started_at: mine.started_at ?? mine.created_at ?? null, completed_at: mine.completed_at ?? null };
 }
 
 /** The record's placement: the comment it replies under, or `null` for a top-level comment on the
@@ -663,21 +688,74 @@ function propertyWrite(route, hold, options = []) {
 
 /** Which write starts the next run: the record on a `mention` row, whose one mention of the resolved
  *  seat is the starter; the position on a `none` row, whose bare write is the platform's own
- *  sub-issue wake (ADR-0026). A `none` row that resolves the seat the ticket already holds —
- *  `claimed`, whose `owner` role is the run applying it — starts nothing: that position write would
- *  wake the seat already working the ticket (ADR-0006, ADR-0048). */
-export function starterOf(route, seat, held) {
-  if (route.dispatch === 'mention') return 'record';
+ *  sub-issue wake (ADR-0026). A `none` row that resolves the seat the ticket already holds — a
+ *  container's `promoted` row, whose `owner` is the seat already on the container — starts nothing:
+ *  that position write would wake the seat already holding it (ADR-0006, ADR-0048). */
+export function starterOf(route, seat, held, dispatch = route.dispatch) {
+  if (dispatch === 'mention') return 'record';
   return seat.kind !== 'none' && seat.id === held.id ? null : 'position';
 }
 
-export function planRoute({ table = loadTable(), ticket, event, hold, note, evidence, parent, run, context }, settings = {}) {
+/** The record a run's window already holds on this ticket: the platform's run record names the
+ *  window (`started_at` / `completed_at`, open-ended while the run is live), and a record created
+ *  inside it is a row this run already wrote. One row per ticket per run; the second is refused
+ *  before the first write, naming the record it read. */
+export function priorRecordInRun({ run, records = [] }) {
+  if (!run?.started_at) return null;
+  const from = String(run.started_at);
+  const to = run.completed_at ? String(run.completed_at) : null;
+  // The comment that started a comment-started run is the run's trigger, never a row the run wrote,
+  // even when the platform's second-precision clock puts it at the run's own start.
+  const trigger = run.trigger ?? null;
+  return (records ?? []).find(record => record?.created_at
+    && !(trigger && record.id && String(record.id) === String(trigger))
+    && String(record.created_at) >= from
+    && (to === null || String(record.created_at) <= to)) ?? null;
+}
+
+const isStatusWrite = write => write.command[1] === 'status';
+const isCommentWrite = write => write.command[1] === 'comment' && write.command[2] === 'add';
+const writePayload = write => write.prose ?? write.content ?? '';
+
+/** The plan's one order, checked at the seam every plan is made and returned through: one row writes
+ *  one position and one record; the handoff prose, when present, is the first write; and a status
+ *  write never follows a comment carrying a mention — the mention has already queued a run, and a
+ *  status behind it is the MIR-830 race. A two-row plan breaks the one-position rule, a plan moving
+ *  a position before its prose breaks the first-write rule, and a status after a mention breaks the
+ *  binding rule; each is refused before the plan leaves this module. */
+export function assertPlanOrder(plan) {
+  const writes = Array.isArray(plan) ? plan : plan?.writes;
+  if (!Array.isArray(writes)) throw new Error('A plan is a write list; none was given');
+  const prose = writes.map((write, index) => ({ write, index })).filter(({ write }) => write.prose !== undefined);
+  const positions = writes.map((write, index) => ({ write, index })).filter(({ write }) => isStatusWrite(write));
+  if (positions.length > 1)
+    throw new Error(`One plan applies one row to one ticket; it writes ${positions.length} positions`);
+  const records = writes.filter(write => write.content !== undefined);
+  if (records.length > 1) throw new Error(`One plan writes one record; it writes ${records.length}`);
+  if (prose.length > 1) throw new Error(`One plan writes one prose comment; it writes ${prose.length}`);
+  if (prose.length && prose[0].index !== 0)
+    throw new Error('The handoff prose is the plan\'s first write; a plan moving a position before its prose comment is refused');
+  for (const { index } of positions) {
+    if (writes.slice(0, index).some(entry => isCommentWrite(entry) && hasMention(writePayload(entry))))
+      throw new Error('A status write after a comment carrying a mention is refused: the mention already queued a run, and the status write behind it is the MIR-830 race');
+  }
+  return writes;
+}
+
+export function planRoute({ table = loadTable(), ticket, event, hold, note, evidence, parent, run, prose, context }, settings = {}) {
   const route = resolveRow(table, ticket.status, event);
+  const dispatch = dispatchOf(route, ticket);
+  const prior = priorRecordInRun({ run, records: context?.records ?? [] });
+  if (prior)
+    throw new Error(`${ticket.identifier ?? ticket.id}: run ${run?.id ?? 'this run'} already routed this ticket — the ${prior.event} record at ${prior.created_at} sits inside its window; one row per ticket per run`);
   const seat = resolveSeat(table, route.role, { ...context, ticket });
   const held = heldSeat(ticket, context);
   const origin = { status: held.kind === 'none' ? null : ticket.status, role: held.role };
   const target = route.to === 'previous' ? readPair(table, 'previous', context).status : route.to;
   if (!target) throw new Error(`Route ${event} resolves to no target status`);
+  const proseText = prose === undefined || prose === null ? '' : String(prose).trim();
+  if (proseText && hasMention(proseText))
+    throw new Error('The handoff prose carries a mention; a mention in prose would queue a run nobody routed');
   // A `set` row refuses a value the catalogue does not declare; the options are read only for the
   // rows that write the property, and an undeclared property carries no options to compare.
   const options = settings.propertyOptions
@@ -687,14 +765,16 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
   const placement = declaredParent(parent, run, ticket);
   const comment = renderComment({
     event, from: origin, to: target,
-    mention: route.dispatch === 'mention' ? mentionOf(seat) : '',
+    mention: dispatch === 'mention' ? mentionOf(seat) : '',
     note, evidence: finding,
   }, settings);
-  assertRecord(comment, { table, route, target, origin, seat });
-  const starter = starterOf(route, seat, held);
-  const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...(placement ? ['--parent', placement] : [])];
+  assertRecord(comment, { table, route, target, origin, seat, dispatch });
+  const starter = starterOf(route, seat, held, dispatch);
+  const placementFlag = placement ? ['--parent', placement] : [];
+  const record = ['issue', 'comment', 'add', ticket.id, '--content-file', RECORD, ...placementFlag];
   // A `none` row's position is its starter, so it is the one bare status write the row makes; every
-  // other row's position is suppressed, and so is `claimed`'s, whose run is already live.
+  // other row's position is suppressed, and a container promotion resolves the seat it already
+  // holds so its position is suppressed too and nothing dispatches.
   const position = { command: ['issue', 'status', ticket.id, target, ...(starter === 'position' ? [] : ['--no-start'])] };
   // The 0.15.1 drill proved a same-seat assign is a no-op, so a resolved seat the ticket already
   // holds writes no assign; a changed seat still needs `--no-start` because a bare assign starts a
@@ -709,18 +789,24 @@ export function planRoute({ table = loadTable(), ticket, event, hold, note, evid
   const operation = property && { command: property.op === 'set'
     ? ['issue', 'property', 'set', ticket.id, '--name', property.name, '--value', property.value]
     : ['issue', 'property', 'unset', ticket.id, '--name', property.name] };
-  const writes = route.dispatch === 'mention'
+  const row = dispatch === 'mention'
     // The record last: the mention is the row's starter, and the run it starts reads a position and
     // a role that already exist (ADR-0006).
     ? [position, ...(role ? [role] : []), ...(operation ? [operation] : []), { command: record, content: comment }]
     // The record first: a `none` row's position is its starter, and the run that position starts
     // reads a record that already exists.
     : [{ command: record, content: comment }, ...(role ? [role] : []), ...(operation ? [operation] : []), position];
+  const handoff = proseText ? {
+    command: ['issue', 'comment', 'add', ticket.id, '--content-file', PROSE, ...placementFlag],
+    prose: proseText,
+  } : null;
+  const writes = [...(handoff ? [handoff] : []), ...row];
+  assertPlanOrder(writes);
   return {
-    route, seat, origin, status: target, role: route.role, property, starter, parent: placement, evidence: finding,
+    route, dispatch, seat, origin, status: target, role: route.role, property, starter, parent: placement, evidence: finding,
     // The pair the plan was computed against: the write reads it again before the first write.
     ticket: ticket.id, revision: ticket.revision,
-    comment, writes,
+    comment, prose: proseText || null, writes,
   };
 }
 
@@ -730,9 +816,10 @@ export function planText(plan) {
   const lines = [`template ${COMMENT_TEMPLATE}`,
     `placement: ${plan.parent ? `reply under ${plan.parent}` : 'top-level comment'}`];
   for (const write of plan.writes) {
-    const command = write.command.map(argument => argument === RECORD ? '-' : argument);
+    const command = write.command.map(argument => (argument === RECORD || argument === PROSE) ? '-' : argument);
     lines.push(`write: multica ${command.join(' ')}`);
-    if (write.content) lines.push(write.content.trimEnd());
+    const text = write.content ?? write.prose;
+    if (text !== undefined) lines.push(text.trimEnd());
   }
   return lines.join('\n');
 }
@@ -759,8 +846,11 @@ export function applyPlan(plan, { runner = run, workspace, root = ROOT } = {}) {
   try {
     const record = join(temporary, 'record.md');
     writeFileSync(record, plan.comment);
+    const proseWrite = plan.writes.find(write => write.prose !== undefined);
+    const prose = proseWrite ? join(temporary, 'prose.md') : null;
+    if (prose) writeFileSync(prose, proseWrite.prose);
     for (const write of plan.writes)
-      runner(workspace, ...write.command.map(argument => (argument === RECORD ? record : argument)));
+      runner(workspace, ...write.command.map(argument => (argument === RECORD ? record : argument === PROSE ? prose : argument)));
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
@@ -785,34 +875,40 @@ export function executeRoute({ runner = run, workspace, ticket: reference, event
 
 /* ---------------------------------------------------------------- the recipe */
 
-const USAGE = `route <ticket> <event> [--parent <comment-id>] [--note <text>] [--evidence <finding>]...
+const USAGE = `route <ticket> <event> [--parent <comment-id>] [--prose-file <path>] [--note <text>] [--evidence <finding>]...
       [--hold <needs-info|needs-decision|external|host-unreachable>] [--dry-run]
 
 Resolves (live status, event) in routes/table.json, renders routes/comment.md and posts the record
 line under --parent — or under the comment that started this run, when the run is one a comment
 started and the ticket is the one it was started on; a row written on another ticket is placed
-top-level there. Its write order and its one starter are ADR-0006's and derived from the row's
-dispatch: a mention row writes the position and the role with --no-start (the role is omitted when
-the ticket already holds the resolved seat, since 0.15.1's same-seat assign is a no-op; an unassign
-takes none: the CLI refuses --unassign --no-start) and posts the record last, a none row posts the
-record first and moves the position last. The ticket's revision is read again before the first write, so a board
-that already moved is refused with nothing written. --note is the
-only prose and says only what the line does not; the rows that send the ticket back to its author
-refuse without at least one --evidence finding, which is posted below the line; --dry-run prints
-the placement, the writes and the bytes.`;
+top-level there. The row's dispatch is resolved by ticket kind where the table keys it: a leaf
+promotion carries one mention and starts its owner, a container promotion carries no mention and
+starts nothing. Its write order and its one starter are ADR-0006's and derived from the resolved
+dispatch: prose (when --prose-file names it) is written first, then a mention row writes the
+position and the role with --no-start (the role is omitted when the ticket already holds the
+resolved seat, since 0.15.1's same-seat assign is a no-op; an unassign takes none: the CLI refuses
+--unassign --no-start) and posts the record last, while a none row posts the record first and
+moves the position last. A tick in an earlier write is refused: a prose file carrying a mention, a
+status write after a mention, or a second row from the run whose window already holds a record on
+the ticket. The ticket's revision is read again before the first write, so a board that already
+moved is refused with nothing written. --note is the only note and says only what the line does
+not; the rows that send the ticket back to its author refuse without at least one --evidence
+finding, which is posted below the line; --dry-run prints the placement, the writes and the bytes.`;
 
 function main(args = process.argv.slice(2)) {
   const parsed = parseArgs({ args, allowPositionals: true, options: {
     note: { type: 'string' }, evidence: { type: 'string', multiple: true }, hold: { type: 'string' }, parent: { type: 'string' },
+    'prose-file': { type: 'string' },
     'dry-run': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   } });
   if (parsed.values.help) { console.log(USAGE); return; }
   const [ticket, event] = parsed.positionals;
   if (!ticket || !event || parsed.positionals.length > 2) throw new Error(USAGE);
   const workspace = run('', 'workspace', 'get').id;
+  const prose = parsed.values['prose-file'] !== undefined ? readFileSync(parsed.values['prose-file'], 'utf8') : undefined;
   const plan = executeRoute({
     workspace, ticket, event, dryRun: parsed.values['dry-run'],
-    note: parsed.values.note, evidence: parsed.values.evidence, hold: parsed.values.hold, parent: parsed.values.parent,
+    note: parsed.values.note, evidence: parsed.values.evidence, hold: parsed.values.hold, parent: parsed.values.parent, prose,
   });
   console.log(planText(plan));
 }

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, ROOT, resolve, syntheticBinding } from '../scripts/config.js';
 import { fixture } from './support/helpers.js';
-import { flat, pin, section, substitute, without } from './support/pins.js';
+import { PINS, flat, mutated, pin, pinViolations, section, substitute, without } from './support/pins.js';
 import { floorSentence } from './support/platform.js';
 
 // The workflow is the contract; the usage guide is what a human and an agent read. These tests pin
@@ -255,7 +255,8 @@ test('no live carrier names a retired position after the flip', () => {
   assert.doesNotMatch(spec, /freeze row|reslice window|revision PR/);
   assert.match(spec, /after that iteration's merge is the next iteration's spec/);
   assert.match(planner, /An iteration is the unit of change/);
-  assert.match(planner, /the `promoted` and `claimed` rows in `routes\/table\.json`/);
+  assert.match(planner, /`just kickoff <epic> --label <name>`/);
+  assert.match(planner, /no `claimed` row is ever applied/);
   // Nothing in the table is named `freeze`, so neither carrier can cite it.
   const table = JSON.parse(read('routes/table.json'));
   assert.ok(!table.events.includes('freeze'));
@@ -607,10 +608,14 @@ function kickoffViolations({ epic, grilling, planner, step, guide: text }) {
     violations.push('roles/planner.md: the seat is not recorded as a readback');
   if (!/apply the labels/.test(contract))
     violations.push('roles/planner.md: the labels and the epic move are not before the child move');
-  if (!/`promoted` and `claimed` rows in `routes\/table\.json`/.test(contract))
-    violations.push('roles/planner.md: the kickoff move is not a route row');
+  if (!/`just kickoff <epic> --label <name>`/.test(contract))
+    violations.push('roles/planner.md: the kickoff does not cite the recipe');
+  if (!/one `promoted` row per ticket/.test(contract) || !/a container is quiet/.test(contract) || !/no `claimed` row is ever applied/.test(contract))
+    violations.push('roles/planner.md: the kickoff row is not the kind-keyed promoted row');
   if (!/`done` at acceptance/.test(contract)) violations.push('roles/planner.md: the epic never reaches done');
-  if (!/applies the `promoted` and `claimed` rows to the epic and to its stage-1 spec child/.test(flat(step))) violations.push('the guide states no kickoff row');
+  if (!/`just kickoff <epic> --label <name>`/.test(flat(step))) violations.push('the guide cites no kickoff recipe');
+  if (!/applies one `promoted` row per ticket/.test(flat(step))) violations.push('the guide states no kickoff row');
+  if (!/never `claimed`/.test(flat(step))) violations.push('the guide kickoff still applies claimed');
   const kickoff = flat(section(text, '## The kickoff labels step'));
   if (!kickoff.includes(pin('kickoff-close-and-start')) || !kickoff.includes(pin('kickoff-apply-labels')))
     violations.push('docs/factory.md: the kickoff has no close-and-start question');
@@ -1406,4 +1411,31 @@ test('the two slicing skills carry the design, the non-goals and the verificatio
   // A verification child with a full budget is a delivery child wearing another name.
   assert.notDeepEqual(slicingSkillViolations({ ...contract, tickets: contract.tickets.replace(/its\s+budget is\s+empty/, 'its budget is the slice') }), []);
   assert.notDeepEqual(slicingSkillViolations({ ...contract, spec: contract.spec.replaceAll('`## Design`', 'the design') }), []);
+});
+
+test('the role briefs and the guide cite the table and recipes with bounded pins and mutations', () => {
+  const files = ['roles/general.md', 'roles/implementer.md', 'roles/planner.md',
+    'roles/release.md', 'roles/reviewer.md'];
+  const pins = PINS.filter(entry => files.includes(entry.file));
+  for (const key of ['planner-kickoff-recipe', 'planner-kickoff-one-row', 'planner-kickoff-container-quiet',
+    'planner-kickoff-no-claimed', 'planner-todo-recovery', 'planner-guard-recipe',
+    'planner-close-kind-keyed', 'implementer-prose-before-delivered', 'reviewer-merge-comment-first',
+    'reviewer-prose-before-position', 'general-prose-before-position', 'release-prose-first'])
+    assert.ok(pins.some(entry => entry.key === key), `no pin named ${key} in the role carriers`);
+  assert.deepEqual(pinViolations(pins), []);
+  for (const entry of pins) {
+    const carriers = { [entry.file]: mutated(entry.file, entry) };
+    assert.equal(pinViolations([entry], carriers).length, 1, `${entry.key}: the pin holds without its phrase`);
+  }
+  // The Planner cites every recipe of the routing contract: route, promote, close, guard and kickoff.
+  const planner = read('roles/planner.md');
+  for (const call of ['`just route', '`just promote', '`just close', '`just guard', '`just kickoff'])
+    assert.ok(planner.includes(call), `roles/planner.md does not cite ${call}`);
+  // The briefs that instruct a handoff before the row carry the prose-before-position order and the
+  // recipe input that writes it.
+  for (const file of ['roles/implementer.md', 'roles/reviewer.md', 'roles/general.md', 'roles/release.md']) {
+    const text = read(file);
+    assert.match(text, /handoff prose/i, `${file}: no handoff prose rule`);
+    assert.match(text, /prose-file/, `${file}: no prose-file input`);
+  }
 });

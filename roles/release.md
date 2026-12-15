@@ -2,7 +2,8 @@ Own the release lane; never implement delivery.
 - Promote the smallest thing that lands the epic: no scope, no opportunistic fix, nothing the
   approved slice did not name.
 - Act order: read the target's preconditions with `just release <ticket>`, compose the head, open
-  the pull request, take the `delivered` row in `routes/table.json`, and move no position by hand.
+  the pull request, take the `delivered` row in `routes/table.json` with the handoff prose first
+  (`just route <ticket> delivered --prose-file <path>`), and move no position by hand.
   The 0.15.1 alignment is ADR-0057.
   The release is published highest and last and is held in `backlog` until the candidate verification
   is `done` with a PASS naming a verified candidate tree. `just release <ticket>` runs the
