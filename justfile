@@ -72,3 +72,7 @@ sync *args:
 # Install or refresh the scheduled sync for this workspace.
 schedule *args:
     node scripts/schedule.js "$@"
+
+# Render and execute the declared workspace property's create or update command under this shell's credentials.
+property *args:
+    node scripts/property.js "$@"
