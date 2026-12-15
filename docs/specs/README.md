@@ -36,3 +36,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [park-release-live-shape.md](park-release-live-shape.md) | The park release at the live condition shape: the recipe, the declared table and the test double read the platform's `issue_field`/`assignee` condition |
 | [platform-alignment-0-15-1.md](platform-alignment-0-15-1.md) | Platform alignment with Multica 0.15.1: the floor, the platform-owned workarounds, the trial on step routing and the seven-position decision |
 | [candidate-verification-and-release-readback.md](candidate-verification-and-release-readback.md) | Verify the candidate before the release merges: the tree identity, the release gate, the readback, candidate rework and the retired order |
+| [agent-message-surfaces.md](agent-message-surfaces.md) | Declared agent message surfaces: the surface table, templates, machine-field recipes and the free-prose boundary |
