@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { WORK_KINDS, childKind, kindOf, loadTable } from './route.js';
+import { WORK_KINDS, assertSurfaceSlots, childKind, kindOf, loadBudgets, loadTable, renderTemplate, surfaceTemplate } from './route.js';
 import { verdictOf } from './promote.js';
 
 const TERMINAL = new Set(['done', 'cancelled']);
@@ -79,8 +79,15 @@ export function verdictWord(verdict) {
   return verdict === 'pass' ? 'PASS' : verdict;
 }
 
-export function verifyText({ candidate, verdict }) {
-  return [candidateLine(candidate), `verdict: ${verdictWord(verdict)}`].join('\n');
+export function verifyText({ candidate, verdict }, { root = ROOT } = {}) {
+  const values = { candidate: candidateLine(candidate), verdict: verdictWord(verdict) };
+  assertSurfaceSlots('candidate-identity', values, root);
+  const rendered = renderTemplate(surfaceTemplate('candidate-identity', root), values);
+  const lines = rendered.replace(/\n+$/, '').split('\n');
+  const budget = loadBudgets(root).candidate_lines;
+  if (lines.length > budget)
+    throw new Error(`just verify rendered ${lines.length} lines; routes/budgets.json declares candidate_lines: ${budget} — a fact is never truncated to fit`);
+  return rendered.trimEnd();
 }
 
 /** The reads one call makes: the verification ticket, its parent container, the container's live

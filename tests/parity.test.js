@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
+import { ROOT, ROLES, loadSurfaces, loadTemplate, readAsset, resolve, syntheticBinding, validateSurfaces } from '../scripts/config.js';
 import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
   planRoute, executeRoute, applyPlan, assertRecord, resolveRow, resolveSeat, mentionOf, recordHistory, planText, MENTION,
   holdReasonOptions, issueParts, lintIssue, RECORD, baseOf, kindOf, beginsAsRecord,
+  SURFACE_RENDERERS, renderSurface, surfaceRow, assertSurfaceSlots,
 } from '../scripts/route.js';
 import { planFile, executeFile, fileText } from '../scripts/file.js';
 import { planPromotion, promotionText, frontier, verdictOf } from '../scripts/promote.js';
@@ -16,12 +17,13 @@ import { closeAnswer, closedStage, executeClose, renderClose } from '../scripts/
 import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { executeRelease, releaseText } from '../scripts/release.js';
-import { candidateLine, candidateOf, executeVerify } from '../scripts/verify.js';
+import { candidateLine, candidateOf, executeVerify, verifyText } from '../scripts/verify.js';
 import { READBACK_FIELDS, readbackDecision } from '../scripts/readback.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
+import { surfaceViolations } from './support/surfaces.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
 // here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
@@ -2633,4 +2635,175 @@ test('just audit reads the swapped pair in play and the released-order bootstrap
     row('MIR-97', 6, { parent: 'MIR-95', kind: 'delivery', status: 'todo' }),
     row('MIR-98', 7, { parent: 'MIR-95', kind: 'verification' }),
   ]), ['MIR-97: staged below the pair ≠ stage 6, pair at 5']);
+});
+
+/* ---------------------------------------------------------------- the declared surfaces */
+
+test('A1 the declared surface table is the closed seventeen-row inventory and validate refuses each malformed shape', () => {
+  const surfaces = loadSurfaces(ROOT);
+  assert.deepEqual(surfaces.severities, ['P2']);
+  assert.equal(surfaces.surfaces.length, 17);
+  assert.deepEqual(surfaces.surfaces.map(row => row.id), [
+    'ticket-body', 'pull-request-body', 'transition-record', 'stage-close-line', 'candidate-identity',
+    'release-readback', 'evidence-block', 'reviewer-verdict', 'finding', 'kickoff-readback',
+    'iteration-journal', 'stall-comment', 'cancelled-container-record', 'iterations-ledger-row',
+    'loop-charter', 'spec-page', 'epic-body-narrative',
+  ]);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'template').length, 8);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'recipe').length, 6);
+  assert.deepEqual(surfaces.surfaces.map(row => row.class).filter(cls => cls === 'free-prose').length, 3);
+  const mutate = change => { const copy = structuredClone(surfaces); change(copy); return copy; };
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[0].class = 'prose'; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[1].id = value.surfaces[0].id; })), /duplicate surface id/);
+  assert.throws(() => validateSurfaces(mutate(value => { delete value.surfaces[0].carrier; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { delete value.surfaces[0].template; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[10].template = 'routes/journal.md'; })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces[0].slots.push({ ...value.surfaces[0].slots[0] }); })), /Invalid surfaces/);
+  assert.throws(() => validateSurfaces(mutate(value => {
+    value.surfaces[0].slots[1].name = value.surfaces[0].slots[0].name;
+    value.surfaces[0].slots[1].kind = 'machine';
+  })), /slot repository repeats/);
+  assert.throws(() => validateSurfaces(mutate(value => { value.surfaces.find(row => row.id === 'finding').budgets = ['absent_key']; })), /budget key absent_key is absent/);
+});
+
+test('A5 the surface parity guard passes the clean table and fails on every declared mutation', () => {
+  const surfaces = loadSurfaces(ROOT);
+  const templates = Object.fromEntries(readdirSync(join(ROOT, 'routes'))
+    .filter(name => name.endsWith('.md'))
+    .map(name => [`routes/${name}`, readAsset(`routes/${name}`)]));
+  const recipes = {};
+  let current = null;
+  for (const source of readAsset('justfile').split('\n')) {
+    if (!source.trim()) continue;
+    if (!source.startsWith(' ')) {
+      const header = /^([a-z][a-z0-9-]*)(?:\s+[^:]*)?:$/.exec(source);
+      current = header ? header[1] : null;
+      if (current) recipes[current] = [];
+      continue;
+    }
+    if (current) recipes[current].push(source.trim());
+  }
+  const messageRecipes = Object.entries(recipes).filter(([, commands]) => commands.some(command => {
+    const script = /node scripts\/([a-z-]+)\.js/.exec(command);
+    if (!script) return false;
+    if (script[1] === 'route') return true;
+    return /import\s*\{[^}]*\b(?:renderIssue|renderComment|renderTemplate|surfaceTemplate|renderSurface)\b[^}]*\}\s*from\s*'\.\/route\.js'/s
+      .test(readAsset(`scripts/${script[1]}.js`));
+  })).map(([name]) => name).sort();
+  assert.deepEqual(messageRecipes, ['close', 'epic', 'file', 'pr', 'route', 'verify']);
+  const base = () => ({ surfaces: structuredClone(surfaces), templates: { ...templates }, budgets: { ...budgets },
+    renderers: { ...SURFACE_RENDERERS }, messageRecipes: [...messageRecipes] });
+  assert.deepEqual(surfaceViolations(base()), []);
+  const mutate = change => { const copy = base(); change(copy); return surfaceViolations(copy); };
+  assert.ok(mutate(value => { delete value.templates['routes/readback.md']; })
+    .some(line => /release-readback: template routes\/readback\.md is missing/.test(line)));
+  assert.deepEqual(mutate(value => { value.templates['routes/extra.md'] = '{{x}}\n'; }), ['template file routes/extra.md is absent from the table']);
+  assert.ok(mutate(value => { value.templates['routes/finding.md'] = value.templates['routes/finding.md'].replace('{{fix}}', '{{repair}}'); })
+    .some(line => /finding: template slots/.test(line)));
+  assert.ok(mutate(value => { delete value.renderers.finding; }).some(line => /finding: no renderer in the closed map/.test(line)));
+  assert.ok(mutate(value => { value.renderers.extra = () => ''; }).some(line => /renderer extra is absent from the table/.test(line)));
+  assert.ok(mutate(value => { delete value.budgets.finding_lines; }).some(line => /finding: budget key finding_lines is absent/.test(line)));
+  assert.ok(mutate(value => { value.templates['routes/spec-page.md'] = 'A template.\n'; }).some(line => /spec-page: free-prose row has a template file/.test(line)));
+  assert.ok(mutate(value => { value.surfaces.surfaces.find(row => row.id === 'spec-page').template = 'routes/spec-page.md'; })
+    .some(line => /spec-page: free-prose row owns a template/.test(line)));
+  assert.ok(mutate(value => { value.messageRecipes.push('narrate'); }).some(line => /justfile message recipe narrate is absent from the table/.test(line)));
+  // The renderer supplies exactly the slots its surface declares: a missing or extra slot fails.
+  const finding = { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'a', consequence: 'b', fix: 'c' };
+  assert.doesNotThrow(() => assertSurfaceSlots('finding', finding));
+  assert.throws(() => assertSurfaceSlots('finding', { ...finding, extra: 'x' }), /Surface finding: the renderer supplies/);
+  const { fix, ...missing } = finding;
+  assert.throws(() => assertSurfaceSlots('finding', missing), /Surface finding: the renderer supplies/);
+  assert.throws(() => renderSurface('not-a-surface', {}), /Unknown message surface not-a-surface/);
+});
+
+test('A2 A6 every new template renders a live-shaped input at its budget, and one line over fails', () => {
+  const fixtures = {
+    'ticket-body': { repository: 'miran248/multica-workspace', kind: 'delivery', goal: 'Land the declared table.',
+      acceptance: 'A1. The table renders.', traps: '- none known', non_goals: '- no runtime.' },
+    'pull-request-body': { body: 'The change declares the surfaces.',
+      link: '[MIR-831](https://multica.ai/miran248/issues/MIR-831)' },
+    'transition-record': { record: '**pass** · `in_review/reviewer` → `done`', note: 'both checks are green' },
+    'stage-close-line': { close_line: 'close: stage 8 → stage 9 · MIR-665' },
+    'candidate-identity': { candidate: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`, verdict: 'PASS' },
+    'release-readback': { merge_sha: 'e'.repeat(40), merge_tree: VERIFIED_TREE, verified_tree: VERIFIED_TREE,
+      verified_tree_equality: 'equal', host_candidate_digest: 'sha256:candidate', installed_digest: 'sha256:candidate',
+      rollback_target: 'sha256:previous', catalogue_sync: 'converged', decision: 'accepted', findings: '' },
+    'evidence-block': { ticket: 'MIR-834 (verification)', candidate_line: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`,
+      timestamp: '2026-12-15T13:00:00Z', commands: 'just validate -> exit 0', host_identity: 'host: local',
+      state_before: 'uninstalled', state_after: 'installed' },
+    'reviewer-verdict': { record: '**pass** · `in_review/reviewer` → `done`', mention: '', class: 'pass',
+      criterion: 'none', remedy: 'none', commit: CANDIDATE_HEAD, evidence: 'A1 — green',
+      commands: 'just test -> 341 pass', limits: 'offline only' },
+    'finding': { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
+      consequence: 'the consequence', fix: 'the fix' },
+    'kickoff-readback': { seat_name: 'miran', seat_id: '0f44a477-a117-47b0-9a39-22f9a3b43c0e', role: 'owner',
+      mode: 'has-human-release', labels: '`main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge' },
+    'stall-comment': { container: 'MIR-640', trigger: 'a stage is open across two heartbeats',
+      in_flight: 'spec 1, delivery 2, release 0, merge queue 1', what_was_read: 'children, comments, the charter' },
+    'cancelled-container-record': { container: 'MIR-640', children: 'MIR-641, MIR-642', merged: 'MIR-641',
+      abandoned: 'MIR-642', reason: 'the programme was abandoned' },
+    'iterations-ledger-row': { iteration: '1', spec_child: '[MIR-830](https://multica.ai/miran248/issues/MIR-830)',
+      stages: '2–4', verdict: 'pass', link: 'https://multica.ai/miran248/issues/MIR-831' },
+    'loop-charter': { destination: 'Ship the programme.', standing_constraints: 'spec agent, release human.',
+      decisions_so_far: 'Iteration 1 opened.', not_yet_specified: 'None.', out_of_scope: 'Other repositories.',
+      highest_stage_used: '1', readback: '' },
+  };
+  const overflowSlot = {
+    'stage-close-line': 'close_line', 'candidate-identity': 'verdict', 'release-readback': 'findings',
+    'evidence-block': 'commands', 'reviewer-verdict': 'evidence', 'finding': 'fix',
+    'kickoff-readback': 'labels', 'stall-comment': 'what_was_read',
+    'cancelled-container-record': 'reason', 'iterations-ledger-row': 'verdict', 'loop-charter': 'destination',
+  };
+  const newIds = Object.keys(overflowSlot);
+  for (const [id, values] of Object.entries(fixtures)) {
+    const rendered = SURFACE_RENDERERS[id](values);
+    assert.ok(rendered.trim(), `${id}: rendered nothing`);
+    assert.ok(!rendered.includes('{{'), `${id}: unresolved placeholder`);
+  }
+  assert.equal(SURFACE_RENDERERS['finding'](fixtures.finding), 'P2 — scripts/route.js:42: the trigger; the consequence; the fix\n');
+  assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^verified tree equality: equal$/m);
+  assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^decision: accepted$/m);
+  assert.equal(SURFACE_RENDERERS['kickoff-readback'](fixtures['kickoff-readback']).trimEnd(),
+    '**Operator state, read back once for the programme.** The `human` seat is **miran** (`0f44a477-a117-47b0-9a39-22f9a3b43c0e`), role `owner` — the table\'s `human` role and the workspace\'s approval owner. Mode is `has-human-release` only: `main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge.');
+  const hostEvidence = SURFACE_RENDERERS['evidence-block']({ ...fixtures['evidence-block'], candidate_line: '' });
+  assert.doesNotMatch(hostEvidence, /^candidate:/m, 'a host act carries no candidate line');
+  assert.match(hostEvidence, /^timestamp: 2026-12-15T13:00:00Z$/m);
+  // Every new template fails one line past the budget its row names, rather than truncating.
+  for (const id of newIds) {
+    const row = surfaceRow(id);
+    const key = row.budgets.find(name => name.endsWith('_lines'));
+    assert.ok(key, `${id}: no line budget declared`);
+    const limit = budgets[key];
+    const clean = SURFACE_RENDERERS[id](fixtures[id]);
+    const lines = clean.replace(/\n+$/, '').split('\n').length;
+    assert.ok(lines <= limit, `${id}: live-shaped render is ${lines} lines over ${key}: ${limit}`);
+    const extra = limit + 1 - lines;
+    const slot = overflowSlot[id];
+    const filler = Array.from({ length: extra }, (_, index) => `overflow ${index + 1}`).join('\n');
+    const over = { ...fixtures[id], [slot]: fixtures[id][slot] ? `${fixtures[id][slot]}\n${filler}` : filler };
+    assert.throws(() => renderSurface(id, over), new RegExp(`routes/budgets.json declares ${key}: ${limit}`), `${id} did not fail over ${key}`);
+  }
+  // The PR body's prose slot carries its own word ceiling, pinned from both sides.
+  const prose = Array.from({ length: budgets.pr_body_words }, () => 'word').join(' ');
+  assert.doesNotThrow(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: prose }));
+  assert.throws(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: `${prose} word` }), /The pull request body is/);
+});
+
+test('A3 a free-prose surface owns no template, no slots and no renderer, and every budget key exists', () => {
+  for (const id of ['iteration-journal', 'spec-page', 'epic-body-narrative']) {
+    const row = surfaceRow(id);
+    assert.equal(row.class, 'free-prose');
+    assert.equal(row.template, undefined);
+    assert.equal(row.slots, undefined);
+    assert.ok(!Object.hasOwn(SURFACE_RENDERERS, id), `${id}: free prose has a renderer`);
+    assert.throws(() => renderSurface(id, {}), /has no renderer/);
+    if (row.budgets !== 'none') for (const key of row.budgets) assert.ok(Number.isInteger(budgets[key]) && budgets[key] > 0, key);
+  }
+  // The existing scripts read their new templates: the rendered bytes are the template render.
+  const stage9 = { stage: 9, issues: [{ id: id(2), identifier: 'MIR-665', status: 'backlog' }] };
+  const closeLine = 'close: stage 8 → stage 9 · MIR-665';
+  assert.equal(renderClose({ children: { stages: [{ stage: 8, issues: [] }, stage9] }, stage: 9, plans: [{ ticket: id(2) }] }),
+    renderSurface('stage-close-line', { close_line: closeLine }));
+  assert.equal(verifyText({ candidate: { head: CANDIDATE_HEAD, tree: VERIFIED_TREE }, verdict: 'pass' }),
+    renderSurface('candidate-identity', { candidate: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`, verdict: 'PASS' }).trimEnd());
 });
