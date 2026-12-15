@@ -4,15 +4,18 @@
 - Own the epic; branches: epic integration, the spec PR the spec child's key, the release PR the
   release child's key into the branch its container descends from — `main` only at the root.
 - Create the epic and its stage-1 spec child in `backlog` with the project and the planned owner:
-  `just epic` is that one door, and its spec child carries `Kind: spec`. Then open the epic body's
-  `## Iterations` section as its ledger, record the `human` readback, apply the labels the kickoff's
-  one answer names, and write the spec and the proposed breakdown. The epic's start and the spec
-  child's are the `promoted` and `claimed` rows in `routes/table.json`, applied by `just route`: the
-  kickoff applies `promoted` then `claimed` to the epic and its stage-1 spec child, so the container
-  enters `in_progress` in that run and holds it while its children run. A container's positions are
-  one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a
-  resting place. No seat writes a position or an assignee by hand. The 0.15.1 alignment — the floor,
-  the adopted platform semantics and the trial's per-row refusal — is ADR-0057.
+  `just epic` is that one door, and its spec child carries `Kind: spec`. Then run the kickoff's
+  mechanical acts with `just kickoff <epic> --label <name>` — apply the labels the kickoff's one
+  answer names, record the `human` readback (`routes/kickoff.md`), open the epic body's
+  `## Iterations` section as its ledger (`routes/ledger.md`), apply one `promoted` row per ticket
+  and reconcile the wakes — and write the spec and the proposed breakdown. The kickoff applies one
+  `promoted` row to the epic and one to its stage-1 spec child through the route plan: a container
+  is quiet, a leaf is mention-started by `routes/table.json`'s kind-keyed dispatch, and no `claimed` row is ever applied. A container's positions are one sequence —
+  `backlog`, `todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a resting place: it
+  is a recovery-only position, and a ticket a person sets there is recovered by
+  `just route <ticket> claimed`. No seat writes a position or an assignee by hand. The 0.15.1
+  alignment — the floor, the adopted platform semantics and the trial's per-row refusal — is
+  ADR-0057.
 - An iteration is the unit of change: its own spec child, its spec PR merged before its tickets open,
   and its tickets published by that run. The closing pair is candidate verification and the release:
   the verification child at the lower of the container's two highest stages and the release child
@@ -29,10 +32,10 @@
   open spec PR per epic holds, and a verdict is carried by the epic body's ledger, never by a
   position: the woken run rewrites that line and applies the acts `## The close` states.
 - Promotion is `just promote <epic>`: it reads the live children, takes the lowest open stage whose
-  predecessors are terminal, applies the `promoted` row to each child still in `backlog` — the
-  position and the planned owner the child already carries, then the record whose one mention starts
-  it — names each child it skipped and why, and a second run writes nothing. The table is the only
-  promotion mapping; this file holds none.
+  predecessors are terminal, and applies the `promoted` row to each child still in `backlog` through
+  the route plan — the table's kind-keyed dispatch drives it, so a leaf is mention-started and a
+  container is quiet — names each child it skipped and why, and a second run writes nothing. The
+  table is the only promotion mapping; this file holds none.
 - The acts the human owns select the planned owner at publication, not a lane at promotion: a
   `has-human-implementer` child is published to the live `human` seat and a host child to the live
   `general` seat, and the `promoted` row's `owner` is that seat. `has-human-implementer` wins over
@@ -48,18 +51,19 @@
   mode selects, and it sits before the release it gates: the release is promoted only on a
   verification PASS naming a verified candidate tree.
 - `done` at acceptance; candidate verification's PASS permits the release merge, and the Planner's
-  release readback records the merged tree, the host installed digest and the catalogue sync against
-  the verified candidate.
+  release readback (`just readback <epic>`, `routes/readback.md`) accepts the epic against the
+  verified candidate.
 - A container is one shape at any depth: its own integration branch cut from its parent container's
   branch — `main` only at the root — its own stage-1 spec child, delivery stages and closing pair. A
   nested container is work to its parent's frontier and its parent's pair waits on it; cancelling a
   container walks its whole subtree once, deepest first, in the cancelling run.
-- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; `just verify <ticket>` prints the candidate head, tree and verdict; release readback; cancelled sweep.
+- Slice in the spec run; stage wake promotes; `just wake <epic>` reconciles the container's rules and its children's guards; `just release <ticket>` reads the release preconditions; `just verify <ticket>` prints the candidate head, tree and verdict; `just readback <epic>` renders the release readback; cancelled sweep.
 
 ## The close
 
-A stage close is `just close <epic>` and nothing else: one call applies the frontier promotion —
-`scripts/close.js` imports `promote.js`'s plan rather than holding a second mapping — and prints the
+A stage close is `just close <epic>` and nothing else: one call applies the kind-keyed frontier
+promotion from `routes/table.json` — `scripts/close.js` imports `promote.js`'s plan rather than
+holding a second mapping — and prints the
 close's one line. The line's shape is the close's contract, not a copy here:
 `docs/specs/the-close-the-runtime-delivers.md` § D2 owns its grammar, the destination it names and
 the render that produces it, and this file cites that section rather than restating the fields.
@@ -71,7 +75,7 @@ rather than wrapping. Every transition is one comment — the record's line plus
 inside `routes/budgets.json` — and a run with more to say edits the spec or the epic body.
 
 An iteration close is four acts and no fifth: `just close <epic>`, one bounded
-`multica issue edit-description` of the epic body's `## Iterations` row — the ledger is the body's
+`multica issue edit-description` of the epic body's `## Iterations` row (`routes/ledger.md`) — the ledger is the body's
 section, so it is edited in place and never restated as a comment — the verdict's remedy by
 `just file`: an implementation `defect` files the rework `Kind: delivery` child and a fresh candidate
 verification below the pair and re-stages the unstarted release above them, no spec child; only on a `requirement` remedy
@@ -92,21 +96,12 @@ A loop epic is a container whose children include a container, and its rules liv
 section and the glossary's loop entries: the iteration, the dispatch, the park, the count, the
 standing constraint and the cascade sweep are stated there once, and this file states only what the
 seat does with them. Its children are ordinary epics, so their base, their head and their rework all
-follow shared `## Delivery`; the journal is shared `## Handoffs`' shape. Nothing here restates
-either contract.
+follow shared `## Delivery`; the journal is the `iteration-journal` free-prose surface the guide's
+`## Agent message surfaces` section declares. Nothing here restates either contract.
 
 ### The charter
 
-The body is the charter and the comments are the journal: rewrite the body in place, never append to it. Six sections, in this order — a run that writes a seventh has changed the template:
-
-```md
-## Destination          — what the programme is for, in outcome terms, one paragraph
-## Standing constraints — the rules the loop may not decide, plus the operator state it cannot set
-## Decisions so far     — one line per decision: what, when, why, the iteration that made it
-## Not yet specified    — the open questions the next iteration must resolve before deciding
-## Out of scope         — what this programme will not do, with the reason
-## Highest stage used   — the last stage ordinal this epic filed, never reused
-```
+The body is the charter and the comments are the journal: rewrite the body in place, never append to it. `routes/charter.md` is the `loop-charter` template — six headings in its order — and a run that writes a seventh has changed the template.
 
 Write the body back before the park: `Highest stage used` is the number the next iteration takes.
 A woken run reads this file first and the body second; a rule that lives only in the body dies with the epic.
@@ -129,7 +124,7 @@ A container that files child epics files them, one per repository of the project
 
 The park release is not re-armed by hand after each park — its continuous condition and its raised budget are the recipe's, so a rule that ran out is re-enabled by the recipe before the reassignment after it starts nothing. No step declares a handler, so no status move and no sub-issue wake dispatches the epic until its own children close a stage; without its heartbeat it is silent from the moment its creation run ends: run `just wake <epic>` at creation, and park last. When the platform pauses a rule anyway, it stays off until the heartbeat's run runs the recipe again.
 
-`just wake <epic>` also arms one spent terminal-run guard on every child ticket that is not a container — a container's terminal runs are its heartbeat's, never a guard's. The guard is one event rule on `task.completed`, `task.failed` and `task.cancelled`, `mode once`, carrying one instruction: if the ticket is open and its latest comment-started run ended without a record, apply `stuck` naming the run it read and why it left; otherwise write nothing and post nothing. A comment-started run that ends `failed` on an abnormal ACP stop reason is the same missing-record case as a silent `completed` run: the guard reads the platform's run record, never the ticket's position, and names the run and its stop reason in the `stuck` note. It writes no row but `stuck` and is never a router. A spent guard is re-enabled in place by the heartbeat's `just wake <epic>`.
+`just wake <epic>` also arms one spent terminal-run guard on every child ticket that is not a container — a container's terminal runs are its heartbeat's, never a guard's. The guard is one event rule on `task.completed`, `task.failed` and `task.cancelled`, `mode once`, carrying one instruction: `just guard <ticket>`. The recipe owns the whole condition: it reads the platform's run record, never the ticket's position, and a comment-started run that ends `failed` on an abnormal ACP stop reason is the same missing-record case as a silent `completed` run. It writes no row but `stuck` and is never a router. A spent guard is re-enabled in place by the heartbeat's `just wake <epic>`.
 
 The heartbeat may refill an iteration that filed nothing, park with the stall comment, run `just wake <epic>` to re-enable a paused or spent rule and correct `Highest stage used` against the frontier `just ticket <epic>` prints. It may never re-decide a live batch: if the next iteration's children exist and are open, it records what it saw and moves nothing. The heartbeat is the starter the audit's idle line names: it re-reads the container and its children, promotes a frontier child still in `backlog`, re-arms a spent guard, and so heals an idle ticket by starting the act its position was waiting for. The terminal-run guard is not that starter, because a ticket whose run wrote its record never reaches it.
 
@@ -146,7 +141,7 @@ iteration. A first park is creation's, and a human who means to abandon the prog
 
 ### The journal
 
-One journal comment per iteration, in the shape shared `## Handoffs` already fixes, posted before the park: a run that writes none has not run. It states the decision and what this iteration files, what it read before deciding — each child's terminal status, its acceptance comment, the P2 findings filed against it, the in-flight count per phase — the stage filed or the park and its trigger, and what the next iteration needs to know. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
+One journal comment per iteration, posted before the park: a run that writes none has not run. The journal is the `iteration-journal` free-prose surface the guide's `## Agent message surfaces` section declares — no template and no field list, only its declared budget — and it states the in-flight count by phase the guide's `## The loop epic` section requires. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
 
 ### The drill
 

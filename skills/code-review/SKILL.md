@@ -27,7 +27,7 @@ A breach is a blocking finding on the Standards axis.
 
 ## The goal questions
 
-Answer all three in the verdict, on the Standards axis and before the verdict is written:
+Answer all three in the verdict `just verdict <ticket>` renders (`routes/verdict.md`), on the Standards axis and before the verdict is written:
 
 1. **The smallest change.** What is the smallest change that meets the done line, and is this diff
    nearer to it than that? A diff larger than that names what it adds beyond the done line, and an
@@ -35,9 +35,9 @@ Answer all three in the verdict, on the Standards axis and before the verdict is
 2. **The declared scope.** Does every changed path sit inside the scope the ticket declares, and
    does every new branch or validation name the input that breaks without it? A file outside the
    scope, or a branch no input breaks, is a finding.
-3. **The receipts.** What did you run? The verdict carries each command and what it returned. A
-   check you did not run is written as not run, never as passing; a run reported as passing that
-   did not run is a blocking finding.
+3. **The receipts.** What did you run? `just verdict <ticket>` carries the commands you ran and what
+   each returned. A check you did not run is written as not run, never as passing; a run reported as
+   passing that did not run is a blocking finding.
 
 ## The spec PASS set read
 
@@ -73,8 +73,10 @@ it in the same iteration. One ordered rule, first match wins, so one pull reques
    `has-human-implementer` has already chosen who implemented it.
 
 The kind is what tells a spec PR from a delivery PR, never the base: every delivery PR bases there
-too, and a nested release targets its parent container's key rather than `main`. Post the PASS at
-the exact head before the move or the merge. Never enable auto-merge. The event the rule chooses is
+too, and a nested release targets its parent container's key rather than `main`. Post the PASS through `just verdict <ticket>` (`routes/verdict.md`, declared in the guide's
+`## Agent message surfaces` section) and the Reviewer's merge comment at the exact head before the move or the merge: the merge comment
+precedes the `merged` row, and `just route <ticket> <event> --prose-file <path>` writes the handoff
+prose before the position write. Never enable auto-merge. The event the rule chooses is
 the row `routes/table.json` declares for it (ADR-0048; the 0.15.1 alignment is ADR-0057); a delivery
 ticket that opens no pull request at all takes `pass-nopr`.
 

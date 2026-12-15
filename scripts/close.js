@@ -30,7 +30,7 @@ import { ROOT } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
 import { planPromotion, promotionText, verdictReader } from './promote.js';
-import { applyPlan, loadBudgets, loadTable, startedBy } from './route.js';
+import { applyPlan, assertSurfaceSlots, loadBudgets, loadTable, recordHistory, renderTemplate, startedBy, surfaceTemplate } from './route.js';
 import { resolveOwners } from './workspace.js';
 
 /** The budget's key: the lines the answer can carry, declared beside the body's budgets. */
@@ -82,10 +82,13 @@ export function renderClose({ children, stage, plans = [] }, { root = ROOT, budg
   const line = `close: ${from} → ${to} · ${moved.length ? moved.join(', ') : NOTHING}`;
   if (!Number.isInteger(budget) || budget < 1)
     throw new Error(`routes/budgets.json: ${CLOSE_LINES} is not a positive integer`);
-  const lines = line.split('\n');
+  const values = { close_line: line };
+  assertSurfaceSlots('stage-close-line', values, root);
+  const rendered = renderTemplate(surfaceTemplate('stage-close-line', root), values);
+  const lines = rendered.replace(/\n+$/, '').split('\n');
   if (lines.length > budget)
     throw new Error(`just close rendered ${lines.length} lines; routes/budgets.json declares ${CLOSE_LINES}: ${budget} — the runtime posts one comment and the close's answer is one line, so a fact is never truncated to fit`);
-  return `${closeAnswer(line)}\n`;
+  return rendered;
 }
 
 /** The runtime posts the run's final answer, so the answer is the line and nothing after it: prose
@@ -126,8 +129,11 @@ export function executeClose({ runner = run, workspace, epic, root = ROOT, dryRu
     records: [],
   };
   const started = startedBy({ runner, workspace, ticket, task });
+  const recordsFor = started?.started_at
+    ? child => recordHistory(unpack(runner(workspace, 'issue', 'comment', 'list', child.id), 'comments') ?? [], table)
+    : null;
   const promotion = planPromotion({
-    table, children, context, run: started, verdict: verdictReader({ runner, workspace, table }),
+    table, children, context, run: started, verdict: verdictReader({ runner, workspace, table }), recordsFor,
   });
   const answer = renderClose({ children, ...promotion }, { root });
   if (!dryRun) for (const plan of promotion.plans) applyPlan(plan, { runner, workspace, root });

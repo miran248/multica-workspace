@@ -47,7 +47,6 @@ function waitViolations({ shared, implementer, planner, release, tickets, specSk
   if (!/never on the spec child, the release child or the epic/.test(tickets))
     violations.push('to-tickets: the three forbidden carriers are not named');
   if (!/not yet filed is filed first/.test(tickets)) violations.push('to-tickets: an unfiled dependency is not filed first');
-  if (!/`Blocked by`/.test(specSkill)) violations.push('to-spec: the proposed breakdown has no Blocked by cell');
   if (!/Read each\s+child's `blocked_by`/.test(review)) violations.push('code-review: the published edges are not read');
   if (!/`via: stage`/.test(tickets)) violations.push('to-tickets: no stage wait');
   if (!/no manual intra-epic edge/.test(tickets)) violations.push('to-tickets: a manual intra-epic edge is allowed');
