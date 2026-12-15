@@ -51,5 +51,9 @@ export function surfaceViolations({ surfaces, templates = {}, budgets = {}, rend
   for (const recipe of messageRecipes)
     if (!rows.some(row => recipeTokens(row.carrier).includes(recipe)))
       problems.push(`justfile message recipe ${recipe} is absent from the table`);
+  for (const row of rows)
+    for (const recipe of recipeTokens(row.carrier))
+      if (!messageRecipes.includes(recipe))
+        problems.push(`${row.id}: carrier recipe just ${recipe} is absent from the justfile`);
   return problems;
 }

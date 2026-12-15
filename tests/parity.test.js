@@ -18,7 +18,10 @@ import { executeTicket, readTicket, renderTicket } from '../scripts/ticket.js';
 import { CLOSING, closingReferences, executePr, planPr, prText, readBody, renderPr } from '../scripts/pr.js';
 import { executeRelease, releaseText } from '../scripts/release.js';
 import { candidateLine, candidateOf, executeVerify, verifyText } from '../scripts/verify.js';
-import { READBACK_FIELDS, readbackDecision } from '../scripts/readback.js';
+import { READBACK_FIELDS, readbackDecision, catalogueText, executeReadback, hostEvidenceOf } from '../scripts/readback.js';
+import { executeEvidence, renderEvidence } from '../scripts/evidence.js';
+import { findingLinesOf, isFindingLine, renderFinding } from '../scripts/finding.js';
+import { executeVerdict, renderVerdict, verdictEvent } from '../scripts/verdict.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
 import { drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
@@ -2690,7 +2693,7 @@ test('A5 the surface parity guard passes the clean table and fails on every decl
     return /import\s*\{[^}]*\b(?:renderIssue|renderComment|renderTemplate|surfaceTemplate|renderSurface)\b[^}]*\}\s*from\s*'\.\/route\.js'/s
       .test(readAsset(`scripts/${script[1]}.js`));
   })).map(([name]) => name).sort();
-  assert.deepEqual(messageRecipes, ['close', 'epic', 'file', 'pr', 'route', 'verify']);
+  assert.deepEqual(messageRecipes, ['close', 'epic', 'evidence', 'file', 'finding', 'pr', 'readback', 'route', 'verdict', 'verify']);
   const base = () => ({ surfaces: structuredClone(surfaces), templates: { ...templates }, budgets: { ...budgets },
     renderers: { ...SURFACE_RENDERERS }, messageRecipes: [...messageRecipes] });
   assert.deepEqual(surfaceViolations(base()), []);
@@ -2707,6 +2710,8 @@ test('A5 the surface parity guard passes the clean table and fails on every decl
   assert.ok(mutate(value => { value.surfaces.surfaces.find(row => row.id === 'spec-page').template = 'routes/spec-page.md'; })
     .some(line => /spec-page: free-prose row owns a template/.test(line)));
   assert.ok(mutate(value => { value.messageRecipes.push('narrate'); }).some(line => /justfile message recipe narrate is absent from the table/.test(line)));
+  assert.ok(mutate(value => { value.messageRecipes = value.messageRecipes.filter(name => name !== 'readback'); })
+    .some(line => /release-readback: carrier recipe just readback is absent from the justfile/.test(line)));
   // The renderer supplies exactly the slots its surface declares: a missing or extra slot fails.
   const finding = { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'a', consequence: 'b', fix: 'c' };
   assert.doesNotThrow(() => assertSurfaceSlots('finding', finding));
@@ -2806,4 +2811,253 @@ test('A3 a free-prose surface owns no template, no slots and no renderer, and ev
     renderSurface('stage-close-line', { close_line: closeLine }));
   assert.equal(verifyText({ candidate: { head: CANDIDATE_HEAD, tree: VERIFIED_TREE }, verdict: 'pass' }),
     renderSurface('candidate-identity', { candidate: `candidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}`, verdict: 'PASS' }).trimEnd());
+});
+
+/* ---------------------------------------------------------------- the machine-field recipes */
+
+test('A4 just finding is the one renderer of the line and refuses a missing slot, undeclared severity or over-budget wrap', () => {
+  const slots = { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
+    consequence: 'the consequence', fix: 'the fix' };
+  const line = renderFinding(slots);
+  assert.equal(line, 'P2 — scripts/route.js:42: the trigger; the consequence; the fix');
+  assert.ok(isFindingLine(line));
+  assert.deepEqual(findingLinesOf(`narrative\n${line}\n- a bullet, not a finding`), [line]);
+  assert.throws(() => renderFinding({ ...slots, trigger: ' ' }), /trigger is missing/);
+  assert.throws(() => renderFinding({ ...slots, severity: 'P9' }), /not one of the declared severities/);
+  // finding_lines: 1 — a newline inside a slot wraps the fact and refuses rather than truncating.
+  assert.throws(() => renderFinding({ ...slots, fix: 'line one\nline two' }), /finding_lines: 1/);
+  // just finding prints the line and writes nothing.
+  assert.match(readAsset('justfile'), /^finding \*args:\n    node scripts\/finding\.js "\$@"$/m);
+});
+
+test('A2 just evidence renders the shared verification and host block, reads the candidate line and refuses a missing observation', () => {
+  const verification = ticket({ id: id(801), identifier: 'MIR-834', status: 'in_review', parent_issue_id: id(800),
+    description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  const container = ticket({ id: id(800), identifier: 'MIR-829', status: 'in_progress', description: 'Repo: miran248/multica-workspace' });
+  const candidateGit = args => {
+    if (args[0] !== 'rev-parse') throw new Error(`unexpected git ${args.join(' ')}`);
+    return String(args.at(-1)).endsWith('^{tree}') ? `${VERIFIED_TREE}\n` : `${CANDIDATE_HEAD}\n`;
+  };
+  const observations = { commands: 'just validate -> exit 0', host_identity: 'host: local',
+    state_before: 'uninstalled', state_after: 'installed' };
+  const now = () => new Date('2026-12-15T13:00:00.000Z');
+  const verificationPlatform = platformDouble({ issue: verification, parent: container, children: { stages: [] } });
+  const verificationBlock = executeEvidence({ runner: verificationPlatform.runner, workspace: 'w', reference: verification.id,
+    git: candidateGit, now, observations });
+  assert.equal(verificationBlock.timestamp, '2026-12-15T13:00:00Z');
+  assert.equal(verificationBlock.text,
+    `ticket: MIR-834 (verification)\ncandidate: ${CANDIDATE_HEAD} tree ${VERIFIED_TREE}\ntimestamp: 2026-12-15T13:00:00Z\n\ncommands:\njust validate -> exit 0\nhost identity: host: local\nstate before: uninstalled\nstate after: installed\n`);
+  assert.deepEqual(verificationPlatform.writes(), []);
+
+  // A host act carries no candidate line and reads no git.
+  const hostTicket = ticket({ id: id(802), identifier: 'MIR-835', status: 'in_review',
+    description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const hostPlatform = platformDouble({ issue: hostTicket });
+  const hostBlock = executeEvidence({ runner: hostPlatform.runner, workspace: 'w', reference: hostTicket.id,
+    git: () => { throw new Error('a host act reads no git'); }, now, observations });
+  assert.equal(hostBlock.kind, 'delivery');
+  assert.doesNotMatch(hostBlock.text, /^candidate:/m);
+  assert.match(hostBlock.text, /^ticket: MIR-835 \(delivery\)$/m);
+  assert.match(hostBlock.text, /^timestamp: 2026-12-15T13:00:00Z$/m);
+
+  // A missing observation field refuses before any platform read or byte.
+  const untouched = platformDouble({ issue: hostTicket });
+  assert.throws(() => executeEvidence({ runner: untouched.runner, workspace: 'w', reference: hostTicket.id,
+    git: () => { throw new Error('no git'); }, now, observations: { ...observations, state_after: '  ' } }),
+  /missing observation field state-after/);
+  assert.deepEqual(untouched.calls, []);
+  // One line past evidence_lines refuses rather than truncating.
+  const many = Array.from({ length: 17 }, (_, index) => `command ${index}`).join('\n');
+  assert.throws(() => renderEvidence({ ticket: hostTicket, kind: 'delivery', timestamp: '2026-12-15T13:00:00Z',
+    ...observations, commands: many }), /evidence_lines: 20/);
+});
+
+test('A1 just readback renders the acceptance bytes from the merge, verified tree, host evidence and catalogue sync and writes nothing', () => {
+  const epic = ticket({ id: id(820), identifier: 'MIR-829', status: 'in_progress', description: 'Repo: miran248/multica-workspace' });
+  const verification = ticket({ id: id(821), identifier: 'MIR-834', status: 'done', stage: 5, parent_issue_id: id(820),
+    description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  const release = ticket({ id: id(822), identifier: 'MIR-835', status: 'done', stage: 6, parent_issue_id: id(820),
+    description: 'Repo: miran248/multica-workspace\nKind: release\n' });
+  const children = { stages: [{ stage: 5, issues: [verification] }, { stage: 6, issues: [release] }] };
+  const MERGE_SHA = 'e'.repeat(40);
+  const git = ({ mergeTree = VERIFIED_TREE, missing = false } = {}) => args => {
+    if (args[0] !== 'rev-parse') throw new Error(`unexpected git ${args.join(' ')}`);
+    if (missing) throw new Error('unknown ref');
+    return String(args.at(-1)).endsWith('^{tree}') ? `${mergeTree}\n` : `${MERGE_SHA}\n`;
+  };
+  const platform = ({ links = [{ number: 220, branch: 'MIR-835', state: 'merged' }], comments = candidateComments() } = {}) =>
+    platformDouble({ issue: epic, children, links, commentsFor: { [verification.id]: comments } });
+  const acceptedPlatform = platform();
+  const accepted = executeReadback({ runner: acceptedPlatform.runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }) });
+  assert.equal(accepted.decision.accepted, true);
+  assert.equal(accepted.decision.row, 'accepted');
+  assert.equal(accepted.text, `merge sha: ${MERGE_SHA}
+merge tree: ${VERIFIED_TREE}
+verified tree: ${VERIFIED_TREE}
+verified tree equality: equal
+host candidate digest: none
+installed digest: none
+rollback target: none
+catalogue sync: converged
+
+decision: accepted
+`);
+  for (const field of READBACK_FIELDS) assert.ok(accepted.text.includes(`${field}:`), `readback has no ${field}`);
+  assert.deepEqual(acceptedPlatform.writes(), []);
+
+  // A merge tree unlike the verified tree keeps both values, records the finding and accepts nothing.
+  const mismatch = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git({ mergeTree: OTHER_TREE }), sync: () => ({ operations: [] }) });
+  assert.equal(mismatch.decision.accepted, false);
+  assert.equal(mismatch.decision.row, null);
+  assert.match(mismatch.text, new RegExp(`^merge tree: ${OTHER_TREE}$`, 'm'));
+  assert.match(mismatch.text, new RegExp(`^verified tree: ${VERIFIED_TREE}$`, 'm'));
+  assert.match(mismatch.text, /^verified tree equality: differ$/m);
+  assert.match(mismatch.text, /^decision: not accepted$/m);
+  assert.match(mismatch.text, new RegExp(`^tree mismatch: merge tree ${OTHER_TREE} ≠ verified tree ${VERIFIED_TREE}$`, 'm'));
+
+  // A catalogue delta is a disagreement too, and the delta is the sync plan's own.
+  const pending = { operations: [{ entity: 'workflow', key: 'factory', action: 'update' }] };
+  assert.equal(catalogueText(pending), '1 operation pending: workflow factory (update)');
+  const delta = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => pending });
+  assert.equal(delta.decision.accepted, false);
+  assert.match(delta.text, /^catalogue sync: 1 operation pending: workflow factory \(update\)$/m);
+  assert.match(delta.text, /^decision: not accepted$/m);
+
+  // Host evidence: the accepted pin reads its candidate/installed digests and rollback target; a
+  // mismatch keeps both digests and the target and accepts nothing.
+  const host = { isolated: true, candidateTag: 'candidate-tree-abc', defaultPin: 'sha256:previous',
+    candidateDigest: 'sha256:candidate', installedDigest: 'sha256:candidate', rollbackTarget: 'sha256:previous' };
+  const hostAccepted = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }), host });
+  assert.equal(hostAccepted.decision.accepted, true);
+  assert.match(hostAccepted.text, /^host candidate digest: sha256:candidate$/m);
+  assert.match(hostAccepted.text, /^installed digest: sha256:candidate$/m);
+  assert.match(hostAccepted.text, /^rollback target: sha256:previous$/m);
+  const hostMismatch = executeReadback({ runner: platform().runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }), host: { ...host, installedDigest: 'sha256:other' } });
+  assert.equal(hostMismatch.decision.accepted, false);
+  assert.match(hostMismatch.text, /^decision: not accepted$/m);
+  assert.match(hostMismatch.text, /^installed digest: sha256:other$/m);
+  assert.ok(hostMismatch.decision.findings.some(finding => /host pin mismatch/.test(finding)
+    && finding.includes('sha256:other') && finding.includes('sha256:candidate') && finding.includes('sha256:previous')));
+  assert.equal(hostEvidenceOf({}), null);
+  assert.equal(hostEvidenceOf({ 'host-isolated': true, 'host-candidate-digest': 'sha256:candidate' }).isolated, true);
+
+  // Refusals: a merged release, a PASS and a verification child below the release are required.
+  assert.throws(() => executeReadback({ runner: platform({ links: [{ number: 220, branch: 'MIR-835', state: 'open' }] }).runner,
+    workspace: 'w', epic: epic.id, git: git(), sync: () => ({ operations: [] }) }), /no merged pull request/);
+  assert.throws(() => executeReadback({ runner: platform({ comments: candidateComments({ cls: 'defect' }) }).runner,
+    workspace: 'w', epic: epic.id, git: git(), sync: () => ({ operations: [] }) }), /verdict class defect is not a PASS/);
+  const releaseOnly = platformDouble({ issue: epic, children: { stages: [{ stage: 6, issues: [release] }] },
+    links: [{ number: 220, branch: 'MIR-835', state: 'merged' }] });
+  assert.throws(() => executeReadback({ runner: releaseOnly.runner, workspace: 'w', epic: epic.id,
+    git: git(), sync: () => ({ operations: [] }) }), /no verification child below release MIR-835/);
+  const childAsEpic = platformDouble({ issue: ticket({ id: id(823), identifier: 'MIR-836', description: 'Kind: delivery' }) });
+  assert.throws(() => executeReadback({ runner: childAsEpic.runner, workspace: 'w', epic: id(823),
+    git: git(), sync: () => ({ operations: [] }) }), /publishes a `Kind:`/);
+  assert.match(readAsset('justfile'), /^readback \*args:\n    node scripts\/readback\.js "\$@"$/m);
+});
+
+test('A3 just verdict renders the record first and the verdict block below it, reads every class back through verdictOf, and applies the one row', () => {
+  const finding = renderFinding({ severity: 'P2', file: 'scripts/x.js', line: '1', trigger: 'a', consequence: 'b', fix: 'c' });
+  const deliveredGeneral = comment(line({ event: 'delivered', from: { status: 'in_progress', role: 'general' },
+    to: 'in_review', mention: mentionOf(agentSeat('reviewer')) }));
+  const deliveredImplementer = comment(line({ event: 'delivered', from: { status: 'in_progress', role: 'implementer' },
+    to: 'in_review', mention: mentionOf(agentSeat('reviewer')) }));
+  const baseFields = { commit: CANDIDATE_HEAD, commands: 'just test -> 345 pass', limits: 'offline only' };
+
+  // Candidate verification: PASS, defect and unverifiable complete with pass-nopr; deployment
+  // returns to the author with fail. verdictOf reads the class from the rendered record for every class.
+  const verificationIssue = () => ticket({ id: id(810), identifier: 'MIR-834', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: verification\n' });
+  for (const cls of ['pass', 'defect', 'unverifiable']) {
+    const issue = verificationIssue();
+    const platform = platformDouble({ issue });
+    const plan = executeVerdict({ runner: platform.runner, workspace: 'w', reference: issue.id,
+      class: cls, criterion: cls === 'pass' ? undefined : 'A2', remedy: cls === 'defect' ? 'rework' : undefined,
+      evidence: 'A1 — green', task: null, ...baseFields });
+    assert.equal(verdictOf(platform.state.comments, table), cls);
+    assert.match(plan.comment, new RegExp(`^class: ${cls}$`, 'm'));
+    assert.equal(plan.comment.split('\n')[0], '**pass-nopr** · `in_review/reviewer` → `done`');
+    assert.equal(platform.state.issue.status, 'done');
+  }
+  const deploymentIssue = verificationIssue();
+  const deploymentPlatform = platformDouble({ issue: deploymentIssue, comments: [deliveredGeneral] });
+  const deployment = executeVerdict({ runner: deploymentPlatform.runner, workspace: 'w', reference: deploymentIssue.id,
+    class: 'deployment', criterion: 'A1', evidence: `A1 — failed\n${finding}`, task: null, ...baseFields });
+  assert.equal(verdictOf(deploymentPlatform.state.comments, table), 'deployment');
+  assert.deepEqual(deployment.evidence, [finding]);
+  assert.ok(deployment.comment.includes(finding), 'the verdict did not embed the finding renderer\'s line');
+  assert.equal(deploymentPlatform.state.issue.status, 'in_progress');
+  assert.equal(deploymentPlatform.state.issue.assignee_id, agentId('general'));
+  // The author row refuses without a finding line rendered by just finding, before any write.
+  const noFindingPlatform = platformDouble({ issue: verificationIssue(), comments: [deliveredGeneral] });
+  assert.throws(() => executeVerdict({ runner: noFindingPlatform.runner, workspace: 'w', reference: verificationIssue().id,
+    class: 'deployment', criterion: 'A1', evidence: 'A1 — failed', task: null, ...baseFields }), /just finding/);
+  assert.deepEqual(noFindingPlatform.writes(), []);
+  // A defect names its remedy; a missing commit refuses before any write.
+  assert.throws(() => executeVerdict({ runner: platformDouble({ issue: verificationIssue() }).runner, workspace: 'w',
+    reference: verificationIssue().id, class: 'defect', criterion: 'A2', evidence: 'A1 — green', task: null, ...baseFields }),
+  /remedy as rework or requirement/);
+  assert.throws(() => executeVerdict({ runner: platformDouble({ issue: verificationIssue() }).runner, workspace: 'w',
+    reference: verificationIssue().id, class: 'pass', evidence: 'A1 — green', task: null, commands: 'just test', limits: 'local' }),
+  /missing input --commit/);
+  assert.throws(() => verdictEvent({ lane: 'pr', class: 'defect' }), /not a verdict class on a pull request/);
+  assert.throws(() => verdictEvent({ lane: 'pr', class: 'pass', event: 'fail' }), /takes event pass or merged/);
+
+  // Pull request: pass waits at the human gate (or merges with --event merged), changes returns to
+  // the author with the finding line as the row's evidence.
+  const prIssue = () => ticket({ id: id(830), identifier: 'MIR-832', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const openLink = [{ number: 219, branch: 'MIR-832', state: 'open' }];
+  const gateIssue = prIssue();
+  const gatePlatform = platformDouble({ issue: gateIssue, links: openLink });
+  const gatePlan = executeVerdict({ runner: gatePlatform.runner, workspace: 'w', reference: gateIssue.id,
+    class: 'pass', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.match(gatePlan.comment, new RegExp(`^\\*\\*pass\\*\\* · \`in_review/reviewer\` → \`in_review\` · \\[@miran\\]\\(mention://member/${human}\\)$`, 'm'));
+  assert.equal(gatePlatform.state.issue.status, 'in_review');
+  assert.equal(gatePlatform.state.issue.assignee_id, human);
+  const mergedIssue = prIssue();
+  const mergedPlatform = platformDouble({ issue: mergedIssue, links: openLink });
+  executeVerdict({ runner: mergedPlatform.runner, workspace: 'w', reference: mergedIssue.id,
+    class: 'pass', event: 'merged', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.equal(mergedPlatform.state.issue.status, 'done');
+  const changesIssue = prIssue();
+  const changesPlatform = platformDouble({ issue: changesIssue, links: openLink, comments: [deliveredImplementer] });
+  const changes = executeVerdict({ runner: changesPlatform.runner, workspace: 'w', reference: changesIssue.id,
+    class: 'changes', criterion: 'A2', evidence: `A1 — green\n${finding}`, task: null, ...baseFields });
+  assert.deepEqual(changes.evidence, [finding]);
+  assert.ok(changes.comment.includes(finding));
+  assert.match(changes.comment, /^\*\*changes\*\* · `in_review\/reviewer` → `in_progress` · \[@implementer\]/m);
+  assert.equal(changesPlatform.state.issue.assignee_id, agentId('implementer'));
+
+  // Host act: no linked pull request, pass completes, unreachable is stuck with host-unreachable.
+  const hostIssue = () => ticket({ id: id(840), identifier: 'MIR-840', status: 'in_review',
+    assignee_id: agentId('reviewer'), description: 'Repo: miran248/multica-workspace\nKind: delivery\n' });
+  const passHost = hostIssue();
+  const passHostPlatform = platformDouble({ issue: passHost });
+  executeVerdict({ runner: passHostPlatform.runner, workspace: 'w', reference: passHost.id,
+    class: 'pass', evidence: 'A1 — green', task: null, ...baseFields });
+  assert.equal(passHostPlatform.state.issue.status, 'done');
+  assert.equal(verdictOf(passHostPlatform.state.comments, table), 'pass');
+  const unreachableHost = hostIssue();
+  const unreachablePlatform = platformDouble({ issue: unreachableHost });
+  const unreachable = executeVerdict({ runner: unreachablePlatform.runner, workspace: 'w', reference: unreachableHost.id,
+    class: 'unreachable', criterion: 'host identity', evidence: 'host read refused', task: null, ...baseFields });
+  assert.match(unreachable.comment, /^\*\*stuck\*\* · `in_review\/reviewer` → `blocked` · \[@planner\]/m);
+  assert.equal(unreachablePlatform.state.issue.status, 'blocked');
+  assert.equal(unreachablePlatform.state.properties['hold-reason'], 'host-unreachable');
+  const failHostPlatform = platformDouble({ issue: hostIssue(), comments: [deliveredGeneral] });
+  const failHost = executeVerdict({ runner: failHostPlatform.runner, workspace: 'w', reference: hostIssue().id,
+    class: 'fail', criterion: 'A2', evidence: `A2 — half applied\n${finding}`, task: null, ...baseFields });
+  assert.match(failHost.comment, /^\*\*fail\*\* · `in_review\/reviewer` → `in_progress` · \[@general\]/m);
+
+  // The verdict template's line budget refuses a render past verdict_lines rather than truncating.
+  const over = Array.from({ length: budgets.verdict_lines }, (_, index) => `evidence ${index}`).join('\n');
+  assert.throws(() => renderVerdict({ record: '**pass** · `in_review/reviewer` → `done`', class: 'pass',
+    criterion: 'none', remedy: 'none', ...baseFields, evidence: over }), /verdict_lines: 60/);
+  assert.match(readAsset('justfile'), /^verdict \*args:\n    node scripts\/verdict\.js "\$@"$/m);
 });
