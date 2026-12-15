@@ -178,6 +178,8 @@ each approved acceptance criterion to the evidence that satisfies it. State chec
 not run, unresolved risks, blockers and the next owner or action; keep implementation's own
 checks distinct from Reviewer acceptance. A review fix changes the head: name the new revision
 and request fresh independent acceptance rather than inheriting the old verdict. Deliver the
-requested handoff — including the parent epic — to its required destination. For a production
+requested handoff — including the parent epic — to its required destination. The handoff prose
+precedes the position write: open the pull request with `just pr`, then apply the row from
+`routes/table.json` with `just route <ticket> <event> --prose-file <path>`. For a production
 decision give the exact revision and the approval packet; notification is not approval or
 deployment evidence. Routine short handoffs may be written directly without this skill.

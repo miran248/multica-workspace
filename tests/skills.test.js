@@ -6,6 +6,7 @@ import { deploy } from '../scripts/deploy.js';
 import { ROOT, readJSON, resolve, sha256 } from '../scripts/config.js';
 import { fixture, apply, writes, seedImport, readSkill } from './support/helpers.js';
 import { id } from './support/platform.js';
+import { PINS, mutated, pinViolations } from './support/pins.js';
 
 const skill = (f, name) => f.state.skills.find(entry => entry.name === name);
 function missing(f, key = 'research') {
@@ -221,4 +222,22 @@ test('no skill gates its own invocation, in the body or in the sidecar', () => {
     if (existsSync(sidecar) && /allow_implicit_invocation:\s*false/.test(readFileSync(sidecar, 'utf8'))) gated.push(`${name}: agents/openai.yaml`);
   }
   assert.deepEqual(gated, []);
+});
+
+test('the affected skills cite the table and recipes with bounded pins and mutations', () => {
+  const files = ['skills/epic/SKILL.md', 'skills/to-tickets/SKILL.md',
+    'skills/code-review/SKILL.md', 'skills/pr/SKILL.md'];
+  const pins = PINS.filter(entry => files.includes(entry.file));
+  for (const key of ['epic-kickoff-recipe', 'epic-promotion-in-progress', 'epic-todo-recovery',
+    'tickets-promotion-in-progress', 'tickets-kickoff-recipe', 'review-merge-comment-first',
+    'review-prose-before-position', 'pr-prose-before-position'])
+    assert.ok(pins.some(entry => entry.key === key), `no pin named ${key} in the skill carriers`);
+  assert.deepEqual(pinViolations(pins), []);
+  // Every amended skill pin fails when its carrier loses its bounded phrase.
+  for (const entry of pins) {
+    const carriers = { [entry.file]: mutated(entry.file, entry) };
+    assert.equal(pinViolations([entry], carriers).length, 1, `${entry.key}: the pin holds without its phrase`);
+  }
+  // Each skill citing the row and the prose order also cites the table it reads.
+  for (const file of files) assert.ok(readFileSync(join(ROOT, file), 'utf8').includes('routes/table.json'), `${file}: no route table`);
 });

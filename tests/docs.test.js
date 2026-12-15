@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { ROOT } from '../scripts/config.js';
+import { PINS, mutated, pinViolations } from './support/pins.js';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 
@@ -234,4 +235,28 @@ test('the live table asks for the stage close, not the close the verdict wakes',
     if (quotesFigure(measurement.join(' '))) violations.push('the measurement row quotes a figure');
   }
   assert.deepEqual(violations, []);
+});
+
+test('the guide, glossary and shared contract cite the table and recipes with bounded pins and mutations', () => {
+  const files = ['docs/factory.md', 'GLOSSARY.md', 'shared/instructions.md'];
+  const pins = PINS.filter(entry => files.includes(entry.file));
+  // The amended routing rules are pinned where the page owns them; a page that loses its
+  // citation or its order fails the pin and its mutation proof below.
+  for (const key of ['guide-dispatch-kind', 'guide-route-prose-first', 'guide-todo-claimed',
+    'guide-kickoff-recipe', 'guide-guard-recipe', 'guide-reviewer-merge-comment',
+    'glossary-todo-recovery-only', 'glossary-kickoff-recipe', 'glossary-guard-recipe',
+    'shared-route-table-row', 'shared-one-row-per-run', 'shared-prose-before-position',
+    'shared-guard-instruction', 'shared-kickoff-recipe'])
+    assert.ok(pins.some(entry => entry.key === key), `no pin named ${key} in the docs carriers`);
+  assert.deepEqual(pinViolations(pins), []);
+  // Every amended pin fails when its carrier loses its bounded phrase: a reworded page keeps the
+  // rule, a page missing it is red.
+  for (const entry of pins) {
+    const carriers = { [entry.file]: mutated(entry.file, entry) };
+    assert.equal(pinViolations([entry], carriers).length, 1, `${entry.key}: the pin holds without its phrase`);
+  }
+  // The carrier cites every recipe the guide's route, kickoff and guard paragraphs name.
+  const guide = read('docs/factory.md');
+  for (const call of ['`just route', '`just promote', '`just close', '`just guard', '`just kickoff'])
+    assert.ok(guide.includes(call), `docs/factory.md does not cite ${call}`);
 });

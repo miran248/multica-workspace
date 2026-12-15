@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { ROOT, ROLES, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
+import { ROOT, ROLES, loadDeclared, loadTemplate, readAsset, resolve, syntheticBinding } from '../scripts/config.js';
 import { loadLedger } from '../scripts/migrations.js';
 import {
   loadTable, loadBudgets, validateTable, renderTemplate, renderIssue, renderComment, parseRecord,
@@ -19,7 +19,7 @@ import { executeRelease, releaseText } from '../scripts/release.js';
 import { candidateLine, candidateOf, executeVerify } from '../scripts/verify.js';
 import { READBACK_FIELDS, readbackDecision } from '../scripts/readback.js';
 import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scripts/measure.js';
-import { drift, slicingDrift } from '../scripts/audit.js';
+import { catalogueDrift, drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
 
@@ -1217,6 +1217,53 @@ test('the audit reports one line per drift and writes nothing', () => {
   assert.deepEqual(drift({ table, catalog: declared, live: {
     ...converged, issues: [{ id: 'MIR-4', identifier: 'MIR-4', status: 'blocked', properties: { 'prop-1': 'option-1' }, description: valid }], wakes: armed('MIR-4'),
   } }), []);
+  // A ticket left at `todo` is one line naming the `claimed` recovery row, whatever rules it
+  // carries; a container in `todo` gets the same line, and a closed ticket is history.
+  const todo = { id: 'MIR-5', identifier: 'MIR-5', status: 'todo', properties: {}, description: valid };
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [todo], wakes: armed('MIR-5'),
+  } }), ['MIR-5: the claimed recovery row ≠ none (still todo)']);
+  const containerTodo = { ...todo, id: 'MIR-6', identifier: 'MIR-6', description: '## WHAT\n\nA container.\n' };
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [containerTodo], wakes: armed('MIR-6'),
+  } }), ['MIR-6: the claimed recovery row ≠ none (still todo)']);
+  assert.deepEqual(drift({ table, catalog: declared, live: {
+    ...converged, issues: [{ ...todo, status: 'done' }], wakes: {},
+  } }), []);
+});
+
+test('the routing carriers cite the table and recipes, and the retirements point at the spec', () => {
+  const carriers = [
+    'docs/factory.md', 'GLOSSARY.md', 'shared/instructions.md',
+    'roles/general.md', 'roles/implementer.md', 'roles/planner.md', 'roles/release.md', 'roles/reviewer.md',
+    'skills/epic/SKILL.md', 'skills/to-tickets/SKILL.md', 'skills/code-review/SKILL.md', 'skills/pr/SKILL.md',
+  ];
+  for (const path of carriers) {
+    const text = readAsset(path);
+    assert.ok(text.includes('routes/table.json'), `${path}: does not cite routes/table.json`);
+  }
+  const calls = {
+    'docs/factory.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'GLOSSARY.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'shared/instructions.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'roles/planner.md': ['just route', 'just promote', 'just close', 'just guard', 'just kickoff'],
+    'skills/epic/SKILL.md': ['just kickoff', 'just route'],
+    'skills/to-tickets/SKILL.md': ['just promote', 'just kickoff'],
+    'skills/code-review/SKILL.md': ['just route'],
+    'skills/pr/SKILL.md': ['just route'],
+  };
+  for (const [path, expected] of Object.entries(calls))
+    for (const call of expected) assert.ok(readAsset(path).includes(`\`${call}`), `${path}: does not cite ${call}`);
+  // The declared retirements for this contract name the spec as their replacement and exist.
+  const declared = loadDeclared(ROOT);
+  assert.deepEqual(catalogueDrift({ declared, root: ROOT }), [], 'a live carrier re-adds a retired term');
+  for (const id of ['promoted-lands-todo', 'claimed-starts-nothing',
+    'guard-instruction-prose', 'container-promotion-mention']) {
+    const row = declared.retired.find(entry => entry.id === id);
+    assert.ok(row, `${id} is not declared`);
+    assert.equal(row.replaced_by.path, 'docs/specs/one-row-per-transition.md');
+    assert.ok(readFileSync(join(ROOT, row.replaced_by.path), 'utf8').includes('## Design'), `${id}: replacement spec is unreadable`);
+  }
 });
 
 test('P8 a member mention displays the approval owner\'s roster name, never the seat role', () => {

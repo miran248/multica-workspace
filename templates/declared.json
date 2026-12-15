@@ -32,6 +32,52 @@
         "path": "docs/specs/candidate-verification-and-release-readback.md",
         "section": "D1/D2"
       }
+    },
+    {
+      "id": "promoted-lands-todo",
+      "terms": [
+        "`promoted` row moves a ticket to `todo`",
+        "the promoted frontier, waiting for its owner to start",
+        "`promoted` then `claimed`",
+        "`promoted` moves a ticket to `todo`"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-row-per-transition.md",
+        "section": "D1/D2"
+      }
+    },
+    {
+      "id": "claimed-starts-nothing",
+      "terms": [
+        "`claimed` moves it to `in_progress` and starts nothing",
+        "`claimed` moves `todo` to `in_progress`"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-row-per-transition.md",
+        "section": "D1"
+      }
+    },
+    {
+      "id": "guard-instruction-prose",
+      "terms": [
+        "naming the run it read and why it left",
+        "otherwise write nothing and post nothing",
+        "apply `stuck` naming the run it read and why it left; otherwise write nothing and post nothing"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-row-per-transition.md",
+        "section": "D5"
+      }
+    },
+    {
+      "id": "container-promotion-mention",
+      "terms": [
+        "the record whose one mention starts it"
+      ],
+      "replaced_by": {
+        "path": "docs/specs/one-row-per-transition.md",
+        "section": "D3"
+      }
     }
   ],
   "wakes": [
