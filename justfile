@@ -57,6 +57,10 @@ file *args:
 epic *args:
     node scripts/epic.js "$@"
 
+# Kick off an epic's mechanical acts in one idempotent call: labels, the human readback, the ledger row, the promoted rows and the wakes.
+kickoff *args:
+    node scripts/kickoff.js "$@"
+
 # Reconcile a container's wake rules: the heartbeat on every container, the park release on one that files child epics.
 wake *args:
     node scripts/wake.js "$@"
