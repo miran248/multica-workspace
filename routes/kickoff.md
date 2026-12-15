@@ -1,1 +1,1 @@
-**Operator state, read back once for the programme.** The `{{role}}` seat is **{{seat_name}}** (`{{seat_id}}`), role `{{role}}` — the table's `human` role and the workspace's approval owner. Mode is `{{mode}}` only: {{labels}}.
+**Operator state, read back once for the programme.** The `human` seat is **{{seat_name}}** (`{{seat_id}}`), role `{{role}}` — the table's `human` role and the workspace's approval owner. Mode is `{{mode}}` only: {{labels}}.

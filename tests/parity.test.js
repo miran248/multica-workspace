@@ -2737,7 +2737,7 @@ test('A2 A6 every new template renders a live-shaped input at its budget, and on
     'finding': { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
       consequence: 'the consequence', fix: 'the fix' },
     'kickoff-readback': { seat_name: 'miran', seat_id: '0f44a477-a117-47b0-9a39-22f9a3b43c0e', role: 'owner',
-      mode: 'has-human-release', labels: 'no child selects a human implementer or a human spec merge' },
+      mode: 'has-human-release', labels: '`main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge' },
     'stall-comment': { container: 'MIR-640', trigger: 'a stage is open across two heartbeats',
       in_flight: 'spec 1, delivery 2, release 0, merge queue 1', what_was_read: 'children, comments, the charter' },
     'cancelled-container-record': { container: 'MIR-640', children: 'MIR-641, MIR-642', merged: 'MIR-641',
@@ -2763,6 +2763,8 @@ test('A2 A6 every new template renders a live-shaped input at its budget, and on
   assert.equal(SURFACE_RENDERERS['finding'](fixtures.finding), 'P2 — scripts/route.js:42: the trigger; the consequence; the fix\n');
   assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^verified tree equality: equal$/m);
   assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^decision: accepted$/m);
+  assert.equal(SURFACE_RENDERERS['kickoff-readback'](fixtures['kickoff-readback']).trimEnd(),
+    '**Operator state, read back once for the programme.** The `human` seat is **miran** (`0f44a477-a117-47b0-9a39-22f9a3b43c0e`), role `owner` — the table\'s `human` role and the workspace\'s approval owner. Mode is `has-human-release` only: `main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge.');
   const hostEvidence = SURFACE_RENDERERS['evidence-block']({ ...fixtures['evidence-block'], candidate_line: '' });
   assert.doesNotMatch(hostEvidence, /^candidate:/m, 'a host act carries no candidate line');
   assert.match(hostEvidence, /^timestamp: 2026-12-15T13:00:00Z$/m);
