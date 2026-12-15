@@ -138,7 +138,7 @@ iteration. A first park is creation's, and a human who means to abandon the prog
 
 ### The journal
 
-One journal comment per iteration, posted before the park: a run that writes none has not run. The journal is the `iteration-journal` free-prose surface the guide's `## Agent message surfaces` section declares — no template and no field list, only its declared budget — and the count and what a decision reads are this file's rules above. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
+One journal comment per iteration, posted before the park: a run that writes none has not run. The journal is the `iteration-journal` free-prose surface the guide's `## Agent message surfaces` section declares — no template and no field list, only its declared budget — and it states the in-flight count by phase the guide's `## The loop epic` section requires. A child that leaves without acceptance, `cancelled` or `done` with no acceptance comment, records its reason before the next decision: the next batch is a response, and a response with no recorded input is a guess.
 
 ### The drill
 
