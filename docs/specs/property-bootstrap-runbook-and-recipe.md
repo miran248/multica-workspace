@@ -36,12 +36,13 @@ cannot move.
 The catalogue carries one recipe for the two property writes and the guide carries the runbook that
 uses it.
 
-`just property <create|update> [name]` is backed by a script that reads `templates/default.json`
-through the existing catalogue loader and renders the same argv the sync plan's property operations
-already emit. `create` carries the declared name, type, description and options; `update` carries the
-declared name, description and options, takes no `--type`, and repeats `--option` once per declared
-option in declaration order so the platform replaces the whole list while matching existing options
-by name and keeping their ids — the values already written survive a drift repair. The name is
+`just property <create|update> [name]` is backed by `scripts/property.js`, which reads
+`templates/default.json` through the existing catalogue loader and renders the same argv the sync
+plan's property operations already emit. `create` carries the declared name, type, description and
+options; `update` carries the declared name, description and options, takes no `--type`, and repeats
+`--option` once per declared option in declaration order so the platform replaces the whole list
+while matching existing options by name and keeping their ids — the values already written survive a
+drift repair. The name is
 optional and resolves from the declaration; a name the catalogue does not declare is refused before
 any platform call. The recipe executes under whatever credentials the shell carries, so the owner
 runs it once under their own and an agent runtime receives the platform's own refusal, exit 3, and
@@ -76,27 +77,31 @@ amended; `README.md` adds no copy.
 
 The change sits behind two seams and adds none: the recipe surface and the guide's section.
 
-- **The recipe surface seam.** The `just` recipe is one line delegating to a script that joins the
-  existing recipe surface: a private `main` reached through the one `entrypoint` guard, a usage
-  string `--help` prints and a refused invocation reprints, and the same platform runner every other
-  recipe writes through. The script reads the declaration via the existing catalogue loader — the
-  same call `just validate` and the sync read — and renders two argv shapes, `create` and `update`.
-  The argv's *flags* are the sync effect's own property commands: the recipe parses the declaration
-  and builds the argv, and the suite pins that argv equal to the call the sync effect makes for the
-  same declaration against the platform double. That is deliberate: the alternative — exporting the
-  command render out of `deployment.js` and sharing it — would edit the sync path, which this slice's
-  non-goals forbid. One carrier of the declaration (`templates/default.json`), one argv per verb, held
+- **The recipe surface seam.** The `just` recipe is one line delegating to `scripts/property.js`,
+  which joins the existing recipe surface: a private `main` reached through the one `entrypoint`
+  guard, a usage string `--help` prints and a refused invocation reprints, and the same platform
+  runner every other recipe writes through. `scripts/property.js` reads the declaration via the
+  existing catalogue loader — the same call `just validate` and the sync read — and renders two argv
+  shapes, `create` and `update`. The argv's *flags* are the sync effect's own property commands: the
+  recipe parses the declaration and builds the argv, and the suite pins that argv equal to the call
+  the sync effect makes for the same declaration against the platform double. That is deliberate: the
+  alternative — exporting the command render out of `deployment.js` and sharing it — would edit the
+  sync path, which this slice's non-goals forbid. One carrier of the declaration
+  (`templates/default.json`), one argv per verb, held
   together by a test rather than by a shared export.
 - **The guide seam.** The runbook is a section of `docs/apply.md` placed by its heading order,
-  written in the guide's existing style: the operator read's sections above it state operator state
-  and cite ADR-0053, and this section states the procedure the ADR's Decision points at. The pins in
-  `tests/docs.test.js` read the page the way the actor-split pin already does — the heading order and
-  the terms the section must carry — so a moved or gutted section fails rather than reviews.
-- **The pattern each piece follows.** The script follows `scripts/schedule.js` and `scripts/sync.js`:
-  `parseArgs`, a `USAGE` string, positional validation before any platform read, one `main` through
-  `entrypoint`, a JSON receipt on stdout. The pins follow the existing recipe surface:
-  `tests/cli.test.js`'s `REACHED_HERE` entry with a refused invocation, the justfile command pin, and
-  `tests/docs.test.js`'s prose pins beside the actor split's.
+  written in the guide's existing style: the page's opening already states the owner/admin split and
+  quotes the platform's refusal without citing ADR-0053, and the sections above the new one carry
+  setup steps, not procedure. This section states the procedure the ADR's Decision points at and
+  carries the guide's ADR-0053 link; `### The operator read and its record` sits below it, inside
+  the prerequisites. The pins in `tests/docs.test.js` read the page the way the actor-split pin
+  already does — the heading order and the terms the section must carry — so a moved or gutted
+  section fails rather than reviews.
+- **The pattern each piece follows.** `scripts/property.js` follows `scripts/schedule.js` and
+  `scripts/sync.js`: `parseArgs`, a `USAGE` string, positional validation before any platform read,
+  one `main` through `entrypoint`, a JSON receipt on stdout. The pins follow the existing recipe
+  surface: `tests/cli.test.js`'s `REACHED_HERE` entry with a refused invocation, the justfile
+  command pin, and `tests/docs.test.js`'s prose pins beside the actor split's.
 - **Deletion test.** Delete the `property` recipe or the script's argv rendering and `tests/cli.test.js`
   and the property unit tests fail; delete the guide's section or move it and the docs pin fails;
   change `templates/default.json`'s options and the recipe's rendered argv follows with no code edit,
@@ -172,18 +177,20 @@ The change sits behind two seams and adds none: the recipe surface and the guide
 
 ## Implementation Decisions
 
-- **D1 — The recipe surface is `just property <create|update> [name]`.** The justfile carries one
-  `property` recipe delegating to the property recipe's script with its arguments forwarded, and
-  nothing else: no flags, no name and no command copy. The script keeps its `main` private, runs it
-  through the one entrypoint guard, prints a usage string on `--help`, and refuses a missing verb, an
-  unknown verb or extra positional arguments by printing that same usage. The surface is exactly the
-  two verbs and the optional name; no `--dry-run`, no converge verb and no third verb is added.
-- **D2 — The name resolves from the declaration, never from a literal.** The script reads
-  `templates/default.json` through the existing catalogue loader and takes the declared properties as
-  the only name set. When the name is omitted, it resolves only if the declaration carries exactly one
-  property; a declaration with zero or several properties and no name is refused, naming the declared
-  properties. A name the declaration does not carry is refused before any platform call, naming the
-  declared properties. No `hold-reason` literal appears in the justfile, in the script's name
+- **D1 — The recipe surface is `just property <create|update> [name]`, backed by
+  `scripts/property.js`.** The justfile carries one `property` recipe delegating to
+  `scripts/property.js` with its arguments forwarded, and nothing else: no flags, no name and no
+  command copy. `scripts/property.js` keeps its `main` private, runs it through the one entrypoint
+  guard, prints a usage string on `--help`, and refuses a missing verb, an unknown verb or extra
+  positional arguments by printing that same usage. The surface is exactly the two verbs and the
+  optional name; no `--dry-run`, no converge verb and no third verb is added.
+- **D2 — The name resolves from the declaration, never from a literal.** `scripts/property.js`
+  reads `templates/default.json` through the existing catalogue loader and takes the declared
+  properties as the only name set. When the name is omitted, it resolves only if the declaration
+  carries exactly one property; a declaration with zero or several properties and no name is refused,
+  naming the declared properties. A name the declaration does not carry is refused before any
+  platform call, naming the declared properties. No `hold-reason` literal appears in the justfile, in
+  the script's name
   resolution or in the guide's command.
 - **D3 — The argv matches the sync plan's property commands.** `create` renders `property create
   --name <name> --type <type> --description <description>`, then one `--option <option>` per declared
@@ -336,10 +343,10 @@ This page adds only a page under `docs/specs/` and its index row, so the suite i
 commit; the delivery children's checks are the first place the recipe and the page's pins are read.
 
 **Today's declaration renders one property.** `templates/default.json` declares `properties` with one
-entry: name `hold-reason`, type `select`, description `Why a ticket is blocked. Written only by the
-stuck route.`, options `needs-info`, `needs-decision`, `external`, `host-unreachable` in that order.
-The recipe reads this entry through the catalogue loader, so the name, type, description and option
-order are the declaration's, never a copy.
+entry today — name `hold-reason`, type `select`, description `Why a ticket is blocked. Written only
+by the stuck route.` — so D2's single-property default resolves and the recipe renders one create or
+one update command. The recipe reads this entry through the catalogue loader, so the name, type,
+description and the option list with its order are the declaration's, never a copy here.
 
 **The platform's two property operations, as the CLI spells them.** `multica property create` takes
 `--name` and `--type` (required) plus `--description` and repeatable `--option`. `multica property
