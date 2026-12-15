@@ -56,6 +56,29 @@ existing project has no create call to carry it; no project-creation recipe exis
 bootstrap path is documented. [ADR-0057](../docs/adr/0057-the-alignment-with-multica-0-15-1.md)
 records the 0.15.1 reading behind both calls.
 
+## Bootstrap the workspace properties
+
+On a workspace that does not yet carry a property the catalog declares, `just sync` plans an
+owner/admin-only `property create`. Every agent runtime is refused it: the platform answers
+`You do not have permission to access this resource`, exit 3, and a seat stops at that operation,
+recording the plan instead of retrying it
+([ADR-0053](../docs/adr/0053-owner-admin-operations-are-the-human-lane.md)).
+
+The human is the actor: a workspace owner or admin runs `just property create` once, under their
+own credentials, in their own shell. The recipe renders the command from `templates/default.json`,
+the declaration's one carrier; the name is optional, defaulting when the declaration carries one
+property and required, naming the property, when it carries several. A name the catalog does not
+declare is refused before any platform call.
+
+A live property that differs from the declaration shows on `multica property list`, or as a
+`property` line `just audit` prints. Repair it with `just property update`: update takes no
+`--type`, and `--option` replaces the whole option list while keeping option ids and the values
+already written to them.
+
+Read the result back with `multica property list`, which shows the declared definition with the
+options in declared order. After that, `just sync --dry-run` plans no property operation and the
+next `just sync` and daily sync converge.
+
 ## Repository prerequisites
 
 The catalog cannot set repository settings, so an operator owns these before a Factory
