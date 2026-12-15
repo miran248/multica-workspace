@@ -117,6 +117,54 @@ test('the guide splits the sync by the actor each operation needs', () => {
   assert.deepEqual(violations, []);
 });
 
+test('the guide carries the property bootstrap runbook in place and with its terms', () => {
+  // The section is the procedure ADR-0053's Decision points at: placed between project creation
+  // and repository prerequisites, stating the refusal, the human's command, the drift repair, the
+  // readback and the convergence, and restating no declared option list or fixed argv.
+  const body = read('docs/apply.md');
+  const violations = [];
+  const [created, bootstrap, prerequisites] = [
+    '## Create a project',
+    '## Bootstrap the workspace properties',
+    '## Repository prerequisites',
+  ].map(heading => body.indexOf(`\n${heading}\n`));
+  if ([created, bootstrap, prerequisites].includes(-1))
+    violations.push('docs/apply.md: a bootstrap heading is missing');
+  else if (!(created < bootstrap && bootstrap < prerequisites))
+    violations.push('docs/apply.md: Bootstrap the workspace properties is not between the two headings');
+  const section = bootstrap !== -1 && prerequisites > bootstrap
+    ? body.slice(bootstrap, prerequisites).replace(/\s+/g, ' ') : '';
+  if (!section) violations.push('docs/apply.md: no Bootstrap the workspace properties section');
+  else {
+    for (const [term, pattern] of [
+      ['the sync plan\'s property create', /`just sync` plans an owner\/admin-only `property create`/],
+      ['the exit-3 refusal on every agent runtime', /Every agent runtime is refused it: the platform answers `You do not have permission to access this resource`, exit 3/],
+      ['the seat stopping to record the plan', /a seat stops at that operation, recording the plan instead of retrying it/],
+      ['the human as the actor', /The human is the actor/],
+      ['the human\'s own credentials', /under their own credentials/],
+      ['the one create run', /`just property create`/],
+      ['the declaration as the one carrier', /`templates\/default\.json`, the declaration\'s one carrier/],
+      ['the drift case', /shows on `multica property list`, or as a `property` line `just audit` prints/],
+      ['the update repair', /Repair it with `just property update`/],
+      ['no --type on update', /update takes no `--type`/],
+      ['--option replaces the list keeping ids', /`--option` replaces the whole option list while keeping option ids/],
+      ['the declared-order readback', /`multica property list`, which shows the declared definition with the options in declared order/],
+      ['the dry-run convergence', /`just sync --dry-run` plans no property operation/],
+      ['the daily sync convergence', /next `just sync` and daily sync converge/],
+      ['the ADR-0053 link', /\[ADR-0053\]\(\.\.\/docs\/adr\/0053-owner-admin-operations-are-the-human-lane\.md\)/],
+    ]) if (!pattern.test(section)) violations.push(`docs/apply.md bootstrap: no ${term}`);
+    // The declaration stays the one carrier: an option list or fixed hold-reason argv here drifts.
+    for (const option of ['needs-info', 'needs-decision', 'external', 'host-unreachable'])
+      if (section.includes(option)) violations.push(`docs/apply.md bootstrap: restates the declared option ${option}`);
+    if (/hold-reason/.test(section)) violations.push('docs/apply.md bootstrap: carries the hold-reason literal');
+    if (/--name|--description/.test(section)) violations.push('docs/apply.md bootstrap: carries a fixed argv');
+  }
+  const readme = read('README.md');
+  if (readme.includes('Bootstrap the workspace properties') || readme.includes('just property'))
+    violations.push('README.md carries a second copy of the property bootstrap');
+  assert.deepEqual(violations, []);
+});
+
 test('the catalog still asserts repository state and reads none of it', () => {
   const prose = read('docs/apply.md').replace(/\s+/g, ' ');
   assert.match(prose, /cannot set repository settings/);
