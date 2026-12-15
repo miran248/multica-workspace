@@ -85,6 +85,7 @@ const REACHED_HERE = [
   { name: 'pr', refusal: [] },
   { name: 'verify', refusal: [] },
   { name: 'release', refusal: [] },
+  { name: 'guard', refusal: [] },
   { name: 'wake', refusal: [] },
 ];
 
@@ -158,6 +159,7 @@ test('the recipes and package scripts stay the commands the suite and CI run', (
     'node scripts/pr.js "$@"',
     'node scripts/verify.js "$@"',
     'node scripts/release.js "$@"',
+    'node scripts/guard.js "$@"',
     'node scripts/wake.js "$@"',
     'node scripts/sync.js "$@"',
     'node scripts/schedule.js "$@"',
