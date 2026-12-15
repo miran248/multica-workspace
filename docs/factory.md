@@ -79,22 +79,26 @@ condition that reopens it.
 - **`role`** is the seat the row assigns: one of the five agent roles, the `human` seat, `owner`
   (the live assignee), `author` (the role in the latest `delivered` record), `previous` (the pair
   in the latest `stuck` record) or `none`.
-- **`dispatch`** is `mention` or `none`: whether the record carries one mention of the resolved
-  seat. An agent mention starts that agent's run and the record is its evidence; the member
-  mention notifies and starts nothing. A `none` row carries no mention: its position is the starter,
-  and the wake that position starts is ADR-0006's.
+- **`dispatch`** is `mention`, `none`, or the `promoted` row's kind-keyed map: whether the record
+  carries one mention of the resolved seat. An agent mention starts that agent's run and the record
+  is its evidence; the member mention notifies and starts nothing. `just promote` and `just close`
+  read the row's map by the ticket's kind, so a container's promotion is quiet and a leaf's record
+  mentions its planned owner. A `none` row carries no mention: its position is the starter, and the
+  wake that position starts is ADR-0006's.
 - **`property`** is absent, or the route's `hold-reason` operation.
 
-`just route <ticket> <event>` resolves the row from the ticket's live position and, unless
-`--dry-run`, applies it: the writes and their order, its `--no-start` suppression and the residual it
-leaves are ADR-0006's. The record is one line, `**event**` · `from` → `to` · the resolved seat's
+`just route <ticket> <event> [--prose-file <path>]` resolves the row from the ticket's live
+position and, unless `--dry-run`, applies it: the writes and their order, its `--no-start`
+suppression and the residual it leaves are ADR-0006's, and one row is applied per ticket per run.
+`just route` writes the run's handoff prose before the position write, and the record is one line,
+`**event**` · `from` → `to` · the resolved seat's
 mention, with a note below it only when there is one; it is the comment's first line, and on a
-`mention` row its mention is the starter. A transition is exactly one comment — the line plus at
-most one note inside `routes/budgets.json`'s budget — and a run with more to say edits the ledger or
-the spec rather than posting beside it. A record that would carry a second mention, one of a seat
-the row did not resolve to, or any mention on a `none` row is refused before anything is written,
-and the ticket's revision is read again before the first write, so a board that already moved is
-refused with nothing written.
+`mention` row its mention is the starter and last write. A transition is exactly one comment — the
+line plus at most one note inside `routes/budgets.json`'s budget — and a run with more to say edits
+the ledger or the spec rather than posting beside it. A record that would carry a second mention,
+one of a seat the row did not resolve to, or any mention on a `none` row is refused before anything
+is written, and the ticket's revision is read again before the first write, so a board that already
+moved is refused with nothing written.
 
 A seat learns where a ticket stands in one call: `just ticket <key>` prints the state line, the latest
 record per event, the open linked pull request with its head and base, and, for a container, the
@@ -108,20 +112,29 @@ No platform step handler or workflow status reference is a carrier beside this t
 trial refused a move for every row, and [ADR-0057](adr/0057-the-alignment-with-multica-0-15-1.md)
 records the per-row reading and the condition a row would move on.
 
-`just promote <epic>` walks the live children and applies the
-`promoted` row to the frontier stage's `backlog` children; `just audit` reports every drift between
-the table, the catalogue, the live workflow and the open tickets — the ticket's body against the
+`just promote <epic>` walks the live children and applies the `promoted` row, with its kind-keyed
+dispatch, to the frontier stage's `backlog` children; `just audit` reports every drift between the
+table, the catalogue, the live workflow and the open tickets — the ticket's body against the
 writer's lint, a live body still carrying `Branch:`, a live carrier still instructing a retired rule
 declared in `templates/declared.json`, a delivery pull request based on `main`, a
 partial row in any of its three residual states (a `promoted` record with no position behind it, a
 record whose position never followed it, and a run that ended without writing a record), a child
 staged outside its iteration, a parentless ticket an agent seat owns, a wakeup rule outside the
 declared set in `templates/declared.json`, a ticket nothing can start — open, blocker-free, no run in
-flight, no armed rule, and a position no lane rests in, except a container left in `todo` with an
-open child, which prints whatever rules it carries — and a `hold-reason` that disagrees with the
-position —
+flight, no armed rule, and a position no lane rests in — an open ticket left at `todo`, one line
+naming the `claimed` recovery row, and a `hold-reason` that disagrees with the position —
 writes nothing, and exits non-zero on a line. Nothing else — not a role file, not a skill, not this guide — decides a
 transition.
+
+`todo` is a recovery-only position: no row in `routes/table.json` lands a ticket there, and a
+promotion moves a ticket straight to `in_progress`. A ticket a person sets to `todo` is recovered by
+one call, `just route <ticket> claimed` — the declared `claimed` row — and `just audit` prints one
+line for any open ticket sitting there.
+
+The terminal-run guard is `just guard <ticket>`: the recipe reads the platform's run record for the
+ticket's latest comment-started run and owns the whole condition. When it is unmet it writes nothing
+and posts nothing, and when a run ended without a record it applies the table's `stuck` row naming
+the run and its stop reason.
 
 **The agent roles the table resolves** are the catalogue's five bindings; the `human` seat is the
 workspace's approval owner; `owner` is the ticket's live assignee, so promotion never changes who
@@ -187,7 +200,10 @@ children above it — `issue update --stage` on those two tickets, no position, 
 because the platform's stage barrier orders children by number; once the release has started the pair
 is in flight and is not moved. The number is bookkeeping for the barrier; the kind is what every seat
 and every recipe reads. [The merged spec's D12](specs/one-declared-set.md) states the one pair shape
-and the in-flight case.
+and the in-flight case; the closing-pair contract is the released
+[closing-pair spec](specs/candidate-verification-and-release-readback.md): candidate verification
+reads the container's integration branch head before the release merges, and the Planner's release
+readback is the epic's acceptance.
 
 The verdict is acceptance, not the merge: a PASS permits the release merge, and the epic's acceptance
 reads the Planner's release readback after that merge, so a non-PASS completes the verification
@@ -240,12 +256,15 @@ A human act reads the one `human` seat — the table's `human` role, which is th
 
 `just epic` is the door for a container: it creates the epic in `backlog` and the stage-1 spec child
 with the project and the planned owner, the child rendered `Kind: spec`, and a rerun of the same
-command writes nothing. The Planner applies the answer at the kickoff: it applies the labels to the
-epic, records the `human` seat on the epic as a readback, then applies the `promoted` and `claimed`
-rows to the epic and to its stage-1 spec child, so both sit in `in_progress` on the Planner. A
-container's positions are one sequence — `backlog`, `todo`, `in_progress`, `done` or `cancelled` —
-and `todo` is never a resting place: the container holds `in_progress` while its children run, and
-its resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
+command writes nothing. `just kickoff <epic> --label <name>` carries the kickoff's mechanical acts:
+it applies the answered labels to the epic, records the `human` seat on the epic as a readback,
+opens the `## Iterations` ledger, applies one `promoted` row per ticket through the route plan — a
+container's promotion is quiet, the stage-1 spec child mention-started, never `claimed` — and
+reconciles the wakes; a rerun writes nothing. A container's positions are one sequence — `backlog`,
+`todo`, `in_progress`, `done` or `cancelled` — and `todo` is never a resting place: it is a
+recovery-only position, and a ticket a person sets there is recovered by
+`just route <ticket> claimed`. The container holds `in_progress` while its children run, and its
+resting places are `backlog`, a gate's `in_review` and terminal. The labels are set before the
 spec PR exists, so the whole slice shares them; a label added later applies at the next PASS.
 
 The acts select the planned owner at publication, not a position: a `has-human-implementer` child is
@@ -263,7 +282,7 @@ a status and not a second lane.
 ## The spec is a stage-1 child
 
 The Planner creates the spec as the epic's stage-1 child in `backlog`, moves it through the
-kickoff's `promoted` and `claimed` rows, and in that child's run writes the spec,
+kickoff's `promoted` row (never `claimed`), and in that child's run writes the spec,
 forks the integration branch — the epic's key — from its
 parent container's branch, `main` only at the root, at the spec sha before the spec PR exists,
 publishes the whole iteration with `to-tickets` — every delivery child under that container, in
@@ -340,7 +359,8 @@ The candidate verification child is published in the spec run first, and the rel
 in `backlog`, as the epic's highest stage and last publication. Its body carries its instance —
 the same `Repo:` and `Kind: release`, the release branch into the branch its container descends
 from, the included children and the `## NON-GOALS` union; the procedure itself lives in
-`roles/release.md`. The release is held in `backlog` until the candidate verification is `done` with
+`roles/release.md`, within the released
+[closing-pair contract](specs/candidate-verification-and-release-readback.md). The release is held in `backlog` until the candidate verification is `done` with
 a PASS naming a verified candidate tree; then the `promoted` row hands it to the release seat at
 `in_progress`, and its verdict is the Reviewer's `in_review`. The lane's act order is the target's
 preconditions first, then the head, the pull request and `delivered`: `just release <ticket>` runs
@@ -597,7 +617,10 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
   Merge what improves the codebase; a breach of the goal is a question to answer, not a veto.
   Never implement work whose planned owner is an agent.
 - **Planner.** Create the epic in `backlog` and the stage-1 spec child with `just epic`; at the
-  kickoff apply the chosen labels to the epic, record the one `human` seat — the workspace's approval owner — on the epic as a readback, then apply the `promoted` and `claimed` rows to the epic and its stage-1 spec child. In that child's run, fork the integration
+  kickoff run `just kickoff <epic> --label <name>` for the chosen labels, record the one `human`
+  seat — the workspace's approval owner — on the epic as a readback, open the ledger, apply one
+  `promoted` row per ticket (the container quiet, its stage-1 spec child mention-started, never
+  `claimed`) and reconcile the wakes. In that child's run, fork the integration
   branch — the epic's key — from its parent container's branch, `main` only at the root, at the
   spec sha, write the spec recording `integration:`,
   and publish every delivery child in `backlog` with its planned owner, its stage, its
@@ -620,7 +643,9 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
 - **Reviewer.** Owns every `in_review` verdict on a ticket: one verdict at the exact head, evidence
   per criterion, then the row the exit rule chooses — `fail` or `changes` back to the author, `pass`
   to the gate, or `merged`/`pass-nopr` as the exit rule names. Post the verdict first, at the
-  reviewed head, before the row, because the record's mention starts the next run. A spec PASS
+  reviewed head, before the row, because the record's mention starts the next run; the Reviewer's
+  merge comment precedes the `merged` row, and every handoff prose precedes the position write. A
+  spec PASS
   reviews the spec and its proposed breakdown and applies the exit rule's first act: under
   `has-human-spec` it leaves the PR open and takes `pass`, and without the label the merge is the
   Reviewer's, at the reviewed head. Never enable auto-merge on a spec PR. A delivery or release PASS posts the verdict at the exact head and
@@ -653,9 +678,12 @@ whose turn it is, is the assignee, and that is a ticket's fact rather than the g
 ## The handoff is proved
 
 The linked pull request is the delivery handoff. The record and its one mention are the dispatch on a
-`mention` row: the position and the role are written with `--no-start`, and the mention of the
-resolved seat starts that seat's run, or — for the member seat — notifies without starting one. The
-order and its one exception are ADR-0006's. The record is one
+`mention` row — a `none` row, and a container's kind-keyed `promoted` row, carries none: the position
+and the role are written with `--no-start`, and the mention of the resolved seat starts that seat's
+run, or — for the member seat — notifies without starting one. `just route <ticket> <event>
+--prose-file <path>` writes the run's handoff prose before the position write, so a position-started
+wake reads it; on a mention row the record is the starter and last write. The order and its one
+exception are ADR-0006's. The record is one
 line on the comment's first line — `**event**` · `from` → `to` · the resolved seat's mention — so the
 transition is stated once, and the prose a seat needs sits below it. The link comes
 first: after a run opens a pull request it reads the ticket's linked pull requests and moves
