@@ -29,7 +29,7 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_APP_URL, ROOT, readAsset } from './config.js';
 import { entrypoint } from './cli.js';
 import { run, unpack } from './platform.js';
-import { NO_BASE, ancestryOf, baseOf, kindOf, renderTemplate } from './route.js';
+import { NO_BASE, ancestryOf, assertSurfaceSlots, baseOf, kindOf, loadBudgets, renderTemplate, words } from './route.js';
 import { openLinks } from './ticket.js';
 
 /** The pull-request body's one carrier: the template declares the slots and the recipe fills them
@@ -155,7 +155,11 @@ export function renderPr({ ticket, workspaceUrl, body }, { root = ROOT, template
   if (!workspaceUrl) throw new Error('The pull request body names the ticket\'s workspace link and no workspace origin was read');
   const prose = String(body ?? '').trim();
   if (!prose) throw new Error('The pull request body renders `{{body}}` and nothing filled it; the description is the run\'s `--body-file`');
-  return renderTemplate(template, { body: prose, link: `[${key}](${workspaceUrl}/issues/${key})` });
+  const budget = loadBudgets(root).pr_body_words;
+  if (words(prose) > budget) throw new Error(`The pull request body is ${words(prose)} words; the budget is ${budget}`);
+  const values = { body: prose, link: `[${key}](${workspaceUrl}/issues/${key})` };
+  assertSurfaceSlots('pull-request-body', values, root);
+  return renderTemplate(template, values);
 }
 
 /** The pushed refs, resolved before anything is created: the prose describes the branch the

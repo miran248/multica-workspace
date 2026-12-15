@@ -1,0 +1,55 @@
+// The declared surface parity fixture: one mutation-driven check over the inventory, the template
+// files, the budgets and the closed renderer map. The clean table returns no violation; every
+// failure is paired with the mutation that must produce it.
+export const templateSlots = text => [...new Set([...String(text).matchAll(/\{\{([^{}]+)\}\}/g)].map(([, name]) => name))];
+
+const recipeTokens = carrier => [...String(carrier ?? '').matchAll(/\bjust ([a-z][a-z0-9-]*)/g)].map(([, name]) => name);
+
+export function surfaceViolations({ surfaces, templates = {}, budgets = {}, renderers = {}, messageRecipes = [] } = {}) {
+  const problems = [];
+  const rows = surfaces?.surfaces ?? [];
+  const ids = new Set();
+  for (const row of rows) {
+    if (ids.has(row.id)) problems.push(`${row.id}: duplicate surface id`);
+    ids.add(row.id);
+    if (row.class === 'free-prose') {
+      if (Object.hasOwn(row, 'template')) problems.push(`${row.id}: free-prose row owns a template`);
+      if (row.slots !== undefined) problems.push(`${row.id}: free-prose row declares slots`);
+      if (Object.hasOwn(renderers, row.id)) problems.push(`${row.id}: free-prose row has a renderer`);
+      if (templates[`routes/${row.id}.md`] !== undefined) problems.push(`${row.id}: free-prose row has a template file routes/${row.id}.md`);
+    } else {
+      if (!row.template) problems.push(`${row.id}: missing template`);
+      else if (!Object.hasOwn(templates, row.template)) problems.push(`${row.id}: template ${row.template} is missing`);
+      else {
+        const placeholders = templateSlots(templates[row.template]).sort();
+        const declared = (row.slots ?? []).map(slot => slot.name).sort();
+        if (JSON.stringify(placeholders) !== JSON.stringify(declared))
+          problems.push(`${row.id}: template slots ${placeholders.join(', ') || 'none'} ≠ declared ${declared.join(', ') || 'none'}`);
+      }
+      if (row.slots) {
+        const names = row.slots.map(slot => slot.name);
+        if (new Set(names).size !== names.length) problems.push(`${row.id}: slot list is not distinct`);
+      }
+      if (!Object.hasOwn(renderers, row.id)) problems.push(`${row.id}: no renderer in the closed map`);
+    }
+    if (row.budgets === 'none') {
+      if (row.class !== 'free-prose') problems.push(`${row.id}: shaped surface declares no budget`);
+    } else {
+      for (const key of row.budgets ?? []) {
+        if (!Object.hasOwn(budgets, key) || !Number.isInteger(budgets[key]) || budgets[key] < 1)
+          problems.push(`${row.id}: budget key ${key} is absent from routes/budgets.json`);
+      }
+    }
+  }
+  for (const id of Object.keys(renderers))
+    if (!ids.has(id)) problems.push(`renderer ${id} is absent from the table`);
+  for (const path of Object.keys(templates)) {
+    if (!path.startsWith('routes/') || !path.endsWith('.md')) continue;
+    if (!rows.some(row => row.class !== 'free-prose' && row.template === path))
+      problems.push(`template file ${path} is absent from the table`);
+  }
+  for (const recipe of messageRecipes)
+    if (!rows.some(row => recipeTokens(row.carrier).includes(recipe)))
+      problems.push(`justfile message recipe ${recipe} is absent from the table`);
+  return problems;
+}

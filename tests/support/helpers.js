@@ -39,7 +39,7 @@ const RUNTIME_IDS = { pi: PI_RUNTIME, dsh: DSH_RUNTIME };
 export function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'multica-workspace-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const dir of ['schemas', 'templates', 'roles', 'shared', 'skills']) cpSync(join(ROOT, dir), join(root, dir), { recursive: true });
+  for (const dir of ['schemas', 'templates', 'roles', 'shared', 'skills', 'routes']) cpSync(join(ROOT, dir), join(root, dir), { recursive: true });
   mkdirSync(join(root, 'migrations'));
   // The binding mirrors the catalog's declared pins, so a changed pin fails loudly here.
   const providers = roleProviders(readJSON(join(root, 'templates/default.json')));
