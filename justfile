@@ -57,6 +57,10 @@ file *args:
 epic *args:
     node scripts/epic.js "$@"
 
+# Kick off an epic's mechanical acts in one idempotent call: labels, the human readback, the ledger row, the promoted rows and the wakes.
+kickoff *args:
+    node scripts/kickoff.js "$@"
+
 # Run the terminal-run guard: the whole condition in one recipe; unmet writes and posts nothing.
 guard *args:
     node scripts/guard.js "$@"
