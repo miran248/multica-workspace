@@ -61,6 +61,10 @@ epic *args:
 kickoff *args:
     node scripts/kickoff.js "$@"
 
+# Run the terminal-run guard: the whole condition in one recipe; unmet writes and posts nothing.
+guard *args:
+    node scripts/guard.js "$@"
+
 # Reconcile a container's wake rules: the heartbeat on every container, the park release on one that files child epics.
 wake *args:
     node scripts/wake.js "$@"
