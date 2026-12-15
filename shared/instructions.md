@@ -13,6 +13,7 @@
 
 ## Delivery
 - One open PR per delivering ticket, one squash; Conventional Commits `type(scope): summary, TICKET`; GitHub appends `(#N)`.
+- The run's Git identity is preconfigured before the run starts. A run never sets or overrides it on its own initiative — no `git config user.*` in any scope, no `git -c user.*`, no `git commit --author` — and keeps the configured identity unless asked; a `## Managed Git Identity` block in the per-turn message is the only override.
 - The integration branch is the epic's key; every PR head is the delivering ticket's key; the epic never heads a PR, holds no link.
 - Repo: the ticket's `Repo:`, else the project's only repository; Base: read the body's `Kind:` and
   the parent's ancestry, and merge the base in before review. A `spec` or a `delivery` child's pull
