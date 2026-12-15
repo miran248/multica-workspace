@@ -10,7 +10,8 @@ import {
 } from '../scripts/wake.js';
 import { drift } from '../scripts/audit.js';
 import { loadBudgets, loadTable, parseRecord } from '../scripts/route.js';
-import { agentId, seats, ticket } from './support/routes.js';
+import { executeGuard, guardText } from '../scripts/guard.js';
+import { agentId, platformDouble, seats, ticket } from './support/routes.js';
 import { id } from './support/platform.js';
 
 const PLANNER = agentId('planner');
@@ -275,11 +276,10 @@ test('the guard instruction is the catalogue text, pinned, and names the one row
   const member = declared.wakes.find(item => item.name === GUARD_NAME);
   assert.ok(member, 'the declared table carries the terminal-run guard');
   assert.equal(member.instruction, GUARD_INSTRUCTION);
-  assert.match(GUARD_INSTRUCTION, /latest comment-started run/);
-  assert.match(GUARD_INSTRUCTION, /wrote no record inside its window/);
-  assert.match(GUARD_INSTRUCTION, new RegExp(`--hold ${GUARD_HOLD}`));
-  assert.match(GUARD_INSTRUCTION, /write nothing and post nothing/);
-  assert.match(GUARD_INSTRUCTION, /It writes no other row and is never a router/);
+  assert.match(GUARD_INSTRUCTION, /`just guard <ticket>`/);
+  assert.match(GUARD_INSTRUCTION, /writes nothing and posts nothing when the condition is unmet/);
+  assert.match(GUARD_INSTRUCTION, /writes no row but `stuck` and is never a router/);
+  assert.doesNotMatch(GUARD_INSTRUCTION, /just route|--hold needs-info|latest comment-started run/);
   const planner = readFileSync(join(ROOT, 'roles/planner.md'), 'utf8');
   assert.match(planner, /terminal-run guard/);
   assert.match(planner, /mode once/);
@@ -375,6 +375,78 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
     content: `A note for [@miran](mention://member/${seats().human}) and no agent.` }];
   assert.equal(planGuard({ issue: silent, timeline: mentionOnly, runs: [], table, context }), null);
   assert.ok(planGuard({ issue: silent, timeline: mentionOnly, runs, table, context }));
+});
+
+const guardTicket = (overrides = {}) => ({
+  id: id(510), identifier: 'MIR-510', status: 'in_progress', status_category: 'in_progress',
+  assignee_type: 'agent', assignee_id: agentId('implementer'), revision: 5,
+  description: 'Repo: miran248/multica-workspace\nKind: delivery\n\n## GOAL\n\nA ticket.\n',
+  labels: [], properties: {}, ...overrides,
+});
+const guardRun = (overrides = {}) => ({ id: 'run-1', kind: 'comment', status: 'completed',
+  created_at: '2026-12-12T20:55:10Z', started_at: '2026-12-12T20:55:10Z',
+  completed_at: '2026-12-12T20:56:40Z', ...overrides });
+
+test('just guard is silent and writes nothing when the condition is unmet', () => {
+  const cases = [
+    ['closed ticket', () => ({ issue: guardTicket({ status: 'done', status_category: 'done' }), runs: [guardRun()] })],
+    ['no comment-started run', () => ({ issue: guardTicket(), runs: [{ ...guardRun(), kind: 'assignment' }] })],
+    ['run in flight', () => ({ issue: guardTicket(), runs: [guardRun({ status: 'running', completed_at: null })] })],
+    ['record inside the run window', () => ({ issue: guardTicket(), runs: [guardRun()],
+      timeline: [{ type: 'comment', created_at: '2026-12-12T20:55:20Z',
+        content: '**claimed** · `todo/implementer` → `in_progress`' }] })],
+    ['healed stuck record naming the run', () => ({
+      issue: guardTicket({ status: 'blocked', status_category: 'blocked', assignee_id: agentId('planner') }),
+      runs: [guardRun()],
+      timeline: [{ type: 'comment', created_at: '2026-12-12T20:59:00Z',
+        content: `**stuck** · \`in_progress/implementer\` → \`blocked\` · [@planner](mention://agent/${agentId('planner')})\n\nrun run-1 ended completed with no record` }],
+    })],
+  ];
+  for (const [label, build] of cases) {
+    const fields = build();
+    const double = platformDouble({ ...fields });
+    const plan = executeGuard({ runner: double.runner, workspace: 'w', reference: double.state.issue.id });
+    assert.equal(plan, null, `${label}: planned a row`);
+    assert.equal(guardText(plan), '', `${label}: printed bytes on the unmet path`);
+    assert.deepEqual(double.writes(), [], `${label}: wrote on the unmet path`);
+    assert.equal(double.state.issue.status, fields.issue.status);
+    assert.equal(double.state.comments.length, 0, `${label}: posted a comment on the unmet path`);
+  }
+});
+
+test('just guard applies the stuck row naming the run, top-level unless its trigger places it, and --dry-run writes nothing', () => {
+  const double = platformDouble({ issue: guardTicket(), timeline: [], runs: [guardRun()] });
+  const plan = executeGuard({ runner: double.runner, workspace: 'w', reference: double.state.issue.id });
+  assert.ok(plan, 'a terminal run with no record planned no stuck row');
+  assert.equal(plan.route.event, 'stuck');
+  assert.equal(plan.status, 'blocked');
+  assert.equal(plan.property.value, GUARD_HOLD);
+  assert.equal(plan.parent, null);
+  assert.equal(double.state.issue.status, 'blocked');
+  assert.equal(double.state.issue.assignee_id, agentId('planner'));
+  assert.equal(double.state.properties['hold-reason'], GUARD_HOLD);
+  assert.equal(double.state.comments.length, 1);
+  assert.equal(parseRecord(double.state.comments[0].content, loadTable(ROOT)).note,
+    'run run-1 ended completed with no record');
+  assert.deepEqual(double.writes().map(([, action, sub]) => (sub === 'add' ? 'comment add' : action)),
+    ['status', 'assign', 'property', 'comment add']);
+  assert.match(guardText(plan), /placement: top-level comment/);
+
+  const dry = platformDouble({ issue: guardTicket(), runs: [guardRun()] });
+  const dryPlan = executeGuard({ runner: dry.runner, workspace: 'w', reference: dry.state.issue.id, dryRun: true });
+  assert.ok(dryPlan);
+  assert.deepEqual(dry.writes(), [], 'the dry run wrote');
+  assert.equal(dry.state.issue.status, 'in_progress');
+  assert.match(guardText(dryPlan), /write: multica issue status .* blocked --no-start/);
+
+  const trigger = id(961);
+  const current = guardRun({ id: 'run-current', created_at: '2026-12-12T20:54:00Z',
+    started_at: '2026-12-12T20:54:00Z', completed_at: '2026-12-12T20:54:20Z', trigger_comment_id: trigger });
+  const placed = platformDouble({ issue: guardTicket(), runs: [current, guardRun()], commentTriggered: true });
+  const placedPlan = executeGuard({ runner: placed.runner, workspace: 'w', reference: placed.state.issue.id, task: 'run-current' });
+  assert.equal(placedPlan.parent, trigger);
+  assert.equal(placed.state.comments.at(-1).parent_id, trigger);
+  assert.match(guardText(placedPlan), new RegExp(`placement: reply under ${trigger}`));
 });
 
 test('a paused or spent rule is re-enabled in place, and another rule is left alone', () => {
@@ -583,4 +655,9 @@ test('a live park release whose condition or event type differs is updated in pl
 test('the wake recipe is registered beside the creator it reconciles', () => {
   const justfile = readFileSync(join(ROOT, 'justfile'), 'utf8');
   assert.match(justfile, /^# Reconcile a container's wake rules.*\nwake \*args:\n {4}node scripts\/wake\.js "\$@"$/m);
+});
+
+test('the guard recipe is registered beside the route and wake recipes', () => {
+  const justfile = readFileSync(join(ROOT, 'justfile'), 'utf8');
+  assert.match(justfile, /^# Run the terminal-run guard.*\nguard \*args:\n {4}node scripts\/guard\.js "\$@"$/m);
 });
