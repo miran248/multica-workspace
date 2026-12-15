@@ -26,7 +26,7 @@ import { countToolCalls, executeMeasure, renderMeasure, summarize } from '../scr
 import { drift, slicingDrift } from '../scripts/audit.js';
 import { belowFloor, declaredFloor, id } from './support/platform.js';
 import { agentId, comment, line, platformDouble, record, seats, ticket } from './support/routes.js';
-import { surfaceViolations } from './support/surfaces.js';
+import { boundaryViolations, surfaceViolations } from './support/surfaces.js';
 
 // The table is the fixture and the assertions read it: no row, status, role or budget is restated
 // here. P1a, P2, P4, P6, P7 and P8 are owned by the stages that can make them green; P1b, P3 and P5
@@ -2792,6 +2792,34 @@ test('A2 A6 every new template renders a live-shaped input at its budget, and on
   const prose = Array.from({ length: budgets.pr_body_words }, () => 'word').join(' ');
   assert.doesNotThrow(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: prose }));
   assert.throws(() => renderPr({ ticket: prTicket(), workspaceUrl: WORKSPACE_URL, body: `${prose} word` }), /The pull request body is/);
+});
+
+test('A4 the free-prose boundary reads once and a carrier teaching a free-prose surface a template fails', () => {
+  const guide = readAsset('docs/factory.md');
+  const carriers = {
+    'docs/factory.md': guide,
+    'GLOSSARY.md': readAsset('GLOSSARY.md'),
+    'shared/instructions.md': readAsset('shared/instructions.md'),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'roles')).filter(name => name.endsWith('.md'))
+      .map(name => [`roles/${name}`, readAsset(`roles/${name}`)])),
+    ...Object.fromEntries(readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => [`skills/${entry.name}/SKILL.md`, readAsset(`skills/${entry.name}/SKILL.md`)])),
+  };
+  assert.deepEqual(boundaryViolations({ guide, carriers }), []);
+  // A free-prose surface taught a template fails from the carrier side...
+  assert.notDeepEqual(boundaryViolations({ guide, carriers: { ...carriers,
+    'skills/pr/SKILL.md': `${carriers['skills/pr/SKILL.md']}\n## Merge Danger\n\nA template.\n` } }), []);
+  // ...and a template file for a free-prose row fails from the table side.
+  const surfaces = loadSurfaces(ROOT);
+  const templates = Object.fromEntries(readdirSync(join(ROOT, 'routes')).filter(name => name.endsWith('.md'))
+    .map(name => [`routes/${name}`, readAsset(`routes/${name}`)]));
+  assert.ok(surfaceViolations({ surfaces: structuredClone(surfaces), templates: { ...templates, 'routes/spec-page.md': 'A template.\n' },
+    budgets: { ...budgets }, renderers: { ...SURFACE_RENDERERS },
+    messageRecipes: ['close', 'epic', 'evidence', 'file', 'finding', 'pr', 'readback', 'route', 'verdict', 'verify'] })
+    .some(line => /spec-page: free-prose row has a template file/.test(line)));
+  // Losing the guide's one boundary section fails the boundary pin.
+  assert.notDeepEqual(boundaryViolations({ guide: guide.replace(/^## Agent message surfaces\n+[\s\S]*?\n\n## /m, '## '), carriers }), []);
 });
 
 test('A3 a free-prose surface owns no template, no slots and no renderer, and every budget key exists', () => {
