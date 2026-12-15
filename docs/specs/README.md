@@ -39,3 +39,4 @@ and is not edited after acceptance — a changed decision is a new spec.
 | [one-row-per-transition.md](one-row-per-transition.md) | One row per transition, and `todo` kept as a route out: `promoted` lands `in_progress`, containers start quietly, one row per ticket per run, comments before the position, `just guard` and `just kickoff` |
 | [agent-message-surfaces.md](agent-message-surfaces.md) | Declared agent message surfaces: the surface table, templates, machine-field recipes and the free-prose boundary |
 | [property-bootstrap-runbook-and-recipe.md](property-bootstrap-runbook-and-recipe.md) | The owner/admin property bootstrap runbook and recipe: the two verbs reading the declared catalog, the apply guide's section and their pins |
+| [preconfigured-git-identity.md](preconfigured-git-identity.md) | The preconfigured Git identity in the catalogue: the shared rule, its forbidden actions and the one override |
