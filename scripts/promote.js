@@ -101,11 +101,12 @@ function releaseGate(releaseStage, pair, verdict) {
   return { pass: false, reason: `withheld: verification ${verification.identifier} verdict class ${cls ?? 'unrecorded'}` };
 }
 
-/** `promoted` writes the position with `--no-start`, the owner with `--no-start` only when the child
- *  does not already hold it (0.15.1's same-seat assign is a no-op), then the record whose one mention
- *  of the child's planned owner starts it — the order a `mention` row writes, so there is no
- *  reversal here to keep (ADR-0006). */
-export function planPromotion({ table = loadTable(), children, context, run: executing, verdict = () => null }, options = {}) {
+/** A leaf `promoted` row writes the position with `--no-start`, the owner with `--no-start` only
+ *  when the child does not already hold it (0.15.1's same-seat assign is a no-op), then the record
+ *  whose one mention of the child's planned owner starts it. A container's promotion is quiet: no
+ *  mention, its resolved owner already holds it and its position is suppressed, so it starts nothing.
+ *  Both shapes are `planRoute`'s own, and this plan set refuses a second plan for one ticket id. */
+export function planPromotion({ table = loadTable(), children, context, run: executing, verdict = () => null, recordsFor = null }, options = {}) {
   const stage = frontier(children);
   if (!stage) return { stage: null, plans: [], skipped: [] };
   const waiting = workStage(children);
@@ -113,6 +114,7 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
     `pair waits on work stage ${waiting.stage} (${workOf(waiting).map(issue => issue.identifier).join(', ')})`;
   const plans = [];
   const skipped = [];
+  const planned = new Set();
   // A child still in `backlog` is skipped for the work stage it waits on; any other is named by the
   // position it already holds, unless the caller names the wait itself.
   const skip = (child, reason = child.status === 'backlog' ? waits : `already ${child.status}`) =>
@@ -140,14 +142,18 @@ export function planPromotion({ table = loadTable(), children, context, run: exe
         continue;
       }
     }
+    if (planned.has(String(child.id)))
+      throw new Error(`promote: two plans for ${child.identifier ?? child.id} in one plan set; one row per ticket per run`);
+    const records = recordsFor ? recordsFor(child) : (context?.records ?? []);
     plans.push(planRoute(
-      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child }, run: executing }, options));
+      { table, ticket: child, event: 'promoted', context: { ...context, ticket: child, records }, run: executing }, options));
+    planned.add(String(child.id));
   }
   return { stage: stage.stage, plans, skipped };
 }
 
 /** The stdout of a promotion: the stage, a line that says nothing was promoted when nothing was, the
- *  writes in the order they are made — the record last — and every child it skipped with the reason. */
+ *  writes in each row's own order, and every child it skipped with the reason. */
 export function promotionText({ stage, plans, skipped }) {
   const lines = [`stage ${stage}`];
   if (!plans.length) lines.push('nothing to promote');
@@ -159,9 +165,10 @@ export function promotionText({ stage, plans, skipped }) {
 const USAGE = `promote <epic> [--dry-run]
 
 Reads the epic's live children, takes the lowest open work stage, and applies \`promoted\` to each child
-still in \`backlog\` — the position and the owner with \`--no-start\` (the owner assign is omitted when
-the child already holds it, since 0.15.1's same-seat assign is a no-op), then the record whose one
-mention of the child's planned owner starts it. A \`release\` or \`verification\` child, read from the
+still in \`backlog\` — a leaf as one mention-started row (the position and the owner with
+\`--no-start\`, the owner assign omitted when the child already holds it, since 0.15.1's same-seat
+assign is a no-op, then the record whose one mention of the planned owner starts it) and a container
+quietly (no mention, no bare write, starts nothing). A \`release\` or \`verification\` child, read from the
 body's \`Kind:\`, is promoted only when every work child under its own container — a \`delivery\`
 ticket or a container child, which publishes no \`Kind:\` line — is terminal; until then it is
 skipped with the work stage it waits on. The closing pair is candidate verification then the
@@ -194,8 +201,11 @@ function main(args = process.argv.slice(2)) {
   // written: the run is read once, on the epic it was started on, and carries that ticket so each
   // child's record is placed on the child — a comment lives on the epic and the child cannot carry it.
   const started = startedBy({ runner: run, workspace, ticket: run(workspace, 'issue', 'get', epic) });
+  const recordsFor = started?.started_at
+    ? child => recordHistory(unpack(run(workspace, 'issue', 'comment', 'list', child.id), 'comments') ?? [], table)
+    : null;
   const { stage, plans, skipped } = planPromotion({
-    table, children, context, run: started, verdict: verdictReader({ runner: run, workspace, table }),
+    table, children, context, run: started, verdict: verdictReader({ runner: run, workspace, table }), recordsFor,
   });
   if (stage === null) {
     console.log(`no open stage under ${epic}; nothing to promote`);
