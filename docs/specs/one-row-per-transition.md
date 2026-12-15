@@ -175,8 +175,8 @@ no re-verification of the closing pair; no new wake purpose and no second rule f
     bound to the position the row already wrote.
 19. As a run, I want proposed prose carrying a mention refused, so that a handoff comment cannot
     queue a run nobody routed.
-20. As the Planner, I want the fixture to fail a plan that moves a position before its comments, so
-    that the comment-before-status order is a test and not a habit.
+20. As the Planner, I want the fixture to fail a plan that moves a position before its prose
+    comment, so that the comment-before-status order is a test and not a habit.
 21. As the Planner, I want `just guard <ticket>` to be the guard's whole condition, so that its one
     instruction is a recipe call and not a paragraph.
 22. As the Planner, I want the guard to write nothing and post nothing when the condition is unmet,
@@ -394,8 +394,9 @@ transition carries lands before a position write that starts work.**
 - The fixture builds, over every row of the table, a plan with prose and a record and asserts the
   position write is the last write and follows every comment on a position-started row, that prose
   precedes the position on every row, that a mention row's record is last after its position, that a
-  prose file carrying a mention is refused, and that a plan moving a position before its comments is
-  refused. This closes A9's fixture with the one platform-evidenced exception named.
+  prose file carrying a mention is refused, that a plan moving a position before its prose comment is
+  refused, and that a status write after a comment carrying a mention is refused. This closes A9's
+  fixture with the one platform-evidenced exception named.
 
 ### D8 — No second edit to live positions (item 8)
 
@@ -433,9 +434,9 @@ retired-term scan. `just validate`, `just test` and `just audit` are the checks.
 
 The closing pair's contract is read as released by
 `candidate-verification-and-release-readback.md` and is not re-decided: the candidate verification
-child (stage 6, lower of the two highest, `Kind: verification`, empty budget, `general` seat) reads
+child (stage 5, lower of the two highest, `Kind: verification`, empty budget, `general` seat) reads
 the container's integration branch head as a tree before the release merges; the release child
-(stage 7, highest and last, `Kind: release`, `release` seat) composes from the verified candidate
+(stage 6, highest and last, `Kind: release`, `release` seat) composes from the verified candidate
 head and merges only the verified tree into `main`; the Planner's acceptance run records the release
 readback and rests acceptance on it.
 
