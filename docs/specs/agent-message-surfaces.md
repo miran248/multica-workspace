@@ -218,7 +218,7 @@ agent-authored message surfaces. A row declares:
 - `template` — the template file under `routes/` for a template or recipe row, absent for
   `free-prose`;
 - `slots` — the placeholder names the template owns, each marked `machine` (a recipe fills it from
-  reads) or `run` (the caller supplies it) or `unbound` (any render of it is refused);
+  reads) or `run` (the caller supplies it);
 - `budgets` — the `routes/budgets.json` keys that bound the render, or the explicit no-ceiling
   answer `none`.
 
@@ -228,12 +228,12 @@ The rows, and nothing else, are the inventory:
 | --- | --- | --- | --- | --- |
 | `ticket-body` | template | `just file`, `just epic` | `routes/issue.md` | run: repository, kind, goal, acceptance, traps, non_goals |
 | `pull-request-body` | template | `just pr --body-file` | `routes/pr.md` | run: body (free prose), link |
-| `transition-record` | template | `just route` | `routes/comment.md` + `routes/table.json` | run: record, note, evidence bullets |
+| `transition-record` | template | `just route` | `routes/comment.md` + `routes/table.json` | machine: record; run: note; evidence bullets are appended below the template render, not a slot |
 | `stage-close-line` | recipe | `just close` | `routes/close.md` | machine: close line |
 | `candidate-identity` | recipe | `just verify` | `routes/candidate.md` | machine: candidate line, verdict word |
 | `release-readback` | recipe | new `just readback <epic>` | `routes/readback.md` | machine: merge sha, merge tree, verified tree, equality, host candidate digest, installed digest, rollback target, catalogue sync, decision, findings |
 | `evidence-block` | recipe | new `just evidence <ticket>` | `routes/evidence.md` | machine: ticket, candidate line (verification only), timestamp; run: commands run, host identity, state before, state after |
-| `reviewer-verdict` | recipe | new `just verdict <ticket>` | `routes/verdict.md` + `routes/comment.md` | machine: record line, mention, commit; run: class, criterion, remedy, evidence per criterion, commands |
+| `reviewer-verdict` | recipe | new `just verdict <ticket>` | `routes/verdict.md` + `routes/comment.md` | machine: record line, mention; run: class, criterion, remedy, commit, evidence per criterion, commands |
 | `finding` | recipe | new `just finding` | `routes/finding.md` | run: severity, file, line, trigger, consequence, fix |
 | `kickoff-readback` | template | Planner's kickoff | `routes/kickoff.md` | run: seat name, seat id, role, mode and labels |
 | `iteration-journal` | free-prose | loop journal comment | — | no slots; budget key |
