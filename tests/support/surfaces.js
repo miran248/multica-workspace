@@ -57,3 +57,27 @@ export function surfaceViolations({ surfaces, templates = {}, budgets = {}, rend
         problems.push(`${row.id}: carrier recipe just ${recipe} is absent from the justfile`);
   return problems;
 }
+
+/** The free-prose boundary reads once in the guide's Agent message surfaces section, and no other
+ *  carrier states it or teaches a template for a free-prose surface. */
+export const FREE_PROSE_IDS = ['iteration-journal', 'spec-page', 'epic-body-narrative'];
+const BOUNDARY_SECTION = /^## Agent message surfaces\n+([\s\S]*?)\n\n## /m;
+
+export function boundaryViolations({ guide, carriers = {} } = {}) {
+  const problems = [];
+  const match = BOUNDARY_SECTION.exec(guide ?? '');
+  if (!match) return ['docs/factory.md: no Agent message surfaces section'];
+  const section = match[1].replace(/\s+/g, ' ');
+  for (const term of ['routes/surfaces.json', 'routes/budgets.json', 'template', 'recipe', 'free-prose',
+    'free-prose boundary', ...FREE_PROSE_IDS, 'pr_body_words', 'journal_words'])
+    if (!section.includes(term)) problems.push(`docs/factory.md Agent message surfaces: no ${term}`);
+  for (const [path, text] of Object.entries(carriers)) {
+    if (path === 'docs/factory.md') continue;
+    if (/^## Agent message surfaces$/m.test(text)) problems.push(`${path}: states a second Agent message surfaces section`);
+    if (/<spec-template>|<issue-template>|## Merge Danger|## Summary\b/.test(text))
+      problems.push(`${path}: teaches a template for a free-prose surface`);
+    for (const id of FREE_PROSE_IDS)
+      if (new RegExp(`routes/${id}\\.md`).test(text)) problems.push(`${path}: names a template file for free prose ${id}`);
+  }
+  return problems;
+}
