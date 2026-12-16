@@ -29,7 +29,8 @@ const read = rel => readFileSync(join(ROOT, rel), 'utf8');
 // Model and effort travel together: an id a runtime does not list silently drops the pinned
 // level, so every actor resolves both and an unsupported pair refuses offline before any write.
 const EFFORTS = ['', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
-const DEEPSEEK_EFFORTS = ['off', 'minimal', 'low', 'medium', 'high'];
+// DeepSeek-family models expose three efforts plus the runtime default: low, high and max.
+const DEEPSEEK_EFFORTS = ['low', 'high', 'max'];
 const providerFor = (agent) => agent.provider ?? cfg.runtime_provider;
 const modelFor = (agent) => agent.model ?? cfg.defaults?.models?.[providerFor(agent)] ?? '';
 const thinkingFor = (agent) => agent.thinking_level ?? cfg.defaults?.thinking_level ?? '';
@@ -50,6 +51,12 @@ const ops = [];
 const log = (msg) => { ops.push(msg); console.log(`${APPLY ? 'apply' : 'plan '}: ${msg}`); };
 
 function norm(s) { return (s ?? '').replace(/\r\n/g, '\n').trim(); }
+function descriptionOf(s) {
+  if (s.description) return s.description;
+  const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(norm(read(s.content)));
+  if (!m) throw new Error(`skill ${s.name}: no description and no frontmatter description`);
+  return m[1].trim().replace(/^["']|["']$/g, '');
+}
 function actorInstructions(a) {
   return `${norm(read('agents/_shared.md'))}\n\n${norm(read(a.instructions))}`;
 }
@@ -144,39 +151,47 @@ for (const a of cfg.agents) {
 }
 
 // ---------- 3. skills + assignment ----------
-let skillId;
+const skillIds = new Map(live.skills.map(s => [s.name, s.id]));
 for (const s of cfg.skills) {
   const desired = norm(read(s.content));
+  const description = descriptionOf(s);
   const cur = live.skills.find(x => x.name === s.name);
   if (!cur) {
     log(`skill create ${s.name}`);
     if (APPLY) {
-      const created = cli(['skill', 'create', '--name', s.name, '--description', s.description,
+      const created = cli(['skill', 'create', '--name', s.name, '--description', description,
         '--content-file', resolve(ROOT, s.content)]);
-      skillId = created.id;
+      skillIds.set(s.name, created.id);
       live.skills.push({ ...created, name: s.name });
-    } else skillId = null;
+    }
   } else {
-    skillId = cur.id;
     const full = cli(['skill', 'get', cur.id, '--with-content']);
-    if (norm(full.content) !== desired) {
+    if (norm(full.content) !== desired || (full.description ?? '') !== description) {
       log(`skill update ${s.name}`);
       if (APPLY) cli(['skill', 'update', cur.id, '--base-revision', String(full.revision),
-        '--content-file', resolve(ROOT, s.content), '--description', s.description]);
+        '--content-file', resolve(ROOT, s.content), '--description', description]);
     }
   }
-  for (const agentName of s.agents ?? []) {
-    let agent = agentByName.get(agentName);
-    if (!agent) { log(`skill ${s.name}: agent ${agentName} not resolved yet`); continue; }
-    if (APPLY && !agent.id) agent = cli(['agent', 'list']).find(x => x.name === agentName);
-    if (!APPLY && !agent.id) { log(`skill assign ${s.name} -> ${agentName} (after create)`); continue; }
-    if (!skillId && !APPLY) { log(`skill assign ${s.name} -> ${agentName} (after create)`); continue; }
-    const assigned = cli(['agent', 'skills', 'list', agent.id]);
-    const has = JSON.stringify(assigned).includes(skillId ?? '__none__') || JSON.stringify(assigned).includes(`"${s.name}"`);
-    if (!has) {
-      log(`skill assign ${s.name} -> ${agentName}`);
-      if (APPLY) cli(['agent', 'skills', 'add', agent.id, '--skill-ids', skillId]);
-    }
+}
+
+// Assignments converge per actor: each declared actor's skill set replaces stale assignments.
+for (const a of cfg.agents) {
+  const desired = cfg.skills.filter(s => (s.agents ?? []).includes(a.name)).map(s => s.name).sort();
+  let cur = agentByName.get(a.name);
+  if (APPLY && !cur?.id) cur = cli(['agent', 'list']).find(x => x.name === a.name);
+  if (!cur?.id) {
+    if (desired.length) log(`skill set ${a.name}: (after create) ${desired.join(',')}`);
+    continue;
+  }
+  const assigned = cli(['agent', 'skills', 'list', cur.id]);
+  const liveNames = (Array.isArray(assigned) ? assigned : []).map(x => x.name).filter(Boolean).sort();
+  if (JSON.stringify(liveNames) === JSON.stringify(desired)) continue;
+  log(`skill set ${a.name}: ${liveNames.join(',') || '(none)'} -> ${desired.join(',') || '(none)'}`);
+  if (APPLY) {
+    const ids = desired.map(n => skillIds.get(n));
+    if (ids.some(id => !id)) throw new Error(`${a.name}: unresolved skill id for ${desired.filter(n => !skillIds.get(n)).join(', ')}`);
+    if (ids.length) cli(['agent', 'skills', 'set', cur.id, '--skill-ids', ids.join(',')]);
+    else cli(['agent', 'skills', 'set', cur.id]);
   }
 }
 

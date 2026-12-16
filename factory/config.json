@@ -169,6 +169,12 @@
   ],
   "agents": [
     {
+      "name": "general",
+      "description": "Workspace chat assistant: answer questions, use the matching general skill, and capture change requests as tickets through the change skill.",
+      "thinking_level": "high",
+      "instructions": "agents/general.md"
+    },
+    {
       "name": "triage",
       "description": "Chat intake and the triage column: answer questions, capture changes as tickets, dedupe, default the fields, cut the branch, route.",
       "thinking_level": "low",
@@ -201,7 +207,7 @@
     {
       "name": "verify",
       "description": "Verify the candidate head in isolation before merge.",
-      "thinking_level": "medium",
+      "thinking_level": "high",
       "instructions": "agents/verify.md"
     },
     {
@@ -213,7 +219,7 @@
     {
       "name": "host",
       "description": "Host seat: general host column for out-of-sandbox acts requested by other actors, and the rollout deploy step; records evidence, rolls back on failure, escalates via human_triage.",
-      "thinking_level": "medium",
+      "thinking_level": "high",
       "instructions": "agents/host.md",
       "provider": "dsh"
     },
@@ -254,7 +260,87 @@
       "description": "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage.",
       "content": "skills/change/SKILL.md",
       "agents": [
+        "general",
         "triage"
+      ]
+    },
+    {
+      "name": "grilling",
+      "content": "../skills/grilling/SKILL.md",
+      "agents": [
+        "general",
+        "spec"
+      ]
+    },
+    {
+      "name": "domain-modeling",
+      "content": "../skills/domain-modeling/SKILL.md",
+      "agents": [
+        "general",
+        "spec",
+        "plan"
+      ]
+    },
+    {
+      "name": "codebase-design",
+      "content": "../skills/codebase-design/SKILL.md",
+      "agents": [
+        "general",
+        "plan"
+      ]
+    },
+    {
+      "name": "prototype",
+      "content": "../skills/prototype/SKILL.md",
+      "agents": [
+        "general",
+        "plan"
+      ]
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "content": "../skills/improve-codebase-architecture/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "research",
+      "content": "../skills/research/SKILL.md",
+      "agents": [
+        "general",
+        "research"
+      ]
+    },
+    {
+      "name": "tdd",
+      "content": "../skills/tdd/SKILL.md",
+      "agents": [
+        "general",
+        "implement"
+      ]
+    },
+    {
+      "name": "diagnosing-bugs",
+      "content": "../skills/diagnosing-bugs/SKILL.md",
+      "agents": [
+        "general",
+        "implement",
+        "debug"
+      ]
+    },
+    {
+      "name": "setup-multica-project",
+      "content": "../skills/setup-multica-project/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "review",
+      "content": "skills/review/SKILL.md",
+      "agents": [
+        "review"
       ]
     }
   ]

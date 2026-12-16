@@ -1,0 +1,63 @@
+---
+name: review
+description: "Review a change diff at its exact head along two axes — Standards (the repository's documented conventions and the shared smell baseline) and Spec (the ticket's request, plan and non-goals) — and report numbered findings."
+---
+
+Review the diff between the ticket branch's exact head and the current `base`: `git diff
+<base>...HEAD` (three-dot, so the comparison is against the merge-base) plus
+`git log <base>..HEAD --oneline`. Confirm the fixed point resolves and the diff is non-empty
+before going further. Never review a stale head.
+
+Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fields (`lane`,
+`risk`, `deploy`, `verify`, `implement`, `merge_mode`), and read the repo's documented conventions
+(`AGENTS.md`, `README.md`, any contributor or standards files).
+
+## Two axes, reported separately
+
+- **Spec** — does the diff faithfully implement what the ticket asked for? Report: requirements
+  missing or partial; behaviour that was not asked for (scope creep); requirements that look
+  implemented but are wrong. Quote the ticket line for each finding.
+- **Standards** — does the diff follow the repository's documented conventions and the smell
+  baseline below? Report every place the diff violates a documented standard (cite the file and
+  the rule) and any baseline smell (name it and quote the hunk). A documented repo standard
+  overrides the baseline; each smell is a labelled judgement call ("possible Feature Envy"),
+  never a hard violation. Skip anything tooling enforces.
+
+Report the two axes side by side and do not rerank across them: code can follow every standard
+and implement the wrong thing, or do exactly what was asked and break a convention.
+
+## Goal questions
+
+Answer all three before closing the review:
+
+1. **The smallest change.** What is the smallest change that meets the done line, and is this diff
+   nearer to it than that? A diff larger than that names what it adds beyond the done line; an
+   addition with no reason is a finding.
+2. **The declared scope.** Does every changed path sit inside the scope the ticket declares, and
+   does every new branch or validation name the input that breaks without it? A path outside the
+   scope, or a branch no input breaks, is a finding. Prefer a type that removes a branch over a
+   runtime check. Overengineering and unreachable branches are findings.
+3. **The receipts.** What did you run, and what did each command return? A check you did not run
+   is written as not run, never as passing; do not trust the implementer's summary.
+
+## Smell baseline
+
+- **Mysterious Name** — a name that doesn't reveal what it does or holds → rename it.
+- **Duplicated Code** — the same logic shape in more than one hunk or file → extract the shared shape.
+- **Feature Envy** — a method reaching into another object's data more than its own → move it.
+- **Data Clumps** — the same fields or params travelling together → bundle them into one type.
+- **Primitive Obsession** — a primitive standing in for a domain concept → give it a small type.
+- **Repeated Switches** — the same switch/if-cascade on one type recurring → polymorphism or one map.
+- **Shotgun Surgery** — one logical change forcing scattered edits → gather what changes together.
+- **Divergent Change** — one module edited for several unrelated reasons → split by reason.
+- **Speculative Generality** — abstraction or hooks added for needs the request doesn't have → delete.
+- **Message Chains** — long `a.b().c().d()` navigation → hide the walk behind one method.
+- **Middle Man** — a class or function that mostly delegates → cut it, call the real target.
+- **Refused Bequest** — an implementer ignoring most of what it inherits → use composition.
+
+## Findings
+
+Number every finding, name the axis, and cite file/line or the quoted ticket line. Separate
+blocking findings from non-blocking observations. A review that found nothing says so explicitly
+and names the commands it ran. Never push, merge or move the ticket yourself — the column brief
+owns the route.
