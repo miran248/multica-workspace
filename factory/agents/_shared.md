@@ -31,7 +31,14 @@ wait for this one), then arm the completion wakeup on the current ticket with
 `multica issue wakeup create <current-ticket-id> --until-children-done --instruction "<what to do
 with the result>"`, and link the child in the body with the issue mention form. A bare key, URL
 or mention in the body records no relation and wakes nobody; while the parent waits on its child,
-move it to `blocked` naming the child. When your brief names `host` and
+move it to `blocked` naming the child. When this ticket waits on a ticket that is not its child —
+another change, a release, an upstream fix — link it with
+`multica issue update <current-ticket-id> --blocked-by <blocking-ticket-id>` and arm the same
+completion wakeup with the cross-ticket condition
+`multica issue wakeup create <current-ticket-id> --until-issue <blocking-ticket-id>
+--until-issue-state done --instruction "<what to do with the result>"` (use `ended` to wake on
+cancellation too); `--blocked-by` alone holds the ticket, the condition wakeup is what starts you
+when the blocker finishes. When your brief names `host` and
 the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
 (`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
 acts, records `## Host evidence`, and returns the ticket to your column. When the ticket needs a
