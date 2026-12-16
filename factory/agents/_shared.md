@@ -23,7 +23,15 @@ specialist, post one comment with the real mention link (`[@name](mention://agen
 (`` [`@you`](mention://agent/<your-id>) `` — inert in code) so the specialist can copy it into its
 report. If mentioned as a specialist, open your report with that explicit mention link to the
 agent that invoked you (an agent-authored reply without a mention wakes nobody), report your
-findings and do not move the ticket. When your brief names `host` and
+findings and do not move the ticket. When you create another ticket — a split, a follow-up or a
+dependency found while working — link it to the ticket it came from so the relationship is real
+and the parent's assignee is woken when it finishes: create it with
+`--parent <current-ticket-id>` (add `--blocked-by <current-ticket-id>` when the new ticket must
+wait for this one), then arm the completion wakeup on the current ticket with
+`multica issue wakeup create <current-ticket-id> --until-children-done --instruction "<what to do
+with the result>"`, and link the child in the body with the issue mention form. A bare key, URL
+or mention in the body records no relation and wakes nobody; while the parent waits on its child,
+move it to `blocked` naming the child. When your brief names `host` and
 the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
 (`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
 acts, records `## Host evidence`, and returns the ticket to your column. When the ticket needs a
