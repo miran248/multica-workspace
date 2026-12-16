@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+/** factory/sync.js — provision the Change factory from factory/config.json.
+ *  Pure Node stdlib + the multica CLI. Default mode is a dry-run plan; pass --apply to write.
+ *  Idempotent: reads live state first and emits only the operations that differ. */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const CLI = process.env.MULTICA_CLI_PATH || 'multica';
+const args = process.argv.slice(2);
+const APPLY = args.includes('--apply');
+const RETIRE = args.includes('--retire');
+const extraProjects = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--project' && args[i + 1]) { extraProjects.push(args[i + 1]); i++; }
+  else if (args[i].startsWith('--project=')) extraProjects.push(args[i].slice('--project='.length));
+  else if (args[i] === '--help' || args[i] === '-h') {
+    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing. --retire also rebinds every project\non the old workflow to the Change workflow, archives the retired agents, deletes the retired\nautopilots and labels, and deletes the old workflow.');
+    process.exit(0);
+  } else if (args[i] !== '--apply' && args[i] !== '--retire') {
+    console.error(`unknown argument: ${args[i]}`); process.exit(2);
+  }
+}
+
+const cfg = JSON.parse(readFileSync(join(ROOT, 'config.json'), 'utf8'));
+const read = rel => readFileSync(join(ROOT, rel), 'utf8');
+
+// Model and effort travel together: an id a runtime does not list silently drops the pinned
+// level, so every actor resolves both and an unsupported pair refuses offline before any write.
+const EFFORTS = ['', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+// DeepSeek-family models expose three efforts plus the runtime default: low, high and max.
+const DEEPSEEK_EFFORTS = ['low', 'high', 'max'];
+const providerFor = (agent) => agent.provider ?? cfg.runtime_provider;
+const modelFor = (agent) => agent.model ?? cfg.defaults?.models?.[providerFor(agent)] ?? '';
+const thinkingFor = (agent) => agent.thinking_level ?? cfg.defaults?.thinking_level ?? '';
+for (const a of cfg.agents) {
+  const model = modelFor(a), level = thinkingFor(a);
+  if (!EFFORTS.includes(level)) throw new Error(`${a.name}: invalid thinking_level "${level}"`);
+  if (/deepseek/i.test(model) && level && !DEEPSEEK_EFFORTS.includes(level)) {
+    throw new Error(`${a.name}: thinking_level "${level}" exceeds the DeepSeek-family cap (${DEEPSEEK_EFFORTS.join('|')})`);
+  }
+}
+
+function cli(argv, { json = true } = {}) {
+  const full = json ? [...argv, '--output', 'json'] : argv;
+  const out = execFileSync(CLI, full, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: process.env });
+  return json ? JSON.parse(out) : out;
+}
+const ops = [];
+const log = (msg) => { ops.push(msg); console.log(`${APPLY ? 'apply' : 'plan '}: ${msg}`); };
+
+function norm(s) { return (s ?? '').replace(/\r\n/g, '\n').trim(); }
+function descriptionOf(s) {
+  if (s.description) return s.description;
+  const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(norm(read(s.content)));
+  if (!m) throw new Error(`skill ${s.name}: no description and no frontmatter description`);
+  return m[1].trim().replace(/^["']|["']$/g, '');
+}
+function actorInstructions(a) {
+  return `${norm(read('agents/_shared.md'))}\n\n${norm(read(a.instructions))}`;
+}
+
+// ---------- live state ----------
+const live = {
+  agents: cli(['agent', 'list']),
+  runtimes: cli(['runtime', 'list']),
+  statuses: cli(['issue-status', 'list']),
+  workflows: cli(['workflow', 'list']),
+  skills: cli(['skill', 'list']),
+  projects: cli(['project', 'list']),
+  autopilots: cli(['autopilot', 'list']).autopilots ?? [],
+  user: cli(['user', 'profile', 'get']),
+};
+const agentByName = new Map(live.agents.map(a => [a.name, a]));
+const statusByKey = new Map(live.statuses.map(s => [s.key, s]));
+const projectByTitle = new Map(live.projects.map(p => [p.title, p]));
+const runtimeFor = (provider) => {
+  const r = live.runtimes
+    .filter(x => x.provider === provider && x.status === 'online')
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+  if (!r) throw new Error(`no online runtime for provider ${provider}`);
+  return r;
+};
+const usedProviders = [...new Set(cfg.agents.map(providerFor))];
+const runtimes = Object.fromEntries(usedProviders.map(p => [p, runtimeFor(p)]));
+const memberId = live.user.id;
+
+// ---------- 1. statuses ----------
+for (const col of cfg.columns.filter(c => !c.system)) {
+  const cur = statusByKey.get(col.key);
+  if (!cur) {
+    log(`status create ${col.key} (${col.name})`);
+    if (APPLY) {
+      const created = cli(['issue-status', 'create', '--key', col.key, '--name', col.name,
+        '--category', col.category, '--color', col.color, '--icon', col.icon]);
+      statusByKey.set(col.key, created);
+    }
+    continue;
+  }
+  const diffs = [];
+  if (cur.name !== col.name) diffs.push('name');
+  if (col.color && cur.color !== col.color) diffs.push('color');
+  if (col.icon && cur.icon !== col.icon) diffs.push('icon');
+  if (diffs.length) {
+    log(`status update ${col.key}: ${diffs.join(', ')}`);
+    if (APPLY) {
+      const a = ['issue-status', 'update', col.key, '--name', col.name];
+      if (col.color) a.push('--color', col.color);
+      if (col.icon) a.push('--icon', col.icon);
+      cli(a);
+    }
+  }
+}
+
+// ---------- 2. agents ----------
+for (const a of cfg.agents) {
+  const desired = actorInstructions(a);
+  const rt = runtimes[providerFor(a)];
+  const model = modelFor(a);
+  const level = thinkingFor(a);
+  const cur = agentByName.get(a.name);
+  if (!cur) {
+    log(`agent create ${a.name} (${rt.provider}, model ${model || 'default'}, thinking ${level || 'default'})`);
+    if (APPLY) {
+      const create = ['agent', 'create', '--name', a.name, '--description', a.description,
+        '--instructions', desired, '--runtime-id', rt.id,
+        '--permission-mode', 'public_to', '--public-to-workspace',
+        '--model', model, '--thinking-level', level];
+      const created = cli(create);
+      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id, model, thinking_level: level });
+    }
+    continue;
+  }
+  const diffs = [];
+  if (norm(cur.instructions) !== desired) diffs.push('instructions');
+  if ((cur.description ?? '') !== a.description) diffs.push('description');
+  if (cur.runtime_id !== rt.id) diffs.push('runtime');
+  if ((cur.model ?? '') !== model) diffs.push(`model ${cur.model || 'default'} -> ${model || 'default'}`);
+  if ((cur.thinking_level ?? '') !== level) diffs.push(`thinking_level ${cur.thinking_level || 'default'} -> ${level || 'default'}`);
+  const isPublicWorkspace = cur.permission_mode === 'public_to' &&
+    (cur.invocation_targets ?? []).some(t => t.target_type === 'workspace');
+  if (!isPublicWorkspace) diffs.push('permission');
+  if (diffs.length) {
+    log(`agent update ${a.name}: ${diffs.join(', ')}`);
+    if (APPLY) {
+      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description,
+        '--runtime-id', rt.id, '--model', model, '--thinking-level', level,
+        '--permission-mode', 'public_to', '--public-to-workspace'];
+      cli(u);
+      cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
+      cur.model = model; cur.thinking_level = level;
+      cur.permission_mode = 'public_to';
+      cur.invocation_targets = [{ target_type: 'workspace' }];
+    }
+  }
+}
+
+// ---------- 3. skills + assignment ----------
+const skillIds = new Map(live.skills.map(s => [s.name, s.id]));
+for (const s of cfg.skills) {
+  const desired = norm(read(s.content));
+  const description = descriptionOf(s);
+  const cur = live.skills.find(x => x.name === s.name);
+  if (!cur) {
+    log(`skill create ${s.name}`);
+    if (APPLY) {
+      const created = cli(['skill', 'create', '--name', s.name, '--description', description,
+        '--content-file', resolve(ROOT, s.content)]);
+      skillIds.set(s.name, created.id);
+      live.skills.push({ ...created, name: s.name });
+    }
+  } else {
+    const full = cli(['skill', 'get', cur.id, '--with-content']);
+    if (norm(full.content) !== desired || (full.description ?? '') !== description) {
+      log(`skill update ${s.name}`);
+      if (APPLY) cli(['skill', 'update', cur.id, '--base-revision', String(full.revision),
+        '--content-file', resolve(ROOT, s.content), '--description', description]);
+    }
+  }
+}
+
+// Assignments converge per actor: each declared actor's skill set replaces stale assignments.
+for (const a of cfg.agents) {
+  const desired = cfg.skills.filter(s => (s.agents ?? []).includes(a.name)).map(s => s.name).sort();
+  let cur = agentByName.get(a.name);
+  if (APPLY && !cur?.id) cur = cli(['agent', 'list']).find(x => x.name === a.name);
+  if (!cur?.id) {
+    if (desired.length) log(`skill set ${a.name}: (after create) ${desired.join(',')}`);
+    continue;
+  }
+  const assigned = cli(['agent', 'skills', 'list', cur.id]);
+  const liveNames = (Array.isArray(assigned) ? assigned : []).map(x => x.name).filter(Boolean).sort();
+  if (JSON.stringify(liveNames) === JSON.stringify(desired)) continue;
+  log(`skill set ${a.name}: ${liveNames.join(',') || '(none)'} -> ${desired.join(',') || '(none)'}`);
+  if (APPLY) {
+    const ids = desired.map(n => skillIds.get(n));
+    if (ids.some(id => !id)) throw new Error(`${a.name}: unresolved skill id for ${desired.filter(n => !skillIds.get(n)).join(', ')}`);
+    if (ids.length) cli(['agent', 'skills', 'set', cur.id, '--skill-ids', ids.join(',')]);
+    else cli(['agent', 'skills', 'set', cur.id]);
+  }
+}
+
+// ---------- 4. workflow + handoffs ----------
+const wfName = cfg.workflow.name;
+let workflow = live.workflows.find(w => w.name === wfName);
+let wfSteps = new Map();
+const loadWorkflow = () => {
+  if (!workflow) return;
+  const full = cli(['workflow', 'get', workflow.id]);
+  workflow = full;
+  wfSteps = new Map((full.steps ?? []).map(s => [s.status_key, s]));
+};
+const desiredKeys = cfg.columns.map(c => c.key);
+const stepsFile = join(ROOT, '.workflow-steps.json');
+const writeSteps = () => writeFileSync(stepsFile, JSON.stringify(desiredKeys.map(k => ({ status_key: k })), null, 2));
+
+if (!workflow) {
+  log(`workflow create ${wfName} (${desiredKeys.length} steps)`);
+  if (APPLY) {
+    writeSteps();
+    const created = cli(['workflow', 'create', '--name', wfName, '--description', cfg.workflow.description, '--steps-file', stepsFile]);
+    workflow = created;
+    loadWorkflow();
+  }
+} else {
+  loadWorkflow();
+  const liveKeys = (workflow.steps ?? []).map(s => s.status_key);
+  const stepsDiffer = JSON.stringify(liveKeys) !== JSON.stringify(desiredKeys);
+  const descDiffer = (workflow.description ?? '') !== cfg.workflow.description;
+  if (stepsDiffer || descDiffer) {
+    const what = [stepsDiffer ? `steps ${liveKeys.join(',')} -> ${desiredKeys.join(',')}` : null, descDiffer ? 'description' : null].filter(Boolean).join('; ');
+    log(`workflow update ${wfName}: ${what}`);
+    if (APPLY) {
+      const a = ['workflow', 'update', workflow.id];
+      if (stepsDiffer) { writeSteps(); a.push('--steps-file', stepsFile); }
+      if (descDiffer) a.push('--description', cfg.workflow.description);
+      cli(a); loadWorkflow();
+    }
+  }
+}
+
+for (const col of cfg.columns) {
+  if (col.system) continue;
+  const step = wfSteps.get(col.key);
+  const instructions = norm(read(col.instructions));
+  const isAgent = Boolean(col.actor);
+  let agent = isAgent ? agentByName.get(col.actor) : null;
+  if (isAgent && APPLY && !agent?.id) agent = cli(['agent', 'list']).find(x => x.name === col.actor);
+  const wantHandlerType = isAgent ? 'agent' : 'member';
+  const wantHandlerId = isAgent ? agent?.id : memberId;
+  let same = false;
+  if (step && wantHandlerId) {
+    const h = step.handler ?? {};
+    same = h.type === wantHandlerType && h.id === wantHandlerId &&
+      norm(step.instructions) === instructions &&
+      (isAgent ? Boolean(step.route_by_instructions) : true) &&
+      (col.next ? step.next_status_key === col.next : true);
+  }
+  if (same) continue;
+  log(`workflow handoff ${col.key} -> ${isAgent ? `agent ${col.actor}` : `member ${live.user.name}`}${isAgent ? ' (route by instructions)' : col.next ? ` (next ${col.next})` : ''}`);
+  if (APPLY && workflow) {
+    const a = ['workflow', 'handoff', 'set', workflow.id, col.key,
+      '--handler', isAgent ? col.actor : memberId,
+      '--instructions-file', resolve(ROOT, col.instructions)];
+    if (isAgent) a.push('--route-by-instructions');
+    else if (col.next) a.push('--next', col.next);
+    cli(a);
+  }
+}
+if (APPLY && workflow) {
+  try { unlinkSync(stepsFile); } catch {}
+  loadWorkflow();
+}
+
+// ---------- 5. project workflow assignment ----------
+const projects = [...new Set([...(cfg.projects ?? []), ...extraProjects])];
+for (const name of projects) {
+  const p = projectByTitle.get(name);
+  if (!p) throw new Error(`project not found: ${name}`);
+  const effective = cli(['project', 'workflow', 'get', p.id]);
+  const effectiveId = effective.id ?? effective.workflow_id ?? effective.workflow?.id;
+  const targetId = workflow?.id;
+  if (targetId && effectiveId === targetId) continue;
+  log(`project workflow set ${name} -> ${wfName}`);
+  if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName]);
+}
+
+// ---------- 6. sweep autopilot ----------
+const sw = cfg.sweep;
+if (sw) {
+  const agentColumns = cfg.columns.filter(c => c.actor).map(c => c.key);
+  const prompt = norm(read(sw.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
+  const agent = agentByName.get(sw.agent);
+  let ap = live.autopilots.find(x => x.title === sw.title);
+  if (!ap) {
+    log(`autopilot create ${sw.title} (agent ${sw.agent}, cron ${sw.cron})`);
+    if (APPLY) {
+      const created = cli(['autopilot', 'create', '--title', sw.title, '--description', prompt,
+        '--mode', 'run_only', '--agent', sw.agent]);
+      ap = created.autopilot ?? created;
+      live.autopilots.push(ap);
+    }
+  } else {
+    const full = cli(['autopilot', 'get', ap.id]);
+    const cur = full.autopilot ?? full;
+    const diffs = [];
+    if (norm(cur.description) !== prompt) diffs.push('prompt');
+    const wantAgentId = agent?.id ?? null;
+    if (wantAgentId && cur.assignee_id !== wantAgentId) diffs.push('agent');
+    if ((cur.execution_mode ?? '') !== 'run_only') diffs.push(`mode ${cur.execution_mode || 'default'} -> run_only`);
+    if ((cur.status ?? '') !== 'active') diffs.push(`status ${cur.status || 'unknown'} -> active`);
+    if (diffs.length) {
+      log(`autopilot update ${sw.title}: ${diffs.join(', ')}`);
+      if (APPLY) {
+        const u = ['autopilot', 'update', ap.id, '--description', prompt, '--agent', sw.agent,
+          '--mode', 'run_only', '--status', 'active'];
+        cli(u);
+      }
+    }
+  }
+  if (ap?.id || APPLY) {
+    const id = ap?.id ?? live.autopilots.find(x => x.title === sw.title)?.id;
+    if (id) {
+      const triggers = (cli(['autopilot', 'trigger-list', id]).triggers) ?? [];
+      const schedules = triggers.filter(t => t.kind === 'schedule');
+      const keep = schedules[0];
+      if (!keep) {
+        log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'sweep']);
+      } else if (keep.cron_expression !== sw.cron || keep.timezone !== sw.timezone || keep.enabled === false) {
+        log(`autopilot trigger update ${sw.title}: ${keep.cron_expression} ${keep.timezone ?? ''} -> ${sw.cron} ${sw.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-update', id, keep.id, '--cron', sw.cron, '--timezone', sw.timezone, '--enabled']);
+      }
+      for (const extra of schedules.slice(1)) {
+        log(`autopilot trigger delete ${sw.title}: duplicate schedule ${extra.cron_expression} (${extra.id})`);
+        if (APPLY) cli(['autopilot', 'trigger-delete', id, extra.id]);
+      }
+    }
+  }
+}
+
+// ---------- 7. retirement (explicit; run after the drill) ----------
+if (RETIRE) {
+  const r = cfg.retire ?? {};
+  const oldWorkflow = live.workflows.find(w => w.name === r.workflow);
+  const oldWorkflowId = oldWorkflow?.id;
+  const mapArgs = Object.entries(r.project_status_map ?? {}).flatMap(([from, to]) => ['--map', `${from}=${to}`]);
+  // Rebind every project still on the old workflow to Change; then delete the old workflow.
+  for (const p of live.projects) {
+    const eff = cli(['project', 'workflow', 'get', p.id]);
+    const effId = eff.id ?? eff.workflow_id ?? eff.workflow?.id;
+    if (!oldWorkflowId || effId !== oldWorkflowId) continue;
+    log(`retire project ${p.title}: ${r.workflow} -> ${wfName}`);
+    if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName, ...mapArgs]);
+  }
+  if (oldWorkflowId) {
+    log(`retire workflow delete ${r.workflow}`);
+    if (APPLY) cli(['workflow', 'delete', oldWorkflowId]);
+  }
+  for (const name of r.agents ?? []) {
+    const a = live.agents.find(x => x.name === name);
+    if (!a || a.archived_at) continue;
+    log(`retire agent archive ${name}`);
+    if (APPLY) cli(['agent', 'archive', a.id]);
+  }
+  for (const title of r.autopilots ?? []) {
+    for (const ap of live.autopilots.filter(x => x.title === title)) {
+      log(`retire autopilot delete ${title}`);
+      if (APPLY) cli(['autopilot', 'delete', ap.id]);
+    }
+  }
+  if ((r.labels ?? []).length) {
+    const labels = cli(['label', 'list']);
+    for (const name of r.labels) {
+      for (const l of labels.filter(x => x.name === name)) {
+        log(`retire label delete ${name}`);
+        if (APPLY) cli(['label', 'delete', l.id]);
+      }
+    }
+  }
+}
+
+console.log(JSON.stringify({
+  status: ops.length ? (APPLY ? 'applied' : 'pending') : 'configured',
+  mode: APPLY ? 'apply' : 'dry-run',
+  operations: ops,
+  workflow: wfName,
+  projects,
+  runtimes: Object.fromEntries(Object.entries(runtimes).map(([p, r]) => [p, { id: r.id, name: r.name }])),
+  member: { id: memberId, name: live.user.name },
+}, null, 2));

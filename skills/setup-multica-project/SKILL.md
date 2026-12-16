@@ -16,7 +16,7 @@ carries agent behavior.
 
 The routing file is the boundary. It points at knowledge and verification, and
 never states ownership, scope, dispatch, autonomy, issue shape, triage labels or
-the tracker: the workspace catalog synced by `just sync` owns those, and
+the tracker: the workspace contract owns those, and
 work lives in Multica. Never write `docs/agents/`, tracker config or a label
 vocabulary into the repository.
 

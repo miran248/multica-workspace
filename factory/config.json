@@ -1,0 +1,370 @@
+{
+  "workflow": {
+    "name": "Change",
+    "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with a general host column for out-of-sandbox assistance and human columns for human input and escalation."
+  },
+  "projects": [
+    "multica-workspace"
+  ],
+  "runtime_provider": "pi",
+  "defaults": {
+    "models": {
+      "pi": "deepseek/deepseek-flash",
+      "dsh": "deepseek-official/deepseek-flash"
+    },
+    "thinking_level": "high"
+  },
+  "sweep": {
+    "title": "Factory sweep",
+    "cron": "0 * * * *",
+    "timezone": "UTC",
+    "agent": "triage",
+    "prompt": "sweep.md"
+  },
+  "retire": {
+    "workflow": "Factory",
+    "agents": [
+      "implementer",
+      "reviewer",
+      "release"
+    ],
+    "autopilots": [
+      "Daily catalog sync"
+    ],
+    "labels": [
+      "bug",
+      "enhancement",
+      "has-human-implementer",
+      "has-human-release",
+      "has-human-spec"
+    ],
+    "project_status_map": {
+      "in_progress": "human_triage",
+      "in_review": "human_merge"
+    }
+  },
+  "columns": [
+    {
+      "key": "backlog",
+      "name": "Backlog",
+      "system": true
+    },
+    {
+      "key": "todo",
+      "name": "Todo",
+      "system": true
+    },
+    {
+      "key": "triage",
+      "name": "triage",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "triage",
+      "route_by_instructions": true,
+      "instructions": "columns/triage.md"
+    },
+    {
+      "key": "spec",
+      "name": "spec",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "spec",
+      "route_by_instructions": true,
+      "instructions": "columns/spec.md"
+    },
+    {
+      "key": "plan",
+      "name": "plan",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "plan",
+      "route_by_instructions": true,
+      "instructions": "columns/plan.md"
+    },
+    {
+      "key": "implement",
+      "name": "implement",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "implement",
+      "route_by_instructions": true,
+      "instructions": "columns/implement.md"
+    },
+    {
+      "key": "human_implement",
+      "name": "human_implement",
+      "category": "started",
+      "color": "#f59e0b",
+      "icon": "half",
+      "member": true,
+      "next": "review",
+      "instructions": "columns/human_implement.md"
+    },
+    {
+      "key": "review",
+      "name": "review",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "review",
+      "route_by_instructions": true,
+      "instructions": "columns/review.md"
+    },
+    {
+      "key": "verify",
+      "name": "verify",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "verify",
+      "route_by_instructions": true,
+      "instructions": "columns/verify.md"
+    },
+    {
+      "key": "host",
+      "name": "host",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "host",
+      "route_by_instructions": true,
+      "instructions": "columns/host.md"
+    },
+    {
+      "key": "human_merge",
+      "name": "human_merge",
+      "category": "started",
+      "color": "#f59e0b",
+      "icon": "half",
+      "member": true,
+      "next": "merge",
+      "instructions": "columns/human_merge.md"
+    },
+    {
+      "key": "merge",
+      "name": "merge",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "merge",
+      "route_by_instructions": true,
+      "instructions": "columns/merge.md"
+    },
+    {
+      "key": "rollout",
+      "name": "rollout",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "host",
+      "route_by_instructions": true,
+      "instructions": "columns/rollout.md"
+    },
+    {
+      "key": "human_triage",
+      "name": "human_triage",
+      "category": "started",
+      "color": "#f59e0b",
+      "icon": "half",
+      "member": true,
+      "instructions": "columns/human_triage.md"
+    },
+    {
+      "key": "blocked",
+      "name": "Blocked",
+      "system": true
+    },
+    {
+      "key": "done",
+      "name": "Done",
+      "system": true
+    },
+    {
+      "key": "cancelled",
+      "name": "Cancelled",
+      "system": true
+    }
+  ],
+  "agents": [
+    {
+      "name": "general",
+      "description": "Workspace chat assistant: answer questions, use the matching general skill, and capture change requests as tickets through the change skill.",
+      "thinking_level": "high",
+      "instructions": "agents/general.md",
+      "provider": "dsh"
+    },
+    {
+      "name": "triage",
+      "description": "Chat intake and the triage column: answer questions, capture changes as tickets, dedupe, default the fields, cut the branch, route.",
+      "thinking_level": "low",
+      "instructions": "agents/triage.md"
+    },
+    {
+      "name": "spec",
+      "description": "Grill the human, record decisions in the ticket, recap and wait for go.",
+      "thinking_level": "max",
+      "instructions": "agents/spec.md"
+    },
+    {
+      "name": "plan",
+      "description": "Write the plan block for design-lane changes.",
+      "thinking_level": "max",
+      "instructions": "agents/plan.md"
+    },
+    {
+      "name": "implement",
+      "description": "Implement one triaged change on its ticket branch as a reviewable PR.",
+      "thinking_level": "high",
+      "instructions": "agents/implement.md"
+    },
+    {
+      "name": "review",
+      "description": "Exact-head review of the PR against request, plan and non-goals.",
+      "thinking_level": "max",
+      "instructions": "agents/review.md"
+    },
+    {
+      "name": "verify",
+      "description": "Verify the candidate head in isolation before merge.",
+      "thinking_level": "high",
+      "instructions": "agents/verify.md"
+    },
+    {
+      "name": "merge",
+      "description": "Preflight, squash-merge at the expected head, delete the branch, readback.",
+      "thinking_level": "low",
+      "instructions": "agents/merge.md"
+    },
+    {
+      "name": "host",
+      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors, and the rollout deploy step; records evidence, rolls back on failure, escalates via human_triage.",
+      "thinking_level": "high",
+      "instructions": "agents/host.md",
+      "provider": "dsh"
+    },
+    {
+      "name": "research",
+      "description": "Read-only specialist: investigate a question from primary sources and report supported findings with explicit uncertainty.",
+      "thinking_level": "high",
+      "instructions": "agents/research.md"
+    },
+    {
+      "name": "scout",
+      "description": "Read-only specialist: fast codebase recon.",
+      "thinking_level": "low",
+      "instructions": "agents/scout.md"
+    },
+    {
+      "name": "security",
+      "description": "Specialist: security review of a diff; reports findings and never moves tickets.",
+      "thinking_level": "high",
+      "instructions": "agents/security.md"
+    },
+    {
+      "name": "docs",
+      "description": "Specialist: check docs and AGENTS.md match the change; reports gaps.",
+      "thinking_level": "low",
+      "instructions": "agents/docs.md"
+    },
+    {
+      "name": "debug",
+      "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.",
+      "thinking_level": "high",
+      "instructions": "agents/debug.md"
+    }
+  ],
+  "skills": [
+    {
+      "name": "change",
+      "description": "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage.",
+      "content": "skills/change/SKILL.md",
+      "agents": [
+        "general",
+        "triage"
+      ]
+    },
+    {
+      "name": "grilling",
+      "content": "../skills/grilling/SKILL.md",
+      "agents": [
+        "general",
+        "spec"
+      ]
+    },
+    {
+      "name": "domain-modeling",
+      "content": "../skills/domain-modeling/SKILL.md",
+      "agents": [
+        "general",
+        "spec",
+        "plan"
+      ]
+    },
+    {
+      "name": "codebase-design",
+      "content": "../skills/codebase-design/SKILL.md",
+      "agents": [
+        "general",
+        "plan"
+      ]
+    },
+    {
+      "name": "prototype",
+      "content": "../skills/prototype/SKILL.md",
+      "agents": [
+        "general",
+        "plan"
+      ]
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "content": "../skills/improve-codebase-architecture/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "research",
+      "content": "../skills/research/SKILL.md",
+      "agents": [
+        "general",
+        "research"
+      ]
+    },
+    {
+      "name": "tdd",
+      "content": "../skills/tdd/SKILL.md",
+      "agents": [
+        "general",
+        "implement"
+      ]
+    },
+    {
+      "name": "diagnosing-bugs",
+      "content": "../skills/diagnosing-bugs/SKILL.md",
+      "agents": [
+        "general",
+        "implement",
+        "debug"
+      ]
+    },
+    {
+      "name": "setup-multica-project",
+      "content": "../skills/setup-multica-project/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "review",
+      "content": "skills/review/SKILL.md",
+      "agents": [
+        "review"
+      ]
+    }
+  ]
+}
