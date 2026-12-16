@@ -138,7 +138,7 @@ function fixture(t) {
   chmodSync(fake, 0o755);
   const statePath = join(dir, 'state.json');
   writeFileSync(statePath, JSON.stringify({
-    user: { id: 'u1', name: 'miran' },
+    user: { id: 'u1', name: 'owner' },
     runtimes: [
       { id: 'rt-pi', provider: 'pi', status: 'online', created_at: '2026-01-01T00:00:00Z' },
       { id: 'rt-dsh', provider: 'dsh', status: 'online', created_at: '2026-01-01T00:00:00Z' },
@@ -196,6 +196,12 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(audit.status, 'active');
   assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
   assert.equal(audit.triggers.length, 1);
+  const sync = s.autopilots.find(a => a.title === 'Factory sync');
+  assert.equal(sync.status, 'paused', 'the daily factory sync is declared disabled');
+  assert.equal(sync.assignee_id, s.agents.find(a => a.name === 'general').id);
+  assert.equal(sync.triggers.length, 1);
+  assert.equal(sync.triggers[0].cron_expression, '0 8 * * *');
+  assert.match(sync.description, /release tag/);
 });
 
 test('factory sync --retire is idempotent and leaves the old planner untouched', t => {

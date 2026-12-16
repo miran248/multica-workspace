@@ -7,13 +7,14 @@ should use the workflow.
 
 ## Layout
 
-- `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and sweep.
+- `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
 - `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
 - `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
+- `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
 - `drill/` — the old-vs-new drill driver (`plan.js`, `run.js`, `README.md`).
 
@@ -21,7 +22,7 @@ should use the workflow.
 
 ```sh
 node factory/sync.js            # plan only (dry run, writes nothing)
-node factory/sync.js --apply    # converge statuses, agents, skills, workflow, projects, sweep
+node factory/sync.js --apply    # converge statuses, agents, skills, workflow, projects, autopilots
 node factory/sync.js --apply --project <name>   # also switch that project to the workflow
 node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/labels, archive the retired agents
 node factory/sync.js --apply --retire --project <name>   # same, with extra project bindings
@@ -29,8 +30,10 @@ node factory/sync.js --apply --retire --project <name>   # same, with extra proj
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
-is autonomous: it converges autopilot mode/status and its schedule trigger (updating or deleting
-a duplicate instead of adding a second) and skill sets, creates new agents workspace-invocable
+is autonomous: each declared autopilot (`Factory sweep` active hourly, `Factory sync` paused
+daily) converges its prompt, agent, mode, status and its one schedule trigger (updating or
+deleting a duplicate instead of adding a second), and each actor's skill set converges; it
+creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
 human decision except the owner/admin property removal (`hold-reason`), which the human lane owns

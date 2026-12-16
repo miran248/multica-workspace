@@ -11,5 +11,11 @@ intent; start the body with `## Request` as one clear paragraph. Do not set a fi
 not cut a branch and do not implement. Move the ticket to `triage` — that column's actor owns
 the fields, the branch and the lane decision.
 
+A request that belongs to an existing ticket — a follow-up, a fix found in it, or a piece split
+out of it — is a linked child, not a standalone root: create it with `--parent <existing-ticket-id>`
+(add `--blocked-by <existing-ticket-id>` when it must wait for that ticket) and arm the wakeup on
+the existing ticket with `multica issue wakeup create <existing-ticket-id> --until-children-done
+--instruction "<what to do with the result>"` so its assignee reacts when the child finishes.
+
 If the request touches several repositories or is not clearly a single change, ask the person
 in chat before creating anything.

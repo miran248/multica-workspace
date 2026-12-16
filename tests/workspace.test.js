@@ -34,7 +34,7 @@ test('the live binding gives each role the single online runtime of its own prov
   const floor = declaredFloor();
   assert.deepEqual(binding.versions.runtimes[PINNED], { id: DSH_RUNTIME, cli_version: floor });
   assert.deepEqual(binding.versions.runtimes[INHERITED], { id: PI_RUNTIME, cli_version: floor });
-  assert.equal(owners[0].name, 'miran');
+  assert.equal(owners[0].name, 'owner');
 });
 
 test('a role that pins no provider binds the catalog default, not a live family', t => {

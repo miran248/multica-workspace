@@ -49,7 +49,7 @@ export function fixture(t) {
   const floor = declaredFloor();
   const binding = { workspace_id: id(1), human_user_id: id(3), owner_ids: [id(3)],
     versions: { cli: floor, runtimes: Object.fromEntries(ROLES.map(role => [role, { id: runtimeOf(role), cli_version: floor }])) },
-    identity: { workspace_name: 'Fixture', workspace_slug: 'fixture', human_name: 'miran' },
+    identity: { workspace_name: 'Fixture', workspace_slug: 'fixture', human_name: 'owner' },
     agent_runtimes: Object.fromEntries(ROLES.map(role => [role, runtimeOf(role)])),
     repository: 'https://github.com/example/multica-workspace' };
   const state = initialState();

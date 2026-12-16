@@ -14,13 +14,26 @@
     },
     "thinking_level": "high"
   },
-  "sweep": {
-    "title": "Factory sweep",
-    "cron": "0 * * * *",
-    "timezone": "UTC",
-    "agent": "triage",
-    "prompt": "sweep.md"
-  },
+  "autopilots": [
+    {
+      "title": "Factory sweep",
+      "cron": "0 * * * *",
+      "timezone": "UTC",
+      "agent": "triage",
+      "mode": "run_only",
+      "status": "active",
+      "prompt": "sweep.md"
+    },
+    {
+      "title": "Factory sync",
+      "cron": "0 8 * * *",
+      "timezone": "UTC",
+      "agent": "general",
+      "mode": "run_only",
+      "status": "paused",
+      "prompt": "sync.md"
+    }
+  ],
   "retire": {
     "workflow": "Factory",
     "agents": [

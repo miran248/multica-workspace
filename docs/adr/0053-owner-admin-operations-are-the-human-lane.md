@@ -14,8 +14,8 @@ help page cannot tell a reader who may run them.
 
 MIR-586 measured the answer four times, on the release seat, the general seat twice and the planner:
 each attempt at `property create` returned `You do not have permission to access this resource` and
-exited 3, on CLI 0.14.3, while `multica workspace member list` showed the workspace's only member —
-`miran` — holding the `owner` role. The catalogue's first Factory 2.0 sync plan therefore began with
+exited 3, on CLI 0.14.3, while `multica workspace member list` showed the workspace's only member
+holding the `owner` role. The catalogue's first Factory 2.0 sync plan therefore began with
 an operation no agent runtime can perform, and MIR-586's one-way write halted on it twice: once with
 the release seat, once when the planner reproduced the refusal first-hand.
 

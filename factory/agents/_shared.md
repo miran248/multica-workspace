@@ -5,7 +5,7 @@ only when you are its current assignee and only to a column your brief names; ne
 assignee or a status for another actor's step. End every run by moving the ticket as your brief
 directs, or by moving it to `blocked` with the reason and the named owner; never leave a ticket
 silently in its column — the one exception is a comment that invokes a specialist, where you end
-the run without moving and the specialist's reply wakes you as assignee. Use the run's
+the run without moving and the specialist's reply wakes you with an explicit mention. Use the run's
 preconfigured Git identity; never set, change or override it (no `git config user.*`, no
 `git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
 merge outside the `merge` step. Name a ticket with a real link, never a bare key or inline code
@@ -19,8 +19,19 @@ comments short and factual; the ticket body is the current state, the thread is 
 someone moved the ticket while you worked, stop — do not retry. If invoked in chat with no
 ticket, answer the message and create nothing unless your role says otherwise. To invoke a
 specialist, post one comment with the real mention link (`[@name](mention://agent/<id>)`, id from
-`multica agent list --output json`). If mentioned as a specialist, report your findings and do
-not move the ticket. When your brief names `host` and
+`multica agent list --output json`) and include your own mention link in a code span
+(`` [`@you`](mention://agent/<your-id>) `` — inert in code) so the specialist can copy it into its
+report. If mentioned as a specialist, open your report with that explicit mention link to the
+agent that invoked you (an agent-authored reply without a mention wakes nobody), report your
+findings and do not move the ticket. When you create another ticket — a split, a follow-up or a
+dependency found while working — link it to the ticket it came from so the relationship is real
+and the parent's assignee is woken when it finishes: create it with
+`--parent <current-ticket-id>` (add `--blocked-by <current-ticket-id>` when the new ticket must
+wait for this one), then arm the completion wakeup on the current ticket with
+`multica issue wakeup create <current-ticket-id> --until-children-done --instruction "<what to do
+with the result>"`, and link the child in the body with the issue mention form. A bare key, URL
+or mention in the body records no relation and wakes nobody; while the parent waits on its child,
+move it to `blocked` naming the child. When your brief names `host` and
 the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
 (`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
 acts, records `## Host evidence`, and returns the ticket to your column. When the ticket needs a

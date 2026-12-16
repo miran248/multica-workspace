@@ -37,7 +37,7 @@ reports dispatches anything. Its non-zero exit is evidence for the run that ran 
 
 - **parentless** — every open ticket with no parent whose owner is an agent seat is a line. A
   parentless ticket owned by the human seat is exempt: the human is the pull-based lane, whose
-  tickets are driven by them and not reached by a promotion. Without the exemption the two lbb epics
+  tickets are driven by them and not reached by a promotion. Without the exemption two human-owned epics
   and the one re-triage ticket this slice files would be permanent lines; with it, a loose ticket
   with an agent owner is a finding the next run reads.
 - **undeclared wakeup** — every open ticket's rules are compared with the declared set, and a rule

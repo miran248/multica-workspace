@@ -283,20 +283,27 @@ for (const name of projects) {
   if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName]);
 }
 
-// ---------- 6. sweep autopilot ----------
-const sw = cfg.sweep;
-if (sw) {
-  const agentColumns = cfg.columns.filter(c => c.actor).map(c => c.key);
-  const prompt = norm(read(sw.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
-  const agent = agentByName.get(sw.agent);
-  let ap = live.autopilots.find(x => x.title === sw.title);
+// ---------- 6. autopilots ----------
+const agentColumns = cfg.columns.filter(c => c.actor).map(c => c.key);
+for (const spec of cfg.autopilots ?? []) {
+  const prompt = norm(read(spec.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
+  const agent = agentByName.get(spec.agent);
+  const wantMode = spec.mode ?? 'run_only';
+  const wantStatus = spec.status ?? 'active';
+  let ap = live.autopilots.find(x => x.title === spec.title);
   if (!ap) {
-    log(`autopilot create ${sw.title} (agent ${sw.agent}, cron ${sw.cron})`);
+    log(`autopilot create ${spec.title} (agent ${spec.agent}, cron ${spec.cron}, ${wantStatus})`);
     if (APPLY) {
-      const created = cli(['autopilot', 'create', '--title', sw.title, '--description', prompt,
-        '--mode', 'run_only', '--agent', sw.agent]);
+      const created = cli(['autopilot', 'create', '--title', spec.title, '--description', prompt,
+        '--mode', wantMode, '--agent', spec.agent]);
       ap = created.autopilot ?? created;
       live.autopilots.push(ap);
+      // `autopilot create` has no --status flag: a declared paused autopilot is created active and
+      // paused here in the same run, so a disabled schedule never fires once.
+      if (wantStatus !== 'active' && ap?.id) {
+        cli(['autopilot', 'update', ap.id, '--status', wantStatus]);
+        ap.status = wantStatus;
+      }
     }
   } else {
     const full = cli(['autopilot', 'get', ap.id]);
@@ -305,32 +312,32 @@ if (sw) {
     if (norm(cur.description) !== prompt) diffs.push('prompt');
     const wantAgentId = agent?.id ?? null;
     if (wantAgentId && cur.assignee_id !== wantAgentId) diffs.push('agent');
-    if ((cur.execution_mode ?? '') !== 'run_only') diffs.push(`mode ${cur.execution_mode || 'default'} -> run_only`);
-    if ((cur.status ?? '') !== 'active') diffs.push(`status ${cur.status || 'unknown'} -> active`);
+    if ((cur.execution_mode ?? '') !== wantMode) diffs.push(`mode ${cur.execution_mode || 'default'} -> ${wantMode}`);
+    if ((cur.status ?? '') !== wantStatus) diffs.push(`status ${cur.status || 'unknown'} -> ${wantStatus}`);
     if (diffs.length) {
-      log(`autopilot update ${sw.title}: ${diffs.join(', ')}`);
+      log(`autopilot update ${spec.title}: ${diffs.join(', ')}`);
       if (APPLY) {
-        const u = ['autopilot', 'update', ap.id, '--description', prompt, '--agent', sw.agent,
-          '--mode', 'run_only', '--status', 'active'];
+        const u = ['autopilot', 'update', ap.id, '--description', prompt, '--agent', spec.agent,
+          '--mode', wantMode, '--status', wantStatus];
         cli(u);
       }
     }
   }
   if (ap?.id || APPLY) {
-    const id = ap?.id ?? live.autopilots.find(x => x.title === sw.title)?.id;
+    const id = ap?.id ?? live.autopilots.find(x => x.title === spec.title)?.id;
     if (id) {
       const triggers = (cli(['autopilot', 'trigger-list', id]).triggers) ?? [];
       const schedules = triggers.filter(t => t.kind === 'schedule');
       const keep = schedules[0];
       if (!keep) {
-        log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
-        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'sweep']);
-      } else if (keep.cron_expression !== sw.cron || keep.timezone !== sw.timezone || keep.enabled === false) {
-        log(`autopilot trigger update ${sw.title}: ${keep.cron_expression} ${keep.timezone ?? ''} -> ${sw.cron} ${sw.timezone}`);
-        if (APPLY) cli(['autopilot', 'trigger-update', id, keep.id, '--cron', sw.cron, '--timezone', sw.timezone, '--enabled']);
+        log(`autopilot trigger add ${spec.title}: schedule "${spec.cron}" ${spec.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', spec.cron, '--timezone', spec.timezone, '--label', spec.title]);
+      } else if (keep.cron_expression !== spec.cron || keep.timezone !== spec.timezone || keep.enabled === false) {
+        log(`autopilot trigger update ${spec.title}: ${keep.cron_expression} ${keep.timezone ?? ''} -> ${spec.cron} ${spec.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-update', id, keep.id, '--cron', spec.cron, '--timezone', spec.timezone, '--enabled']);
       }
       for (const extra of schedules.slice(1)) {
-        log(`autopilot trigger delete ${sw.title}: duplicate schedule ${extra.cron_expression} (${extra.id})`);
+        log(`autopilot trigger delete ${spec.title}: duplicate schedule ${extra.cron_expression} (${extra.id})`);
         if (APPLY) cli(['autopilot', 'trigger-delete', id, extra.id]);
       }
     }

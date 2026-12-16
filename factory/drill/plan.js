@@ -131,11 +131,15 @@ if (benchmark) {
     for (const issue of issues) {
       if (manifest.tasks.length >= cap) break;
       const body = issue.description ?? '';
-      if (headerValue(body, 'Kind').toLowerCase() !== 'delivery') continue;
+      const kind = headerValue(body, 'Kind').toLowerCase();
+      // Kind: delivery on current tickets; older factory epics carry no Kind, so take a done child
+      // whose title is not a spec, release or verification ticket.
+      const isDelivery = kind ? kind === 'delivery' : !/^(spec|release|verify|epic)\b/i.test(issue.title);
+      if (!isDelivery) continue;
       if (issue.status !== 'done') continue;
-      const goal = section(body, 'GOAL') || section(body, 'Request') || body.trim();
+      const goal = section(body, 'GOAL') || section(body, 'Request') || section(body, 'What') || body.trim();
       const acceptance = section(body, 'ACCEPTANCE');
-      const nonGoals = section(body, 'NON-GOALS') || section(body, 'Non-goals');
+      const nonGoals = section(body, 'NON-GOALS') || section(body, 'Non-goals') || section(body, 'Out of scope');
       const request = [goal, acceptance ? `Acceptance:\n${acceptance}` : ''].filter(Boolean).join('\n\n');
       manifest.tasks.push({
         id: issue.identifier,

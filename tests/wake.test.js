@@ -372,7 +372,7 @@ test('a silent run applies stuck with the run named, and a run that wrote a reco
   // created is not a missing-record case, because no run exists to have ended. A comment-started
   // run that did end without a record still plans `stuck`.
   const mentionOnly = [{ type: 'comment', created_at: '2026-12-12T21:00:00Z',
-    content: `A note for [@miran](mention://member/${seats().human}) and no agent.` }];
+    content: `A note for [@owner](mention://member/${seats().human}) and no agent.` }];
   assert.equal(planGuard({ issue: silent, timeline: mentionOnly, runs: [], table, context }), null);
   assert.ok(planGuard({ issue: silent, timeline: mentionOnly, runs, table, context }));
 });
