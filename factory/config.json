@@ -1,0 +1,51 @@
+{
+  "workflow": {
+    "name": "Change",
+    "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with human columns for human input and escalation."
+  },
+  "projects": ["multica-workspace"],
+  "runtime_provider": "pi",
+  "sweep": {
+    "title": "Factory sweep",
+    "cron": "0 * * * *",
+    "timezone": "UTC",
+    "agent": "triage",
+    "prompt": "sweep.md"
+  },
+  "columns": [
+    {"key": "backlog", "name": "Backlog", "system": true},
+    {"key": "todo", "name": "Todo", "system": true},
+    {"key": "triage", "name": "triage", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "triage", "route_by_instructions": true, "instructions": "columns/triage.md"},
+    {"key": "spec", "name": "spec", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "spec", "route_by_instructions": true, "instructions": "columns/spec.md"},
+    {"key": "plan", "name": "plan", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "plan", "route_by_instructions": true, "instructions": "columns/plan.md"},
+    {"key": "implement", "name": "implement", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "implement", "route_by_instructions": true, "instructions": "columns/implement.md"},
+    {"key": "human_implement", "name": "human_implement", "category": "started", "color": "#f59e0b", "icon": "half", "member": true, "next": "review", "instructions": "columns/human_implement.md"},
+    {"key": "review", "name": "review", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "review", "route_by_instructions": true, "instructions": "columns/review.md"},
+    {"key": "verify", "name": "verify", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "verify", "route_by_instructions": true, "instructions": "columns/verify.md"},
+    {"key": "human_merge", "name": "human_merge", "category": "started", "color": "#f59e0b", "icon": "half", "member": true, "next": "merge", "instructions": "columns/human_merge.md"},
+    {"key": "merge", "name": "merge", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "merge", "route_by_instructions": true, "instructions": "columns/merge.md"},
+    {"key": "rollout", "name": "rollout", "category": "started", "color": "#3b82f6", "icon": "circle", "actor": "rollout", "route_by_instructions": true, "instructions": "columns/rollout.md"},
+    {"key": "human_triage", "name": "human_triage", "category": "started", "color": "#f59e0b", "icon": "half", "member": true, "instructions": "columns/human_triage.md"},
+    {"key": "blocked", "name": "Blocked", "system": true},
+    {"key": "done", "name": "Done", "system": true},
+    {"key": "cancelled", "name": "Cancelled", "system": true}
+  ],
+  "agents": [
+    {"name": "triage", "description": "Chat intake and the triage column: answer questions, capture changes as tickets, dedupe, default the fields, cut the branch, route.", "instructions": "agents/triage.md"},
+    {"name": "spec", "description": "Grill the human, record decisions in the ticket, recap and wait for go.", "instructions": "agents/spec.md"},
+    {"name": "plan", "description": "Write the plan block for design-lane changes.", "instructions": "agents/plan.md"},
+    {"name": "implement", "description": "Implement one triaged change on its ticket branch as a reviewable PR.", "instructions": "agents/implement.md"},
+    {"name": "review", "description": "Exact-head review of the PR against request, plan and non-goals.", "instructions": "agents/review.md"},
+    {"name": "verify", "description": "Verify the candidate head in isolation before merge.", "instructions": "agents/verify.md"},
+    {"name": "merge", "description": "Preflight, squash-merge at the expected head, delete the branch, readback.", "instructions": "agents/merge.md"},
+    {"name": "rollout", "description": "Deploy a merged change, verify production and roll back on failure.", "instructions": "agents/rollout.md"},
+    {"name": "research", "description": "Read-only specialist: investigate a question from primary sources and report supported findings with explicit uncertainty.", "instructions": "agents/research.md"},
+    {"name": "scout", "description": "Read-only specialist: fast codebase recon.", "instructions": "agents/scout.md"},
+    {"name": "security", "description": "Specialist: security review of a diff; reports findings and never moves tickets.", "instructions": "agents/security.md"},
+    {"name": "docs", "description": "Specialist: check docs and AGENTS.md match the change; reports gaps.", "instructions": "agents/docs.md"},
+    {"name": "debugger", "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.", "instructions": "agents/debugger.md"}
+  ],
+  "skills": [
+    {"name": "change", "description": "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage.", "content": "skills/change/SKILL.md", "agents": ["triage"]}
+  ]
+}

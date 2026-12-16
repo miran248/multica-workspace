@@ -1,0 +1,30 @@
+# Factory definitions
+
+The one-ticket change factory, as provisioned by `factory/sync.js`. See the design summary in
+this directory's briefs. Nothing here names a private caller repository: the sync takes extra
+project names on the command line (`--project <name>`) when a project other than the default
+should use the workflow.
+
+## Layout
+
+- `config.json` — the declared workflow, columns, actors, skill and sweep.
+- `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
+  tokens name the allowed destination columns for `route_by_instructions` steps.
+- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
+- `skills/change/SKILL.md` — the `change` skill assigned to `triage`.
+- `sweep.md` — the scheduled liveness sweep prompt.
+- `sync.js` — idempotent provisioner, pure Node stdlib + the `multica` CLI.
+
+## Usage
+
+```sh
+node factory/sync.js            # plan only (dry run, writes nothing)
+node factory/sync.js --apply    # create/update statuses, agents, skill, workflow, projects, sweep
+node factory/sync.js --apply --project <name>   # also switch that project to the workflow
+```
+
+The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
+projects, autopilot) and compares it with the declarations; a converged run writes nothing.
+Workflow/status provisioning needs a workspace owner/admin credential, so run it from the
+human lane or with an admin token. Runtime binding is by provider (`pi`, the oldest online
+runtime), never a hardcoded runtime or workspace ID.

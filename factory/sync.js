@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/** factory/sync.js — provision the Change factory from factory/config.json.
+ *  Pure Node stdlib + the multica CLI. Default mode is a dry-run plan; pass --apply to write.
+ *  Idempotent: reads live state first and emits only the operations that differ. */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const CLI = process.env.MULTICA_CLI_PATH || 'multica';
+const args = process.argv.slice(2);
+const APPLY = args.includes('--apply');
+const extraProjects = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--project' && args[i + 1]) { extraProjects.push(args[i + 1]); i++; }
+  else if (args[i].startsWith('--project=')) extraProjects.push(args[i].slice('--project='.length));
+  else if (args[i] === '--help' || args[i] === '-h') {
+    console.log('usage: node factory/sync.js [--apply] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing.');
+    process.exit(0);
+  } else if (args[i] !== '--apply') {
+    console.error(`unknown argument: ${args[i]}`); process.exit(2);
+  }
+}
+
+const cfg = JSON.parse(readFileSync(join(ROOT, 'config.json'), 'utf8'));
+const read = rel => readFileSync(join(ROOT, rel), 'utf8');
+
+function cli(argv, { json = true } = {}) {
+  const full = json ? [...argv, '--output', 'json'] : argv;
+  const out = execFileSync(CLI, full, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: process.env });
+  return json ? JSON.parse(out) : out;
+}
+const ops = [];
+const log = (msg) => { ops.push(msg); console.log(`${APPLY ? 'apply' : 'plan '}: ${msg}`); };
+
+function norm(s) { return (s ?? '').replace(/\r\n/g, '\n').trim(); }
+function actorInstructions(a) {
+  return `${norm(read('agents/_shared.md'))}\n\n${norm(read(a.instructions))}`;
+}
+
+// ---------- live state ----------
+const live = {
+  agents: cli(['agent', 'list']),
+  runtimes: cli(['runtime', 'list']),
+  statuses: cli(['issue-status', 'list']),
+  workflows: cli(['workflow', 'list']),
+  skills: cli(['skill', 'list']),
+  projects: cli(['project', 'list']),
+  autopilots: cli(['autopilot', 'list']).autopilots ?? [],
+  user: cli(['user', 'profile', 'get']),
+};
+const agentByName = new Map(live.agents.map(a => [a.name, a]));
+const statusByKey = new Map(live.statuses.map(s => [s.key, s]));
+const projectByTitle = new Map(live.projects.map(p => [p.title, p]));
+const runtime = live.runtimes
+  .filter(r => r.provider === cfg.runtime_provider && r.status === 'online')
+  .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+if (!runtime) throw new Error(`no online runtime for provider ${cfg.runtime_provider}`);
+const memberId = live.user.id;
+
+// ---------- 1. statuses ----------
+for (const col of cfg.columns.filter(c => !c.system)) {
+  const cur = statusByKey.get(col.key);
+  if (!cur) {
+    log(`status create ${col.key} (${col.name})`);
+    if (APPLY) {
+      const created = cli(['issue-status', 'create', '--key', col.key, '--name', col.name,
+        '--category', col.category, '--color', col.color, '--icon', col.icon]);
+      statusByKey.set(col.key, created);
+    }
+    continue;
+  }
+  const diffs = [];
+  if (cur.name !== col.name) diffs.push('name');
+  if (col.color && cur.color !== col.color) diffs.push('color');
+  if (col.icon && cur.icon !== col.icon) diffs.push('icon');
+  if (diffs.length) {
+    log(`status update ${col.key}: ${diffs.join(', ')}`);
+    if (APPLY) {
+      const a = ['issue-status', 'update', col.key, '--name', col.name];
+      if (col.color) a.push('--color', col.color);
+      if (col.icon) a.push('--icon', col.icon);
+      cli(a);
+    }
+  }
+}
+
+// ---------- 2. agents ----------
+for (const a of cfg.agents) {
+  const desired = actorInstructions(a);
+  const cur = agentByName.get(a.name);
+  if (!cur) {
+    log(`agent create ${a.name}`);
+    if (APPLY) {
+      const created = cli(['agent', 'create', '--name', a.name, '--description', a.description,
+        '--instructions', desired, '--runtime-id', runtime.id,
+        '--permission-mode', 'public_to', '--public-to-workspace']);
+      agentByName.set(a.name, { ...created, instructions: desired });
+    }
+    continue;
+  }
+  const diffs = [];
+  if (norm(cur.instructions) !== desired) diffs.push('instructions');
+  if ((cur.description ?? '') !== a.description) diffs.push('description');
+  if (diffs.length) {
+    log(`agent update ${a.name}: ${diffs.join(', ')}`);
+    if (APPLY) {
+      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description];
+      cli(u);
+      cur.instructions = desired; cur.description = a.description;
+    }
+  }
+}
+
+// ---------- 3. skills + assignment ----------
+let skillId;
+for (const s of cfg.skills) {
+  const desired = norm(read(s.content));
+  const cur = live.skills.find(x => x.name === s.name);
+  if (!cur) {
+    log(`skill create ${s.name}`);
+    if (APPLY) {
+      const created = cli(['skill', 'create', '--name', s.name, '--description', s.description,
+        '--content-file', resolve(ROOT, s.content)]);
+      skillId = created.id;
+      live.skills.push({ ...created, name: s.name });
+    } else skillId = null;
+  } else {
+    skillId = cur.id;
+    const full = cli(['skill', 'get', cur.id, '--with-content']);
+    if (norm(full.content) !== desired) {
+      log(`skill update ${s.name}`);
+      if (APPLY) cli(['skill', 'update', cur.id, '--base-revision', String(full.revision),
+        '--content-file', resolve(ROOT, s.content), '--description', s.description]);
+    }
+  }
+  for (const agentName of s.agents ?? []) {
+    let agent = agentByName.get(agentName);
+    if (!agent) { log(`skill ${s.name}: agent ${agentName} not resolved yet`); continue; }
+    if (APPLY && !agent.id) agent = cli(['agent', 'list']).find(x => x.name === agentName);
+    if (!APPLY && !agent.id) { log(`skill assign ${s.name} -> ${agentName} (after create)`); continue; }
+    if (!skillId && !APPLY) { log(`skill assign ${s.name} -> ${agentName} (after create)`); continue; }
+    const assigned = cli(['agent', 'skills', 'list', agent.id]);
+    const has = JSON.stringify(assigned).includes(skillId ?? '__none__') || JSON.stringify(assigned).includes(`"${s.name}"`);
+    if (!has) {
+      log(`skill assign ${s.name} -> ${agentName}`);
+      if (APPLY) cli(['agent', 'skills', 'add', agent.id, '--skill-ids', skillId]);
+    }
+  }
+}
+
+// ---------- 4. workflow + handoffs ----------
+const wfName = cfg.workflow.name;
+let workflow = live.workflows.find(w => w.name === wfName);
+let wfSteps = new Map();
+const loadWorkflow = () => {
+  if (!workflow) return;
+  const full = cli(['workflow', 'get', workflow.id]);
+  workflow = full;
+  wfSteps = new Map((full.steps ?? []).map(s => [s.status_key, s]));
+};
+const desiredKeys = cfg.columns.map(c => c.key);
+const stepsFile = join(ROOT, '.workflow-steps.json');
+const writeSteps = () => writeFileSync(stepsFile, JSON.stringify(desiredKeys.map(k => ({ status_key: k })), null, 2));
+
+if (!workflow) {
+  log(`workflow create ${wfName} (${desiredKeys.length} steps)`);
+  if (APPLY) {
+    writeSteps();
+    const created = cli(['workflow', 'create', '--name', wfName, '--description', cfg.workflow.description, '--steps-file', stepsFile]);
+    workflow = created;
+    loadWorkflow();
+  }
+} else {
+  loadWorkflow();
+  const liveKeys = (workflow.steps ?? []).map(s => s.status_key);
+  if (JSON.stringify(liveKeys) !== JSON.stringify(desiredKeys)) {
+    log(`workflow update ${wfName}: steps ${liveKeys.join(',')} -> ${desiredKeys.join(',')}`);
+    if (APPLY) { writeSteps(); cli(['workflow', 'update', workflow.id, '--steps-file', stepsFile]); loadWorkflow(); }
+  }
+}
+
+for (const col of cfg.columns) {
+  if (col.system) continue;
+  const step = wfSteps.get(col.key);
+  const instructions = norm(read(col.instructions));
+  const isAgent = Boolean(col.actor);
+  let agent = isAgent ? agentByName.get(col.actor) : null;
+  if (isAgent && APPLY && !agent?.id) agent = cli(['agent', 'list']).find(x => x.name === col.actor);
+  const wantHandlerType = isAgent ? 'agent' : 'member';
+  const wantHandlerId = isAgent ? agent?.id : memberId;
+  let same = false;
+  if (step && wantHandlerId) {
+    const h = step.handler ?? {};
+    same = h.type === wantHandlerType && h.id === wantHandlerId &&
+      norm(step.instructions) === instructions &&
+      (isAgent ? Boolean(step.route_by_instructions) : true) &&
+      (col.next ? step.next_status_key === col.next : true);
+  }
+  if (same) continue;
+  log(`workflow handoff ${col.key} -> ${isAgent ? `agent ${col.actor}` : 'member Miran'}${isAgent ? ' (route by instructions)' : col.next ? ` (next ${col.next})` : ''}`);
+  if (APPLY && workflow) {
+    const a = ['workflow', 'handoff', 'set', workflow.id, col.key,
+      '--handler', isAgent ? col.actor : memberId,
+      '--instructions-file', resolve(ROOT, col.instructions)];
+    if (isAgent) a.push('--route-by-instructions');
+    else if (col.next) a.push('--next', col.next);
+    cli(a);
+  }
+}
+if (APPLY && workflow) {
+  try { unlinkSync(stepsFile); } catch {}
+  loadWorkflow();
+}
+
+// ---------- 5. project workflow assignment ----------
+const projects = [...new Set([...(cfg.projects ?? []), ...extraProjects])];
+for (const name of projects) {
+  const p = projectByTitle.get(name);
+  if (!p) throw new Error(`project not found: ${name}`);
+  const effective = cli(['project', 'workflow', 'get', p.id]);
+  const effectiveId = effective.id ?? effective.workflow_id ?? effective.workflow?.id;
+  const targetId = workflow?.id;
+  if (targetId && effectiveId === targetId) continue;
+  log(`project workflow set ${name} -> ${wfName}`);
+  if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName]);
+}
+
+// ---------- 6. sweep autopilot ----------
+const sw = cfg.sweep;
+if (sw) {
+  const prompt = norm(read(sw.prompt));
+  const agent = agentByName.get(sw.agent);
+  let ap = live.autopilots.find(x => x.title === sw.title);
+  if (!ap) {
+    log(`autopilot create ${sw.title} (agent ${sw.agent}, cron ${sw.cron})`);
+    if (APPLY) {
+      const created = cli(['autopilot', 'create', '--title', sw.title, '--description', prompt,
+        '--mode', 'run_only', '--agent', sw.agent]);
+      ap = created.autopilot ?? created;
+      live.autopilots.push(ap);
+    }
+  } else {
+    const full = cli(['autopilot', 'get', ap.id]);
+    const cur = full.autopilot ?? full;
+    const diffs = [];
+    if (norm(cur.description) !== prompt) diffs.push('prompt');
+    const wantAgentId = agent?.id ?? null;
+    if (wantAgentId && cur.assignee_id !== wantAgentId) diffs.push('agent');
+    if (diffs.length) {
+      log(`autopilot update ${sw.title}: ${diffs.join(', ')}`);
+      if (APPLY) cli(['autopilot', 'update', ap.id, '--description', prompt, '--agent', sw.agent]);
+    }
+  }
+  if (ap?.id || APPLY) {
+    const id = ap?.id;
+    if (id) {
+      const triggers = (cli(['autopilot', 'trigger-list', id]).triggers) ?? [];
+      const has = triggers.some(t => t.kind === 'schedule' && t.cron_expression === sw.cron && t.enabled !== false);
+      if (!has) {
+        log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'hourly sweep']);
+      }
+    } else if (APPLY) {
+      const id2 = live.autopilots.find(x => x.title === sw.title)?.id;
+      if (id2) {
+        const triggers = (cli(['autopilot', 'trigger-list', id2]).triggers) ?? [];
+        if (!triggers.some(t => t.kind === 'schedule' && t.cron_expression === sw.cron)) {
+          log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
+          cli(['autopilot', 'trigger-add', id2, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'hourly sweep']);
+        }
+      }
+    }
+  }
+}
+
+console.log(JSON.stringify({
+  status: ops.length ? (APPLY ? 'applied' : 'pending') : 'configured',
+  mode: APPLY ? 'apply' : 'dry-run',
+  operations: ops,
+  workflow: wfName,
+  projects,
+  runtime: { id: runtime.id, provider: runtime.provider, name: runtime.name },
+  member: { id: memberId, name: live.user.name },
+}, null, 2));
