@@ -183,9 +183,17 @@ if (!workflow) {
 } else {
   loadWorkflow();
   const liveKeys = (workflow.steps ?? []).map(s => s.status_key);
-  if (JSON.stringify(liveKeys) !== JSON.stringify(desiredKeys)) {
-    log(`workflow update ${wfName}: steps ${liveKeys.join(',')} -> ${desiredKeys.join(',')}`);
-    if (APPLY) { writeSteps(); cli(['workflow', 'update', workflow.id, '--steps-file', stepsFile]); loadWorkflow(); }
+  const stepsDiffer = JSON.stringify(liveKeys) !== JSON.stringify(desiredKeys);
+  const descDiffer = (workflow.description ?? '') !== cfg.workflow.description;
+  if (stepsDiffer || descDiffer) {
+    const what = [stepsDiffer ? `steps ${liveKeys.join(',')} -> ${desiredKeys.join(',')}` : null, descDiffer ? 'description' : null].filter(Boolean).join('; ');
+    log(`workflow update ${wfName}: ${what}`);
+    if (APPLY) {
+      const a = ['workflow', 'update', workflow.id];
+      if (stepsDiffer) { writeSteps(); a.push('--steps-file', stepsFile); }
+      if (descDiffer) a.push('--description', cfg.workflow.description);
+      cli(a); loadWorkflow();
+    }
   }
 }
 
@@ -207,7 +215,7 @@ for (const col of cfg.columns) {
       (col.next ? step.next_status_key === col.next : true);
   }
   if (same) continue;
-  log(`workflow handoff ${col.key} -> ${isAgent ? `agent ${col.actor}` : 'member Miran'}${isAgent ? ' (route by instructions)' : col.next ? ` (next ${col.next})` : ''}`);
+  log(`workflow handoff ${col.key} -> ${isAgent ? `agent ${col.actor}` : `member ${live.user.name}`}${isAgent ? ' (route by instructions)' : col.next ? ` (next ${col.next})` : ''}`);
   if (APPLY && workflow) {
     const a = ['workflow', 'handoff', 'set', workflow.id, col.key,
       '--handler', isAgent ? col.actor : memberId,

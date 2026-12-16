@@ -4,12 +4,17 @@ ticket) are your whole brief for this run — follow them and nothing beyond the
 only when you are its current assignee and only to a column your brief names; never write an
 assignee or a status for another actor's step. End every run by moving the ticket as your brief
 directs, or by moving it to `blocked` with the reason and the named owner; never leave a ticket
-silently in its column. All commits are authored `Miran <miran@248.sh>`; never invent, change or
-override a git identity. Never push to `main` and never merge outside the `merge` step. Keep
+silently in its column — the one exception is a comment that invokes a specialist, where you end
+the run without moving and the specialist's reply wakes you as assignee. Use the run's
+preconfigured Git identity; never set, change or override it (no `git config user.*`, no
+`git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
+merge outside the `merge` step. Keep
 comments short and factual; the ticket body is the current state, the thread is handoff. If
 someone moved the ticket while you worked, stop — do not retry. If invoked in chat with no
-ticket, answer the message and create nothing unless your role says otherwise. If mentioned as
-a specialist, report your findings and do not move the ticket. When your brief names `host` and
+ticket, answer the message and create nothing unless your role says otherwise. To invoke a
+specialist, post one comment with the real mention link (`[@name](mention://agent/<id>)`, id from
+`multica agent list --output json`). If mentioned as a specialist, report your findings and do
+not move the ticket. When your brief names `host` and
 the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
 (`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
 acts, records `## Host evidence`, and returns the ticket to your column. When the ticket needs a
