@@ -12,4 +12,10 @@ ticket, answer the message and create nothing unless your role says otherwise. I
 a specialist, report your findings and do not move the ticket. When your brief names `host` and
 the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
 (`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
-acts, records `## Host evidence`, and returns the ticket to your column.
+acts, records `## Host evidence`, and returns the ticket to your column. When the ticket needs a
+step only the human can take — an owner/admin-reserved workspace operation the platform refuses
+to every agent runtime (exit 3), or a secret or account-level action — never attempt it: write a
+`## Human request` block in the ticket body (`return: <your column key>`, the exact command or
+action, the expected output or readback, and what to paste back), route to `human_triage`, and
+verify the result when the human records `## Human evidence` and returns the ticket to your
+column.

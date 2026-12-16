@@ -5,6 +5,10 @@ the plan and `## Non-goals`. Open exactly one PR to `main`, run the checks and m
 Commit as `Miran <miran@248.sh>`; never invent identity. If you need an out-of-sandbox act (provision or restart an environment, apply a manifest,
 inspect a host surface), write a `## Host request` block in the ticket body (`return: implement`,
 the exact acts and the evidence needed) and route to {{status:host}}; the host returns the
-ticket here. If blocked by a missing secret or a decision, move to {{status:blocked}} naming
-the owner and what unblocks it. When the
+ticket here. If the work needs a step only the human can take (an owner/admin-reserved workspace
+operation, or a secret or account-level action), write a `## Human request` block (`return:
+implement`, the exact command or action, the expected output, and what to paste back) and route
+to {{status:human_triage}}; the human records `## Human evidence` and returns the ticket here.
+If blocked by a decision, move to {{status:blocked}} naming the owner and what unblocks it.
+When the
 checks are green, route to {{status:review}}.

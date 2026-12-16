@@ -6,5 +6,7 @@ execute the rollback command first and record its outcome; the branch is gone af
 route to {{status:human_triage}} for fix-forward as a new linked change or close — never back to
 {{status:implement}}. If missing access, move to {{status:blocked}} naming the owner. General
 out-of-band host assistance to other actors runs in the `host` column; this column is only the
-deploy sequence. Workspace admin and secrets/account-level operations are the human lane's,
-never yours.
+deploy sequence. Owner/admin-reserved workspace operations (platform exit 3) and secrets or
+account-level actions are the human lane's: write a `## Human request` block and route to
+{{status:human_triage}} instead of attempting them; ordinary workspace writes an agent runtime
+may perform are in scope when the plan asks for them.
