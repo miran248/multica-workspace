@@ -30,7 +30,7 @@ placement, the three writes and the line `` and `` `just close MIR-640 --dry-run
 frontier ``. Two seconds later, at `14:59:32Z`, two `status_changed` events landed with the same
 payload shape — `source: pr_automation`, `pull_requests: #173`, actor `system`:
 
-- MIR-640, `todo → done` (`01a26fea-8d60-76d5-8654-d9dacee7f134`);
+- MIR-640, `todo → done` (`00000000-0000-4000-8000-000000000103`);
 - MIR-636, `backlog → done` (`MIR-636`'s timeline, same second).
 
 Neither was #173's ticket. MIR-640 was the epic, its delivery still running and five stages short of

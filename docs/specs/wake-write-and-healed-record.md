@@ -28,7 +28,7 @@ container that files child epics) and `just wake MIR-729` (a throwaway ordinary 
 
 ```text
 Invalid request: invalid wakeup: instruction must contain 1–12000 bytes
-Command failed: multica --workspace-id … issue wakeup create 01a274e5-05e1-73fb-931e-972d513d55cc --kind every --every 24h --agent-id 3b5e2f5a-169d-4a83-bd56-280e6cecc555 --output json
+Command failed: multica --workspace-id … issue wakeup create 00000000-0000-4000-8000-000000000101 --kind every --every 24h --agent-id 00000000-0000-4000-8000-000000000010 --output json
 ```
 
 `scripts/wake.js`'s `heartbeatFlags` and `parkFlags` pass no `--instruction`; only `guardFlags` does,
@@ -42,14 +42,14 @@ the flags and accepts an absent instruction (`instruction: flag(args, 'instructi
 which is why `just test` was 318 pass, 0 fail while every live write refused.
 
 **A guard-healed ticket still prints a missing record.** With the guard armed on the `MIR-742`
-fixture, a comment-started planner run (`01a274ea-a499-7727-9af3-7ce76862a27c`) ended at 14:18:09Z
+fixture, a comment-started planner run (`00000000-0000-4000-8000-000000000102`) ended at 14:18:09Z
 writing no record. The guard fired once on `task.completed` and its run applied `stuck` at 14:19:23Z:
-the ticket reached `blocked` (`hold-reason = needs-info`) with the note `run 01a274ea-a499-7727-9af3-7ce76862a27c
+the ticket reached `blocked` (`hold-reason = needs-info`) with the note `run 00000000-0000-4000-8000-000000000102
 ended completed with no record`, and the rule read `enabled: false`, `fire_count: 1`. `just audit`
 still printed:
 
 ```text
-MIR-742: a record from the run ≠ none (run 01a274ea-a499-7727-9af3-7ce76862a27c, ended 2026-12-14T14:18:09Z, still blocked)
+MIR-742: a record from the run ≠ none (run 00000000-0000-4000-8000-000000000102, ended 2026-12-14T14:18:09Z, still blocked)
 ```
 
 `scripts/audit.js`'s `missingRow` looks for a record only inside the silent run's own window

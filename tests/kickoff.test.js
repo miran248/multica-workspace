@@ -357,7 +357,7 @@ test('A5 a kickoff refuses a non-container, an unknown label and invalid input b
 
 test('A2 A4 the readback and ledger already in place are not written again, and the wake stays idempotent', () => {
   const marker = readbackMarker(readAsset('routes/kickoff.md'));
-  const existing = { id: id(970), content: `${marker} The \`human\` seat is **miran**.\n`, created_at: '2026-12-15T13:34:05Z' };
+  const existing = { id: id(970), content: `${marker} The \`human\` seat is **owner**.\n`, created_at: '2026-12-15T13:34:05Z' };
   const ledgerBody = 'Repo: miran248/multica-workspace\n\n## WHAT\n\nA fixture epic.\n\n## Iterations\n\n| iteration | spec child | stages | verdict |\n| --- | --- | --- | --- |\n| 1 | [MIR-841](https://multica.ai/fixture/issues/MIR-841) | 1 | pending · none |\n';
   const subject = plan({
     issue: epic({ labels: ['enhancement'], description: ledgerBody }),

@@ -215,7 +215,7 @@ the evidence belongs on the ticket, never in this repository.
 - **The loop epic's container or the wayfinder labels.** Only the loop's private copy of the staging
   rule is deleted.
 - **A second verification lane, or a rework cycle as a status pair.**
-- **The lbb re-triage (MIR-599) or the two parentless lbb tickets.**
+- **The re-triage of the parentless private-project epics (MIR-599) or their two parentless tickets.**
 - **Any change to `main` outside the closing release.**
 
 ## Proposed breakdown

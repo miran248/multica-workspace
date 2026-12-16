@@ -287,7 +287,7 @@ waiting child's run; a `cancelled` dependency releases the wait and the run park
 duplicates the stage wait.
 
 **Executed set.** The six-row drill was executed on 2026-11-25, on the throwaway project `Drill:
-native dependencies (MIR-312)`, the `stress-fixture` repository and the copy workflow `Factory
+native dependencies (MIR-312)`, a private throwaway repository and the copy workflow `Factory
 (native-dependencies drill)`; the record, with `multica issue timeline` and every delta, is in
 this pull request's body. Stage 2 and the release report their own sets against this snapshot,
 with the commit SHA and the evidence; the release verifies the report at the integrated head.

@@ -89,8 +89,8 @@ untouched because none of this needed a new route.
 - **Re-rendering an existing body**, including the three adopted tickets and this epic's own.
 - **Any schedule, autopilot, sweeper or fourth detector.** The audit is a recipe that runs inside
   runs.
-- **Any lbb work** beyond the one re-triage ticket the kickoff already filed. MIR-248 and MIR-490
-  are neither cancelled nor rescued here.
+- **Any work on the unrelated private projects** beyond the one re-triage ticket the kickoff
+  already filed. MIR-248 and MIR-490 are neither cancelled nor rescued here.
 - **Editing an accepted ADR.** The three decisions are new files that supersede or cite by number.
 
 ## Design
@@ -168,8 +168,8 @@ not dispatch.
 
 - **parentless** — every open ticket with no parent whose owner is an agent seat is a line. A
   parentless ticket owned by the human seat is not: the human is the pull-based lane, whose tickets
-  are driven by them and not by a promotion. Without that exemption the two lbb epics and the one
-  re-triage ticket this slice files would be permanent audit lines.
+  are driven by them and not by a promotion. Without that exemption the two private-project epics and the
+  one re-triage ticket this slice files would be permanent audit lines.
 - **undeclared wakeup** — every open ticket's rules are compared with the declared set, and a rule
   outside it is a line naming the rule. A disabled rule is not drift, and the loop's park rule is
   deliberately continuous, so neither is a finding.

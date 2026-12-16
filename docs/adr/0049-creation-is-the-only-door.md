@@ -52,8 +52,8 @@ every live body through it. The writer and the detector cannot disagree about wh
 and a ticket created before the door closed is visible as drift rather than assumed to be fine.
 
 **A parentless ticket is drift unless the human seat owns it.** The human is the pull-based lane:
-their tickets are driven by them and are not reached by a promotion. Without the exemption the two
-lbb epics and the one re-triage ticket this slice files would be permanent audit lines; with it, a
+their tickets are driven by them and are not reached by a promotion. Without the exemption two
+human-owned epics and the one re-triage ticket this slice files would be permanent audit lines; with it, a
 parentless ticket owned by an agent seat is a line the next run reads.
 
 ## Consequences

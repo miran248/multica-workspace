@@ -138,7 +138,7 @@ function fixture(t) {
   chmodSync(fake, 0o755);
   const statePath = join(dir, 'state.json');
   writeFileSync(statePath, JSON.stringify({
-    user: { id: 'u1', name: 'miran' },
+    user: { id: 'u1', name: 'owner' },
     runtimes: [
       { id: 'rt-pi', provider: 'pi', status: 'online', created_at: '2026-01-01T00:00:00Z' },
       { id: 'rt-dsh', provider: 'dsh', status: 'online', created_at: '2026-01-01T00:00:00Z' },

@@ -11,7 +11,7 @@ export function seats() {
   return {
     agents: ROLES.map(name => ({ id: agentId(name), name })),
     human: id(3),
-    members: [{ user_id: id(3), role: 'owner', name: 'miran' }],
+    members: [{ user_id: id(3), role: 'owner', name: 'owner' }],
   };
 }
 
