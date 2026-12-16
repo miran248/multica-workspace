@@ -1,7 +1,7 @@
 {
   "workflow": {
     "name": "Change",
-    "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with human columns for human input and escalation."
+    "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with a general host column for out-of-sandbox assistance and human columns for human input and escalation."
   },
   "projects": [
     "multica-workspace"
@@ -96,6 +96,16 @@
       "instructions": "columns/verify.md"
     },
     {
+      "key": "host",
+      "name": "host",
+      "category": "started",
+      "color": "#3b82f6",
+      "icon": "circle",
+      "actor": "host",
+      "route_by_instructions": true,
+      "instructions": "columns/host.md"
+    },
+    {
       "key": "human_merge",
       "name": "human_merge",
       "category": "started",
@@ -188,7 +198,7 @@
     },
     {
       "name": "host",
-      "description": "Host seat: perform host-level and production acts from the plan, record evidence, roll back on failure, and move to human_triage after a rollback.",
+      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors, and the rollout deploy step; records evidence, rolls back on failure, escalates via human_triage.",
       "instructions": "agents/host.md",
       "provider": "dsh"
     },

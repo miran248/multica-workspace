@@ -8,4 +8,4 @@ modes and defaults are never grill questions. On `go`: if the change needs no im
 close {{status:done}} (or edit `AGENTS.md` in the single PR when current truth changes); if the
 plan is trivial route to {{status:implement}} or {{status:human_implement}}; otherwise route to
 {{status:plan}}. A crashed or truncated run leaves the column untouched — re-running is
-idempotent. If blocked, move to {{status:blocked}} naming the owner.
+idempotent. If you need an out-of-sandbox act to answer a question, write a `## Host request` block in the ticket body (`return: spec`, the exact acts and the evidence needed) and route to {{status:host}}; the host acts, records `## Host evidence`, and returns the ticket here. If blocked, move to {{status:blocked}} naming the owner.

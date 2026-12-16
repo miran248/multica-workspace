@@ -5,5 +5,6 @@ lower it. On findings, post a numbered list and route back to {{status:implement
 {{status:human_implement}} when `implement: human`); max 3 rounds — on the 4th route to
 {{status:human_triage}}. When satisfied: route to {{status:verify}} if `risk: high`,
 `deploy: yes` or `verify: yes`; else to {{status:human_merge}} if `risk: high`, else to
-{{status:merge}}. If blocked, move to {{status:blocked}} naming the owner. Never push, never
-merge.
+{{status:merge}}. If the review needs a host-side check, write a `## Host request` block (`return: review`, the
+exact acts and the evidence needed) and route to {{status:host}}; the host returns the ticket
+here. If blocked, move to {{status:blocked}} naming the owner. Never push, never merge.

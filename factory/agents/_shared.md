@@ -9,4 +9,7 @@ override a git identity. Never push to `main` and never merge outside the `merge
 comments short and factual; the ticket body is the current state, the thread is handoff. If
 someone moved the ticket while you worked, stop — do not retry. If invoked in chat with no
 ticket, answer the message and create nothing unless your role says otherwise. If mentioned as
-a specialist, report your findings and do not move the ticket.
+a specialist, report your findings and do not move the ticket. When your brief names `host` and
+the ticket needs an act outside the sandbox, write a `## Host request` block in the ticket body
+(`return: <your column key>`, the exact act and the evidence needed) and route to `host`; the host
+acts, records `## Host evidence`, and returns the ticket to your column.
