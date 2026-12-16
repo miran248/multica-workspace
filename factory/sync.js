@@ -26,6 +26,21 @@ for (let i = 0; i < args.length; i++) {
 const cfg = JSON.parse(readFileSync(join(ROOT, 'config.json'), 'utf8'));
 const read = rel => readFileSync(join(ROOT, rel), 'utf8');
 
+// Model and effort travel together: an id a runtime does not list silently drops the pinned
+// level, so every actor resolves both and an unsupported pair refuses offline before any write.
+const EFFORTS = ['', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const DEEPSEEK_EFFORTS = ['off', 'minimal', 'low', 'medium', 'high'];
+const providerFor = (agent) => agent.provider ?? cfg.runtime_provider;
+const modelFor = (agent) => agent.model ?? cfg.defaults?.models?.[providerFor(agent)] ?? '';
+const thinkingFor = (agent) => agent.thinking_level ?? cfg.defaults?.thinking_level ?? '';
+for (const a of cfg.agents) {
+  const model = modelFor(a), level = thinkingFor(a);
+  if (!EFFORTS.includes(level)) throw new Error(`${a.name}: invalid thinking_level "${level}"`);
+  if (/deepseek/i.test(model) && level && !DEEPSEEK_EFFORTS.includes(level)) {
+    throw new Error(`${a.name}: thinking_level "${level}" exceeds the DeepSeek-family cap (${DEEPSEEK_EFFORTS.join('|')})`);
+  }
+}
+
 function cli(argv, { json = true } = {}) {
   const full = json ? [...argv, '--output', 'json'] : argv;
   const out = execFileSync(CLI, full, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: process.env });
@@ -60,7 +75,6 @@ const runtimeFor = (provider) => {
   if (!r) throw new Error(`no online runtime for provider ${provider}`);
   return r;
 };
-const providerFor = (agent) => agent.provider ?? cfg.runtime_provider;
 const usedProviders = [...new Set(cfg.agents.map(providerFor))];
 const runtimes = Object.fromEntries(usedProviders.map(p => [p, runtimeFor(p)]));
 const memberId = live.user.id;
@@ -96,14 +110,18 @@ for (const col of cfg.columns.filter(c => !c.system)) {
 for (const a of cfg.agents) {
   const desired = actorInstructions(a);
   const rt = runtimes[providerFor(a)];
+  const model = modelFor(a);
+  const level = thinkingFor(a);
   const cur = agentByName.get(a.name);
   if (!cur) {
-    log(`agent create ${a.name} (${rt.provider})`);
+    log(`agent create ${a.name} (${rt.provider}, model ${model || 'default'}, thinking ${level || 'default'})`);
     if (APPLY) {
-      const created = cli(['agent', 'create', '--name', a.name, '--description', a.description,
+      const create = ['agent', 'create', '--name', a.name, '--description', a.description,
         '--instructions', desired, '--runtime-id', rt.id,
-        '--permission-mode', 'public_to', '--public-to-workspace']);
-      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id });
+        '--permission-mode', 'public_to', '--public-to-workspace',
+        '--model', model, '--thinking-level', level];
+      const created = cli(create);
+      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id, model, thinking_level: level });
     }
     continue;
   }
@@ -111,12 +129,16 @@ for (const a of cfg.agents) {
   if (norm(cur.instructions) !== desired) diffs.push('instructions');
   if ((cur.description ?? '') !== a.description) diffs.push('description');
   if (cur.runtime_id !== rt.id) diffs.push('runtime');
+  if ((cur.model ?? '') !== model) diffs.push(`model ${cur.model || 'default'} -> ${model || 'default'}`);
+  if ((cur.thinking_level ?? '') !== level) diffs.push(`thinking_level ${cur.thinking_level || 'default'} -> ${level || 'default'}`);
   if (diffs.length) {
     log(`agent update ${a.name}: ${diffs.join(', ')}`);
     if (APPLY) {
-      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description, '--runtime-id', rt.id];
+      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description,
+        '--runtime-id', rt.id, '--model', model, '--thinking-level', level];
       cli(u);
       cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
+      cur.model = model; cur.thinking_level = level;
     }
   }
 }

@@ -7,7 +7,7 @@ should use the workflow.
 
 ## Layout
 
-- `config.json` — the declared workflow, columns, actors, skill and sweep.
+- `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skill and sweep.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
@@ -25,6 +25,13 @@ node factory/sync.js --apply --project <name>   # also switch that project to th
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilot) and compares it with the declarations; a converged run writes nothing.
+
+Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
+id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`
+is the fallback effort (`high`), and an actor may pin `model` or `thinking_level` beside its
+provider. Sync compares both on create and update. The model id and the level travel together: an
+id a runtime does not list silently drops the pinned level, so sync refuses an effort above the
+model family's cap offline (DeepSeek accepts up to `high`) instead of discovering it at run time.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create` and `property update`, answered to
 every agent runtime with `You do not have permission to access this resource` (exit 3)
