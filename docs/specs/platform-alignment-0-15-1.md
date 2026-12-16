@@ -419,7 +419,7 @@ The epic carries `enhancement` and `has-human-release`; it carries no `has-human
 `has-human-implementer`. The spec pull request is therefore the Reviewer's merge at the reviewed head
 (the exit rule's act 1 without `has-human-spec`), delivery PRs into `MIR-766` are Reviewer-merged at
 reviewed heads, and the release pull request into `main` takes `pass` to the gate and waits for the
-human seat — miran, the workspace's approval owner, recorded on the epic as the `human` readback. The
+human seat — the workspace's approval owner, recorded on the epic as the `human` readback. The
 epic's `done` is the Planner's acceptance on the verification's PASS verdict; no run writes a
 position or an assignee by hand.
 

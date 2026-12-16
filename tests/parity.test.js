@@ -2102,7 +2102,7 @@ function releasePlatform({ ticket: issue, parent = null, ancestor = null, links 
     if (entity === 'issue' && action === 'comment' && sub === 'list') return { comments: structuredClone(commentsFor[args[3]] ?? []) };
     if (entity === 'issue' && action === 'pull-requests') return { pull_requests: structuredClone(links) };
     if (entity === 'workspace' && action === 'get') return { id: id(1), slug: 'fixture', name: 'Fixture' };
-    if (entity === 'workspace' && action === 'member') return { members: [{ user_id: id(3), role: 'owner', name: 'miran' }] };
+    if (entity === 'workspace' && action === 'member') return { members: [{ user_id: id(3), role: 'owner', name: 'owner' }] };
     if (entity === 'runtime' && action === 'list') return structuredClone(state.runtimes);
     if (entity === 'version') return { version: cli };
     throw new Error(`Unexpected command ${args.join(' ')}`);
@@ -2998,7 +2998,7 @@ test('A2 A6 every new template renders a live-shaped input at its budget, and on
       commands: 'just test -> 341 pass', limits: 'offline only' },
     'finding': { severity: 'P2', file: 'scripts/route.js', line: '42', trigger: 'the trigger',
       consequence: 'the consequence', fix: 'the fix' },
-    'kickoff-readback': { seat_name: 'miran', seat_id: '0f44a477-a117-47b0-9a39-22f9a3b43c0e', role: 'owner',
+    'kickoff-readback': { seat_name: 'owner', seat_id: '00000000-0000-4000-8000-000000000003', role: 'owner',
       mode: 'has-human-release', labels: '`main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge' },
     'stall-comment': { container: 'MIR-640', trigger: 'a stage is open across two heartbeats',
       in_flight: 'spec 1, delivery 2, release 0, merge queue 1', what_was_read: 'children, comments, the charter' },
@@ -3026,7 +3026,7 @@ test('A2 A6 every new template renders a live-shaped input at its budget, and on
   assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^verified tree equality: equal$/m);
   assert.match(SURFACE_RENDERERS['release-readback'](fixtures['release-readback']), /^decision: accepted$/m);
   assert.equal(SURFACE_RENDERERS['kickoff-readback'](fixtures['kickoff-readback']).trimEnd(),
-    '**Operator state, read back once for the programme.** The `human` seat is **miran** (`0f44a477-a117-47b0-9a39-22f9a3b43c0e`), role `owner` — the table\'s `human` role and the workspace\'s approval owner. Mode is `has-human-release` only: `main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge.');
+    '**Operator state, read back once for the programme.** The `human` seat is **owner** (`00000000-0000-4000-8000-000000000003`), role `owner` — the table\'s `human` role and the workspace\'s approval owner. Mode is `has-human-release` only: `main` is the member\'s merge, and the spec and delivery pull requests merge at the reviewed head by the Reviewer. No child of this epic selects a human implementer or a human spec merge.');
   const hostEvidence = SURFACE_RENDERERS['evidence-block']({ ...fixtures['evidence-block'], candidate_line: '' });
   assert.doesNotMatch(hostEvidence, /^candidate:/m, 'a host act carries no candidate line');
   assert.match(hostEvidence, /^timestamp: 2026-12-15T13:00:00Z$/m);
@@ -3302,7 +3302,7 @@ test('A3 just verdict renders the record first and the verdict block below it, r
   const gatePlatform = platformDouble({ issue: gateIssue, links: openLink });
   const gatePlan = executeVerdict({ runner: gatePlatform.runner, workspace: 'w', reference: gateIssue.id,
     class: 'pass', evidence: 'A1 — green', task: null, ...baseFields });
-  assert.match(gatePlan.comment, new RegExp(`^\\*\\*pass\\*\\* · \`in_review/reviewer\` → \`in_review\` · \\[@miran\\]\\(mention://member/${human}\\)$`, 'm'));
+  assert.match(gatePlan.comment, new RegExp(`^\\*\\*pass\\*\\* · \`in_review/reviewer\` → \`in_review\` · \\[@owner\\]\\(mention://member/${human}\\)$`, 'm'));
   assert.equal(gatePlatform.state.issue.status, 'in_review');
   assert.equal(gatePlatform.state.issue.assignee_id, human);
   const mergedIssue = prIssue();

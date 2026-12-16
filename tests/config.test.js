@@ -36,7 +36,7 @@ test('the shared contract reaches every role and the linked PR owns the handoff'
 });
 
 // A bare path in a brief is a path in the configuration repository. The seat's checkout is usually
-// another repository — `miner`, `lbb-kubernetes-manifests` — so a brief that names `routes/table.json`
+// another repository, so a brief that names `routes/table.json`
 // and no way to read it leaves the citation dead. One carrier in the shared contract, naming the
 // rendered repository by its owner/name rather than a placeholder, and the command that reads it.
 const CITATION_PINS = [

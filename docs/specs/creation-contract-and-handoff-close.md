@@ -260,7 +260,7 @@ reads — never the bytes of a ticket body or an internal helper.
   mapping is unchanged.
 - **The triage category in the packet.** The packet asks only the two mode labels; the category
   is triage's business.
-- **The LBB case.** Out of scope by the settled grilling answer.
+- **The unrelated private-project case.** Out of scope by the settled grilling answer.
 - **Platform changes.** `issue create` defaults, the status-entry reassignment and the member
   handler's binding are the platform's; this slice uses them as they are.
 - **The Factory graph.** No column, handler, stage or label is added, renamed or removed.

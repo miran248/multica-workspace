@@ -1831,7 +1831,7 @@ test('the residual reads in three directions, and each has its fixture', () => {
   // run is not a missing record, because no comment-started run exists to have ended.
   assert.deepEqual(fixtureLines({ issues: [fixtureEpic('MIR-98'), fixtureChild('MIR-98', 'MIR-99', 1, { status: 'in_progress' })],
     timelines: { 'MIR-99-id': [{ type: 'comment', created_at: '2026-12-12T21:00:00Z',
-      content: 'A note for [@miran](mention://member/00000000-0000-4000-8000-000000000003) and no agent.' }] },
+      content: 'A note for [@owner](mention://member/00000000-0000-4000-8000-000000000003) and no agent.' }] },
     runs: { 'MIR-99-id': [] } }), []);
   // A run still in flight has not ended, so it owes no record yet; a run of another kind is not one
   // a row started; and a run the platform cannot place in a window is not read at all.

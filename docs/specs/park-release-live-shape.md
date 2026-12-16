@@ -287,7 +287,7 @@ the fix.
 
 **The live shape is measured, not inferred.** MIR-748's verification read the rule back from
 `issue wakeup list`: `condition: { "type": "issue_field", "field": "assignee", "assignee_type":
-"agent", "assignee_id": "3b5e2f5a-169d-4a83-bd56-280e6cecc555" }` with `event_types`:
+"agent", "assignee_id": "00000000-0000-4000-8000-000000000010" }` with `event_types`:
 `["issue.assignee_changed"]`. `scripts/audit.js`'s `wakeShape` prints `${mode} ${condition.type}
 ${condition.field}`, which is why the live line reads `continuous issue_field assignee`.
 
