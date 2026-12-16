@@ -53,10 +53,16 @@ const live = {
 const agentByName = new Map(live.agents.map(a => [a.name, a]));
 const statusByKey = new Map(live.statuses.map(s => [s.key, s]));
 const projectByTitle = new Map(live.projects.map(p => [p.title, p]));
-const runtime = live.runtimes
-  .filter(r => r.provider === cfg.runtime_provider && r.status === 'online')
-  .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
-if (!runtime) throw new Error(`no online runtime for provider ${cfg.runtime_provider}`);
+const runtimeFor = (provider) => {
+  const r = live.runtimes
+    .filter(x => x.provider === provider && x.status === 'online')
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+  if (!r) throw new Error(`no online runtime for provider ${provider}`);
+  return r;
+};
+const providerFor = (agent) => agent.provider ?? cfg.runtime_provider;
+const usedProviders = [...new Set(cfg.agents.map(providerFor))];
+const runtimes = Object.fromEntries(usedProviders.map(p => [p, runtimeFor(p)]));
 const memberId = live.user.id;
 
 // ---------- 1. statuses ----------
@@ -89,26 +95,28 @@ for (const col of cfg.columns.filter(c => !c.system)) {
 // ---------- 2. agents ----------
 for (const a of cfg.agents) {
   const desired = actorInstructions(a);
+  const rt = runtimes[providerFor(a)];
   const cur = agentByName.get(a.name);
   if (!cur) {
-    log(`agent create ${a.name}`);
+    log(`agent create ${a.name} (${rt.provider})`);
     if (APPLY) {
       const created = cli(['agent', 'create', '--name', a.name, '--description', a.description,
-        '--instructions', desired, '--runtime-id', runtime.id,
+        '--instructions', desired, '--runtime-id', rt.id,
         '--permission-mode', 'public_to', '--public-to-workspace']);
-      agentByName.set(a.name, { ...created, instructions: desired });
+      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id });
     }
     continue;
   }
   const diffs = [];
   if (norm(cur.instructions) !== desired) diffs.push('instructions');
   if ((cur.description ?? '') !== a.description) diffs.push('description');
+  if (cur.runtime_id !== rt.id) diffs.push('runtime');
   if (diffs.length) {
     log(`agent update ${a.name}: ${diffs.join(', ')}`);
     if (APPLY) {
-      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description];
+      const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description, '--runtime-id', rt.id];
       cli(u);
-      cur.instructions = desired; cur.description = a.description;
+      cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
     }
   }
 }
@@ -281,6 +289,6 @@ console.log(JSON.stringify({
   operations: ops,
   workflow: wfName,
   projects,
-  runtime: { id: runtime.id, provider: runtime.provider, name: runtime.name },
+  runtimes: Object.fromEntries(Object.entries(runtimes).map(([p, r]) => [p, { id: r.id, name: r.name }])),
   member: { id: memberId, name: live.user.name },
 }, null, 2));

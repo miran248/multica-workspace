@@ -26,5 +26,6 @@ node factory/sync.js --apply --project <name>   # also switch that project to th
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilot) and compares it with the declarations; a converged run writes nothing.
 Workflow/status provisioning needs a workspace owner/admin credential, so run it from the
-human lane or with an admin token. Runtime binding is by provider (`pi`, the oldest online
-runtime), never a hardcoded runtime or workspace ID.
+human lane or with an admin token. Runtime binding is by provider — `pi` (the oldest online
+runtime) for sandboxed actors, and a per-agent `provider: dsh` override for the `host` seat, the
+one host-access actor — never a hardcoded runtime or workspace ID.
