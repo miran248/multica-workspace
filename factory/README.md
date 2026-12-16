@@ -29,10 +29,12 @@ node factory/sync.js --apply --retire --project <name>   # same, with extra proj
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
-is autonomous: it converges agent permission/invocation targets, autopilot mode/status and its
-schedule trigger (updating or deleting a duplicate instead of adding a second), and skill sets,
-and it never needs a human decision except the owner/admin property removal (`hold-reason`), which
-the human lane owns (ADR-0053). The `--retire` step is explicit because the old factory has to
+is autonomous: it converges autopilot mode/status and its schedule trigger (updating or deleting
+a duplicate instead of adding a second) and skill sets, creates new agents workspace-invocable
+(invocation permission is create-time only — `agent update --permission-mode` is owner-only and
+answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
+human decision except the owner/admin property removal (`hold-reason`), which the human lane owns
+(ADR-0053). The `--retire` step is explicit because the old factory has to
 survive the drill first: it rebinds every project still on the old workflow (mapping its old
 statuses), deletes the old workflow, archives the retired agents, deletes the retired autopilot
 and labels, and is idempotent on a second run. The old `planner` agent is left untouched by
