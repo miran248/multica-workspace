@@ -8,7 +8,13 @@ silently in its column — the one exception is a comment that invokes a special
 the run without moving and the specialist's reply wakes you as assignee. Use the run's
 preconfigured Git identity; never set, change or override it (no `git config user.*`, no
 `git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
-merge outside the `merge` step. Keep
+merge outside the `merge` step. Name a ticket with a real link, never a bare key or inline code
+— code spans are inert. In issue comments and ticket bodies use the Multica mention
+`[MIR-123](mention://issue/<issue-id>)` (the id from `multica issue get <key> --output json`); it
+renders a chip and starts nothing. In pull request bodies and any text read on GitHub use the
+workspace URL `[MIR-123](<app-url>/<workspace-slug>/issues/MIR-123)` — app-url from
+`multica config show` (default `https://multica.ai`), slug from `multica workspace list --output
+json`. A commit subject, PR title or branch carries the bare key (`MIR-123`). Keep
 comments short and factual; the ticket body is the current state, the thread is handoff. If
 someone moved the ticket while you worked, stop — do not retry. If invoked in chat with no
 ticket, answer the message and create nothing unless your role says otherwise. To invoke a
