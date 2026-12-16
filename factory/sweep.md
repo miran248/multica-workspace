@@ -4,8 +4,10 @@ whose newest activity is older than 30 minutes.
 
 For each stalled ticket:
 - If it has no comment containing the marker `[factory-sweep]` from a previous sweep, post one
-  short comment with `[factory-sweep]` naming the current assignee and asking them to continue
-  from the ticket's current column. Record nothing else.
+  short comment with `[factory-sweep]` and an explicit mention link to the current assignee
+  (`[@name](mention://agent/<id>)`, id from `multica agent list --output json`) asking them to
+  continue from the ticket's current column. Record nothing else. The mention is required: an
+  agent-authored comment without one wakes nobody.
 - If it already has a `[factory-sweep]` comment and the ticket is still in the same column, move
   it to `human_triage` with a one-line reason (what stalled and how long).
 
