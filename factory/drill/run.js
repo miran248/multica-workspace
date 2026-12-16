@@ -117,7 +117,7 @@ for (const task of manifest.tasks) {
     const body = [
       '## Request', task.request.trim(),
       task.non_goals ? `## Non-goals\n${task.non_goals.trim()}` : null,
-      `## Drill\nReplay of archived source ${task.id}${task.repo ? ` (${task.repo})` : ''}. Treat this ticket as an ordinary change request; do not fetch or cite the source ticket.`,
+      `## Drill\nReplay of archived source ${task.id}. Treat this ticket as an ordinary change request; do not fetch or cite the source ticket.`,
     ].filter(Boolean).join('\n\n') + '\n';
     const file = resolve(tmpDir, `${String(task.id).replace(/[^A-Za-z0-9_-]/g, '_')}.md`);
     writeFileSync(file, body);
