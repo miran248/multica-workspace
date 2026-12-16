@@ -9,6 +9,12 @@ ticket here. If the work needs a step only the human can take (an owner/admin-re
 operation, or a secret or account-level action), write a `## Human request` block (`return:
 implement`, the exact command or action, the expected output, and what to paste back) and route
 to {{status:human_triage}}; the human records `## Human evidence` and returns the ticket here.
+When routed back from `merge` because the PR conflicts with `main`, merge `origin/main` into the
+branch (never rewrite or force-push) and resolve the conflicts so `main`'s landed behaviour
+stays intact while this ticket's request and plan are met; re-run the plan's checks, push the
+merge commit and route to {{status:review}} (which re-routes to verify when required). If the
+two changes cannot both hold — meeting this ticket's request would override what `main` already
+landed — post the incompatibility and route to {{status:human_triage}}.
 If blocked by a decision, move to {{status:blocked}} naming the owner and what unblocks it.
 When the
 checks are green, route to {{status:review}}.
