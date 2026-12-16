@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SYNC = join(ROOT, 'factory/sync.js');
+
+/** A stateful stand-in for the `multica` CLI: sync reads live state first and writes only what
+ *  differs, so the test proves the plan, the apply, and the zero-operation convergence. */
+const FAKE = `#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+const path = process.env.FAKE_MULTICA_STATE;
+const s = JSON.parse(readFileSync(path, 'utf8'));
+const save = () => writeFileSync(path, JSON.stringify(s, null, 2));
+const argv = process.argv.slice(2);
+const has = name => argv.includes('--' + name);
+const flag = name => { const i = argv.indexOf('--' + name); if (i === -1) return undefined; const v = argv[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
+const pos = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a.startsWith('--')) { if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) i++; continue; }
+  pos.push(a);
+}
+const out = v => { process.stdout.write(JSON.stringify(v ?? {})); save(); };
+const ids = (prefix, n) => prefix + n;
+const cmd = pos.slice(0, 2).join(' ');
+
+if (cmd === 'user profile') out(s.user);
+else if (cmd === 'runtime list') out(s.runtimes);
+else if (cmd === 'issue-status list') out(s.statuses);
+else if (cmd === 'issue-status create') {
+  const st = { id: ids('st-', s.statuses.length + 1), key: flag('key'), name: flag('name'), category: flag('category'), color: flag('color'), icon: flag('icon') };
+  s.statuses.push(st); out(st);
+} else if (cmd === 'issue-status update') {
+  const st = s.statuses.find(x => x.key === pos[2]); Object.assign(st, { name: flag('name'), color: flag('color') ?? st.color, icon: flag('icon') ?? st.icon }); out(st);
+} else if (cmd === 'agent list') out(s.agents);
+else if (cmd === 'agent create') {
+  const a = { id: ids('ag-', s.agents.length + 1), name: flag('name'), description: flag('description'), instructions: flag('instructions'),
+    runtime_id: flag('runtime-id'), model: flag('model'), thinking_level: flag('thinking-level'),
+    permission_mode: flag('permission-mode'), invocation_targets: has('public-to-workspace') ? [{ target_type: 'workspace' }] : [],
+    skills: [], archived_at: null };
+  s.agents.push(a); out(a);
+} else if (cmd === 'agent update') {
+  const a = s.agents.find(x => x.id === pos[2]);
+  a.instructions = flag('instructions'); a.description = flag('description'); a.runtime_id = flag('runtime-id');
+  a.model = flag('model'); a.thinking_level = flag('thinking-level'); a.permission_mode = flag('permission-mode');
+  if (has('public-to-workspace')) a.invocation_targets = [{ target_type: 'workspace' }];
+  out(a);
+} else if (cmd === 'agent archive') {
+  const a = s.agents.find(x => x.id === pos[2]); a.archived_at = '2026-01-01T00:00:00Z'; out(a);
+} else if (cmd === 'agent skills' && pos[2] === 'list') {
+  out(s.agents.find(x => x.id === pos[3]).skills);
+} else if (cmd === 'agent skills' && pos[2] === 'set') {
+  const a = s.agents.find(x => x.id === pos[3]);
+  const raw = flag('skill-ids');
+  const wanted = raw ? String(raw).split(',') : [];
+  a.skills = s.skills.filter(x => wanted.includes(x.id)).map(x => ({ id: x.id, name: x.name, description: x.description, enabled: true }));
+  out(a.skills);
+} else if (cmd === 'skill list') out(s.skills);
+else if (cmd === 'skill get') {
+  const k = s.skills.find(x => x.id === pos[2]); out({ ...k, revision: k.revision ?? 1 });
+} else if (cmd === 'skill create') {
+  const k = { id: ids('sk-', s.skills.length + 1), name: flag('name'), description: flag('description'), content: readFileSync(flag('content-file'), 'utf8'), revision: 1 };
+  s.skills.push(k); out(k);
+} else if (cmd === 'skill update') {
+  const k = s.skills.find(x => x.id === pos[2]);
+  k.content = readFileSync(flag('content-file'), 'utf8'); k.description = flag('description'); k.revision = (k.revision ?? 1) + 1; out(k);
+} else if (cmd === 'workflow list') out(s.workflows.map(w => ({ id: w.id, name: w.name })));
+else if (cmd === 'workflow create') {
+  const keys = JSON.parse(readFileSync(flag('steps-file'), 'utf8')).map(x => x.status_key);
+  const w = { id: ids('wf-', s.workflows.length + 1), name: flag('name'), description: flag('description'),
+    steps: keys.map(status_key => ({ status_key, handler: { type: 'none', id: null }, instructions: '', route_by_instructions: false, next_status_key: null })) };
+  s.workflows.push(w); out(w);
+} else if (cmd === 'workflow get') out(s.workflows.find(x => x.id === pos[2]));
+else if (cmd === 'workflow update') {
+  const w = s.workflows.find(x => x.id === pos[2]);
+  if (flag('description')) w.description = flag('description');
+  if (flag('steps-file')) {
+    const keys = JSON.parse(readFileSync(flag('steps-file'), 'utf8')).map(x => x.status_key);
+    w.steps = keys.map(k => w.steps.find(x => x.status_key === k) ?? { status_key: k, handler: { type: 'none', id: null }, instructions: '', route_by_instructions: false, next_status_key: null });
+  }
+  out(w);
+} else if (cmd === 'workflow handoff') {
+  const w = s.workflows.find(x => x.id === pos[3]);
+  const step = w.steps.find(x => x.status_key === pos[4]);
+  const h = flag('handler');
+  const member = h === s.user.id;
+  step.handler = member ? { type: 'member', id: h } : { type: 'agent', id: s.agents.find(x => x.name === h)?.id ?? null };
+  step.instructions = readFileSync(flag('instructions-file'), 'utf8');
+  step.route_by_instructions = has('route-by-instructions');
+  step.next_status_key = flag('next') ?? null;
+  out(step);
+} else if (cmd === 'workflow delete') { s.workflows = s.workflows.filter(x => x.id !== pos[2]); out({}); }
+else if (cmd === 'project list') out(s.projects);
+else if (cmd === 'project workflow' && pos[2] === 'get') {
+  const p = s.projects.find(x => x.id === pos[3]); out({ id: p.workflow_id ?? null });
+} else if (cmd === 'project workflow' && pos[2] === 'set') {
+  const p = s.projects.find(x => x.id === pos[3]);
+  const w = s.workflows.find(x => x.name === pos[4]);
+  p.workflow_id = w?.id ?? null; out({});
+} else if (cmd === 'autopilot list') out({ autopilots: s.autopilots });
+else if (cmd === 'autopilot create') {
+  const ap = { id: ids('ap-', s.autopilots.length + 1), title: flag('title'), description: flag('description'),
+    execution_mode: flag('mode'), status: 'active', assignee_id: s.agents.find(x => x.name === flag('agent'))?.id ?? null, triggers: [] };
+  s.autopilots.push(ap); out({ autopilot: ap });
+} else if (cmd === 'autopilot get') out({ autopilot: s.autopilots.find(x => x.id === pos[2]) });
+else if (cmd === 'autopilot update') {
+  const ap = s.autopilots.find(x => x.id === pos[2]);
+  if (flag('description')) ap.description = flag('description');
+  if (flag('agent')) ap.assignee_id = s.agents.find(x => x.name === flag('agent'))?.id ?? ap.assignee_id;
+  if (flag('mode')) ap.execution_mode = flag('mode');
+  if (flag('status')) ap.status = flag('status');
+  out({ autopilot: ap });
+} else if (cmd === 'autopilot delete') { s.autopilots = s.autopilots.filter(x => x.id !== pos[2]); out({}); }
+else if (cmd === 'autopilot trigger-list') out({ triggers: s.autopilots.find(x => x.id === pos[2]).triggers });
+else if (cmd === 'autopilot trigger-add') {
+  const ap = s.autopilots.find(x => x.id === pos[2]);
+  const t = { id: ids('tr-', (s.triggers ?? 0) + 1), kind: flag('kind'), cron_expression: flag('cron'), timezone: flag('timezone'), enabled: true, label: flag('label') };
+  s.triggers = (s.triggers ?? 0) + 1; ap.triggers.push(t); out(t);
+} else if (cmd === 'autopilot trigger-update') {
+  const ap = s.autopilots.find(x => x.id === pos[2]); const t = ap.triggers.find(x => x.id === pos[3]);
+  t.cron_expression = flag('cron'); t.timezone = flag('timezone'); if (has('enabled')) t.enabled = true; out(t);
+} else if (cmd === 'autopilot trigger-delete') {
+  const ap = s.autopilots.find(x => x.id === pos[2]); ap.triggers = ap.triggers.filter(x => x.id !== pos[3]); out({});
+} else if (cmd === 'label list') out(s.labels);
+else if (cmd === 'label delete') { s.labels = s.labels.filter(x => x.id !== pos[2]); out({}); }
+else { process.stderr.write('fake multica: unhandled ' + argv.join(' ') + '\\n'); process.exit(3); }
+`;
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'factory-sync-'));
+  const fake = join(dir, 'multica');
+  writeFileSync(fake, FAKE);
+  chmodSync(fake, 0o755);
+  const statePath = join(dir, 'state.json');
+  writeFileSync(statePath, JSON.stringify({
+    user: { id: 'u1', name: 'miran' },
+    runtimes: [
+      { id: 'rt-pi', provider: 'pi', status: 'online', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'rt-dsh', provider: 'dsh', status: 'online', created_at: '2026-01-01T00:00:00Z' },
+    ],
+    agents: [
+      { id: 'ag-old-planner', name: 'planner', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
+      { id: 'ag-old-impl', name: 'implementer', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
+    ],
+    statuses: [], skills: [], labels: [{ id: 'lb-bug', name: 'bug' }],
+    workflows: [{ id: 'wf-old', name: 'Factory', description: 'old', steps: [] }],
+    projects: [
+      { id: 'p-ws', title: 'multica-workspace', workflow_id: null },
+      { id: 'p-old', title: 'legacy-project', workflow_id: 'wf-old' },
+    ],
+    autopilots: [
+      { id: 'ap-old', title: 'Daily catalog sync', description: 'old', execution_mode: 'run_only', status: 'paused', assignee_id: null, triggers: [] },
+    ],
+  }));
+  const run = (args) => {
+    const text = execFileSync(process.execPath, [SYNC, ...args], {
+      env: { ...process.env, MULTICA_CLI_PATH: fake, FAKE_MULTICA_STATE: statePath },
+      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    });
+    const start = text.indexOf('\n{');
+    return JSON.parse(start === -1 ? text : text.slice(start + 1));
+  };
+  const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
+  return { run, state, statePath };
+}
+
+test('factory sync plans, applies and converges to zero operations', t => {
+  const f = fixture(t);
+  const plan = f.run([]);
+  assert.equal(plan.status, 'pending');
+  assert.ok(plan.operations.some(op => op.startsWith('status create triage')));
+  assert.ok(plan.operations.some(op => op.startsWith('agent create general')));
+  assert.ok(plan.operations.some(op => op.startsWith('skill set general')));
+  assert.equal(f.state().agents.length, 2, 'dry run writes nothing');
+
+  const applied = f.run(['--apply']);
+  assert.equal(applied.status, 'applied');
+  const converged = f.run([]);
+  assert.equal(converged.status, 'configured');
+  assert.deepEqual(converged.operations, []);
+
+  const s = f.state();
+  const general = s.agents.find(a => a.name === 'general');
+  assert.equal(general.runtime_id, 'rt-dsh');
+  assert.equal(general.thinking_level, 'high');
+  assert.ok(general.skills.some(k => k.name === 'prototype'));
+  assert.equal(s.agents.find(a => a.name === 'spec').thinking_level, 'max');
+  assert.equal(s.agents.find(a => a.name === 'review').thinking_level, 'max');
+  assert.equal(s.agents.find(a => a.name === 'verify').thinking_level, 'high');
+  const audit = s.autopilots.find(a => a.title === 'Factory sweep');
+  assert.equal(audit.status, 'active');
+  assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
+  assert.equal(audit.triggers.length, 1);
+});
+
+test('factory sync --retire is idempotent and leaves the old planner untouched', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  const retired = f.run(['--apply', '--retire']);
+  assert.ok(retired.operations.some(op => op.startsWith('retire project legacy-project')));
+  assert.ok(retired.operations.some(op => op === 'retire workflow delete Factory'));
+  assert.ok(retired.operations.some(op => op === 'retire agent archive implementer'));
+  assert.ok(retired.operations.some(op => op === 'retire autopilot delete Daily catalog sync'));
+  assert.ok(retired.operations.some(op => op === 'retire label delete bug'));
+  const s = f.state();
+  assert.equal(s.projects.find(p => p.id === 'p-old').workflow_id, s.workflows.find(w => w.name === 'Change').id);
+  assert.equal(s.agents.find(a => a.name === 'planner').archived_at, null);
+  assert.ok(s.agents.find(a => a.name === 'implementer').archived_at);
+  assert.equal(s.workflows.some(w => w.name === 'Factory'), false);
+  assert.equal(s.labels.length, 0);
+
+  const again = f.run(['--retire']);
+  assert.equal(again.status, 'configured');
+  assert.deepEqual(again.operations, []);
+});

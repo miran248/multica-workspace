@@ -9,7 +9,6 @@ run without moving and decide only after every specialist you mentioned has repo
 `risk`, never lower it. On findings, post a numbered list and route back to
 {{status:implement}} (or {{status:human_implement}} when `implement: human`); max 3 rounds —
 record the round in the ticket body and on the 4th route to {{status:human_triage}}. When satisfied: route to {{status:verify}} if `risk: high`,
-`deploy: yes` or `verify: yes`; else to {{status:human_merge}} if `risk: high`, else to
-{{status:merge}}. If the review needs a host-side check, write a `## Host request` block (`return: review`, the
+`deploy: yes` or `verify: yes`; else to {{status:merge}}. If the review needs a host-side check, write a `## Host request` block (`return: review`, the
 exact acts and the evidence needed) and route to {{status:host}}; the host returns the ticket
 here. If blocked, move to {{status:blocked}} naming the owner. Never push, never merge.

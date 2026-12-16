@@ -21,6 +21,28 @@
     "agent": "triage",
     "prompt": "sweep.md"
   },
+  "retire": {
+    "workflow": "Factory",
+    "agents": [
+      "implementer",
+      "reviewer",
+      "release"
+    ],
+    "autopilots": [
+      "Daily catalog sync"
+    ],
+    "labels": [
+      "bug",
+      "enhancement",
+      "has-human-implementer",
+      "has-human-release",
+      "has-human-spec"
+    ],
+    "project_status_map": {
+      "in_progress": "human_triage",
+      "in_review": "human_merge"
+    }
+  },
   "columns": [
     {
       "key": "backlog",
@@ -172,7 +194,8 @@
       "name": "general",
       "description": "Workspace chat assistant: answer questions, use the matching general skill, and capture change requests as tickets through the change skill.",
       "thinking_level": "high",
-      "instructions": "agents/general.md"
+      "instructions": "agents/general.md",
+      "provider": "dsh"
     },
     {
       "name": "triage",
@@ -183,13 +206,13 @@
     {
       "name": "spec",
       "description": "Grill the human, record decisions in the ticket, recap and wait for go.",
-      "thinking_level": "high",
+      "thinking_level": "max",
       "instructions": "agents/spec.md"
     },
     {
       "name": "plan",
       "description": "Write the plan block for design-lane changes.",
-      "thinking_level": "high",
+      "thinking_level": "max",
       "instructions": "agents/plan.md"
     },
     {
@@ -201,7 +224,7 @@
     {
       "name": "review",
       "description": "Exact-head review of the PR against request, plan and non-goals.",
-      "thinking_level": "high",
+      "thinking_level": "max",
       "instructions": "agents/review.md"
     },
     {

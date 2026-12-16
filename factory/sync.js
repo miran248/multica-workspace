@@ -11,14 +11,15 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const CLI = process.env.MULTICA_CLI_PATH || 'multica';
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');
+const RETIRE = args.includes('--retire');
 const extraProjects = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--project' && args[i + 1]) { extraProjects.push(args[i + 1]); i++; }
   else if (args[i].startsWith('--project=')) extraProjects.push(args[i].slice('--project='.length));
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('usage: node factory/sync.js [--apply] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing.');
+    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing. --retire also rebinds every project\non the old workflow to the Change workflow, archives the retired agents, deletes the retired\nautopilots and labels, and deletes the old workflow.');
     process.exit(0);
-  } else if (args[i] !== '--apply') {
+  } else if (args[i] !== '--apply' && args[i] !== '--retire') {
     console.error(`unknown argument: ${args[i]}`); process.exit(2);
   }
 }
@@ -138,14 +139,20 @@ for (const a of cfg.agents) {
   if (cur.runtime_id !== rt.id) diffs.push('runtime');
   if ((cur.model ?? '') !== model) diffs.push(`model ${cur.model || 'default'} -> ${model || 'default'}`);
   if ((cur.thinking_level ?? '') !== level) diffs.push(`thinking_level ${cur.thinking_level || 'default'} -> ${level || 'default'}`);
+  const isPublicWorkspace = cur.permission_mode === 'public_to' &&
+    (cur.invocation_targets ?? []).some(t => t.target_type === 'workspace');
+  if (!isPublicWorkspace) diffs.push('permission');
   if (diffs.length) {
     log(`agent update ${a.name}: ${diffs.join(', ')}`);
     if (APPLY) {
       const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description,
-        '--runtime-id', rt.id, '--model', model, '--thinking-level', level];
+        '--runtime-id', rt.id, '--model', model, '--thinking-level', level,
+        '--permission-mode', 'public_to', '--public-to-workspace'];
       cli(u);
       cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
       cur.model = model; cur.thinking_level = level;
+      cur.permission_mode = 'public_to';
+      cur.invocation_targets = [{ target_type: 'workspace' }];
     }
   }
 }
@@ -283,7 +290,8 @@ for (const name of projects) {
 // ---------- 6. sweep autopilot ----------
 const sw = cfg.sweep;
 if (sw) {
-  const prompt = norm(read(sw.prompt));
+  const agentColumns = cfg.columns.filter(c => c.actor).map(c => c.key);
+  const prompt = norm(read(sw.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
   const agent = agentByName.get(sw.agent);
   let ap = live.autopilots.find(x => x.title === sw.title);
   if (!ap) {
@@ -301,28 +309,74 @@ if (sw) {
     if (norm(cur.description) !== prompt) diffs.push('prompt');
     const wantAgentId = agent?.id ?? null;
     if (wantAgentId && cur.assignee_id !== wantAgentId) diffs.push('agent');
+    if ((cur.execution_mode ?? '') !== 'run_only') diffs.push(`mode ${cur.execution_mode || 'default'} -> run_only`);
+    if ((cur.status ?? '') !== 'active') diffs.push(`status ${cur.status || 'unknown'} -> active`);
     if (diffs.length) {
       log(`autopilot update ${sw.title}: ${diffs.join(', ')}`);
-      if (APPLY) cli(['autopilot', 'update', ap.id, '--description', prompt, '--agent', sw.agent]);
+      if (APPLY) {
+        const u = ['autopilot', 'update', ap.id, '--description', prompt, '--agent', sw.agent,
+          '--mode', 'run_only', '--status', 'active'];
+        cli(u);
+      }
     }
   }
   if (ap?.id || APPLY) {
-    const id = ap?.id;
+    const id = ap?.id ?? live.autopilots.find(x => x.title === sw.title)?.id;
     if (id) {
       const triggers = (cli(['autopilot', 'trigger-list', id]).triggers) ?? [];
-      const has = triggers.some(t => t.kind === 'schedule' && t.cron_expression === sw.cron && t.enabled !== false);
-      if (!has) {
+      const schedules = triggers.filter(t => t.kind === 'schedule');
+      const keep = schedules[0];
+      if (!keep) {
         log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
-        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'hourly sweep']);
+        if (APPLY) cli(['autopilot', 'trigger-add', id, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'sweep']);
+      } else if (keep.cron_expression !== sw.cron || keep.timezone !== sw.timezone || keep.enabled === false) {
+        log(`autopilot trigger update ${sw.title}: ${keep.cron_expression} ${keep.timezone ?? ''} -> ${sw.cron} ${sw.timezone}`);
+        if (APPLY) cli(['autopilot', 'trigger-update', id, keep.id, '--cron', sw.cron, '--timezone', sw.timezone, '--enabled']);
       }
-    } else if (APPLY) {
-      const id2 = live.autopilots.find(x => x.title === sw.title)?.id;
-      if (id2) {
-        const triggers = (cli(['autopilot', 'trigger-list', id2]).triggers) ?? [];
-        if (!triggers.some(t => t.kind === 'schedule' && t.cron_expression === sw.cron)) {
-          log(`autopilot trigger add ${sw.title}: schedule "${sw.cron}" ${sw.timezone}`);
-          cli(['autopilot', 'trigger-add', id2, '--kind', 'schedule', '--cron', sw.cron, '--timezone', sw.timezone, '--label', 'hourly sweep']);
-        }
+      for (const extra of schedules.slice(1)) {
+        log(`autopilot trigger delete ${sw.title}: duplicate schedule ${extra.cron_expression} (${extra.id})`);
+        if (APPLY) cli(['autopilot', 'trigger-delete', id, extra.id]);
+      }
+    }
+  }
+}
+
+// ---------- 7. retirement (explicit; run after the drill) ----------
+if (RETIRE) {
+  const r = cfg.retire ?? {};
+  const oldWorkflow = live.workflows.find(w => w.name === r.workflow);
+  const oldWorkflowId = oldWorkflow?.id;
+  const mapArgs = Object.entries(r.project_status_map ?? {}).flatMap(([from, to]) => ['--map', `${from}=${to}`]);
+  // Rebind every project still on the old workflow to Change; then delete the old workflow.
+  for (const p of live.projects) {
+    const eff = cli(['project', 'workflow', 'get', p.id]);
+    const effId = eff.id ?? eff.workflow_id ?? eff.workflow?.id;
+    if (!oldWorkflowId || effId !== oldWorkflowId) continue;
+    log(`retire project ${p.title}: ${r.workflow} -> ${wfName}`);
+    if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName, ...mapArgs]);
+  }
+  if (oldWorkflowId) {
+    log(`retire workflow delete ${r.workflow}`);
+    if (APPLY) cli(['workflow', 'delete', oldWorkflowId]);
+  }
+  for (const name of r.agents ?? []) {
+    const a = live.agents.find(x => x.name === name);
+    if (!a || a.archived_at) continue;
+    log(`retire agent archive ${name}`);
+    if (APPLY) cli(['agent', 'archive', a.id]);
+  }
+  for (const title of r.autopilots ?? []) {
+    for (const ap of live.autopilots.filter(x => x.title === title)) {
+      log(`retire autopilot delete ${title}`);
+      if (APPLY) cli(['autopilot', 'delete', ap.id]);
+    }
+  }
+  if ((r.labels ?? []).length) {
+    const labels = cli(['label', 'list']);
+    for (const name of r.labels) {
+      for (const l of labels.filter(x => x.name === name)) {
+        log(`retire label delete ${name}`);
+        if (APPLY) cli(['label', 'delete', l.id]);
       }
     }
   }

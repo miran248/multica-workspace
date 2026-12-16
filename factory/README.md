@@ -13,19 +13,30 @@ should use the workflow.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
 - `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
 - `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
-- `sweep.md` — the scheduled liveness sweep prompt.
-- `sync.js` — idempotent provisioner, pure Node stdlib + the `multica` CLI.
+- `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
+- `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
+- `drill/` — the old-vs-new drill driver (`plan.js`, `run.js`, `README.md`).
 
 ## Usage
 
 ```sh
 node factory/sync.js            # plan only (dry run, writes nothing)
-node factory/sync.js --apply    # create/update statuses, agents, skill, workflow, projects, sweep
+node factory/sync.js --apply    # converge statuses, agents, skills, workflow, projects, sweep
 node factory/sync.js --apply --project <name>   # also switch that project to the workflow
+node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/labels, archive the retired agents
+node factory/sync.js --apply --retire --project <name>   # same, with extra project bindings
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
-projects, autopilot) and compares it with the declarations; a converged run writes nothing.
+projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
+is autonomous: it converges agent permission/invocation targets, autopilot mode/status and its
+schedule trigger (updating or deleting a duplicate instead of adding a second), and skill sets,
+and it never needs a human decision except the owner/admin property removal (`hold-reason`), which
+the human lane owns (ADR-0053). The `--retire` step is explicit because the old factory has to
+survive the drill first: it rebinds every project still on the old workflow (mapping its old
+statuses), deletes the old workflow, archives the retired agents, deletes the retired autopilot
+and labels, and is idempotent on a second run. The old `planner` agent is left untouched by
+`--retire`: it is the seat chat runs on until chat moves to `general`.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`
@@ -45,5 +56,7 @@ every agent runtime with `You do not have permission to access this resource` (e
 ([ADR-0053](../docs/adr/0053-owner-admin-operations-are-the-human-lane.md)) — are the human's:
 a plan that contains one is written as a `## Human request` block for the human to run under
 their own credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
-online runtime) for sandboxed actors, and a per-agent `provider: dsh` override for the `host` seat,
-the one host-access actor — never a hardcoded runtime or workspace ID.
+online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
+`general` (the chat seat) and `host` (the `host` and `rollout` columns) — never a hardcoded
+runtime or workspace ID. Both dsh actors carry the same host boundary: no secrets or account
+credentials, no owner/admin-retried operations, no push to `main`.
