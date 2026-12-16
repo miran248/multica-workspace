@@ -139,20 +139,16 @@ for (const a of cfg.agents) {
   if (cur.runtime_id !== rt.id) diffs.push('runtime');
   if ((cur.model ?? '') !== model) diffs.push(`model ${cur.model || 'default'} -> ${model || 'default'}`);
   if ((cur.thinking_level ?? '') !== level) diffs.push(`thinking_level ${cur.thinking_level || 'default'} -> ${level || 'default'}`);
-  const isPublicWorkspace = cur.permission_mode === 'public_to' &&
-    (cur.invocation_targets ?? []).some(t => t.target_type === 'workspace');
-  if (!isPublicWorkspace) diffs.push('permission');
+  // Invocation permission is create-time only: `agent update --permission-mode` is owner-only
+  // (exit 3 for every agent runtime), so sync never tries to change it on an existing agent.
   if (diffs.length) {
     log(`agent update ${a.name}: ${diffs.join(', ')}`);
     if (APPLY) {
       const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description,
-        '--runtime-id', rt.id, '--model', model, '--thinking-level', level,
-        '--permission-mode', 'public_to', '--public-to-workspace'];
+        '--runtime-id', rt.id, '--model', model, '--thinking-level', level];
       cli(u);
       cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
       cur.model = model; cur.thinking_level = level;
-      cur.permission_mode = 'public_to';
-      cur.invocation_targets = [{ target_type: 'workspace' }];
     }
   }
 }
