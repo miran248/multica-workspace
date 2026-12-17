@@ -1,0 +1,146 @@
+# Migrating from the legacy Epic Factory
+
+The legacy epic Factory and the Change factory can coexist in one workspace: they use different
+workflow objects, agent names and catalogue assets. `factory/sync.js --retire` performs the
+one-way workspace cutover once the Change factory is provisioned. This is the runbook for a
+workspace that is still on the legacy `Factory` workflow.
+
+## Before you start
+
+- The Change factory is merged on `main` and `just test` passes.
+- You know what open legacy tickets are in flight. Legacy-only workflow statuses map to human
+  columns: `in_progress → human_triage`, `in_review → human_merge`. Built-in positions (`backlog`,
+  `todo`, `blocked`, `done`, `cancelled`) keep their meaning. Legacy runs should be finished or
+  cancelled first: a run still in flight under the old Factory can stall on a brief that the new
+  sync has already converged.
+- Archived projects that still point at the old workflow are part of the cutover too: they block
+  `workflow delete` and `--retire` rebinds them as well.
+- An owner/admin human is available for the one owner-only step: archiving or removing the legacy
+  `hold-reason` custom property. Agents receive exit 3 on `property create`/`property update` and
+  the sync never retries that.
+- The workspace has at least one online runtime for each provider the Change declaration binds
+  (`pi` for sandboxed actors, `dsh` for `general` and `host`).
+- Decide the chat seat: `--retire` leaves the old `planner` agent untouched so chat can stay on
+  it; moving chat to `general` is a separate workspace change.
+
+## Cutover
+
+1. **Plan the Change factory** (writes nothing):
+
+   ```sh
+   just plan
+   # or: node factory/sync.js
+   ```
+
+   Bind any extra projects that should use the `Change` workflow:
+
+   ```sh
+   just apply --project <name>
+   ```
+
+2. **Apply the Change factory**, then read it back:
+
+   ```sh
+   just apply
+   just plan          # expect: status "configured", operations []
+   ```
+
+   This converges the Change workflow columns (colours and icons), the 14 actors (instructions,
+   the shared vocabulary, model, thinking level, concurrency cap), skills and assignments, the
+   workflow handoffs, the project bindings in `config.json` (`projects`) plus any `--project`, and
+   the `Factory sweep` (active) and `Factory sync` (paused) autopilots.
+
+3. **Review the retirement plan** (writes nothing):
+
+   ```sh
+   just retire-plan
+   # or: node factory/sync.js --retire
+   ```
+
+   The expected operations are one `retire project <title>: Factory -> Change` per active or
+   archived project still on the old workflow, then `retire workflow delete Factory`,
+   `retire agent archive implementer`, `reviewer`, `release`, `retire autopilot delete Daily
+   catalog sync`, and `retire label delete` for each legacy label in `factory/config.json`'s
+   `retire.labels`.
+
+4. **Apply the retirement**:
+
+   ```sh
+   just retire
+   # or: node factory/sync.js --apply --retire
+   ```
+
+   `--retire` rebinds active and archived projects on the old workflow to `Change` using
+   `retire.project_status_map`, deletes the old workflow, archives the legacy `implementer`,
+   `reviewer` and `release` agents, deletes the `Daily catalog sync` autopilot and the legacy
+   labels. It leaves the old `planner` untouched and is idempotent.
+
+5. **Human lane** (owner/admin, not an agent):
+
+   - Archive or remove the legacy `hold-reason` custom property in workspace settings (or the
+     equivalent owner command).
+   - Triage the tickets that landed in `human_triage`/`human_merge` through the status map;
+     route, close or continue them as intended.
+   - Optionally move workspace chat from `planner` to `general` and retire `planner` once chat
+     has moved.
+
+6. **Read back the workspace**:
+
+   ```sh
+   just retire-plan   # expect: status "configured", operations []
+   multica workflow list --output json
+   ```
+
+   Expect only the base workflow and `Change` (no `Factory`); every project — active and archived
+   — on `Change`; the legacy labels gone (issues keep their history, labels detach); `Factory
+   sweep` active and `Factory sync` paused; the legacy agents archived and `planner` intact.
+
+7. **Repository cleanup** (this repository):
+
+   - Keep only the Change factory assets: `factory/`, the catalogue skills it binds, `justfile`,
+     `MIGRATION.md`, tests, release metadata and `LICENSE`/`NOTICE`. The legacy catalogue (old
+     `docs/`, roles, routes, schemas, shared instructions, templates, migrations, project
+     scripts, old tests and unbound skills) is deleted; Git history keeps it.
+   - Merge the major release PR (release-please bumps `version.txt` and `CHANGELOG.md`).
+   - Archive throwaway drill projects and seed repositories if the workspace ran the factory
+     drill; keep their timelines readable and the results/patches in their own repository.
+
+## Other workspaces and the daily sync
+
+Each workspace runs its own runtime, credentials and checkout; nothing here pushes to another
+workspace, and the scheduled sync does not migrate one.
+
+- The Change factory's scheduled `Factory sync` prompt (`factory/sync.md`) checks out the newest
+  published `vMAJOR.MINOR.PATCH` release tag, runs only the non-retire convergence (`node
+  factory/sync.js --apply`), and explicitly **never runs `--retire`**. It will converge an already
+  migrated workspace, never cut a legacy one over. It also waits for a release tag: before a `v2`
+  tag is published it does not see the Change factory at all.
+- A legacy workspace's `Daily catalog sync` autopilot is the old prompt: it checks out the default
+  branch and runs `just setup`, `just validate`, `just test`, `just sync`. Those recipes no longer
+  exist after the old-catalogue deletion, so that autopilot fails loudly on its next run instead
+  of migrating — pause or replace it once you are ready to migrate.
+- Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
+  the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, and
+  overwrites the existing `general` agent's brief in place (a legacy run still using the old brief
+  can stall — the same failure the Phase B drill hit). Order matters.
+- **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
+  available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
+  `just retire-plan` / `just retire` → archive the property → read back `configured` with zero
+  operations → enable the new `Factory sync` if wanted. Do this before the workspace's next daily
+  sync runs, or pause the old autopilot until you can.
+
+## Notes and troubleshooting
+
+- **`--retire` is one-way.** Workflow deletion cannot be undone by the sync; reverting would mean
+  rebuilding the legacy workflow, agents, autopilot and labels from the archived commit by hand.
+- **Archived projects block `workflow delete`.** The sync now reads `project list --archived`
+  during retirement and rebinds them in the same run. If a project was missed by an older
+  version, switch it explicitly: `multica project workflow set <project-id> Change` (pass
+  `--map old=new` only if it has issues on statuses the target does not list).
+- **Labels detach, they do not delete tickets.** Deleting the legacy labels leaves every ticket
+  and its history intact.
+- **Never retry an owner-only property op.** `property create`/`property update` answer exit 3
+  for every agent runtime; archiving `hold-reason` is the human's step.
+- **Legacy `general` was overwritten in place.** The Change sync updates the existing `general`
+  agent's brief; route any legacy verification that needs the old brief to another old actor or
+  cancel it before retirement.

@@ -97,11 +97,11 @@ else if (cmd === 'workflow update') {
   step.next_status_key = flag('next') ?? null;
   out(step);
 } else if (cmd === 'workflow delete') { s.workflows = s.workflows.filter(x => x.id !== pos[2]); out({}); }
-else if (cmd === 'project list') out(s.projects);
+else if (cmd === 'project list') out(has('archived') ? (s.archived_projects ?? []) : s.projects);
 else if (cmd === 'project workflow' && pos[2] === 'get') {
-  const p = s.projects.find(x => x.id === pos[3]); out({ id: p.workflow_id ?? null });
+  const p = [...s.projects, ...(s.archived_projects ?? [])].find(x => x.id === pos[3]); out({ id: p.workflow_id ?? null });
 } else if (cmd === 'project workflow' && pos[2] === 'set') {
-  const p = s.projects.find(x => x.id === pos[3]);
+  const p = [...s.projects, ...(s.archived_projects ?? [])].find(x => x.id === pos[3]);
   const w = s.workflows.find(x => x.name === pos[4]);
   p.workflow_id = w?.id ?? null; out({});
 } else if (cmd === 'autopilot list') out({ autopilots: s.autopilots });
@@ -117,7 +117,7 @@ else if (cmd === 'autopilot update') {
   if (flag('mode')) ap.execution_mode = flag('mode');
   if (flag('status')) ap.status = flag('status');
   out({ autopilot: ap });
-} else if (cmd === 'autopilot delete') { s.autopilots = s.autopilots.filter(x => x.id !== pos[2]); out({}); }
+} else if (cmd === 'autopilot delete') { if (has('output')) { process.stderr.write('unknown flag: --output\\n'); process.exit(1); } s.autopilots = s.autopilots.filter(x => x.id !== pos[2]); out({}); }
 else if (cmd === 'autopilot trigger-list') out({ triggers: s.autopilots.find(x => x.id === pos[2]).triggers });
 else if (cmd === 'autopilot trigger-add') {
   const ap = s.autopilots.find(x => x.id === pos[2]);
@@ -154,6 +154,9 @@ function fixture(t) {
     projects: [
       { id: 'p-ws', title: 'multica-workspace', workflow_id: null },
       { id: 'p-old', title: 'legacy-project', workflow_id: 'wf-old' },
+    ],
+    archived_projects: [
+      { id: 'p-arch', title: 'archived-legacy-project', workflow_id: 'wf-old' },
     ],
     autopilots: [
       { id: 'ap-old', title: 'Daily catalog sync', description: 'old', execution_mode: 'run_only', status: 'paused', assignee_id: null, triggers: [] },
@@ -217,12 +220,14 @@ test('factory sync --retire is idempotent and leaves the old planner untouched',
   f.run(['--apply']);
   const retired = f.run(['--apply', '--retire']);
   assert.ok(retired.operations.some(op => op.startsWith('retire project legacy-project')));
+  assert.ok(retired.operations.some(op => op.startsWith('retire project archived-legacy-project')));
   assert.ok(retired.operations.some(op => op === 'retire workflow delete Factory'));
   assert.ok(retired.operations.some(op => op === 'retire agent archive implementer'));
   assert.ok(retired.operations.some(op => op === 'retire autopilot delete Daily catalog sync'));
   assert.ok(retired.operations.some(op => op === 'retire label delete bug'));
   const s = f.state();
   assert.equal(s.projects.find(p => p.id === 'p-old').workflow_id, s.workflows.find(w => w.name === 'Change').id);
+  assert.equal(s.archived_projects.find(p => p.id === 'p-arch').workflow_id, s.workflows.find(w => w.name === 'Change').id);
   assert.equal(s.agents.find(a => a.name === 'planner').archived_at, null);
   assert.ok(s.agents.find(a => a.name === 'implementer').archived_at);
   assert.equal(s.workflows.some(w => w.name === 'Factory'), false);

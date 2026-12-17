@@ -10,7 +10,8 @@ should use the workflow.
 - `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
-- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
+- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
+  including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
 - `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
@@ -35,11 +36,12 @@ deleting a duplicate instead of adding a second), and each actor's skill set con
 creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
-human decision except the owner/admin property removal (`hold-reason`), which the human lane owns
-(ADR-0053). The `--retire` step is explicit because the old factory has to
-survive the drill first: it rebinds every project still on the old workflow (mapping its old
-statuses), deletes the old workflow, archives the retired agents, deletes the retired autopilot
-and labels, and is idempotent on a second run. The old `planner` agent is left untouched by
+human decision except owner/admin properties, which are the human lane's. The `--retire` step is
+explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
+for the full runbook): it rebinds every project still on
+the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
+archives the retired agents, deletes the retired autopilot and labels, and is idempotent on a
+second run. The old `planner` agent is left untouched by
 `--retire`: it is the seat chat runs on until chat moves to `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
@@ -49,7 +51,7 @@ the deploy sequence), and `50` — the practical uncapped value — for every in
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
 reconciles it with `issue-status update`.
 
-Mechanical transitions are brief-owned so no human click is needed for bookkeeping: a `blocked`
+Mechanical resumes are brief-owned so no human click is needed for bookkeeping: a `blocked`
 ticket records `## Blocked` with `return:` and resumes there when its blocker clears; a human
 comment answering a `## Human request` is recorded as `## Human evidence` and routed to `return:`
 by the woken agent; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so
@@ -58,20 +60,19 @@ transient API rejection once, and only escalates a policy rejection it cannot fi
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`
-is the fallback effort (`high`), and an actor may pin `model` or `thinking_level` beside its
+is the fallback thinking level (`high`), and an actor may pin `model` or `thinking_level` beside its
 provider. Sync compares both on create and update. The model id and the level travel together: an
-id a runtime does not list silently drops the pinned level, so sync refuses an effort outside the
+id a runtime does not list silently drops the pinned level, so sync refuses a thinking level outside the
 model family's set offline (DeepSeek-family models expose `low`, `high` and `max`) instead of
 discovering it at run time. Skills are declared once for the whole factory: borrowed catalogue
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
-(`agent skills set`), so a removed binding does not linger. The old-contract catalogue skills
-(`code-review`, `pr`, `to-spec`, `to-tickets`, `epic`) stay unbound until they are adapted or
-retired with the old factory.
+(`agent skills set`), so a removed binding does not linger. Retired old-contract skills (`code-review`, `pr`, `to-spec`,
+`to-tickets`, `epic`) were removed with the old factory catalogue.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create` and `property update`, answered to
-every agent runtime with `You do not have permission to access this resource` (exit 3)
-([ADR-0053](../docs/adr/0053-owner-admin-operations-are-the-human-lane.md)) — are the human's:
+every agent runtime with `You do not have permission to access this resource` (exit 3) — are the
+human's:
 a plan that contains one is written as a `## Human request` block for the human to run under
 their own credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for

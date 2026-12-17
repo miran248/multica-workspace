@@ -1,133 +1,154 @@
 # multica-workspace
 
-An anonymous, stateless catalog of [Multica](https://multica.ai) agents, skills, labels,
-workflows and one scheduled sync. The repository holds no workspace ID, owner ID, runtime ID,
-email or consumer repository URL: every run resolves those from the live platform.
+The one-ticket Change factory for Multica: workflow columns, agent briefs, skills, scheduled
+prompts and an idempotent provisioner. The repository holds no workspace ID, owner ID, runtime ID,
+email or consumer repository URL: every run resolves those from the live platform, so the same
+declaration applies to any workspace on any Multica account.
 
-The same catalog applies to any number of workspaces, on any Multica account that runs its
-platform floor: Multica 0.15.1 or newer. The floor is declared once in the catalog and refused at
-the resolver before any plan or write — `--dry-run` included — against the syncing CLI and
-every bound runtime's `metadata.cli_version`, naming the failing side, its role and its version.
-A workspace never writes back to Git, so the catalog stays a delivery input rather than a
-workspace record.
+## The Change workflow
 
-Documentation: [docs/README.md](docs/README.md) is the index; [GLOSSARY.md](GLOSSARY.md) holds
-the vocabulary, [docs/adr/](docs/adr/) the decisions, [docs/specs/](docs/specs/) the accepted
-specs, [docs/factory.md](docs/factory.md) the Factory workflow guide, and
-[docs/apply.md](docs/apply.md) the application guide.
+A ticket enters through chat or intake, is triaged once, then follows the lane its fields select.
+The column briefs are authoritative; this diagram is the shape they implement.
 
-## The Factory workflow
+```mermaid
+flowchart TD
+  chat["chat (general)"] -->|"change skill creates ticket"| triage
+  triage -->|"design lane"| spec
+  triage -->|"fast lane, implement: agent"| implement
+  triage -->|"lane fast, implement: human"| human_implement
+  triage -->|"uncertain"| human_triage
+  triage -->|"duplicate"| cancelled
+  triage -->|"not a change"| done
 
-The workflow turns an epic into merged code. A stage-1 spec child is approved by merging its
-PR, then agent and human lanes deliver between the seven positions — `backlog`, `todo`,
-`in_progress`, `in_review`, `blocked`, `done`, `cancelled` — and `routes/table.json` owns every
-transition between them. A ticket's position says where it sits and its assignee says whose turn
-it is; `blocked` carries a `hold-reason`, and `done`/`cancelled` are terminal. The graph,
-the modes, the edge cases and the live acceptance checklist are in
-[docs/factory.md](docs/factory.md).
+  spec -->|"go: plan needed"| plan
+  spec -->|"go: trivial implementation"| implement
+  spec -->|"go: no implementation"| done
+  plan -->|"implement: agent"| implement
+  plan -->|"implement: human"| human_implement
 
-## Apply it to a workspace
+  implement -->|"checks green"| review
+  review -->|"findings (max 3 rounds)"| implement
+  review -->|"risk: high, deploy: yes or verify: yes"| verify
+  review -->|"otherwise"| merge
+  verify -->|"fail"| implement
+  verify -->|"pass, risk: low"| merge
+  verify -->|"pass, risk: high"| human_merge
+  human_implement -->|"human moves"| review
+  human_merge -->|"human approves"| merge
 
-Run this from the workspace's own runtime — the command uses that runtime's `multica`
-credentials.
+  merge -->|"merged, deploy: no"| done
+  merge -->|"merged, deploy: yes"| rollout
+  merge -->|"base moved or conflict"| implement
+  rollout -->|"deployed"| done
+  rollout -->|"failed, after rollback"| human_triage
 
-```sh
-git clone <this repository> multica-workspace
-cd multica-workspace
-just setup
-just validate && just test
-just sync        # reconcile this workspace with the catalog, read back
-just schedule    # optional: install the daily sync
+  host -->|"returns to return: column"| implement
+  host --> human_triage
+  human_triage -->|"human decision recorded"| implement
+  blocked -->|"blocker clears"| triage
+
+  implement -.->|"out-of-sandbox act"| host
+  implement -.->|"human-only step"| human_triage
+  implement -.->|"parked: ## Blocked"| blocked
+  spec -.->|"human decision needed"| human_triage
+  spec -.->|"out-of-sandbox act"| host
+  plan -.->|"out-of-sandbox act"| host
+  review -.->|"out-of-sandbox act"| host
+  verify -.->|"out-of-sandbox act"| host
+  merge -.->|"policy rejection"| human_triage
 ```
 
-`just sync` needs a GitHub `origin`; the origin URL is what the scheduled sync's prompt tells
-the next run to check out. Everything else is resolved live:
-
-| Fact | Source |
-| --- | --- |
-| workspace id, name, slug | `multica workspace get` |
-| approval owner, report recipient | `multica workspace member list` (role `owner`, `user_id`) |
-| agent runtimes | `multica runtime list` (the oldest online runtime of each role's provider: `agents.<role>.provider`, else `defaults.required_provider`) |
-| timezone | the catalog (`UTC`); `just schedule` passes it to the trigger |
-
-The runtime selector names no provider: `agents.<role>.provider` and `defaults.required_provider`
-accept `pi`, `dsh` and `codex` from one schema enum. A role without a pin binds the oldest online
-runtime of the default provider; a role that pins one binds the oldest online runtime of its own
-family, so the workspace needs one online runtime per provider the catalog binds. A second online
-registration of a family is a duplicate, not an ambiguity: it is named in the plan and never
-displaces the binding, so a repeated sync keeps every role where it is. Zero online runtimes for a
-bound provider still refuses the run before any write.
-
-`just sync --dry-run` prints the plan and writes nothing. `--keep-unmanaged` skips retirement
-for one run. `--app-url URL` (or `MULTICA_APP_URL`) points the rendered issue-link base at a
-self-hosted app; it defaults to `https://multica.ai` and must be an https origin with no path.
-
-## What a sync does
-
-1. Resolves the live binding and refuses on any ambiguity: no owner, no online runtime of a
-   bound provider, no `origin`, uncommitted source.
-2. Plans by name against live state. A matching name is updated in place, an archived agent
-   with a declared name is restored, an absent object is created.
-3. Retires what the catalog no longer declares, unless a guard blocks it: an agent that owns
-   open issues, a label in use, a project-bound workflow, an autopilot without an explicit
-   retire event.
-4. Writes the plan, reads every object back, and records a journal under `.local/config-sync/`
-   (override with `CONFIG_SYNC_STATE`). A lock stops concurrent runs of the same workspace.
-   A retry re-plans from live state, so a create whose response was lost is found by name and
-   never duplicated; only a moved source during a partial run is refused.
-5. Leaves Git untouched. Identity is name-based, so no live ID ever enters the catalog.
-
-The `config-sync` autopilot is refreshed by title but never created, deleted, paused or
-rescheduled by a sync. `just schedule` is the operator command that creates it when missing
-and ensures exactly one enabled schedule trigger.
+- `human_triage` is the escalation column: a human comments the decision and the woken actor
+  carries out that decided step, or moves the ticket directly.
+- `human_implement` and `human_merge` are human gates: the human's move is the approval itself.
+- `host` handles any out-of-sandbox act requested with a `## Host request` block and returns the
+  ticket to the requesting column's `return:` key; `rollout` is the deploy step only when
+  `deploy: yes`.
+- `blocked` is parking with a `## Blocked` block naming the owner and `return:` column; the
+  assignee resumes there when the blocker clears.
 
 ## Layout
 
-| Path | Contents |
-| --- | --- |
-| `shared/instructions.md` | rules shared by every role |
-| `roles/` | five seats, each one job |
-| `skills/` | the fourteen bound methods; each attaches to exactly one role |
-| `templates/default.json` | the only deployable catalog: agents, labels, defaults, skills, autopilots and workflows |
-| `templates/autopilots/` | the `config-sync` control and its prompt |
-| `templates/workflows/` | the `Factory` project workflow |
-| `templates/repo/` | the four-file deploy chain reference: two workflows and two release-please files, copied by hand and inert to the catalog |
-| `schemas/` | JSON Schema contracts for the catalog, binding, skills and ledger |
-| `migrations/` | optional ledger for renames and authorized retirements |
-| `scripts/` | resolver, live binding, plan/apply, lock and journal |
-| `tests/` | offline suite; the platform is a stateful test double |
-| `GLOSSARY.md` | the catalog's vocabulary |
-| `docs/` | documentation index, ADRs, accepted specs, the Factory usage guide and the apply guide |
-| `.github/workflows/` | CI: the offline suite on every push and pull request |
+- `factory/` — the Change factory declaration:
+  - `config.json` — workflow columns, actors (model and `thinking_level`), skills and autopilots.
+  - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens name its allowed
+    destination columns.
+  - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
+    `## Vocabulary` table) and each actor's brief.
+  - `skills/change/`, `skills/review/` — factory-local skills.
+  - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
+  - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
+  - `README.md` — the factory's behaviour, usage and boundaries.
+- `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
+  their provenance.
+- `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
+  `retire`, `test`).
+- `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
+- `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks.
+- `CHANGELOG.md`, `version.txt`, `release-please-config.json`, `.release-please-manifest.json`,
+  `.github/workflows/release-please.yaml` — release automation.
+- `LICENSE`, `NOTICE`.
 
-`just validate` resolves the whole catalog against a placeholder binding — no workspace,
-credentials or network needed. `just test` runs the suite.
+The legacy epic Factory catalogue (roles, routes, project scripts and old `just` recipes) was
+retired with the Change factory; its history remains in Git.
 
-## Brevity
+## Install and apply
 
-A rule is written once, in its one home, with its qualifier and its owner, as short as the rule
-allows and no shorter; length is the author's judgement, not a gate.
+Run these steps from the workspace's own runtime — the commands use that runtime's `multica`
+credentials and read the live workspace state before writing anything.
 
-## Skills and provenance
+1. **Check requirements**: Node.js as pinned by `.tool-versions`, an authenticated `multica` CLI
+   on `PATH` (`multica config show`), `git` with the GitHub CLI (`gh auth status`) for releases,
+   and `just` for the recipes (the `node factory/sync.js` form works without it). Run
+   `node --version` and `multica user profile get` to confirm.
+2. **Clone the repository** and enter it:
 
-`skills/manifest.json` records the upstream pin (`mattpocock/skills@4ae2317`, MIT) and each
-skill's status: `identical`, `fork`, `rewrite` or `own`. A status is an auditable record, not
-an enforced byte identity; Git is the pin, and each skill directory is its file set. See
-[NOTICE](NOTICE) for attribution.
+   ```sh
+   git clone <this repository> multica-workspace
+   cd multica-workspace
+   ```
 
-## Changing the catalog
+3. **Plan first** (writes nothing):
 
-- Shared behavior belongs in `shared/instructions.md`, role behavior in `roles/`, bindings
-  and metadata in `templates/default.json`. A skill edit ships its bytes in the same commit.
-- Every skill attaches to exactly one role. Moving a skill between roles is a catalog edit;
-  there is no second role field to drift.
-- Renames and explicit retirements go in `migrations/changelog.jsonl`; they cannot be inferred
-  from names. Events can be scoped to a workspace slug, which an autopilot event must be.
-- Run `just validate && just test`, then open a PR. A merge reaches every workspace's next
-  scheduled sync; runtime access and verification stay local.
+   ```sh
+   just plan
+   # or: node factory/sync.js
+   ```
 
-There is no CI: `npm run validate` and `npm test` are the check, run before delivery.
+   Add project bindings with `just plan --project <name>` (or `node factory/sync.js --project
+   <name>`) for every other project that should use the `Change` workflow;
+   `factory/config.json`'s `projects` list is bound by default.
+4. **Apply** the plan:
 
-## License
+   ```sh
+   just apply
+   # or: node factory/sync.js --apply
+   ```
 
-MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+   This creates or converges the workflow statuses and their colour/icon presentation, the 14
+   actors (runtime, model, thinking level, concurrency cap, instructions including the
+   vocabulary), skill definitions and assignments, the `Change` workflow handoffs, project
+   bindings, and the `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions
+   are create-time only, so an existing agent is never retried on an owner/admin-reserved update.
+5. **Read back**: run `just plan` again — it must print `"status": "configured"` with
+   `"operations": []`. A second `just apply` is a no-op.
+6. **Run the offline check**: `just test` (or `npm test`) — no dependencies to install; it runs
+   the sync and vocabulary tests against a fake `multica` and touches no live workspace.
+7. **Migrating a workspace still on the legacy Factory**: follow [MIGRATION.md](MIGRATION.md).
+   In short: `just retire-plan` reviews the retirement, `just retire` applies it, and the
+   owner/admin-only removal of the legacy `hold-reason` property stays with the human lane.
+
+Releases are automated by release-please on `main`; `Factory sync` stays paused until enabled in
+the workspace.
+
+## Vocabulary
+
+The canonical vocabulary is the `## Vocabulary` section of
+[`factory/agents/_shared.md`](factory/agents/_shared.md). Because every actor's provisioned
+instructions are `_shared.md` plus its own brief, the table is loaded automatically on every run
+with no extra sync step or instruction; changing a term is one `just apply` away. One word per
+concept: the table's `Avoid` column names the synonyms that must not be used (`stage`,
+`role`, `transition`, `iteration`, `pipeline`, `effort`, ...), and `tests/glossary.test.js` fails
+`just test` if one reappears in the README, `AGENTS.md` or `factory/` briefs. A new recurring
+pattern earns a row in that table in the same PR that names it.
