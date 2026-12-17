@@ -71,6 +71,28 @@ else if (cmd === 'agent create') {
   const wanted = raw ? String(raw).split(',') : [];
   a.skills = s.skills.filter(x => wanted.includes(x.id)).map(x => ({ id: x.id, name: x.name, description: x.description, enabled: true }));
   out(a.skills);
+} else if (cmd === 'workspace mcp' && pos[2] === 'list') out(s.mcp_servers ?? []);
+else if (cmd === 'agent mcp' && pos[2] === 'list') out((s.agent_mcp ?? {})[pos[3]] ?? []);
+else if (cmd === 'agent mcp' && pos[2] === 'add') {
+  const server = (s.mcp_servers ?? []).find(x => x.id === pos[4]);
+  if (!server) { process.stderr.write('workspace MCP server not found\\n'); process.exit(1); }
+  const list = ((s.agent_mcp ??= {})[pos[3]] ??= []);
+  if (!list.some(x => x.id === server.id)) list.push({ id: server.id, name: server.name, transport: server.transport, enabled: true });
+  out(list);
+} else if (cmd === 'agent mcp' && pos[2] === 'enable') {
+  const list = ((s.agent_mcp ??= {})[pos[3]] ??= []);
+  const entry = list.find(x => x.id === pos[4]);
+  if (entry) entry.enabled = true;
+  out(list);
+} else if (cmd === 'agent mcp' && pos[2] === 'disable') {
+  const list = ((s.agent_mcp ??= {})[pos[3]] ??= []);
+  const entry = list.find(x => x.id === pos[4]);
+  if (entry) entry.enabled = false;
+  out(list);
+} else if (cmd === 'agent mcp' && pos[2] === 'remove') {
+  s.agent_mcp = s.agent_mcp ?? {};
+  s.agent_mcp[pos[3]] = (s.agent_mcp[pos[3]] ?? []).filter(x => x.id !== pos[4]);
+  out(s.agent_mcp[pos[3]]);
 } else if (cmd === 'skill list') out(s.skills);
 else if (cmd === 'skill get') {
   const k = s.skills.find(x => x.id === pos[2]); out({ ...k, revision: k.revision ?? 1 });
@@ -165,6 +187,8 @@ function fixture(t) {
       { id: 'ag-old-impl', name: 'implementer', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
     ],
     statuses: [],
+    mcp_servers: [{ id: 'mcp-codegraph', name: 'codegraph', transport: 'stdio' }],
+    agent_mcp: {},
     skills: LEGACY_SKILLS.map((name, i) => ({ id: `sk-old-${i + 1}`, name, description: 'legacy', content: 'legacy', revision: 1 })),
     labels: LEGACY_LABELS.map((name, i) => ({ id: `lb-${i + 1}`, name })),
     workflows: [
@@ -203,6 +227,7 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(plan.status, 'pending');
   assert.ok(plan.operations.some(op => op.startsWith('status create triage')));
   assert.ok(plan.operations.some(op => op.startsWith('agent create general')));
+  assert.ok(plan.operations.some(op => op.startsWith('mcp add general: codegraph')));
   assert.ok(plan.operations.some(op => op.startsWith('skill set general')));
   assert.equal(f.state().agents.length, 2, 'dry run writes nothing');
 
@@ -227,6 +252,12 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(s.agents.find(a => a.name === 'general').runtime_id, 'rt-dsh');
   assert.ok(general.skills.some(k => k.name === 'review'));
   assert.equal(s.agents.find(a => a.name === 'implement').max_concurrent_tasks, 50);
+  for (const a of CFG.agents) {
+    const assigned = s.agents.find(x => x.name === a.name);
+    const entry = (s.agent_mcp[assigned.id] ?? []).find(x => x.name === 'codegraph');
+    assert.ok(entry, `${a.name} is assigned the codegraph MCP server`);
+    assert.equal(entry.enabled, true, `${a.name} has codegraph enabled`);
+  }
   assert.equal(s.statuses.find(x => x.key === 'review').color, '#eab308');
   assert.equal(s.statuses.find(x => x.key === 'review').icon, 'three_quarters');
   const audit = s.autopilots.find(a => a.title === 'Factory sweep');
@@ -327,6 +358,39 @@ test('project bindings come only from --project and are preflighted before any w
   assert.throws(() => f3.run(['--apply', '--project', 'missing-project']),
     err => /project not found: missing-project/.test(String(err.stderr || err.message)));
   assert.deepEqual(f3.state(), before, 'an unknown project refuses before any write');
+});
+
+test('factory sync refuses before any write when the workspace MCP library lacks codegraph', t => {
+  const f = fixture(t);
+  const seeded = f.state();
+  seeded.mcp_servers = seeded.mcp_servers.filter(s => s.name !== 'codegraph');
+  writeFileSync(f.statePath, JSON.stringify(seeded, null, 2));
+  const before = f.state();
+  assert.throws(() => f.run(['--apply']),
+    err => /workspace MCP library has no codegraph entry/.test(String(err.stderr || err.message)) &&
+      /human lane/.test(String(err.stderr || err.message)));
+  assert.deepEqual(f.state(), before, 'the missing library entry refuses before any write');
+});
+
+test('factory sync adds a missing codegraph assignment and enables a disabled one', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  let s = f.state();
+  const general = s.agents.find(a => a.name === 'general');
+  const triage = s.agents.find(a => a.name === 'triage');
+  s.agent_mcp[general.id].find(x => x.name === 'codegraph').enabled = false;
+  delete s.agent_mcp[triage.id];
+  writeFileSync(f.statePath, JSON.stringify(s, null, 2));
+
+  const plan = f.run([]);
+  assert.ok(plan.operations.includes('mcp enable general: codegraph'));
+  assert.ok(plan.operations.includes('mcp add triage: codegraph'));
+  f.run(['--apply']);
+
+  s = f.state();
+  assert.equal(s.agent_mcp[general.id].find(x => x.name === 'codegraph').enabled, true);
+  assert.ok(s.agent_mcp[triage.id].some(x => x.name === 'codegraph' && x.enabled));
+  assert.deepEqual(f.run([]).operations, []);
 });
 
 test('factory sync converges workspace skills to the declared catalogue', t => {

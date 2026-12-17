@@ -72,7 +72,8 @@ flowchart TD
 ## Layout
 
 - `factory/` — the Change factory declaration:
-  - `config.json` — workflow columns, actors (model and `thinking_level`), skills and autopilots.
+  - `config.json` — workflow columns, actors (model and `thinking_level`), workspace MCP servers,
+    skills and autopilots.
   - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens name its allowed
     destination columns.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
@@ -88,7 +89,11 @@ flowchart TD
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
-  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files).
+  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
+  `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
+  shared-brief drift checks.
+- `.codegraph/.gitignore` — the generated CodeGraph ignore rule; the local index and database stay
+  machine-local.
 - `CHANGELOG.md` — release notes; `.github/release-please-config.json`,
   `.github/release-please-manifest.json`, `.github/version.txt` and
   `.github/workflows/release-please.yaml` — release automation.
@@ -133,8 +138,9 @@ credentials and read the live workspace state before writing anything.
 
    This creates or converges the workflow statuses and their colour/icon presentation, the 14
    actors (runtime, model, thinking level, concurrency cap, instructions including the
-   vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
-   the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed
+   vocabulary), the declared workspace skills (undeclared skills are deleted), skill and
+   workspace-MCP-server assignments, the `Change` workflow handoffs, the workspace `Default`
+   workflow (Change columns are removed
    while it still accepts every status), project bindings passed with `--project`, and the
    `Factory sweep` and `Factory sync` autopilots. Each autopilot's enabled/disabled status is
    owned in the workspace and never changed by sync. Permissions are create-time only, so an

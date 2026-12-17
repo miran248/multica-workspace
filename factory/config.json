@@ -231,7 +231,7 @@
     },
     {
       "name": "triage",
-      "description": "Chat intake and the triage column: answer questions, capture changes as tickets, dedupe, default the fields, cut the branch, route.",
+      "description": "Triage column: dedupe requests, normalize the request and fields, cut the branch, route and arm the failure guard.",
       "thinking_level": "low",
       "instructions": "agents/triage.md",
       "max_concurrent_tasks": 1
@@ -329,6 +329,9 @@
       "instructions": "agents/debug.md",
       "max_concurrent_tasks": 50
     }
+  ],
+  "mcp_servers": [
+    "codegraph"
   ],
   "skills": [
     {
