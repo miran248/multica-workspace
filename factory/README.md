@@ -17,6 +17,9 @@ is bound implicitly, and every named project is preflighted before any write.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`; its enabled/disabled status is owned in the workspace.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
+- `mcp-assign.js` — human-lane workspace MCP assignment recipe (pure Node stdlib + the `multica`
+  CLI): discovers workspaces, resolves declared `mcp_servers` by name and idempotently converges
+  per-actor assignments.
 
 ## Where a rule lives
 
@@ -47,10 +50,16 @@ terms only and is never the target project's domain language.
 
 ```sh
 node factory/sync.js            # plan only (dry run, writes nothing)
-node factory/sync.js --apply    # converge statuses, agents, MCP assignments, skills, workflow, Default columns, autopilots
+node factory/sync.js --apply    # converge statuses, agents, skills, workflow, Default columns, autopilots
 node factory/sync.js --apply --project <name>   # also switch that project to the workflow
 node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/legacy skills/labels, archive the retired agents
 node factory/sync.js --apply --retire --project <name>   # same, with project bindings
+
+# Human lane (run with a human/owner multica credential):
+just mcp-assign                                 # assign declared mcp_servers to every actor in all visible workspaces
+just mcp-assign <workspace-name-or-id>...       # only the selected workspaces
+just mcp-assign-plan                            # preview the assignment plan (writes nothing)
+# or: node factory/mcp-assign.js [--dry-run] [<workspace-name-or-id>]...
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
@@ -60,16 +69,27 @@ is autonomous: each declared autopilot (`Factory sweep` hourly, `Factory sync` d
 its prompt, agent, mode and its one schedule trigger (updating or deleting a duplicate instead of
 adding a second), while its enabled/disabled status stays owned in the workspace, and each
 actor's skill set converges; workspace skills converge to the declared catalogue, so undeclared
-skills are deleted; every declared workspace MCP server in `mcp_servers` is assigned enabled to
-every declared actor, new or existing, by reading `agent mcp list` and adding or enabling it
-idempotently, while a missing workspace-library entry refuses before any write and names the
-human lane; Change columns are
-removed from the workspace `Default` workflow while its acceptance of every status stays
-unchanged; it creates new agents workspace-invocable
+skills are deleted; Change columns are removed from the workspace `Default` workflow while its
+acceptance of every status stays unchanged; it creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
-human decision except the owner/admin human-lane steps: workspace properties and adding a missing
-workspace MCP library entry. The `--retire` step is
+human decision except the owner/admin human-lane steps: workspace properties, adding a missing
+workspace MCP library entry, and assigning workspace MCP servers to actors through the
+`just mcp-assign` recipe.
+
+Workspace MCP assignment is human-lane: `agent mcp add` and `agent mcp enable` are owner-reserved
+and refuse every agent seat, so `factory/sync.js` never calls them. It resolves every declared
+`mcp_servers` name from the live `workspace mcp list` and refuses before any write naming the human
+lane when the library lacks one. When an existing declared actor's declared assignment is missing
+or disabled, it also refuses before any write and names `just mcp-assign`; newly created actors
+start without MCP assignments and are listed under `humanLane` in the apply output for the same
+recipe. `factory/mcp-assign.js` (run with a human/owner `multica` credential) hardcodes no
+workspace or server ID: it selects every workspace visible to `multica workspace list` by default
+or the workspace names/IDs passed as arguments, resolves each declared server by name from each
+workspace's live `workspace mcp list` (failing clearly when one is missing), and idempotently
+converges every actor from live `agent list` and `agent mcp list` — adding missing assignments
+enabled, enabling disabled ones, leaving enabled assignments alone, reading back every write and
+reporting per workspace/actor so a repeat run is a no-op. The `--retire` step is
 explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
 for the full runbook): it rebinds every project still on
 the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
@@ -108,12 +128,13 @@ legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-s
 `review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
 in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
-reserved workspace operations — measured on `property create`, `property update` and adding a
-missing workspace MCP library entry, answered to every agent runtime with `You do not have
-permission to access this resource` (exit 3) — are the human's: a missing library entry refuses
-before any write and names the human lane, and a plan that contains an owner/admin property
-operation is written as a `## Human request` block for the human to run under their own
-credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
+reserved workspace operations — measured on `property create`, `property update`, adding a missing
+workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with
+`You do not have permission to access this resource` (exit 3) — are the human's: a missing library
+entry refuses before any write and names the human lane, the `just mcp-assign` recipe converges
+workspace MCP assignments, and a plan that contains an owner/admin property operation is written
+as a `## Human request` block for the human to run under their own credentials, never retried by
+a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
 `general` (the chat seat), `host` and `rollout` — never a hardcoded runtime or workspace ID. All
 three dsh actors carry the shared contract's host boundary: no secrets or account credentials,

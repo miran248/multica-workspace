@@ -110,6 +110,36 @@ for (const name of declaredMcp) {
   }
 }
 
+const mcpEntries = (assigned) => Array.isArray(assigned) ? assigned : assigned?.servers ?? assigned?.mcp_servers ?? [];
+const mcpEntryFor = (entries, server, name) => entries.find(x =>
+  x?.id === server.id || x?.server_id === server.id || x?.mcp_server_id === server.id ||
+  x?.server?.id === server.id || x?.name === name || x?.server_name === name);
+
+// Assigning a workspace MCP server to an actor (`agent mcp add`/`enable`) is a human-lane operation
+// the platform refuses to every agent seat (exit 3). Preflight existing declared actors before any
+// write: a missing or disabled declared assignment refuses with the human-run recipe instead of
+// aborting mid-apply. Actors created by this run start unassigned and are reported for that recipe.
+const preexistingAgentNames = new Set(live.agents.map(a => a.name));
+const mcpBlockers = [];
+for (const a of cfg.agents) {
+  if (!preexistingAgentNames.has(a.name)) continue;
+  const cur = agentByName.get(a.name);
+  const entries = mcpEntries(cli(['agent', 'mcp', 'list', cur.id]));
+  for (const name of declaredMcp) {
+    const entry = mcpEntryFor(entries, mcpByName.get(name), name);
+    if (!entry) mcpBlockers.push(`${a.name}: ${name} missing`);
+    else if (entry.enabled === false || entry.disabled === true) mcpBlockers.push(`${a.name}: ${name} disabled`);
+  }
+}
+if (mcpBlockers.length) {
+  throw new Error(`workspace MCP assignments need the human lane (run 'just mcp-assign' with a workspace owner credential): ${mcpBlockers.join(', ')}`);
+}
+const pendingMcpForNewActors = [];
+for (const a of cfg.agents) {
+  if (preexistingAgentNames.has(a.name)) continue;
+  for (const name of declaredMcp) pendingMcpForNewActors.push(`${a.name}: ${name}`);
+}
+
 // Project bindings come only from --project. Resolve every one before any write so an
 // --apply cannot leave a partial configuration behind.
 const projects = [...new Set(extraProjects)];
@@ -191,29 +221,10 @@ for (const a of cfg.agents) {
   }
 }
 
-// ---------- 2b. workspace MCP assignments ----------
-for (const a of cfg.agents) {
-  let cur = agentByName.get(a.name);
-  if (APPLY && !cur?.id) cur = cli(['agent', 'list']).find(x => x.name === a.name);
-  if (!cur?.id) {
-    for (const name of declaredMcp) log(`mcp add ${a.name}: ${name} (after create)`);
-    continue;
-  }
-  const assigned = cli(['agent', 'mcp', 'list', cur.id]);
-  const entries = Array.isArray(assigned) ? assigned : assigned?.servers ?? assigned?.mcp_servers ?? [];
-  for (const name of declaredMcp) {
-    const server = mcpByName.get(name);
-    const entry = entries.find(x => x?.id === server.id || x?.server_id === server.id ||
-      x?.mcp_server_id === server.id || x?.server?.id === server.id || x?.name === name || x?.server_name === name);
-    if (!entry) {
-      log(`mcp add ${a.name}: ${name}`);
-      if (APPLY) cli(['agent', 'mcp', 'add', cur.id, server.id]);
-    } else if (entry.enabled === false || entry.disabled === true) {
-      log(`mcp enable ${a.name}: ${name}`);
-      if (APPLY) cli(['agent', 'mcp', 'enable', cur.id, server.id]);
-    }
-  }
-}
+// ---------- 2b. workspace MCP assignments (human lane) ----------
+// Sync never calls `agent mcp add`/`enable`: the preflight above refused before any write when an
+// existing declared actor is missing a declared assignment or has it disabled. Newly created
+// actors start unassigned; the human runs `just mcp-assign` (factory/mcp-assign.js) after apply.
 
 // ---------- 3. skills + assignment ----------
 const skillIds = new Map(live.skills.map(s => [s.name, s.id]));
@@ -477,4 +488,7 @@ console.log(JSON.stringify({
   projects,
   runtimes: Object.fromEntries(Object.entries(runtimes).map(([p, r]) => [p, { id: r.id, name: r.name }])),
   member: { id: memberId, name: live.user.name },
+  ...(pendingMcpForNewActors.length ? {
+    humanLane: { recipe: 'just mcp-assign', pendingMCPAssignments: pendingMcpForNewActors },
+  } : {}),
 }, null, 2));

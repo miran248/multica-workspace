@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SYNC = join(ROOT, 'factory/sync.js');
+const MCP_ASSIGN = join(ROOT, 'factory/mcp-assign.js');
 const CFG = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
 const DECLARED_SKILLS = CFG.skills.map(s => s.name).sort();
 const CHANGE_KEYS = CFG.columns.filter(c => !c.system).map(c => c.key);
@@ -71,7 +72,8 @@ else if (cmd === 'agent create') {
   const wanted = raw ? String(raw).split(',') : [];
   a.skills = s.skills.filter(x => wanted.includes(x.id)).map(x => ({ id: x.id, name: x.name, description: x.description, enabled: true }));
   out(a.skills);
-} else if (cmd === 'workspace mcp' && pos[2] === 'list') out(s.mcp_servers ?? []);
+} else if (cmd === 'workspace list') out([{ id: 'ws-1', name: 'workspace', slug: 'workspace' }]);
+else if (cmd === 'workspace mcp' && pos[2] === 'list') out(s.mcp_servers ?? []);
 else if (cmd === 'agent mcp' && pos[2] === 'list') out((s.agent_mcp ?? {})[pos[3]] ?? []);
 else if (cmd === 'agent mcp' && pos[2] === 'add') {
   const server = (s.mcp_servers ?? []).find(x => x.id === pos[4]);
@@ -209,16 +211,22 @@ function fixture(t) {
       { id: 'ap-old', title: 'Daily catalog sync', description: 'old', execution_mode: 'run_only', status: 'paused', assignee_id: null, triggers: [] },
     ],
   }));
+  const exec = (script, args) => execFileSync(process.execPath, [script, ...args], {
+    env: { ...process.env, MULTICA_CLI_PATH: fake, FAKE_MULTICA_STATE: statePath },
+    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  });
   const run = (args) => {
-    const text = execFileSync(process.execPath, [SYNC, ...args], {
-      env: { ...process.env, MULTICA_CLI_PATH: fake, FAKE_MULTICA_STATE: statePath },
-      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-    });
+    const text = exec(SYNC, args);
+    const start = text.indexOf('\n{');
+    return JSON.parse(start === -1 ? text : text.slice(start + 1));
+  };
+  const mcpAssign = (args = []) => {
+    const text = exec(MCP_ASSIGN, args);
     const start = text.indexOf('\n{');
     return JSON.parse(start === -1 ? text : text.slice(start + 1));
   };
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
-  return { run, state, statePath };
+  return { run, mcpAssign, state, statePath };
 }
 
 test('factory sync plans, applies and converges to zero operations', t => {
@@ -227,12 +235,23 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(plan.status, 'pending');
   assert.ok(plan.operations.some(op => op.startsWith('status create triage')));
   assert.ok(plan.operations.some(op => op.startsWith('agent create general')));
-  assert.ok(plan.operations.some(op => op.startsWith('mcp add general: codegraph')));
+  assert.ok(!plan.operations.some(op => op.startsWith('mcp ')), 'sync never claims an MCP assignment');
+  assert.equal(plan.humanLane.recipe, 'just mcp-assign');
+  assert.ok(plan.humanLane.pendingMCPAssignments.includes('general: codegraph'));
   assert.ok(plan.operations.some(op => op.startsWith('skill set general')));
   assert.equal(f.state().agents.length, 2, 'dry run writes nothing');
 
   const applied = f.run(['--apply']);
   assert.equal(applied.status, 'applied');
+  const afterApply = f.state();
+  for (const a of CFG.agents) {
+    const created = afterApply.agents.find(x => x.name === a.name);
+    assert.equal((afterApply.agent_mcp[created.id] ?? []).length, 0,
+      `${a.name} is created without an MCP assignment`);
+  }
+  const assigned = f.mcpAssign();
+  assert.equal(assigned.status, 'applied');
+  assert.ok(assigned.operations.includes('workspace/general: add codegraph'));
   const converged = f.run([]);
   assert.equal(converged.status, 'configured');
   assert.deepEqual(converged.operations, []);
@@ -274,6 +293,7 @@ test('factory sync plans, applies and converges to zero operations', t => {
 test('factory sync leaves autopilot enabled status owned by the workspace', t => {
   const f = fixture(t);
   f.run(['--apply']);
+  f.mcpAssign();
   const setStatus = (title, status) => {
     const s = f.state();
     s.autopilots.find(a => a.title === title).status = status;
@@ -298,6 +318,7 @@ test('factory sync leaves autopilot enabled status owned by the workspace', t =>
 test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => {
   const f = fixture(t);
   f.run(['--apply']);
+  f.mcpAssign();
   const s = f.state();
   const triage = s.agents.find(a => a.name === 'triage');
   const change = s.skills.find(k => k.name === 'change');
@@ -314,6 +335,7 @@ test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => 
 test('factory sync --retire is idempotent and leaves the old planner untouched', t => {
   const f = fixture(t);
   f.run(['--apply']);
+  f.mcpAssign();
   const retired = f.run(['--apply', '--retire']);
   assert.ok(retired.operations.some(op => op.startsWith('retire project legacy-project')));
   assert.ok(retired.operations.some(op => op.startsWith('retire project archived-legacy-project')));
@@ -342,6 +364,7 @@ test('project bindings come only from --project and are preflighted before any w
 
   const f2 = fixture(t);
   f2.run(['--apply']);
+  f2.mcpAssign();
   let s = f2.state();
   assert.equal(s.projects.find(p => p.id === 'p-ws').workflow_id, null, 'the catalogue dev project is not bound implicitly');
   assert.equal(s.projects.find(p => p.id === 'p-other').workflow_id, null);
@@ -372,9 +395,17 @@ test('factory sync refuses before any write when the workspace MCP library lacks
   assert.deepEqual(f.state(), before, 'the missing library entry refuses before any write');
 });
 
-test('factory sync adds a missing codegraph assignment and enables a disabled one', t => {
+test('factory sync refuses before any write when a declared MCP assignment is missing or disabled and names the recipe', t => {
   const f = fixture(t);
   f.run(['--apply']);
+  const beforeMissing = f.state();
+  assert.throws(() => f.run(['--apply']),
+    err => /human lane/.test(String(err.stderr || err.message)) &&
+      /just mcp-assign/.test(String(err.stderr || err.message)) &&
+      /general: codegraph missing/.test(String(err.stderr || err.message)));
+  assert.deepEqual(f.state(), beforeMissing, 'a missing assignment refuses before any write');
+
+  f.mcpAssign();
   let s = f.state();
   const general = s.agents.find(a => a.name === 'general');
   const triage = s.agents.find(a => a.name === 'triage');
@@ -382,11 +413,16 @@ test('factory sync adds a missing codegraph assignment and enables a disabled on
   delete s.agent_mcp[triage.id];
   writeFileSync(f.statePath, JSON.stringify(s, null, 2));
 
-  const plan = f.run([]);
-  assert.ok(plan.operations.includes('mcp enable general: codegraph'));
-  assert.ok(plan.operations.includes('mcp add triage: codegraph'));
-  f.run(['--apply']);
+  const beforeBroken = f.state();
+  assert.throws(() => f.run(['--apply']),
+    err => /just mcp-assign/.test(String(err.stderr || err.message)) &&
+      /general: codegraph disabled/.test(String(err.stderr || err.message)) &&
+      /triage: codegraph missing/.test(String(err.stderr || err.message)));
+  assert.deepEqual(f.state(), beforeBroken, 'disabled and missing assignments refuse before any write');
 
+  const recipe = f.mcpAssign();
+  assert.ok(recipe.operations.includes('workspace/general: enable codegraph'));
+  assert.ok(recipe.operations.includes('workspace/triage: add codegraph'));
   s = f.state();
   assert.equal(s.agent_mcp[general.id].find(x => x.name === 'codegraph').enabled, true);
   assert.ok(s.agent_mcp[triage.id].some(x => x.name === 'codegraph' && x.enabled));
@@ -400,6 +436,7 @@ test('factory sync converges workspace skills to the declared catalogue', t => {
 
   const applied = f.run(['--apply']);
   assert.equal(applied.status, 'applied');
+  f.mcpAssign();
   const s = f.state();
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
   for (const name of LEGACY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
@@ -413,6 +450,7 @@ test('factory sync --retire removes the complete legacy skill and label set', t 
   for (const name of LEGACY_LABELS) assert.ok(planned.operations.includes(`retire label delete ${name}`), name);
 
   f.run(['--apply', '--retire']);
+  f.mcpAssign();
   const s = f.state();
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
   assert.deepEqual(s.labels, []);
@@ -438,6 +476,7 @@ test('factory sync removes Change statuses from the Default workflow and keeps i
   assert.ok(f.state().workflows.find(w => w.name === 'Default').steps.some(st => st.status_key === 'triage'));
 
   f.run(['--apply']);
+  f.mcpAssign();
   const s = f.state();
   const def = s.workflows.find(w => w.name === 'Default');
   assert.equal(def.is_default, true);
