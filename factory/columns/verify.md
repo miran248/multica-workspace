@@ -7,6 +7,5 @@ the exact acts and the evidence needed) and route to {{status:host}}; the host r
 ticket here. If verification needs a step only the human can take (an owner/admin-reserved
 workspace operation, or a secret or account-level action), write a `## Human request` block
 (`return: verify`, the exact command or action, the expected output, and what to paste back) and
-route to {{status:human_triage}}; the human records `## Human evidence` and returns the ticket
-here. If blocked, move to {{status:blocked}} naming the owner. You never push, merge or touch
+route to {{status:human_triage}}; the human comments the result; the woken agent writes it under `## Human evidence` and returns the ticket here. If blocked, move to {{status:blocked}} naming the owner. You never push, merge or touch
 production.

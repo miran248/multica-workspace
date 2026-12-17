@@ -9,7 +9,13 @@ own, and a decided step outside its brief still waits for your move. Moving the 
 stays allowed and is the faster way to choose a specific column.
 
 If the ticket body carries a `## Human request` block, that is a copy-paste step, not a decision:
-run its exact command or action under your own credentials, record the commands, output, host
-identity and timestamp under `## Human evidence` in the ticket body, and move the ticket to the
-block's `return:` column. If the command is unclear or fails, say so in a comment and leave the
-ticket here.
+run its exact command or action under your own credentials and report the commands, output, host
+identity and timestamp in one short comment. That comment is the evidence: the woken agent writes
+it verbatim under `## Human evidence` in the ticket body and routes the ticket to the block's
+`return:` column, so you do not need to edit the body or move the ticket yourself (moving it
+directly still works if you prefer). If the command is unclear or fails, say so in a comment and
+leave the ticket here.
+
+If the ticket sits in `blocked` and you unblock it — access granted, missing information supplied —
+say so in one comment: the woken assignee returns it to the `return:` column recorded in its
+`## Blocked` block, or to `triage` when none is recorded.

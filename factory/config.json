@@ -72,7 +72,7 @@
       "name": "triage",
       "category": "started",
       "color": "#3b82f6",
-      "icon": "circle",
+      "icon": "dotted",
       "actor": "triage",
       "route_by_instructions": true,
       "instructions": "columns/triage.md"
@@ -81,8 +81,8 @@
       "key": "spec",
       "name": "spec",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#6366f1",
+      "icon": "half",
       "actor": "spec",
       "route_by_instructions": true,
       "instructions": "columns/spec.md"
@@ -91,8 +91,8 @@
       "key": "plan",
       "name": "plan",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#0ea5e9",
+      "icon": "three_quarters",
       "actor": "plan",
       "route_by_instructions": true,
       "instructions": "columns/plan.md"
@@ -101,8 +101,8 @@
       "key": "implement",
       "name": "implement",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#10b981",
+      "icon": "half",
       "actor": "implement",
       "route_by_instructions": true,
       "instructions": "columns/implement.md"
@@ -111,7 +111,7 @@
       "key": "human_implement",
       "name": "human_implement",
       "category": "started",
-      "color": "#f59e0b",
+      "color": "#8b5cf6",
       "icon": "half",
       "member": true,
       "next": "review",
@@ -121,8 +121,8 @@
       "key": "review",
       "name": "review",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#eab308",
+      "icon": "three_quarters",
       "actor": "review",
       "route_by_instructions": true,
       "instructions": "columns/review.md"
@@ -131,8 +131,8 @@
       "key": "verify",
       "name": "verify",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#14b8a6",
+      "icon": "three_quarters",
       "actor": "verify",
       "route_by_instructions": true,
       "instructions": "columns/verify.md"
@@ -141,8 +141,8 @@
       "key": "host",
       "name": "host",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#64748b",
+      "icon": "half",
       "actor": "host",
       "route_by_instructions": true,
       "instructions": "columns/host.md"
@@ -151,8 +151,8 @@
       "key": "human_merge",
       "name": "human_merge",
       "category": "started",
-      "color": "#f59e0b",
-      "icon": "half",
+      "color": "#8b5cf6",
+      "icon": "three_quarters",
       "member": true,
       "next": "merge",
       "instructions": "columns/human_merge.md"
@@ -161,8 +161,8 @@
       "key": "merge",
       "name": "merge",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#f97316",
+      "icon": "three_quarters",
       "actor": "merge",
       "route_by_instructions": true,
       "instructions": "columns/merge.md"
@@ -171,8 +171,8 @@
       "key": "rollout",
       "name": "rollout",
       "category": "started",
-      "color": "#3b82f6",
-      "icon": "circle",
+      "color": "#f97316",
+      "icon": "check",
       "actor": "host",
       "route_by_instructions": true,
       "instructions": "columns/rollout.md"
@@ -208,86 +208,100 @@
       "description": "Workspace chat assistant: answer questions, use the matching general skill, and capture change requests as tickets through the change skill.",
       "thinking_level": "high",
       "instructions": "agents/general.md",
-      "provider": "dsh"
+      "provider": "dsh",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "triage",
       "description": "Chat intake and the triage column: answer questions, capture changes as tickets, dedupe, default the fields, cut the branch, route.",
       "thinking_level": "low",
-      "instructions": "agents/triage.md"
+      "instructions": "agents/triage.md",
+      "max_concurrent_tasks": 1
     },
     {
       "name": "spec",
       "description": "Grill the human, record decisions in the ticket, recap and wait for go.",
       "thinking_level": "max",
-      "instructions": "agents/spec.md"
+      "instructions": "agents/spec.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "plan",
       "description": "Write the plan block for design-lane changes.",
       "thinking_level": "max",
-      "instructions": "agents/plan.md"
+      "instructions": "agents/plan.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "implement",
       "description": "Implement one triaged change on its ticket branch as a reviewable PR.",
       "thinking_level": "high",
-      "instructions": "agents/implement.md"
+      "instructions": "agents/implement.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "review",
       "description": "Exact-head review of the PR against request, plan and non-goals.",
       "thinking_level": "max",
-      "instructions": "agents/review.md"
+      "instructions": "agents/review.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "verify",
       "description": "Verify the candidate head in isolation before merge.",
       "thinking_level": "high",
-      "instructions": "agents/verify.md"
+      "instructions": "agents/verify.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "merge",
       "description": "Preflight, squash-merge at the expected head, delete the branch, readback.",
       "thinking_level": "low",
-      "instructions": "agents/merge.md"
+      "instructions": "agents/merge.md",
+      "max_concurrent_tasks": 1
     },
     {
       "name": "host",
       "description": "Host seat: general host column for out-of-sandbox acts requested by other actors, and the rollout deploy step; records evidence, rolls back on failure, escalates via human_triage.",
       "thinking_level": "high",
       "instructions": "agents/host.md",
-      "provider": "dsh"
+      "provider": "dsh",
+      "max_concurrent_tasks": 1
     },
     {
       "name": "research",
       "description": "Read-only specialist: investigate a question from primary sources and report supported findings with explicit uncertainty.",
       "thinking_level": "high",
-      "instructions": "agents/research.md"
+      "instructions": "agents/research.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "scout",
       "description": "Read-only specialist: fast codebase recon.",
       "thinking_level": "low",
-      "instructions": "agents/scout.md"
+      "instructions": "agents/scout.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "security",
       "description": "Specialist: security review of a diff; reports findings and never moves tickets.",
       "thinking_level": "high",
-      "instructions": "agents/security.md"
+      "instructions": "agents/security.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "docs",
       "description": "Specialist: check docs and AGENTS.md match the change; reports gaps.",
       "thinking_level": "low",
-      "instructions": "agents/docs.md"
+      "instructions": "agents/docs.md",
+      "max_concurrent_tasks": 50
     },
     {
       "name": "debug",
       "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.",
       "thinking_level": "high",
-      "instructions": "agents/debug.md"
+      "instructions": "agents/debug.md",
+      "max_concurrent_tasks": 50
     }
   ],
   "skills": [

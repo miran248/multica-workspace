@@ -16,7 +16,6 @@ should use the workflow.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
-- `drill/` — the old-vs-new drill driver (`plan.js`, `run.js`, `README.md`).
 
 ## Usage
 
@@ -42,6 +41,20 @@ survive the drill first: it rebinds every project still on the old workflow (map
 statuses), deletes the old workflow, archives the retired agents, deletes the retired autopilot
 and labels, and is idempotent on a second run. The old `planner` agent is left untouched by
 `--retire`: it is the seat chat runs on until chat moves to `general`.
+
+Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
+(`triage` is the single dedupe door, `merge` lands on a shared main, `host` owns host state and
+the deploy sequence), and `50` — the practical uncapped value — for every independent step
+(`spec`, `plan`, `implement`, `review`, `verify`, specialists and `general`). Columns declare
+their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
+reconciles it with `issue-status update`.
+
+Mechanical transitions are brief-owned so no human click is needed for bookkeeping: a `blocked`
+ticket records `## Blocked` with `return:` and resumes there when its blocker clears; a human
+comment answering a `## Human request` is recorded as `## Human evidence` and routed to `return:`
+by the woken agent; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so
+a failed run retries its column once before escalating; and `merge` waits on checks, retries a
+transient API rejection once, and only escalates a policy rejection it cannot fix.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`

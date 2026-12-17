@@ -41,6 +41,10 @@ for (const a of cfg.agents) {
   if (/deepseek/i.test(model) && level && !DEEPSEEK_EFFORTS.includes(level)) {
     throw new Error(`${a.name}: thinking_level "${level}" exceeds the DeepSeek-family cap (${DEEPSEEK_EFFORTS.join('|')})`);
   }
+  const concurrency = a.max_concurrent_tasks;
+  if (concurrency !== undefined && (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 50)) {
+    throw new Error(`${a.name}: max_concurrent_tasks must be an integer 1-50`);
+  }
 }
 
 function cli(argv, { json = true } = {}) {
@@ -120,16 +124,18 @@ for (const a of cfg.agents) {
   const rt = runtimes[providerFor(a)];
   const model = modelFor(a);
   const level = thinkingFor(a);
+  const concurrency = a.max_concurrent_tasks;
   const cur = agentByName.get(a.name);
   if (!cur) {
-    log(`agent create ${a.name} (${rt.provider}, model ${model || 'default'}, thinking ${level || 'default'})`);
+    log(`agent create ${a.name} (${rt.provider}, model ${model || 'default'}, thinking ${level || 'default'}${concurrency ? `, concurrency ${concurrency}` : ''})`);
     if (APPLY) {
       const create = ['agent', 'create', '--name', a.name, '--description', a.description,
         '--instructions', desired, '--runtime-id', rt.id,
         '--permission-mode', 'public_to', '--public-to-workspace',
         '--model', model, '--thinking-level', level];
+      if (concurrency) create.push('--max-concurrent-tasks', String(concurrency));
       const created = cli(create);
-      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id, model, thinking_level: level });
+      agentByName.set(a.name, { ...created, instructions: desired, runtime_id: rt.id, model, thinking_level: level, max_concurrent_tasks: concurrency });
     }
     continue;
   }
@@ -139,6 +145,7 @@ for (const a of cfg.agents) {
   if (cur.runtime_id !== rt.id) diffs.push('runtime');
   if ((cur.model ?? '') !== model) diffs.push(`model ${cur.model || 'default'} -> ${model || 'default'}`);
   if ((cur.thinking_level ?? '') !== level) diffs.push(`thinking_level ${cur.thinking_level || 'default'} -> ${level || 'default'}`);
+  if (concurrency !== undefined && (cur.max_concurrent_tasks ?? null) !== concurrency) diffs.push(`max_concurrent_tasks ${cur.max_concurrent_tasks ?? 'default'} -> ${concurrency}`);
   // Invocation permission is create-time only: `agent update --permission-mode` is owner-only
   // (exit 3 for every agent runtime), so sync never tries to change it on an existing agent.
   if (diffs.length) {
@@ -146,9 +153,10 @@ for (const a of cfg.agents) {
     if (APPLY) {
       const u = ['agent', 'update', cur.id, '--instructions', desired, '--description', a.description,
         '--runtime-id', rt.id, '--model', model, '--thinking-level', level];
+      if (concurrency) u.push('--max-concurrent-tasks', String(concurrency));
       cli(u);
       cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
-      cur.model = model; cur.thinking_level = level;
+      cur.model = model; cur.thinking_level = level; cur.max_concurrent_tasks = concurrency;
     }
   }
 }
