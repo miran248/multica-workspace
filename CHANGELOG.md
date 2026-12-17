@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/miran248/multica-workspace/compare/v2.0.0...v2.0.1) (2026-12-17)
+
+
+### Miscellaneous Chores
+
+* **factory:** move release metadata under .github; rebalance briefs, skills and host/rollout actors ([#245](https://github.com/miran248/multica-workspace/issues/245)) ([146096f](https://github.com/miran248/multica-workspace/commit/146096feadc4871df66a4aa4e6d17cb2aa64bbc3))
+
 ## [2.0.0](https://github.com/miran248/multica-workspace/compare/v1.0.0...v2.0.0) (2026-12-17)
 
 
