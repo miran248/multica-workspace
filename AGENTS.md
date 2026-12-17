@@ -28,9 +28,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `.codegraph/` to the root `.gitignore`.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
-  `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's vocabulary
-  table, and `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief
-  drift.
+  `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
+  fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
+  vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
+  shared-brief drift.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)
@@ -39,12 +40,23 @@ name; the sync derives all of them from the live platform. Keep it that way.
   the same PR that names it.
 - `factory/sync.js` is pure Node stdlib + the `multica` CLI: plan by default, write only with
   `--apply`, read every write back, and converge to zero operations on a second run. Project
-  bindings come only from `--project` and are preflighted before any write; every declared
-  workspace MCP server in `mcp_servers` (`codegraph`) is assigned enabled to every declared actor
-  through `agent mcp`, refusing before any write when the workspace library lacks it and naming
-  the human lane; `--apply` converges workspace skills to the declared catalogue and removes Change
-  columns from the workspace `Default` workflow, which still accepts every status. Autopilot
-  enabled/disabled status is owned in the workspace and never changed by sync.
+  bindings come only from `--project` and are preflighted before any write; it never calls the
+  human-only `agent mcp add`/`enable`: every declared workspace MCP server in `mcp_servers`
+  (`codegraph`) is resolved from the live `workspace mcp list`, a missing library entry refuses
+  before any write naming the human lane, and an existing declared actor whose declared assignment
+  is missing or disabled refuses before any write naming the human-run recipe `just mcp-assign`
+  (newly created actors are reported for that recipe in plan/apply output); `--apply` converges
+  workspace skills to the declared catalogue and removes Change columns from the workspace `Default`
+  workflow, which still accepts every status. Autopilot enabled/disabled status is owned in the
+  workspace and never changed by sync.
+- `factory/mcp-assign.js` is the human-lane workspace MCP assignment recipe (`just mcp-assign`, or
+  `just mcp-assign-plan` to preview): run with a human/owner `multica` credential, it discovers
+  every workspace visible to `multica workspace list` by default or only the workspace names/IDs
+  passed as arguments, hardcodes no workspace or server ID, resolves each declared `mcp_servers`
+  name from each workspace's live `workspace mcp list` (failing clearly when missing), and
+  idempotently adds missing assignments enabled and enables disabled ones for every actor from
+  live `agent list` and `agent mcp list`, leaving enabled assignments alone and reporting per
+  workspace/actor with a repeat run as a no-op.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
