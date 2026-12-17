@@ -1,5 +1,56 @@
 # Changelog
 
+## [2.0.0](https://github.com/miran248/multica-workspace/compare/v1.0.0...v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **factory:** the Change factory replaces the catalogue Factory; `general` becomes the chat seat with the catalogue's general skills rebound, and DeepSeek thinking levels are low|high|max with no `medium`.
+
+### Features
+
+* **factory:** add the one-ticket Change factory and its sync script ([#236](https://github.com/miran248/multica-workspace/issues/236)) ([46e4714](https://github.com/miran248/multica-workspace/commit/46e471414e6c0f979d2d9ee23266ab02aff40e4a))
+* **factory:** automate mechanical transitions, column styling and agent concurrency ([#243](https://github.com/miran248/multica-workspace/issues/243)) ([39a9ba7](https://github.com/miran248/multica-workspace/commit/39a9ba739e52e2c8575c1c9727e085258409a288))
+* **factory:** release the route table and the seven positions, MIR-586 ([#136](https://github.com/miran248/multica-workspace/issues/136)) ([0510410](https://github.com/miran248/multica-workspace/commit/051041025c4a55be805c9b432e1bfcdf90f33409))
+* **property:** release the property bootstrap runbook and recipe, MIR-828 ([#232](https://github.com/miran248/multica-workspace/issues/232)) ([8a8c856](https://github.com/miran248/multica-workspace/commit/8a8c856df33fea86b71d0c7cc967e663cc843c14))
+* **routing:** release the routing contract, MIR-843 ([#230](https://github.com/miran248/multica-workspace/issues/230)) ([856e720](https://github.com/miran248/multica-workspace/commit/856e720d6c7e4634b72931d0dff292049f48417e))
+
+
+### Bug Fixes
+
+* **factory:** let the agent route a recorded human decision ([#242](https://github.com/miran248/multica-workspace/issues/242)) ([d04e109](https://github.com/miran248/multica-workspace/commit/d04e109c90df4a9a7bc3eed0179ee06005a0e685))
+* **factory:** never retry owner-only permission on agent update ([#237](https://github.com/miran248/multica-workspace/issues/237)) ([0c3bf41](https://github.com/miran248/multica-workspace/commit/0c3bf411af096e3462937ddfee5d5cd21a3c03a1))
+* **factory:** route a conflicted PR back to implement ([#241](https://github.com/miran248/multica-workspace/issues/241)) ([daefd7c](https://github.com/miran248/multica-workspace/commit/daefd7cb2bd8ed8310b4ba3f44a4d38983983c61))
+* **factory:** wake invoker from specialist reply, link child tickets, declare paused daily sync ([#238](https://github.com/miran248/multica-workspace/issues/238)) ([b0e2388](https://github.com/miran248/multica-workspace/commit/b0e238887003a1b1cb5655aeeb3c703d32989b57))
+* **route:** post the record under a declared parent before any position write, MIR-598 ([#140](https://github.com/miran248/multica-workspace/issues/140)) ([97f081e](https://github.com/miran248/multica-workspace/commit/97f081e1312165a2d4e3d3e7209825961d3ce626))
+* **route:** write a none seat's role as a bare --unassign, MIR-597 ([#139](https://github.com/miran248/multica-workspace/issues/139)) ([02bd36e](https://github.com/miran248/multica-workspace/commit/02bd36ed626e7838ac9f692c967fe2379c7975ba))
+* **sync:** read a select property's options from config.options, MIR-596 ([#138](https://github.com/miran248/multica-workspace/issues/138)) ([bb6741c](https://github.com/miran248/multica-workspace/commit/bb6741c6c21442a9ef958597f3a633dcf7f61026))
+
+
+### Documentation
+
+* **apply:** name the owner as the actor a property write needs, MIR-593 ([#143](https://github.com/miran248/multica-workspace/issues/143)) ([6cbd499](https://github.com/miran248/multica-workspace/commit/6cbd4998373bdb2f188a774e4e447264a9ea66c3))
+* **factory:** document the until-issue wakeup for non-child blockers ([#240](https://github.com/miran248/multica-workspace/issues/240)) ([5733852](https://github.com/miran248/multica-workspace/commit/573385221f2837bbb6439f4baf0d3996af8d9779))
+* **readme:** name the seven positions and the route table, MIR-592 ([#142](https://github.com/miran248/multica-workspace/issues/142)) ([c2316ae](https://github.com/miran248/multica-workspace/commit/c2316aece79edf31aa50df54d50383ddcd437390))
+
+
+### Miscellaneous Chores
+
+* **factory:** delete the retired old catalogue; add README guide, justfile and migration runbook ([#244](https://github.com/miran248/multica-workspace/issues/244)) ([ab4e28e](https://github.com/miran248/multica-workspace/commit/ab4e28e0ba92775430293b243e53826d1a00b685))
+* **release:** align the Factory with Multica 0.15.1, MIR-776 ([#211](https://github.com/miran248/multica-workspace/issues/211)) ([c3931b4](https://github.com/miran248/multica-workspace/commit/c3931b4af2a30d728c5ec384ea855b4dec16fb84))
+* **release:** release one declared set, MIR-724 ([#197](https://github.com/miran248/multica-workspace/issues/197)) ([edacc0d](https://github.com/miran248/multica-workspace/commit/edacc0dbc0badf98fc423db4b8b2844b22c2bc36))
+* **release:** release the container, the method and the gate, MIR-633 ([#164](https://github.com/miran248/multica-workspace/issues/164)) ([63ad241](https://github.com/miran248/multica-workspace/commit/63ad241d3c02fed2fa7cc5a2c4206b8435863fdc))
+* **release:** release the declared agent message surfaces, MIR-835 ([#224](https://github.com/miran248/multica-workspace/issues/224)) ([886da6e](https://github.com/miran248/multica-workspace/commit/886da6ecfc0102f70d49b8d19e0524ca7322cee4))
+* **release:** release the deterministic row, MIR-646 ([#171](https://github.com/miran248/multica-workspace/issues/171)) ([a659a1e](https://github.com/miran248/multica-workspace/commit/a659a1e3f34e4e799ed5f0b78359c651c98aa0ec))
+* **release:** release the iteration unit, MIR-614 ([#154](https://github.com/miran248/multica-workspace/issues/154)) ([432b149](https://github.com/miran248/multica-workspace/commit/432b14915fe48e970c0bb247fedca584fd53d55c))
+* **release:** release the park release at the live condition shape, MIR-759 ([#204](https://github.com/miran248/multica-workspace/issues/204)) ([357fe1e](https://github.com/miran248/multica-workspace/commit/357fe1efadc8323f982890437c128b9c2e3917ed))
+* **release:** release the preconfigured Git identity rule in the shared instructions, MIR-869 ([#235](https://github.com/miran248/multica-workspace/issues/235)) ([894315c](https://github.com/miran248/multica-workspace/commit/894315c098c4ae9855e4ea080b7b9a92302a16e6))
+* **release:** release the reachable-ticket catalogue, MIR-605 ([#148](https://github.com/miran248/multica-workspace/issues/148)) ([524c8b9](https://github.com/miran248/multica-workspace/commit/524c8b9a5be780721976a91fae17491a9ddf5b04))
+* **release:** release the wake write and the healed record, MIR-747 ([#201](https://github.com/miran248/multica-workspace/issues/201)) ([b698c7f](https://github.com/miran248/multica-workspace/commit/b698c7f4e3ba9174aa40fbfd73eec6f37289238b))
+* **release:** the close names the stage it moved, MIR-697 ([#181](https://github.com/miran248/multica-workspace/issues/181)) ([ab1e4d2](https://github.com/miran248/multica-workspace/commit/ab1e4d2e26361cb2b7111ddd07cf252d73ba83d4))
+* **release:** the close the runtime delivers, MIR-667 ([#177](https://github.com/miran248/multica-workspace/issues/177)) ([15e6a00](https://github.com/miran248/multica-workspace/commit/15e6a001c142afc0a8e702369fff53a8940d07b3))
+* **release:** verify the candidate before the release merges, MIR-807 ([#216](https://github.com/miran248/multica-workspace/issues/216)) ([161acbb](https://github.com/miran248/multica-workspace/commit/161acbbb3b04fb546c4841566d6466f1d9976af5))
+
 ## 1.0.0 (2026-12-10)
 
 
