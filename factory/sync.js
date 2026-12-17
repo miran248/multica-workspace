@@ -359,7 +359,8 @@ if (RETIRE) {
   const oldWorkflowId = oldWorkflow?.id;
   const mapArgs = Object.entries(r.project_status_map ?? {}).flatMap(([from, to]) => ['--map', `${from}=${to}`]);
   // Rebind every project still on the old workflow to Change; then delete the old workflow.
-  for (const p of live.projects) {
+  // Archived projects still hold the old workflow and block its deletion, so retirement reads them too.
+  for (const p of [...live.projects, ...cli(['project', 'list', '--archived'])]) {
     const eff = cli(['project', 'workflow', 'get', p.id]);
     const effId = eff.id ?? eff.workflow_id ?? eff.workflow?.id;
     if (!oldWorkflowId || effId !== oldWorkflowId) continue;
@@ -379,7 +380,7 @@ if (RETIRE) {
   for (const title of r.autopilots ?? []) {
     for (const ap of live.autopilots.filter(x => x.title === title)) {
       log(`retire autopilot delete ${title}`);
-      if (APPLY) cli(['autopilot', 'delete', ap.id]);
+      if (APPLY) cli(['autopilot', 'delete', ap.id], { json: false });
     }
   }
   if ((r.labels ?? []).length) {

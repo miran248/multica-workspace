@@ -6,13 +6,8 @@
     "node": "26.12.x"
   },
   "scripts": {
-    "test": "node --test",
-    "validate": "node scripts/config.js"
+    "test": "node --test"
   },
-  "dependencies": {
-    "ajv": "8.20.0",
-    "ajv-formats": "3.0.1"
-  },
-  "description": "Anonymous, stateless Multica agent catalog: roles, skills, workflows and a by-name sync.",
+  "description": "One-ticket Change factory for Multica: workflow, agent briefs, skills and an idempotent sync.",
   "license": "MIT"
 }
