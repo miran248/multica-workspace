@@ -83,11 +83,13 @@ flowchart TD
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
     across all visible workspaces or selected workspace names/IDs.
+  - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `README.md` — the factory's behaviour, usage and boundaries.
 - `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
   their provenance.
 - `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
-  `retire`, `test`) and the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe.
+  `retire`), the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe, and `just test`
+  (`node --test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
@@ -135,9 +137,11 @@ credentials and read the live workspace state before writing anything.
    ```
 
    Pass `--project <name>` (repeatable) for every project that should use the `Change`
-   workflow, and pass the same flags to the apply in step 4 and the readback in step 5. No
+   workflow, and pass the same flags to the apply in step 4 and the readback in step 6. No
    project is bound implicitly, and every named project is preflighted before `--apply` writes
-   anything.
+   anything. When an existing declared actor (for example a legacy `general`) lacks an enabled
+   declared MCP assignment, run the human-lane `just mcp-assign` in step 5 first, then re-run the
+   plan; the recipe is idempotent and a repeat run after apply covers newly created actors.
 4. **Apply** the plan:
 
    ```sh
@@ -153,8 +157,11 @@ credentials and read the live workspace state before writing anything.
    `Factory sweep` and `Factory sync` autopilots. If the workspace MCP library has no `codegraph`
    entry, sync refuses before any write and names the human lane. Each autopilot's enabled/disabled
    status is owned in the workspace and never changed by sync. Permissions are create-time only,
-   so an existing agent is never retried on an owner/admin-reserved update. When the apply creates
-   new actors, its output lists their pending MCP assignments in `humanLane`.
+   so an existing agent is never retried on an owner/admin-reserved update. If an existing
+   declared actor lacks a declared MCP assignment or has it disabled, sync refuses before any
+   write naming `just mcp-assign`: run step 5 and re-run apply. The plan and apply output list
+   pending MCP assignments for actors this run creates under `humanLane`; run the recipe again
+   after apply so those new actors receive them.
 5. **Assign workspace MCP servers (human lane)**: run the recipe with a human/owner `multica`
    credential:
 
@@ -165,6 +172,8 @@ credentials and read the live workspace state before writing anything.
    # preview with: just mcp-assign-plan
    ```
 
+   Run it before apply when an existing declared actor lacks an enabled declared assignment, and
+   again after apply to cover newly created actors (the repeat is a no-op where nothing changed).
    No workspace or MCP server ID is hardcoded: it discovers every workspace visible to
    `multica workspace list` by default (or only the names/IDs passed), resolves every declared
    `mcp_servers` entry from each workspace's live `workspace mcp list`, fails clearly when a

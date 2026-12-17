@@ -52,7 +52,7 @@ function stateWith(overrides = {}) {
   return {
     workspaces: [
       {
-        id: 'ws-a', name: 'alpha', slug: 'alpha',
+        id: 'ws-a', name: 'alpha', slug: 'alpha-slug',
         mcp_servers: [{ id: 'mcp-a-codegraph', name: 'codegraph', transport: 'stdio' }],
         agents: [{ id: 'ag-a-general', name: 'general' }, { id: 'ag-a-triage', name: 'triage' }],
         agent_mcp: {
@@ -60,7 +60,7 @@ function stateWith(overrides = {}) {
         },
       },
       {
-        id: 'ws-b', name: 'beta', slug: 'beta',
+        id: 'ws-b', name: 'beta', slug: 'beta-slug',
         mcp_servers: [{ id: 'mcp-b-codegraph', name: 'codegraph', transport: 'stdio' }],
         agents: [{ id: 'ag-b-implement', name: 'implement' }],
         agent_mcp: {
@@ -68,7 +68,7 @@ function stateWith(overrides = {}) {
         },
       },
       {
-        id: 'ws-c', name: 'gamma', slug: 'gamma',
+        id: 'ws-c', name: 'gamma', slug: 'gamma-slug',
         mcp_servers: [{ id: 'mcp-c-codegraph', name: 'codegraph', transport: 'stdio' }],
         agents: [{ id: 'ag-c-scout', name: 'scout' }],
         agent_mcp: {},
@@ -152,6 +152,9 @@ test('mcp-assign selects workspaces by name or ID and rejects unknown selectors'
   const before = JSON.stringify(f.state().workspaces.map(w => ({ id: w.id, agent_mcp: w.agent_mcp })));
   assert.throws(() => f.run(['missing-workspace']),
     err => /workspace not found: missing-workspace/.test(String(err.stderr || err.message)));
+  assert.throws(() => f.run(['alpha-slug']),
+    err => /workspace not found: alpha-slug/.test(String(err.stderr || err.message)),
+    'only workspace names and IDs select, not slugs');
   assert.equal(JSON.stringify(f.state().workspaces.map(w => ({ id: w.id, agent_mcp: w.agent_mcp }))), before);
 });
 

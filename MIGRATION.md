@@ -43,9 +43,11 @@ workspace that is still on the legacy `Factory` workflow.
 2. **Apply the Change factory**, assign workspace MCP servers (human lane), then read it back:
 
    ```sh
+   just mcp-assign                      # human/owner credential: preexisting actors first
    just apply --project <name>
-   just mcp-assign                       # human/owner credential; all visible workspaces or name/ID args
-   just plan --project <name>          # expect: status "configured", operations []
+   # if apply refuses naming just mcp-assign, run mcp-assign then re-run apply
+   just mcp-assign                      # human/owner credential; covers newly created actors
+   just plan --project <name>           # expect: status "configured", operations []
    ```
 
    The apply converges the Change workflow columns (colours and icons), the 15 actors
@@ -56,10 +58,12 @@ workspace that is still on the legacy `Factory` workflow.
    while it still accepts every status), and the `Factory sweep` and `Factory sync` autopilots
    (each autopilot's enabled/disabled status stays owned in the workspace). A missing `codegraph`
    entry in the workspace MCP library refuses before any write and names the human lane. The
-   apply never calls `agent mcp add`/`enable`: newly created actors appear under `humanLane` and
-   `just mcp-assign` (human/owner credential) converges every declared `mcp_servers` entry
-   enabled to every actor across selected workspaces; an existing actor whose declared assignment
-   is missing or disabled makes sync refuse before any write naming that recipe.
+   apply never calls `agent mcp add`/`enable`: an existing actor whose declared assignment is
+   missing or disabled makes sync refuse before any write naming `just mcp-assign`, so run that
+   recipe for preexisting actors such as the legacy `general` before apply (or after the refusal
+   and before re-running apply). Newly created actors appear under `humanLane`, and a repeat
+   `just mcp-assign` after apply converges every declared `mcp_servers` entry enabled to every
+   actor across selected workspaces.
 
 3. **Review the retirement plan** (writes nothing):
 
@@ -93,8 +97,10 @@ workspace that is still on the legacy `Factory` workflow.
 
 5. **Human lane** (owner/admin, not an agent):
 
-   - Run `just mcp-assign` with a human/owner `multica` credential so every declared workspace MCP
-     server is assigned enabled to every actor in the workspace (all visible workspaces, or pass
+   - Run `just mcp-assign` with a human/owner `multica` credential before apply when a declared
+     actor such as the legacy `general` already exists (otherwise apply refuses before any write
+     naming the recipe), and again after apply so every declared workspace MCP server is assigned
+     enabled to every actor including newly created ones (all visible workspaces, or pass
      workspace names/IDs; a repeat run is a no-op).
    - Archive or remove the legacy `hold-reason` custom property in workspace settings (or the
      equivalent owner command).
@@ -150,9 +156,10 @@ workspace, and the scheduled sync does not migrate one.
   existing `general` agent's brief in place (a legacy run still using the old brief can stall —
   the same failure the Phase B drill hit). Order matters.
 - **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
-  available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
-  `just retire-plan` / `just retire` → archive the property → read back `configured` with zero
-  operations → enable the new `Factory sync` if wanted. Do this before the workspace's next daily
+  available for `hold-reason`: finish or cancel legacy runs → `just plan` → `just mcp-assign` →
+  `just apply` → `just mcp-assign` again for new actors → `just retire-plan` / `just retire` →
+  archive the property → read back `configured` with zero operations → enable the new
+  `Factory sync` if wanted. Do this before the workspace's next daily
   sync runs, or pause the old autopilot until you can.
 
 ## Notes and troubleshooting

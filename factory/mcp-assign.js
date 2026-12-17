@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mcpEntries, mcpEntryFor } from './mcp.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CLI = process.env.MULTICA_CLI_PATH || 'multica';
@@ -41,11 +42,6 @@ function cli(argv, workspaceId) {
   });
   return out.trim() ? JSON.parse(out) : {};
 }
-const mcpEntries = (assigned) => Array.isArray(assigned) ? assigned : assigned?.servers ?? assigned?.mcp_servers ?? [];
-const mcpEntryFor = (entries, server, name) => entries.find(x =>
-  x?.id === server.id || x?.server_id === server.id || x?.mcp_server_id === server.id ||
-  x?.server?.id === server.id || x?.name === name || x?.server_name === name);
-
 if (!declaredMcp.length) {
   console.log(JSON.stringify({ status: 'configured', mode: dryRun ? 'dry-run' : 'apply', operations: [], workspaces: [] }, null, 2));
   process.exit(0);
@@ -59,7 +55,7 @@ if (!selectors.length) {
   const seen = new Set();
   workspaces = [];
   for (const selector of selectors) {
-    const match = allWorkspaces.find(w => w.id === selector || w.name === selector || w.slug === selector);
+    const match = allWorkspaces.find(w => w.id === selector || w.name === selector);
     if (!match) throw new Error(`workspace not found: ${selector}`);
     if (seen.has(match.id)) continue;
     seen.add(match.id);

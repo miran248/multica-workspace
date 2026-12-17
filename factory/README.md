@@ -20,6 +20,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp-assign.js` — human-lane workspace MCP assignment recipe (pure Node stdlib + the `multica`
   CLI): discovers workspaces, resolves declared `mcp_servers` by name and idempotently converges
   per-actor assignments.
+- `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 
 ## Where a rule lives
 
@@ -82,8 +83,10 @@ and refuse every agent seat, so `factory/sync.js` never calls them. It resolves 
 `mcp_servers` name from the live `workspace mcp list` and refuses before any write naming the human
 lane when the library lacks one. When an existing declared actor's declared assignment is missing
 or disabled, it also refuses before any write and names `just mcp-assign`; newly created actors
-start without MCP assignments and are listed under `humanLane` in the apply output for the same
-recipe. `factory/mcp-assign.js` (run with a human/owner `multica` credential) hardcodes no
+start without MCP assignments and are listed under `humanLane` in the plan/apply output for the
+same recipe. Run `just mcp-assign` before apply when an existing declared actor lacks an enabled
+assignment, and again after apply for newly created actors. `factory/mcp-assign.js` (run with a
+human/owner `multica` credential) hardcodes no
 workspace or server ID: it selects every workspace visible to `multica workspace list` by default
 or the workspace names/IDs passed as arguments, resolves each declared server by name from each
 workspace's live `workspace mcp list` (failing clearly when one is missing), and idempotently

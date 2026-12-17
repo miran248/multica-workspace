@@ -26,6 +26,6 @@ mcp-assign *args:
 mcp-assign-plan *args:
     node factory/mcp-assign.js --dry-run "$@"
 
-# Run the offline factory sync, config, consistency and glossary tests.
+# Run the offline factory sync, MCP assignment, config, consistency and glossary tests.
 test *args:
     node --test "$@"

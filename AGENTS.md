@@ -28,9 +28,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `.codegraph/` to the root `.gitignore`.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
-  `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's vocabulary
-  table, and `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief
-  drift.
+  `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
+  fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
+  vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
+  shared-brief drift.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)
@@ -44,8 +45,8 @@ name; the sync derives all of them from the live platform. Keep it that way.
   (`codegraph`) is resolved from the live `workspace mcp list`, a missing library entry refuses
   before any write naming the human lane, and an existing declared actor whose declared assignment
   is missing or disabled refuses before any write naming the human-run recipe `just mcp-assign`
-  (newly created actors are reported for that recipe after apply); `--apply` converges workspace
-  skills to the declared catalogue and removes Change columns from the workspace `Default`
+  (newly created actors are reported for that recipe in plan/apply output); `--apply` converges
+  workspace skills to the declared catalogue and removes Change columns from the workspace `Default`
   workflow, which still accepts every status. Autopilot enabled/disabled status is owned in the
   workspace and never changed by sync.
 - `factory/mcp-assign.js` is the human-lane workspace MCP assignment recipe (`just mcp-assign`, or

@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mcpEntries, mcpEntryFor } from './mcp.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CLI = process.env.MULTICA_CLI_PATH || 'multica';
@@ -109,11 +110,6 @@ for (const name of declaredMcp) {
     throw new Error(`workspace MCP library has no ${name} entry; adding one is a human lane (owner/admin) operation`);
   }
 }
-
-const mcpEntries = (assigned) => Array.isArray(assigned) ? assigned : assigned?.servers ?? assigned?.mcp_servers ?? [];
-const mcpEntryFor = (entries, server, name) => entries.find(x =>
-  x?.id === server.id || x?.server_id === server.id || x?.mcp_server_id === server.id ||
-  x?.server?.id === server.id || x?.name === name || x?.server_name === name);
 
 // Assigning a workspace MCP server to an actor (`agent mcp add`/`enable`) is a human-lane operation
 // the platform refuses to every agent seat (exit 3). Preflight existing declared actors before any
@@ -224,7 +220,8 @@ for (const a of cfg.agents) {
 // ---------- 2b. workspace MCP assignments (human lane) ----------
 // Sync never calls `agent mcp add`/`enable`: the preflight above refused before any write when an
 // existing declared actor is missing a declared assignment or has it disabled. Newly created
-// actors start unassigned; the human runs `just mcp-assign` (factory/mcp-assign.js) after apply.
+// actors start unassigned and are reported in plan/apply output for `just mcp-assign`
+// (factory/mcp-assign.js) to assign.
 
 // ---------- 3. skills + assignment ----------
 const skillIds = new Map(live.skills.map(s => [s.name, s.id]));
