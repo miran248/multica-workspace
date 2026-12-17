@@ -1,0 +1,315 @@
+diff --git a/tests/test_html.py b/tests/test_html.py
+index d4861ba..22f9006 100644
+--- a/tests/test_html.py
++++ b/tests/test_html.py
+@@ -119,6 +119,14 @@ def test_replace_tags_multiline(self):
+             replace_tags(b'Click <a class="one"\r\n href="url">here</a>'), "Click here"
+         )
+ 
++    def test_comment_contents_are_untouched(self):
++        self.assertEqual(
++            replace_tags("<p>a</p><!-- <b>inside</b> -->"), "a<!-- <b>inside</b> -->"
++        )
++        self.assertEqual(
++            replace_tags(b"a<!-- <b>x</b> -->b", " "), "a<!-- <b>x</b> -->b"
++        )
++
+ 
+ class RemoveCommentsTest(unittest.TestCase):
+     def test_returns_unicode(self):
+@@ -149,6 +157,37 @@ def test_remove_comments(self):
+ 
+         self.assertEqual(remove_comments(b"test <!--"), "test ")
+ 
++    def test_empty_comments(self):
++        self.assertEqual(remove_comments("<!-->"), "")
++        self.assertEqual(remove_comments("<!---->"), "")
++        self.assertEqual(remove_comments(b"a<!-->b<!---->c"), "abc")
++
++    def test_bang_closing(self):
++        self.assertEqual(remove_comments("a<!-- x --!>b"), "ab")
++        self.assertEqual(remove_comments("a<!-- x --!> rest -->b"), "a rest -->b")
++
++    def test_multiple_comments(self):
++        self.assertEqual(remove_comments("a<!--1-->b<!--2-->c"), "abc")
++        self.assertEqual(remove_comments("<!--1--><!--2-->"), "")
++
++    def test_unclosed_comment(self):
++        self.assertEqual(remove_comments("a<!-- unclosed"), "a")
++        self.assertEqual(remove_comments(b"a<!-- unclosed"), "a")
++
++    def test_conditional_comment(self):
++        self.assertEqual(remove_comments("a<!--[if IE]> <p>x</p> <![endif]-->b"), "ab")
++
++    def test_other_declarations_are_kept(self):
++        self.assertEqual(
++            remove_comments("<!DOCTYPE html><html></html>"),
++            "<!DOCTYPE html><html></html>",
++        )
++
++    def test_double_dash_inside_comment(self):
++        self.assertEqual(remove_comments("a<!-- x -- y -->b"), "ab")
++        self.assertEqual(remove_comments("a<!-- --->b"), "ab")
++        self.assertEqual(remove_comments("a<!----->b"), "ab")
++
+ 
+ class RemoveTagsTest(unittest.TestCase):
+     def test_returns_unicode(self):
+@@ -224,6 +263,16 @@ def test_uppercase_tags(self):
+             "",
+         )
+ 
++    def test_comment_contents_are_untouched(self):
++        self.assertEqual(remove_tags("a<!-- <p>x</p> -->b"), "a<!-- <p>x</p> -->b")
++        self.assertEqual(
++            remove_tags("a<!-- <p>x</p> --><p>y</p>"), "a<!-- <p>x</p> -->y"
++        )
++        self.assertEqual(
++            remove_tags('a<!-- <p class="x">y</p> --><p class="x">z</p>', keep=("p",)),
++            'a<!-- <p class="x">y</p> --><p class="x">z</p>',
++        )
++
+ 
+ class RemoveTagsWithContentTest(unittest.TestCase):
+     def test_returns_unicode(self):
+@@ -281,6 +330,14 @@ def test_tags_with_shared_prefix(self):
+             "<span></span>",
+         )
+ 
++    def test_comment_contents_are_untouched(self):
++        self.assertEqual(
++            remove_tags_with_content(
++                "a<!-- <script>x</script> --><script>y</script>", which_ones=("script",)
++            ),
++            "a<!-- <script>x</script> -->",
++        )
++
+ 
+ class ReplaceEscapeCharsTest(unittest.TestCase):
+     def test_returns_unicode(self):
+@@ -357,6 +414,13 @@ def test_unquote_markup(self):
+             'something\xa3&more<node3>things, stuff, and suchwhat"ever</node3><node4',
+         )
+ 
++    def test_comment_contents_are_untouched(self):
++        self.assertEqual(unquote_markup("a&amp;<!-- &amp; -->b"), "a&<!-- &amp; -->b")
++        self.assertEqual(
++            unquote_markup("a<!-- <![CDATA[x&amp;]]> -->b&amp;"),
++            "a<!-- <![CDATA[x&amp;]]> -->b&",
++        )
++
+ 
+ class GetBaseUrlTest(unittest.TestCase):
+     def test_get_base_url(self):
+@@ -450,6 +514,25 @@ def test_get_base_url_latin1_percent(self):
+             </html>"""
+         self.assertEqual(get_base_url(text, baseurl), "http://example.org/sterling%a3")
+ 
++    def test_commented_base_tag(self):
++        baseurl = "https://example.org"
++        self.assertEqual(
++            get_base_url('<!-- <base href="http://example.com/" /> -->', baseurl),
++            "https://example.org",
++        )
++        self.assertEqual(
++            get_base_url(
++                '<!-- <base href="http://example.com/" /> --><base href="http://real.example/" />',
++                baseurl,
++            ),
++            "http://real.example/",
++        )
++
++    def test_comment_inside_quoted_attribute(self):
++        baseurl = "https://example.org"
++        text = """<div title="<!-- <base href='http://x/'> -->">"""
++        self.assertEqual(get_base_url(text, baseurl), "https://example.org")
++
+ 
+ class GetMetaRefreshTest(unittest.TestCase):
+     def test_get_meta_refresh(self):
+@@ -542,6 +625,19 @@ def test_html_comments_with_uncommented_meta_refresh(self):
+         body = """<!-- commented --><meta http-equiv="refresh" content="3; url=http://example.com/">-->"""
+         self.assertEqual(get_meta_refresh(body, baseurl), (3, "http://example.com/"))
+ 
++    def test_commented_meta_refresh_before_real_one(self):
++        baseurl = "http://example.com"
++        body = (
++            '<!--<meta http-equiv="refresh" content="1; url=http://example.com/old">-->'
++            '<meta http-equiv="refresh" content="3; url=http://example.com/new">'
++        )
++        self.assertEqual(get_meta_refresh(body, baseurl), (3, "http://example.com/new"))
++
++    def test_comment_containing_tags_ignored(self):
++        baseurl = "http://example.com"
++        body = """<!-- <div><meta http-equiv="refresh" content="1; url=http://example.com/"></div> -->"""
++        self.assertEqual(get_meta_refresh(body, baseurl), (None, None))
++
+     def test_float_refresh_intervals(self):
+         # float refresh intervals
+         baseurl = "http://example.com"
+diff --git a/w3lib/html.py b/w3lib/html.py
+index a4be054..03e2aa0 100644
+--- a/w3lib/html.py
++++ b/w3lib/html.py
+@@ -4,7 +4,17 @@
+ 
+ import re
+ from html.entities import name2codepoint
+-from typing import Iterable, Match, AnyStr, Optional, Pattern, Tuple, Union
++from typing import (
++    AnyStr,
++    Callable,
++    Iterable,
++    Iterator,
++    Match,
++    Optional,
++    Pattern,
++    Tuple,
++    Union,
++)
+ from urllib.parse import urljoin
+ 
+ from w3lib.util import to_unicode
+@@ -33,6 +43,55 @@
+ HTML5_WHITESPACE = " \t\n\r\x0c"
+ 
+ 
++def _split_comments(text: str) -> Iterator[Tuple[bool, str]]:
++    """Split *text* into alternating ``(is_comment, segment)`` chunks.
++
++    Comments start at ``<!--`` and end at the first ``-->`` or ``--!>``,
++    whichever comes first. An unclosed comment runs to the end of *text*.
++    ``<!-->`` and ``<!---->`` are empty comments.
++    """
++    pos = 0
++    length = len(text)
++    while pos < length:
++        start = text.find("<!--", pos)
++        if start == -1:
++            yield False, text[pos:]
++            return
++        if start > pos:
++            yield False, text[pos:start]
++        content_start = start + 4
++        if text.startswith(">", content_start):
++            end = content_start + 1
++        elif text.startswith("->", content_start):
++            end = content_start + 2
++        else:
++            end = length
++            search_from = content_start
++            while True:
++                marker_start = text.find("--", search_from)
++                if marker_start == -1:
++                    break
++                if text.startswith("-->", marker_start):
++                    end = marker_start + 3
++                    break
++                if text.startswith("--!>", marker_start):
++                    end = marker_start + 4
++                    break
++                if text.startswith("-", marker_start + 2):
++                    search_from = marker_start + 1
++                else:
++                    search_from = marker_start + 2
++        yield True, text[start:end]
++        pos = end
++
++
++def _apply_to_non_comments(text: str, transform: Callable[[str], str]) -> str:
++    return "".join(
++        segment if is_comment else transform(segment)
++        for is_comment, segment in _split_comments(text)
++    )
++
++
+ def replace_entities(
+     text: AnyStr,
+     keep: Iterable[str] = (),
+@@ -123,10 +182,9 @@ def replace_tags(text: AnyStr, token: str = "", encoding: Optional[str] = None)
+ 
+     """
+ 
+-    return _tag_re.sub(token, to_unicode(text, encoding))
+-
+-
+-_REMOVECOMMENTS_RE = re.compile("<!--.*?(?:-->|$)", re.DOTALL)
++    return _apply_to_non_comments(
++        to_unicode(text, encoding), lambda segment: _tag_re.sub(token, segment)
++    )
+ 
+ 
+ def remove_comments(text: AnyStr, encoding: Optional[str] = None) -> str:
+@@ -140,7 +198,9 @@ def remove_comments(text: AnyStr, encoding: Optional[str] = None) -> str:
+     """
+ 
+     utext = to_unicode(text, encoding)
+-    return _REMOVECOMMENTS_RE.sub("", utext)
++    return "".join(
++        segment for is_comment, segment in _split_comments(utext) if not is_comment
++    )
+ 
+ 
+ def remove_tags(
+@@ -212,7 +272,9 @@ def remove_tag(m: Match) -> str:
+     regex = "</?([^ >/]+).*?>"
+     retags = re.compile(regex, re.DOTALL | re.IGNORECASE)
+ 
+-    return retags.sub(remove_tag, to_unicode(text, encoding))
++    return _apply_to_non_comments(
++        to_unicode(text, encoding), lambda segment: retags.sub(remove_tag, segment)
++    )
+ 
+ 
+ def remove_tags_with_content(
+@@ -235,7 +297,7 @@ def remove_tags_with_content(
+     if which_ones:
+         tags = "|".join([rf"<{tag}\b.*?</{tag}>|<{tag}\s*/>" for tag in which_ones])
+         retags = re.compile(tags, re.DOTALL | re.IGNORECASE)
+-        utext = retags.sub("", utext)
++        utext = _apply_to_non_comments(utext, lambda segment: retags.sub("", segment))
+     return utext
+ 
+ 
+@@ -287,18 +349,21 @@ def _get_fragments(txt: str, pattern: Pattern) -> Iterable[Union[str, Match]]:
+             offset = match_e
+         yield txt[offset:]
+ 
++    def _unquote(segment: str) -> str:
++        ret_text = ""
++        for fragment in _get_fragments(segment, _cdata_re):
++            if isinstance(fragment, str):
++                # it's not a CDATA (so we try to remove its entities)
++                ret_text += replace_entities(
++                    fragment, keep=keep, remove_illegal=remove_illegal
++                )
++            else:
++                # it's a CDATA (so we just extract its content)
++                ret_text += fragment.group("cdata_d")
++        return ret_text
++
+     utext = to_unicode(text, encoding)
+-    ret_text = ""
+-    for fragment in _get_fragments(utext, _cdata_re):
+-        if isinstance(fragment, str):
+-            # it's not a CDATA (so we try to remove its entities)
+-            ret_text += replace_entities(
+-                fragment, keep=keep, remove_illegal=remove_illegal
+-            )
+-        else:
+-            # it's a CDATA (so we just extract its content)
+-            ret_text += fragment.group("cdata_d")
+-    return ret_text
++    return _apply_to_non_comments(utext, _unquote)
+ 
+ 
+ def get_base_url(
+@@ -311,7 +376,7 @@ def get_base_url(
+ 
+     """
+ 
+-    utext = to_unicode(text, encoding)
++    utext = remove_comments(to_unicode(text, encoding))
+     m = _baseurl_re.search(utext)
+     if m:
+         return urljoin(

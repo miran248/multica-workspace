@@ -1,0 +1,61 @@
+diff --git a/pycparserext/ext_c_parser.py b/pycparserext/ext_c_parser.py
+index 62efb56..c891f46 100644
+--- a/pycparserext/ext_c_parser.py
++++ b/pycparserext/ext_c_parser.py
+@@ -558,6 +558,15 @@ def p_range_designator(self, p):
+         """
+         p[0] = RangeExpression(p[2], p[4], coord=self._coord(p.lineno(1)))
+ 
++    def p_case_range(self, p):
++        """ labeled_statement : CASE constant_expression ELLIPSIS \
++                constant_expression COLON pragmacomp_or_statement
++        """
++        p[0] = c_ast.Case(
++                RangeExpression(p[2], p[4], coord=self._coord(p.lineno(2))),
++                [p[6]],
++                coord=self._coord(p.lineno(1)))
++
+     def p_unified_volatile_gnu(self, p):
+         """ unified_volatile : VOLATILE
+                              | __VOLATILE
+diff --git a/test/test_pycparserext.py b/test/test_pycparserext.py
+index 2162073..b6c6b9e 100644
+--- a/test/test_pycparserext.py
++++ b/test/test_pycparserext.py
+@@ -452,6 +452,36 @@ def test_double_pointer():
+     assert gen.visit(ast).find("func_with_p2pp(const char *, Error **)") != -1
+ 
+ 
++def test_case_ranges():
++    src = """
++    int classify(int c) {
++        switch (c) {
++            case '0' ... '9':
++                return 1;
++            case 'a' ... 'z':
++            case 'A' ... 'Z':
++                return 2;
++            case -5 ... -1:
++                return 3;
++            default:
++                return 0;
++        }
++    }
++    """
++    assert _round_trip_matches(src)
++
++    from pycparserext.ext_c_parser import GnuCParser, RangeExpression
++    ast = GnuCParser().parse(src)
++    cases = [
++        stmt for stmt in ast.ext[0].body.block_items[0].stmt.block_items
++        if hasattr(stmt, 'expr')
++    ]
++    for case in cases:
++        assert isinstance(case.expr, RangeExpression)
++        assert case.expr.first is not None
++        assert case.expr.last is not None
++
++
+ def test_designated_initializers():
+     src = """
+     int a[6] = { [4] = 29, [2] = 15 };

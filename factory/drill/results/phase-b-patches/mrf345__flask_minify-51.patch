@@ -1,0 +1,95 @@
+diff --git a/flask_minify/decorators.py b/flask_minify/decorators.py
+index e86ae78..0d1ef55 100644
+--- a/flask_minify/decorators.py
++++ b/flask_minify/decorators.py
+@@ -44,8 +44,8 @@ def decorator(*args, **kwargs):
+                         function.__dict__['minify'] = (hashing(response_text)
+                                                        .hexdigest(), text)
+ 
+-            return cache if all([cache_key == key,
+-                                 cache,
+-                                 should_minify]) else text
++            return cached if all([cache_key == key,
++                                  cache,
++                                  should_minify]) else text
+         return decorator
+     return wrapper
+diff --git a/flask_minify/main.py b/flask_minify/main.py
+index 238f28f..039273e 100644
+--- a/flask_minify/main.py
++++ b/flask_minify/main.py
+@@ -20,10 +20,11 @@ class Minify(object):
+ 
+     def __init__(
+         self, app=None, html=True, js=True, cssless=True,
+-        fail_safe=True, bypass=[], bypass_caching=[], caching_limit=2,
+-        passive=False, static=True, script_types=[]
++        fail_safe=True, bypass=[], bypass_caching=[],
++        caching_limit=2, passive=False, static=True, script_types=[]
+     ):
+-        ''' Extension to minify flask response for html, javascript, css and less.
++        ''' Extension to minify flask response for html, javascript, css
++        and less.
+ 
+         Parameters
+         ----------
+diff --git a/tests/integration.py b/tests/integration.py
+index 23fc411..4fab9e3 100644
+--- a/tests/integration.py
++++ b/tests/integration.py
+@@ -168,6 +168,16 @@ def test_javascript_minify_decorated(client):
+     assert resp == MINIFIED_JS
+ 
+ 
++def test_decorated_minify_cache(client):
++    '''test decorated endpoint returns cached minified response'''
++    store_minify.passive = True
++    resp = client.get('/js_decorated_cached').data
++    cached_resp = client.get('/js_decorated_cached').data
++
++    assert resp == MINIFIED_JS
++    assert cached_resp == MINIFIED_JS
++
++
+ def test_minify_less_decorated(client):
+     '''test minifying css/less decorator'''
+     store_minify.passive = True
+diff --git a/tests/setup.py b/tests/setup.py
+index 29d9dea..52384c7 100644
+--- a/tests/setup.py
++++ b/tests/setup.py
+@@ -70,6 +70,12 @@ def js_decorated():
+     return JS
+ 
+ 
++@app.route('/js_decorated_cached')
++@decorator(html=True, js=True, cache=True)
++def js_decorated_cached():
++    return JS
++
++
+ @app.route('/less_decorated')
+ @decorator(html=True, cssless=True)
+ def less_decorated():
+diff --git a/tests/units.py b/tests/units.py
+index 2001ea6..de23c25 100644
+--- a/tests/units.py
++++ b/tests/units.py
+@@ -45,7 +45,7 @@ def test_jsmin_template_literals(self):
+ 
+ 
+ class TestMinifyRequest:
+-    def setup(self):
++    def setup_method(self):
+         self.mock_request = mock.Mock()
+         self.mock_app = mock.Mock()
+         self.mock_app.app_context.return_value = mock.MagicMock()
+@@ -60,7 +60,7 @@ def setup(self):
+ 
+         self.patch.start()
+ 
+-    def teardown(self):
++    def teardown_method(self):
+         self.patch.stop()
+ 
+     @property

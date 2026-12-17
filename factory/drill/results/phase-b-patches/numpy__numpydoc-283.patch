@@ -1,0 +1,62 @@
+diff --git a/numpydoc/docscrape.py b/numpydoc/docscrape.py
+index 77de401..f444c53 100644
+--- a/numpydoc/docscrape.py
++++ b/numpydoc/docscrape.py
+@@ -284,6 +284,7 @@ def _parse_see_also(self, content):
+ 
+         """
+ 
++        content = dedent_lines(content)
+         items = []
+ 
+         def parse_item_name(text):
+diff --git a/numpydoc/tests/test_docscrape.py b/numpydoc/tests/test_docscrape.py
+index 8b29704..ec779d8 100644
+--- a/numpydoc/tests/test_docscrape.py
++++ b/numpydoc/tests/test_docscrape.py
+@@ -822,6 +822,45 @@ def test_see_also():
+                 assert desc == ['description of multiple'], str([desc, ['description of multiple']])
+ 
+ 
++def test_see_also_indented():
++    doc = NumpyDocString(
++        """seterrobj(errobj)
++
++    Set the object that defines floating-point error handling.
++
++    See Also
++    --------
++    geterrobj, seterr, geterr, seterrcall, geterrcall
++    getbufsize, setbufsize""")
++
++    assert doc['See Also'] == [
++        ([('geterrobj', None), ('seterr', None), ('geterr', None),
++          ('seterrcall', None), ('geterrcall', None)], []),
++        ([('getbufsize', None), ('setbufsize', None)], []),
++    ]
++
++
++def test_see_also_indented_with_description():
++    doc = NumpyDocString(
++        """seterrobj(errobj)
++
++    Set the object that defines floating-point error handling.
++
++    See Also
++    --------
++    geterrobj : Get the current error handling object.
++        More details on the next line.
++    geterr, seterr : Get or set the error handling mode.""")
++
++    assert doc['See Also'] == [
++        ([('geterrobj', None)],
++         ['Get the current error handling object.',
++          'More details on the next line.']),
++        ([('geterr', None), ('seterr', None)],
++         ['Get or set the error handling mode.']),
++    ]
++
++
+ def test_see_also_parse_error():
+     text = (
+     """

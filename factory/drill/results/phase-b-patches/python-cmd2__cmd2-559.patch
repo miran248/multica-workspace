@@ -1,0 +1,37 @@
+diff --git a/cmd2/cmd2.py b/cmd2/cmd2.py
+index 03c71a9..0a45f58 100644
+--- a/cmd2/cmd2.py
++++ b/cmd2/cmd2.py
+@@ -2982,6 +2982,9 @@ def run(filename: str):
+ 
+             if self.locals_in_py:
+                 self.pystate['self'] = self
++            else:
++                # Remove self if locals_in_py was previously enabled
++                self.pystate.pop('self', None)
+ 
+             localvars = self.pystate
+             from code import InteractiveConsole
+diff --git a/tests/test_cmd2.py b/tests/test_cmd2.py
+index a382a94..ee1acd1 100644
+--- a/tests/test_cmd2.py
++++ b/tests/test_cmd2.py
+@@ -229,6 +229,18 @@ def test_base_py(base_app, capsys):
+     assert out.rstrip() == 'spaces in this command'
+ 
+ 
++def test_py_locals_in_py_toggle(base_app, capsys):
++    run_cmd(base_app, 'set locals_in_py true')
++    run_cmd(base_app, "py print(self is not None)")
++    out, err = capsys.readouterr()
++    assert out.rstrip() == 'True'
++
++    run_cmd(base_app, 'set locals_in_py false')
++    run_cmd(base_app, "py print('self' in locals())")
++    out, err = capsys.readouterr()
++    assert out.rstrip() == 'False'
++
++
+ @pytest.mark.skipif(sys.platform == 'win32',
+                     reason="Unit test doesn't work on win32, but feature does")
+ def test_base_run_python_script(base_app, capsys, request):

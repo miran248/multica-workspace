@@ -1,0 +1,45 @@
+diff --git a/pyupgrade.py b/pyupgrade.py
+index 796064f..254c9ff 100644
+--- a/pyupgrade.py
++++ b/pyupgrade.py
+@@ -690,6 +690,7 @@ def _build_import_removals() -> Dict[MinVersion, Dict[str, Tuple[str, ...]]]:
+         ((3, 6), ()),
+         ((3, 7), ('generator_stop',)),
+         ((3, 8), ()),
++        ((3, 9), ()),
+     )
+ 
+     prev: Tuple[str, ...] = ()
+diff --git a/tests/import_removals_test.py b/tests/import_removals_test.py
+index 8b38de2..7256e5b 100644
+--- a/tests/import_removals_test.py
++++ b/tests/import_removals_test.py
+@@ -11,6 +11,8 @@
+         ('from __future__ import unknown', (3,)),
+         ('from __future__ import annotations', (3,)),
+         ('from __future__ import division', (2, 7)),
++        ('from __future__ import annotations', (3, 9)),
++        ('from foo import bar', (3, 9)),
+         ('from six.moves import map', (2, 7)),
+         ('from builtins import str', (2, 7)),
+         ('from six import *', (3,)),
+@@ -29,6 +31,7 @@ def test_import_removals_noop(s, min_version):
+         ('from __future__ import generators', (2, 7), ''),
+         ('from __future__ import division\n', (3,), ''),
+         ('from __future__ import division\n', (3, 6), ''),
++        ('from __future__ import division\n', (3, 9), ''),
+         ('from __future__ import (generators,)', (2, 7), ''),
+         ('from builtins import map', (3,), ''),
+         ('from builtins import *', (3,), ''),
+diff --git a/tests/main_test.py b/tests/main_test.py
+index cd992d1..997f682 100644
+--- a/tests/main_test.py
++++ b/tests/main_test.py
+@@ -19,6 +19,7 @@ def test_main_trivial():
+         ('--py36-plus',),
+         ('--py37-plus',),
+         ('--py38-plus',),
++        ('--py39-plus',),
+     ),
+ )
+ def test_main_noop(tmpdir, args):
