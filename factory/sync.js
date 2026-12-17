@@ -338,21 +338,14 @@ for (const spec of cfg.autopilots ?? []) {
   const prompt = norm(read(spec.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
   const agent = agentByName.get(spec.agent);
   const wantMode = spec.mode ?? 'run_only';
-  const wantStatus = spec.status ?? 'active';
   let ap = live.autopilots.find(x => x.title === spec.title);
   if (!ap) {
-    log(`autopilot create ${spec.title} (agent ${spec.agent}, cron ${spec.cron}, ${wantStatus})`);
+    log(`autopilot create ${spec.title} (agent ${spec.agent}, cron ${spec.cron})`);
     if (APPLY) {
       const created = cli(['autopilot', 'create', '--title', spec.title, '--description', prompt,
         '--mode', wantMode, '--agent', spec.agent]);
       ap = created.autopilot ?? created;
       live.autopilots.push(ap);
-      // `autopilot create` has no --status flag: a declared paused autopilot is created active and
-      // paused here in the same run, so a disabled schedule never fires once.
-      if (wantStatus !== 'active' && ap?.id) {
-        cli(['autopilot', 'update', ap.id, '--status', wantStatus]);
-        ap.status = wantStatus;
-      }
     }
   } else {
     const full = cli(['autopilot', 'get', ap.id]);
@@ -362,12 +355,12 @@ for (const spec of cfg.autopilots ?? []) {
     const wantAgentId = agent?.id ?? null;
     if (wantAgentId && cur.assignee_id !== wantAgentId) diffs.push('agent');
     if ((cur.execution_mode ?? '') !== wantMode) diffs.push(`mode ${cur.execution_mode || 'default'} -> ${wantMode}`);
-    if ((cur.status ?? '') !== wantStatus) diffs.push(`status ${cur.status || 'unknown'} -> ${wantStatus}`);
+    // Enabled/disabled status is owned by the workspace, never reconciled from the declaration.
     if (diffs.length) {
       log(`autopilot update ${spec.title}: ${diffs.join(', ')}`);
       if (APPLY) {
         const u = ['autopilot', 'update', ap.id, '--description', prompt, '--agent', spec.agent,
-          '--mode', wantMode, '--status', wantStatus];
+          '--mode', wantMode];
         cli(u);
       }
     }

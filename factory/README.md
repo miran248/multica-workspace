@@ -15,7 +15,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `skills/change/SKILL.md`, `skills/review/SKILL.md` — factory-local skills assigned to `general`
   (plus `triage` for `change` and `review` for `review`).
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
-- `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
+- `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`; its enabled/disabled status is owned in the workspace.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
 
 ## Where a rule lives
@@ -55,10 +55,11 @@ node factory/sync.js --apply --retire --project <name>   # same, with project bi
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
-is autonomous: each declared autopilot (`Factory sweep` active hourly, `Factory sync` paused
-daily) converges its prompt, agent, mode, status and its one schedule trigger (updating or
-deleting a duplicate instead of adding a second), and each actor's skill set converges; workspace
-skills converge to the declared catalogue, so undeclared skills are deleted; Change columns are
+is autonomous: each declared autopilot (`Factory sweep` hourly, `Factory sync` daily) converges
+its prompt, agent, mode and its one schedule trigger (updating or deleting a duplicate instead of
+adding a second), while its enabled/disabled status stays owned in the workspace, and each
+actor's skill set converges; workspace skills converge to the declared catalogue, so undeclared
+skills are deleted; Change columns are
 removed from the workspace `Default` workflow while its acceptance of every status stays
 unchanged; it creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and

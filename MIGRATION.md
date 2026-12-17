@@ -47,8 +47,8 @@ workspace that is still on the legacy `Factory` workflow.
    and assignments (undeclared skills are deleted), the workflow handoffs, the project
    bindings passed with `--project` (none are bound implicitly, and every named project is
    preflighted before any write), the workspace `Default` workflow (Change columns are removed
-   while it still accepts every status), and the `Factory sweep` (active) and `Factory sync`
-   (paused) autopilots.
+   while it still accepts every status), and the `Factory sweep` and `Factory sync` autopilots
+   (each autopilot's enabled/disabled status stays owned in the workspace).
 
 3. **Review the retirement plan** (writes nothing):
 
@@ -97,8 +97,9 @@ workspace that is still on the legacy `Factory` workflow.
    Expect only the base workflow and `Change` (no `Factory`); the `Default` workflow with no
    Change columns (it still accepts every status); every project that was on `Factory` — active
    and archived — plus any project named with `--project` on `Change`; the complete legacy skill
-   and label sets gone (issues keep their history, labels detach); `Factory sweep` active and
-   `Factory sync` paused; the legacy agents archived and `planner` intact.
+   and label sets gone (issues keep their history, labels detach); `Factory sweep` and
+   `Factory sync` present with their workspace-owned enabled/disabled status untouched; the
+   legacy agents archived and `planner` intact.
 
 7. **Repository cleanup** (this repository):
 

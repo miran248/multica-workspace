@@ -234,11 +234,34 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
   assert.equal(audit.triggers.length, 1);
   const sync = s.autopilots.find(a => a.title === 'Factory sync');
-  assert.equal(sync.status, 'paused', 'the daily factory sync is declared disabled');
   assert.equal(sync.assignee_id, s.agents.find(a => a.name === 'general').id);
   assert.equal(sync.triggers.length, 1);
   assert.equal(sync.triggers[0].cron_expression, '0 8 * * *');
   assert.match(sync.description, /release tag/);
+});
+
+test('factory sync leaves autopilot enabled status owned by the workspace', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  const setStatus = (title, status) => {
+    const s = f.state();
+    s.autopilots.find(a => a.title === title).status = status;
+    writeFileSync(f.statePath, JSON.stringify(s, null, 2));
+  };
+
+  setStatus('Factory sync', 'active');
+  const enabledPlan = f.run([]);
+  assert.deepEqual(enabledPlan.operations, [], 'an enabled Factory sync is already configured');
+  f.run(['--apply']);
+  assert.equal(f.state().autopilots.find(a => a.title === 'Factory sync').status, 'active',
+    'enabling Factory sync persists across sync runs');
+
+  setStatus('Factory sweep', 'paused');
+  const pausedPlan = f.run([]);
+  assert.deepEqual(pausedPlan.operations, [], 'a paused Factory sweep is already configured');
+  f.run(['--apply']);
+  assert.equal(f.state().autopilots.find(a => a.title === 'Factory sweep').status, 'paused',
+    'pausing an autopilot persists across sync runs');
 });
 
 test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => {
