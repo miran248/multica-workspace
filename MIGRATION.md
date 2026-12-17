@@ -105,6 +105,30 @@ workspace that is still on the legacy `Factory` workflow.
    - Archive throwaway drill projects and seed repositories if the workspace ran the factory
      drill; keep their timelines readable and the results/patches in their own repository.
 
+## Other workspaces and the daily sync
+
+Each workspace runs its own runtime, credentials and checkout; nothing here pushes to another
+workspace, and the scheduled sync does not migrate one.
+
+- The Change factory's scheduled `Factory sync` prompt (`factory/sync.md`) checks out the newest
+  published `vMAJOR.MINOR.PATCH` release tag, runs only the non-retire convergence (`node
+  factory/sync.js --apply`), and explicitly **never runs `--retire`**. It will converge an already
+  migrated workspace, never cut a legacy one over. It also waits for a release tag: before a `v2`
+  tag is published it does not see the Change factory at all.
+- A legacy workspace's `Daily catalog sync` autopilot is the old prompt: it checks out the default
+  branch and runs `just setup`, `just validate`, `just test`, `just sync`. Those recipes no longer
+  exist after the old-catalogue deletion, so that autopilot fails loudly on its next run instead
+  of migrating — pause or replace it once you are ready to migrate.
+- Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
+  the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, and
+  overwrites the existing `general` agent's brief in place (a legacy run still using the old brief
+  can stall — the same failure the Phase B drill hit). Order matters.
+- **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
+  available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
+  `just retire-plan` / `just retire` → archive the property → read back `configured` with zero
+  operations → enable the new `Factory sync` if wanted. Do this before the workspace's next daily
+  sync runs, or pause the old autopilot until you can.
+
 ## Notes and troubleshooting
 
 - **`--retire` is one-way.** Workflow deletion cannot be undone by the sync; reverting would mean
