@@ -98,8 +98,7 @@ else if (cmd === 'workflow update') {
   const w = s.workflows.find(x => x.id === pos[2]);
   if (flag('description')) w.description = flag('description');
   if (flag('steps-file')) {
-    const keys = JSON.parse(readFileSync(flag('steps-file'), 'utf8')).map(x => x.status_key);
-    w.steps = keys.map(k => w.steps.find(x => x.status_key === k) ?? { status_key: k, handler: { type: 'none', id: null }, instructions: '', route_by_instructions: false, next_status_key: null });
+    w.steps = JSON.parse(readFileSync(flag('steps-file'), 'utf8'));
   }
   out(w);
 } else if (cmd === 'workflow handoff') {
@@ -337,6 +336,16 @@ test('factory sync --retire removes the complete legacy skill and label set', t 
 
 test('factory sync removes Change statuses from the Default workflow and keeps its other columns', t => {
   const f = fixture(t);
+  const seeded = f.state();
+  const defaultStep = seeded.workflows.find(w => w.name === 'Default').steps.find(st => st.status_key === 'in_progress');
+  Object.assign(defaultStep, {
+    handler: { type: 'agent', id: 'ag-old-impl' },
+    instructions: 'keep this configured step',
+    route_by_instructions: true,
+    next_status_key: 'in_review',
+  });
+  writeFileSync(f.statePath, JSON.stringify(seeded, null, 2));
+
   const plan = f.run([]);
   assert.ok(plan.operations.some(op => op.startsWith('workflow update Default: steps ')));
   assert.ok(f.state().workflows.find(w => w.name === 'Default').steps.some(st => st.status_key === 'triage'));
@@ -348,6 +357,7 @@ test('factory sync removes Change statuses from the Default workflow and keeps i
   const keys = def.steps.map(st => st.status_key);
   for (const key of CHANGE_KEYS) assert.ok(!keys.includes(key), `Default still carries ${key}`);
   assert.deepEqual(keys, ['backlog', 'todo', 'in_progress', 'in_review', 'awaiting_merge', 'blocked', 'done', 'cancelled']);
+  assert.deepEqual(def.steps.find(st => st.status_key === 'in_progress'), defaultStep);
   const change = s.workflows.find(w => w.name === 'Change');
   assert.deepEqual(change.steps.map(st => st.status_key), ALL_COLUMN_KEYS);
   assert.deepEqual(f.run([]).operations, []);

@@ -56,6 +56,13 @@ const ops = [];
 const log = (msg) => { ops.push(msg); console.log(`${APPLY ? 'apply' : 'plan '}: ${msg}`); };
 
 function norm(s) { return (s ?? '').replace(/\r\n/g, '\n').trim(); }
+function deleteSkill(s, label) {
+  log(`${label} ${s.name}`);
+  if (APPLY) {
+    cli(['skill', 'delete', s.id, '--yes'], { json: false });
+    live.skills = live.skills.filter(x => x.id !== s.id);
+  }
+}
 function descriptionOf(s) {
   if (s.description) return s.description;
   const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(norm(read(s.content)));
@@ -200,11 +207,7 @@ for (const s of cfg.skills) {
 const declaredSkillNames = new Set(cfg.skills.map(s => s.name));
 const retireSkillNames = new Set(RETIRE ? (cfg.retire?.skills ?? []) : []);
 for (const s of live.skills.filter(x => !declaredSkillNames.has(x.name) && !retireSkillNames.has(x.name))) {
-  log(`skill delete ${s.name}`);
-  if (APPLY) {
-    cli(['skill', 'delete', s.id, '--yes'], { json: false });
-    live.skills = live.skills.filter(x => x.id !== s.id);
-  }
+  deleteSkill(s, 'skill delete');
 }
 
 // Assignments converge per actor: each declared actor's skill set replaces stale assignments.
@@ -239,7 +242,8 @@ const loadWorkflow = () => {
 };
 const desiredKeys = cfg.columns.map(c => c.key);
 const stepsFile = join(ROOT, '.workflow-steps.json');
-const writeStepsFor = (keys) => writeFileSync(stepsFile, JSON.stringify(keys.map(k => ({ status_key: k })), null, 2));
+const writeStepsFile = (steps) => writeFileSync(stepsFile, JSON.stringify(steps, null, 2));
+const writeStepsFor = (keys) => writeStepsFile(keys.map(k => ({ status_key: k })));
 const writeSteps = () => writeStepsFor(desiredKeys);
 
 if (!workflow) {
@@ -303,11 +307,13 @@ if (defaultWorkflow) {
   const full = cli(['workflow', 'get', defaultWorkflow.id]);
   const changeKeys = new Set(cfg.columns.filter(c => !c.system).map(c => c.key));
   const liveKeys = (full.steps ?? []).map(s => s.status_key);
-  const keptKeys = liveKeys.filter(k => !changeKeys.has(k));
-  if (keptKeys.length !== liveKeys.length) {
+  // Keep the full step objects so configured handlers, instructions and routes on kept columns survive.
+  const keptSteps = (full.steps ?? []).filter(s => !changeKeys.has(s.status_key));
+  const keptKeys = keptSteps.map(s => s.status_key);
+  if (keptSteps.length !== liveKeys.length) {
     log(`workflow update ${full.name ?? 'Default'}: steps ${liveKeys.join(',')} -> ${keptKeys.join(',')}`);
     if (APPLY) {
-      writeStepsFor(keptKeys);
+      writeStepsFile(keptSteps);
       cli(['workflow', 'update', full.id, '--steps-file', stepsFile]);
     }
   }
@@ -420,11 +426,7 @@ if (RETIRE) {
   }
   for (const name of r.skills ?? []) {
     for (const s of live.skills.filter(x => x.name === name)) {
-      log(`retire skill delete ${name}`);
-      if (APPLY) {
-        cli(['skill', 'delete', s.id, '--yes'], { json: false });
-        live.skills = live.skills.filter(x => x.id !== s.id);
-      }
+      deleteSkill(s, 'retire skill delete');
     }
   }
   if ((r.labels ?? []).length) {

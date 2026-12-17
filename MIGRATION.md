@@ -63,9 +63,9 @@ workspace that is still on the legacy `Factory` workflow.
    The expected operations are one `retire project <title>: Factory -> Change` per active or
    archived project still on the old workflow, then `retire workflow delete Factory`,
    `retire agent archive implementer`, `reviewer`, `release`, `retire autopilot delete Daily
-   catalog sync`, `retire label delete` for each legacy label in `retire.labels` (including
-   `has-loop` and the five `wayfinder:*` labels), and `retire skill delete` for any legacy skill
-   in `retire.skills` still present (step 2's `--apply` already deletes undeclared skills).
+   catalog sync`, `retire skill delete` for any legacy skill in `retire.skills` still present
+   (step 2's `--apply` already deletes undeclared skills), and `retire label delete` for each
+   legacy label in `retire.labels` (including `has-loop` and the five `wayfinder:*` labels).
 
 4. **Apply the retirement**:
 
