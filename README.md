@@ -87,7 +87,8 @@ flowchart TD
   `retire`, `test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
-  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks.
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
+  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files).
 - `CHANGELOG.md` — release notes; `.github/release-please-config.json`,
   `.github/release-please-manifest.json`, `.github/version.txt` and
   `.github/workflows/release-please.yaml` — release automation.

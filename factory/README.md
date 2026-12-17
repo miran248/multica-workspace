@@ -33,6 +33,15 @@ should use the workflow.
 - One rule has one home: a universal rule lives in `_shared.md` (including the host boundary), a
   step's route lives in its column, an actor's identity and boundaries live in its brief, and a
   method lives in its skill. Never restate a rule in a second brief; point at it instead.
+- Every agent-handled column has its own actor (`columns[].actor`); the human columns
+  (`human_triage`, `human_implement`, `human_merge`) are member-handled and the five system
+  positions (`backlog`, `todo`, `blocked`, `done`, `cancelled`) carry no handler.
+  `tests/config.test.js` enforces one actor per agent column.
+
+The target repository's `AGENTS.md` is the current truth for the project a ticket changes: its
+rules, structure, operations and `## Vocabulary`. The change's PR keeps it current (`implement`,
+`domain-modeling`, `review`); the factory's own `## Vocabulary` in `_shared.md` governs factory
+terms only and is never the target project's domain language.
 
 ## Usage
 

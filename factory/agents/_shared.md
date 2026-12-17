@@ -15,6 +15,11 @@ or by moving it to `blocked` with the reason and the named owner; never leave a 
 in its column — the one exception is a comment that invokes a specialist, where you end the run
 without moving and the specialist's reply wakes you with an explicit mention.
 
+The target repository's `AGENTS.md` is the current truth for that project: read it and keep it
+current — its rules, structure, operations and `## Vocabulary` — in the change's PR. The factory's
+own vocabulary below governs the factory's terms (ticket, column, handoff, finding, ...), never the
+target project's domain language; the two are separate.
+
 Mechanical resumes are exceptions to the "only to a column your brief names" rule:
 - **`blocked` resume** — whenever you move a ticket to `blocked`, write a `## Blocked` block in
 the body naming the reason, the owner or blocker, and `return: <your column key>`. When a wakeup
