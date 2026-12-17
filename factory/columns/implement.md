@@ -8,7 +8,7 @@ the exact acts and the evidence needed) and route to {{status:host}}; the host r
 ticket here. If the work needs a step only the human can take (an owner/admin-reserved workspace
 operation, or a secret or account-level action), write a `## Human request` block (`return:
 implement`, the exact command or action, the expected output, and what to paste back) and route
-to {{status:human_triage}}; the human records `## Human evidence` and returns the ticket here.
+to {{status:human_triage}}; the human comments the result; the woken agent writes it under `## Human evidence` and returns the ticket here.
 When routed back from `merge` because the PR conflicts with `main`, merge `origin/main` into the
 branch (never rewrite or force-push) and resolve the conflicts so `main`'s landed behaviour
 stays intact while this ticket's request and plan are met; re-run the plan's checks, push the

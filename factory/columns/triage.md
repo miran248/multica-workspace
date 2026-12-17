@@ -12,4 +12,18 @@ comment. (3) Cut the branch named exactly the ticket key from current `main` (no
 {{status:human_implement}}; a ticket that is not a change (question, no-op, already done) is
 answered in a comment and closes {{status:done}}. Never grill, implement, review or merge; a
 priority or ownership call you cannot make goes to {{status:human_triage}}. If blocked, move to
-{{status:blocked}} naming the owner.
+{{status:blocked}} with a `## Blocked` block naming the owner and `return: triage`.
+
+When you route to an agent column, arm the ticket's one-shot failure guard before you end the run:
+`multica issue wakeup create <this-ticket-id> --kind event --event task.failed,task.cancelled
+--mode once --agent-id <triage agent id from multica agent list> --instruction-file <guard-file>`,
+where the guard file carries: `[factory-guard] A run on this ticket failed or was cancelled. You
+are the guard run: do not act as the column. Read the latest run and the ticket. If another run is
+already active on the ticket, do not retry or move; re-arm this rule in place with multica issue
+wakeup update <ticket-id> <rule-id> and the same flags. If the ticket sits in an agent-handled
+column and no comment starting [factory-guard:<column>] already records a retry for that column,
+post one short comment starting [factory-guard:<column>] naming the failed run and mentioning the
+current agent assignee with its explicit mention link to retry this column's step; then re-arm the
+rule in place with multica issue wakeup update <ticket-id> <rule-id> and the same flags. If a retry
+comment already exists for that column, or the ticket is not in an agent-handled column, move it to
+human_triage naming the failing run and do not re-arm.`

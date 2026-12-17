@@ -41,6 +41,7 @@ else if (cmd === 'issue-status create') {
 else if (cmd === 'agent create') {
   const a = { id: ids('ag-', s.agents.length + 1), name: flag('name'), description: flag('description'), instructions: flag('instructions'),
     runtime_id: flag('runtime-id'), model: flag('model'), thinking_level: flag('thinking-level'),
+    max_concurrent_tasks: Number(flag('max-concurrent-tasks') ?? 6),
     permission_mode: flag('permission-mode'), invocation_targets: has('public-to-workspace') ? [{ target_type: 'workspace' }] : [],
     skills: [], archived_at: null };
   s.agents.push(a); out(a);
@@ -48,6 +49,7 @@ else if (cmd === 'agent create') {
   const a = s.agents.find(x => x.id === pos[2]);
   a.instructions = flag('instructions'); a.description = flag('description'); a.runtime_id = flag('runtime-id');
   a.model = flag('model'); a.thinking_level = flag('thinking-level'); a.permission_mode = flag('permission-mode');
+  if (has('max-concurrent-tasks')) a.max_concurrent_tasks = Number(flag('max-concurrent-tasks'));
   if (has('public-to-workspace')) a.invocation_targets = [{ target_type: 'workspace' }];
   out(a);
 } else if (cmd === 'agent archive') {
@@ -192,6 +194,12 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(s.agents.find(a => a.name === 'spec').thinking_level, 'max');
   assert.equal(s.agents.find(a => a.name === 'review').thinking_level, 'max');
   assert.equal(s.agents.find(a => a.name === 'verify').thinking_level, 'high');
+  assert.equal(s.agents.find(a => a.name === 'triage').max_concurrent_tasks, 1);
+  assert.equal(s.agents.find(a => a.name === 'merge').max_concurrent_tasks, 1);
+  assert.equal(s.agents.find(a => a.name === 'host').max_concurrent_tasks, 1);
+  assert.equal(s.agents.find(a => a.name === 'implement').max_concurrent_tasks, 50);
+  assert.equal(s.statuses.find(x => x.key === 'review').color, '#eab308');
+  assert.equal(s.statuses.find(x => x.key === 'review').icon, 'three_quarters');
   const audit = s.autopilots.find(a => a.title === 'Factory sweep');
   assert.equal(audit.status, 'active');
   assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
