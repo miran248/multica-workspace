@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0](https://github.com/miran248/multica-workspace/compare/v2.0.3...v2.1.0) (2026-12-17)
+
+
+### Features
+
+* **factory:** wire CodeGraph discovery and catalog consistency (MIR-934) ([#253](https://github.com/miran248/multica-workspace/issues/253)) ([06b9940](https://github.com/miran248/multica-workspace/commit/06b994001cd08a59d1437da628eb89f0b07cabd6))
+
+
+### Bug Fixes
+
+* **sync:** leave autopilot status owned by the workspace (MIR-932) ([#251](https://github.com/miran248/multica-workspace/issues/251)) ([a84983a](https://github.com/miran248/multica-workspace/commit/a84983ae80ee6cdfa3b80dcdb2bbff43a0092ca6))
+
 ## [2.0.3](https://github.com/miran248/multica-workspace/compare/v2.0.2...v2.0.3) (2026-12-17)
 
 
