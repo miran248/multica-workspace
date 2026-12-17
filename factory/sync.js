@@ -80,6 +80,7 @@ const live = {
   statuses: cli(['issue-status', 'list']),
   workflows: cli(['workflow', 'list']),
   skills: cli(['skill', 'list']),
+  mcpLibrary: cli(['workspace', 'mcp', 'list']),
   projects: cli(['project', 'list']),
   autopilots: cli(['autopilot', 'list']).autopilots ?? [],
   user: cli(['user', 'profile', 'get']),
@@ -97,6 +98,17 @@ const runtimeFor = (provider) => {
 const usedProviders = [...new Set(cfg.agents.map(providerFor))];
 const runtimes = Object.fromEntries(usedProviders.map(p => [p, runtimeFor(p)]));
 const memberId = live.user.id;
+
+// Workspace MCP servers are declared once for every actor. Resolve every declared server from
+// the workspace library before any write: adding a missing library entry is an owner/admin
+// (human lane) operation, so sync refuses and names that lane instead of attempting it.
+const declaredMcp = cfg.mcp_servers ?? [];
+const mcpByName = new Map(live.mcpLibrary.map(s => [s.name, s]));
+for (const name of declaredMcp) {
+  if (!mcpByName.has(name)) {
+    throw new Error(`workspace MCP library has no ${name} entry; adding one is a human lane (owner/admin) operation`);
+  }
+}
 
 // Project bindings come only from --project. Resolve every one before any write so an
 // --apply cannot leave a partial configuration behind.
@@ -175,6 +187,30 @@ for (const a of cfg.agents) {
       cli(u);
       cur.instructions = desired; cur.description = a.description; cur.runtime_id = rt.id;
       cur.model = model; cur.thinking_level = level; cur.max_concurrent_tasks = concurrency;
+    }
+  }
+}
+
+// ---------- 2b. workspace MCP assignments ----------
+for (const a of cfg.agents) {
+  let cur = agentByName.get(a.name);
+  if (APPLY && !cur?.id) cur = cli(['agent', 'list']).find(x => x.name === a.name);
+  if (!cur?.id) {
+    for (const name of declaredMcp) log(`mcp add ${a.name}: ${name} (after create)`);
+    continue;
+  }
+  const assigned = cli(['agent', 'mcp', 'list', cur.id]);
+  const entries = Array.isArray(assigned) ? assigned : assigned?.servers ?? assigned?.mcp_servers ?? [];
+  for (const name of declaredMcp) {
+    const server = mcpByName.get(name);
+    const entry = entries.find(x => x?.id === server.id || x?.server_id === server.id ||
+      x?.mcp_server_id === server.id || x?.server?.id === server.id || x?.name === name || x?.server_name === name);
+    if (!entry) {
+      log(`mcp add ${a.name}: ${name}`);
+      if (APPLY) cli(['agent', 'mcp', 'add', cur.id, server.id]);
+    } else if (entry.enabled === false || entry.disabled === true) {
+      log(`mcp enable ${a.name}: ${name}`);
+      if (APPLY) cli(['agent', 'mcp', 'enable', cur.id, server.id]);
     }
   }
 }

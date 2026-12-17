@@ -15,13 +15,16 @@ workspace that is still on the legacy `Factory` workflow.
   sync has already converged.
 - Archived projects that still point at the old workflow are part of the cutover too: they block
   `workflow delete` and `--retire` rebinds them as well.
-- An owner/admin human is available for the one owner-only step: archiving or removing the legacy
-  `hold-reason` custom property. Agents receive exit 3 on `property create`/`property update` and
-  the sync never retries that.
+- An owner/admin human is available for the owner-only steps: archiving or removing the legacy
+  `hold-reason` custom property, and adding a missing workspace MCP library entry. Agents receive
+  exit 3 on `property create`/`property update` and the sync never retries that.
+- The workspace MCP library already contains a `codegraph` entry: `factory/sync.js` refuses before
+  any write and names the human lane when it is missing.
 - The workspace has at least one online runtime for each provider the Change declaration binds
   (`pi` for sandboxed actors, `dsh` for `general`, `host` and `rollout`).
-- Decide the chat seat: `--retire` leaves the old `planner` agent untouched so chat can stay on
-  it; moving chat to `general` is a separate workspace change.
+- The Change factory's chat seat is `general`. `--retire` leaves the legacy `planner` agent
+  untouched because it is outside the Change factory; a legacy workspace still using `planner`
+  for chat moves chat to `general` as a separate workspace change.
 
 ## Cutover
 
@@ -42,13 +45,15 @@ workspace that is still on the legacy `Factory` workflow.
    just plan --project <name>          # expect: status "configured", operations []
    ```
 
-   This converges the Change workflow columns (colours and icons), the 14 actors (instructions,
+   This converges the Change workflow columns (colours and icons), the 15 actors (instructions,
    the shared vocabulary, model, thinking level, concurrency cap), the declared workspace skills
-   and assignments (undeclared skills are deleted), the workflow handoffs, the project
+   and assignments (undeclared skills are deleted), the declared workspace MCP server assignments
+   (`codegraph` enabled on every declared actor), the workflow handoffs, the project
    bindings passed with `--project` (none are bound implicitly, and every named project is
    preflighted before any write), the workspace `Default` workflow (Change columns are removed
    while it still accepts every status), and the `Factory sweep` and `Factory sync` autopilots
-   (each autopilot's enabled/disabled status stays owned in the workspace).
+   (each autopilot's enabled/disabled status stays owned in the workspace). A missing `codegraph`
+   entry in the workspace MCP library refuses before any write and names the human lane.
 
 3. **Review the retirement plan** (writes nothing):
 
@@ -75,8 +80,9 @@ workspace that is still on the legacy `Factory` workflow.
    `retire.project_status_map`, deletes the old workflow, archives the legacy `implementer`,
    `reviewer` and `release` agents, deletes the `Daily catalog sync` autopilot and the complete
    legacy skill and label sets (`retire.skills`, `retire.labels`, including `has-loop` and the
-   five `wayfinder:*` labels). It leaves the old `planner` untouched and is idempotent. `--apply`
-   also converges workspace skills to the declared catalogue.
+   five `wayfinder:*` labels). It leaves the legacy `planner` agent untouched because it is
+   outside the Change factory, and is idempotent. `--apply` also converges workspace skills to the
+   declared catalogue and workspace MCP server assignments.
 
 5. **Human lane** (owner/admin, not an agent):
 
@@ -84,8 +90,8 @@ workspace that is still on the legacy `Factory` workflow.
      equivalent owner command).
    - Triage the tickets that landed in `human_triage`/`human_merge` through the status map;
      route, close or continue them as intended.
-   - Optionally move workspace chat from `planner` to `general` and retire `planner` once chat
-     has moved.
+   - Move any legacy workspace chat still on `planner` to `general`, then archive `planner` when
+     it is no longer needed; the Change factory's chat seat is `general`.
 
 6. **Read back the workspace**:
 
@@ -99,7 +105,8 @@ workspace that is still on the legacy `Factory` workflow.
    and archived — plus any project named with `--project` on `Change`; the complete legacy skill
    and label sets gone (issues keep their history, labels detach); `Factory sweep` and
    `Factory sync` present with their workspace-owned enabled/disabled status untouched; the
-   legacy agents archived and `planner` intact.
+   legacy agents archived and the legacy `planner` intact (outside the Change factory; chat runs
+   on `general`).
 
 7. **Repository cleanup** (this repository):
 
@@ -127,9 +134,11 @@ workspace, and the scheduled sync does not migrate one.
   of migrating — pause or replace it once you are ready to migrate.
 - Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
   the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, deletes
-  undeclared legacy skills and cleans Change columns out of `Default`, and overwrites the
-  existing `general` agent's brief in place (a legacy run still using the old brief can stall — the
-  same failure the Phase B drill hit). Order matters.
+  undeclared legacy skills, assigns every declared workspace MCP server enabled to every declared
+  actor (refusing before any write when the workspace MCP library lacks `codegraph`), cleans
+  Change columns out of `Default`, and overwrites the existing `general` agent's brief in place (a
+  legacy run still using the old brief can stall — the same failure the Phase B drill hit). Order
+  matters.
 - **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
   available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
   `just retire-plan` / `just retire` → archive the property → read back `configured` with zero

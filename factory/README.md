@@ -7,13 +7,13 @@ is bound implicitly, and every named project is preflighted before any write.
 
 ## Layout
 
-- `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and autopilots.
+- `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), workspace MCP servers, skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
-- `skills/change/SKILL.md`, `skills/review/SKILL.md` — factory-local skills assigned to `general`
-  (plus `triage` for `change` and `review` for `review`).
+- `skills/change/SKILL.md` — factory-local skill bound to `general`.
+- `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`; its enabled/disabled status is owned in the workspace.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
@@ -47,31 +47,36 @@ terms only and is never the target project's domain language.
 
 ```sh
 node factory/sync.js            # plan only (dry run, writes nothing)
-node factory/sync.js --apply    # converge statuses, agents, skills, workflow, Default columns, autopilots
+node factory/sync.js --apply    # converge statuses, agents, MCP assignments, skills, workflow, Default columns, autopilots
 node factory/sync.js --apply --project <name>   # also switch that project to the workflow
 node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/legacy skills/labels, archive the retired agents
 node factory/sync.js --apply --retire --project <name>   # same, with project bindings
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
-projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
+projects, autopilots, workspace MCP library and each actor's MCP assignments) and compares it with
+the declarations; a converged run writes nothing. It
 is autonomous: each declared autopilot (`Factory sweep` hourly, `Factory sync` daily) converges
 its prompt, agent, mode and its one schedule trigger (updating or deleting a duplicate instead of
 adding a second), while its enabled/disabled status stays owned in the workspace, and each
 actor's skill set converges; workspace skills converge to the declared catalogue, so undeclared
-skills are deleted; Change columns are
+skills are deleted; every declared workspace MCP server in `mcp_servers` is assigned enabled to
+every declared actor, new or existing, by reading `agent mcp list` and adding or enabling it
+idempotently, while a missing workspace-library entry refuses before any write and names the
+human lane; Change columns are
 removed from the workspace `Default` workflow while its acceptance of every status stays
 unchanged; it creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
-human decision except owner/admin properties, which are the human lane's. The `--retire` step is
+human decision except the owner/admin human-lane steps: workspace properties and adding a missing
+workspace MCP library entry. The `--retire` step is
 explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
 for the full runbook): it rebinds every project still on
 the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
 archives the retired agents, deletes the retired autopilot and the complete legacy skill and label
 sets declared in `retire.skills` and `retire.labels` (including `has-loop` and the five
-`wayfinder:*` labels), and is idempotent on a second run. The old `planner` agent is left untouched
-by `--retire`: it is the seat chat runs on until chat moves to `general`.
+`wayfinder:*` labels), and is idempotent on a second run. The old `planner` agent is not archived
+by `--retire`: it is outside the factory and chat runs on `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
 (`triage` is the single dedupe door, `merge` lands on a shared main, `host` and `rollout`
@@ -99,14 +104,16 @@ live under `skills/<name>/`, and each actor's skill set is converged to the skil
 (`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
 the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
 legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
-`wayfinder`). The factory-local `review` skill is bound to `review` and `general`, so the review
-method can be invoked in chat or in the review column.
+`wayfinder`). The factory-local `change` skill is bound only to `general`, and the factory-local
+`review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
+in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
-reserved workspace operations — measured on `property create` and `property update`, answered to
-every agent runtime with `You do not have permission to access this resource` (exit 3) — are the
-human's:
-a plan that contains one is written as a `## Human request` block for the human to run under
-their own credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
+reserved workspace operations — measured on `property create`, `property update` and adding a
+missing workspace MCP library entry, answered to every agent runtime with `You do not have
+permission to access this resource` (exit 3) — are the human's: a missing library entry refuses
+before any write and names the human lane, and a plan that contains an owner/admin property
+operation is written as a `## Human request` block for the human to run under their own
+credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
 `general` (the chat seat), `host` and `rollout` — never a hardcoded runtime or workspace ID. All
 three dsh actors carry the shared contract's host boundary: no secrets or account credentials,

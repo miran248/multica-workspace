@@ -17,6 +17,6 @@ retire-plan *args:
 retire *args:
     node factory/sync.js --apply --retire "$@"
 
-# Run the offline factory-sync and glossary tests.
+# Run the offline factory sync, config, consistency and glossary tests.
 test *args:
     node --test "$@"

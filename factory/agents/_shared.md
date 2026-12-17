@@ -85,6 +85,31 @@ account settings, billing), even where the runtime would let you; never invent c
 Ordinary workspace writes an agent runtime may perform — projects, workflows and statuses,
 agents, skills, resources, issues, autopilots — are in scope when your brief asks for them.
 
+## Discovery and repository hygiene
+
+For code discovery use the workspace `codegraph` MCP server when it is bound, and the `codegraph`
+CLI only where MCP is unavailable. Use `grep`/`read` only for non-code files, and always read the
+exact file before editing it. When the graph cannot answer or a codebase map is missing, invoke
+the read-only `scout` specialist.
+
+On the first interaction with a target repository, apply CodeGraph's repository hygiene as part of
+that change: run `codegraph init -y`, commit the generated `.codegraph/.gitignore`, never add
+`.codegraph/` to the root `.gitignore`, and add this generic discovery line to the repository's
+`AGENTS.md`:
+
+```text
+Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always read the exact file before editing.
+```
+
+Do not create per-repository tickets to retrofit this hygiene; it lands with the change already
+touching the repository.
+
+## Current state
+
+Every live artifact — the ticket body, an actor brief, an agent description, `AGENTS.md` and a
+README — states only what is true now. Supersede it in place as the change lands; history stays in
+git and the issue thread, while explicit evidence keeps its point-in-time fact.
+
 ## Vocabulary
 
 Canonical vocabulary for the factory. One term per concept: use the term in the left column, not
@@ -96,7 +121,7 @@ through a PR — never coin a second word in a brief or comment.
 | ticket | the one change issue a project carries; "change ticket" is the same thing | task, work item, card |
 | ticket body | the current state of a ticket: request, decisions, plan, evidence, blocked block | ticket description |
 | column | a workflow position with a brief; the system columns are `backlog`, `todo`, `blocked`, `done`, `cancelled` | stage, pipeline stage |
-| status key | a column's machine key in `config.json` (e.g. `human_triage`) | status id |
+| status key | a column's machine key (e.g. `human_triage`) | status id |
 | handoff | the handler and instructions a workflow attaches to a column | transition |
 | actor | the agent bound to a column or to chat: `general`, `triage`, `spec`, `plan`, `implement`, `review`, `verify`, `merge`, `host`, `rollout`, and the specialists | role |
 | seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host`, the deploy seat is `rollout` | — |

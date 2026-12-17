@@ -72,7 +72,8 @@ flowchart TD
 ## Layout
 
 - `factory/` — the Change factory declaration:
-  - `config.json` — workflow columns, actors (model and `thinking_level`), skills and autopilots.
+  - `config.json` — workflow columns, actors (model and `thinking_level`), workspace MCP servers,
+    skills and autopilots.
   - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens name its allowed
     destination columns.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
@@ -88,7 +89,11 @@ flowchart TD
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
-  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files).
+  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
+  `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
+  shared-brief drift checks.
+- `.codegraph/.gitignore` — the generated CodeGraph ignore rule; the local index and database stay
+  machine-local.
 - `CHANGELOG.md` — release notes; `.github/release-please-config.json`,
   `.github/release-please-manifest.json`, `.github/version.txt` and
   `.github/workflows/release-please.yaml` — release automation.
@@ -104,8 +109,10 @@ credentials and read the live workspace state before writing anything.
 
 1. **Check requirements**: Node.js as pinned by `.tool-versions`, an authenticated `multica` CLI
    on `PATH` (`multica config show`), `git` with the GitHub CLI (`gh auth status`) for releases,
-   and `just` for the recipes (the `node factory/sync.js` form works without it). Run
-   `node --version` and `multica user profile get` to confirm.
+   and `just` for the recipes (the `node factory/sync.js` form works without it). The workspace
+   MCP library must already contain a `codegraph` entry: adding a missing library entry is an
+   owner/admin human-lane operation, and `factory/sync.js` refuses before any write naming the
+   human lane when it is absent. Run `node --version` and `multica user profile get` to confirm.
 2. **Clone the repository** and enter it:
 
    ```sh
@@ -131,20 +138,23 @@ credentials and read the live workspace state before writing anything.
    # or: node factory/sync.js --apply --project <name>
    ```
 
-   This creates or converges the workflow statuses and their colour/icon presentation, the 14
+   This creates or converges the workflow statuses and their colour/icon presentation, the 15
    actors (runtime, model, thinking level, concurrency cap, instructions including the
    vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
-   the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed
-   while it still accepts every status), project bindings passed with `--project`, and the
-   `Factory sweep` and `Factory sync` autopilots. Each autopilot's enabled/disabled status is
-   owned in the workspace and never changed by sync. Permissions are create-time only, so an
-   existing agent is never retried on an owner/admin-reserved update.
+   the declared workspace MCP server assignments (`codegraph` enabled on every declared actor), the
+   `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed while
+   it still accepts every status), project bindings passed with `--project`, and the `Factory
+   sweep` and `Factory sync` autopilots. If the workspace MCP library has no `codegraph` entry,
+   sync refuses before any write and names the human lane. Each autopilot's enabled/disabled
+   status is owned in the workspace and never changed by sync. Permissions are create-time only,
+   so an existing agent is never retried on an owner/admin-reserved update.
 5. **Read back**: run `just plan --project <name>` again — it must print `"status":
    "configured"` with `"operations": []`, with no stale legacy skill or `Default` column left
    behind. A second `just apply --project <name>` is a no-op; after retirement no stale legacy
    label remains either.
 6. **Run the offline check**: `just test` (or `npm test`) — no dependencies to install; it runs
-   the sync and vocabulary tests against a fake `multica` and touches no live workspace.
+   the offline sync tests against a fake `multica` plus the config, consistency and vocabulary
+   checks, and touches no live workspace.
 7. **Migrating a workspace still on the legacy Factory**: follow [MIGRATION.md](MIGRATION.md).
    In short: `just retire-plan` reviews the retirement, `just retire` applies it, and the
    owner/admin-only removal of the legacy `hold-reason` property stays with the human lane.
