@@ -10,7 +10,8 @@ should use the workflow.
 - `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
-- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract + role).
+- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract, the root
+  `GLOSSARY.md`, and the actor's own brief).
 - `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
 - `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
@@ -49,7 +50,7 @@ the deploy sequence), and `50` — the practical uncapped value — for every in
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
 reconciles it with `issue-status update`.
 
-Mechanical transitions are brief-owned so no human click is needed for bookkeeping: a `blocked`
+Mechanical resumes are brief-owned so no human click is needed for bookkeeping: a `blocked`
 ticket records `## Blocked` with `return:` and resumes there when its blocker clears; a human
 comment answering a `## Human request` is recorded as `## Human evidence` and routed to `return:`
 by the woken agent; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so
@@ -58,9 +59,9 @@ transient API rejection once, and only escalates a policy rejection it cannot fi
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`
-is the fallback effort (`high`), and an actor may pin `model` or `thinking_level` beside its
+is the fallback thinking level (`high`), and an actor may pin `model` or `thinking_level` beside its
 provider. Sync compares both on create and update. The model id and the level travel together: an
-id a runtime does not list silently drops the pinned level, so sync refuses an effort outside the
+id a runtime does not list silently drops the pinned level, so sync refuses a thinking level outside the
 model family's set offline (DeepSeek-family models expose `low`, `high` and `max`) instead of
 discovering it at run time. Skills are declared once for the whole factory: borrowed catalogue
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills

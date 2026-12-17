@@ -62,8 +62,9 @@ function descriptionOf(s) {
   if (!m) throw new Error(`skill ${s.name}: no description and no frontmatter description`);
   return m[1].trim().replace(/^["']|["']$/g, '');
 }
+const GLOSSARY = norm(readFileSync(join(ROOT, '..', 'GLOSSARY.md'), 'utf8'));
 function actorInstructions(a) {
-  return `${norm(read('agents/_shared.md'))}\n\n${norm(read(a.instructions))}`;
+  return `${norm(read('agents/_shared.md'))}\n\n${GLOSSARY}\n\n${norm(read(a.instructions))}`;
 }
 
 // ---------- live state ----------
