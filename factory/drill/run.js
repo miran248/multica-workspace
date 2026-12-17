@@ -236,7 +236,7 @@ function save() {
     if (!issue) continue;
     const rec = {
       task_id: task.id,
-      title: task.title,
+      title: issue.title ?? task.title ?? task.id,
       issue_id: issue.id,
       identifier: issue.identifier,
       project: { title, project_id: project.id },
