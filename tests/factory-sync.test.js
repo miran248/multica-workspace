@@ -200,6 +200,9 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(s.agents.find(a => a.name === 'triage').max_concurrent_tasks, 1);
   assert.equal(s.agents.find(a => a.name === 'merge').max_concurrent_tasks, 1);
   assert.equal(s.agents.find(a => a.name === 'host').max_concurrent_tasks, 1);
+  assert.equal(s.agents.find(a => a.name === 'rollout').max_concurrent_tasks, 1);
+  assert.equal(s.agents.find(a => a.name === 'general').runtime_id, 'rt-dsh');
+  assert.ok(general.skills.some(k => k.name === 'review'));
   assert.equal(s.agents.find(a => a.name === 'implement').max_concurrent_tasks, 50);
   assert.equal(s.statuses.find(x => x.key === 'review').color, '#eab308');
   assert.equal(s.statuses.find(x => x.key === 'review').icon, 'three_quarters');

@@ -9,5 +9,3 @@ back to the `return:` column key (one of {{status:triage}}, {{status:spec}}, {{s
 {{status:merge}}, {{status:rollout}}, {{status:done}}). If the request is unclear, touches
 production without recorded human approval, or needs a decision only the human can make, route
 to {{status:human_triage}}; if access is missing, move to {{status:blocked}} naming the owner.
-The host boundary in your brief covers credentials and owner/admin-reserved operations. This is
-not the deploy step: a merged change that ships runs in `rollout`.

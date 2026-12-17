@@ -1,10 +1,15 @@
 ---
 name: change
-description: "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage."
+description: "Use when a chat message asks for a change to a repository: build the context with the matching skills, capture it as one ticket and move it to triage."
 ---
 
 Decide first whether the message asks for a change or only for an answer. A question: answer
 it and create nothing.
+
+If the change is still forming, stay in chat and use the matching skill to build the context with
+the person before creating the ticket: `grilling` to settle open decisions, `domain-modeling` for
+terms, invariants or boundaries, `codebase-design` or `prototype` for a design question,
+`research` for facts the chat cannot answer. Carry the settled context into `## Request`.
 
 A change: create one ticket on the project whose repository is the target. Title it from the
 intent; start the body with `## Request` as one clear paragraph. Do not set a fields block, do

@@ -173,7 +173,7 @@
       "category": "started",
       "color": "#f97316",
       "icon": "check",
-      "actor": "host",
+      "actor": "rollout",
       "route_by_instructions": true,
       "instructions": "columns/rollout.md"
     },
@@ -262,9 +262,17 @@
     },
     {
       "name": "host",
-      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors, and the rollout deploy step; records evidence, rolls back on failure, escalates via human_triage.",
+      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors; records evidence and escalates via human_triage.",
       "thinking_level": "high",
       "instructions": "agents/host.md",
+      "provider": "dsh",
+      "max_concurrent_tasks": 1
+    },
+    {
+      "name": "rollout",
+      "description": "Rollout seat: the optional deploy step when deploy: yes \u2014 verify candidate, switch with rollback, verify production, record evidence, rollback on failure, escalate via human_triage.",
+      "thinking_level": "high",
+      "instructions": "agents/rollout.md",
       "provider": "dsh",
       "max_concurrent_tasks": 1
     },
@@ -307,7 +315,7 @@
   "skills": [
     {
       "name": "change",
-      "description": "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage.",
+      "description": "Use when a chat message asks for a change to a repository: build the context with the matching skills, capture it as one ticket and move it to triage.",
       "content": "skills/change/SKILL.md",
       "agents": [
         "general"
@@ -376,6 +384,14 @@
         "general",
         "implement",
         "debug"
+      ]
+    },
+    {
+      "name": "review",
+      "content": "skills/review/SKILL.md",
+      "agents": [
+        "general",
+        "review"
       ]
     }
   ]

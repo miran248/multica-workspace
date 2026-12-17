@@ -12,7 +12,8 @@ should use the workflow.
   tokens name the allowed destination columns for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
-- `skills/change/SKILL.md` — the factory-local `change` skill assigned to `general`.
+- `skills/change/SKILL.md`, `skills/review/SKILL.md` — factory-local skills assigned to `general`
+  (plus `triage` for `change` and `review` for `review`).
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
@@ -25,13 +26,13 @@ should use the workflow.
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
   ticket sits in that column. Its `{{status:<key>}}` tokens name the allowed destination columns.
-- `skills/` (catalogue) and `factory/skills/` (factory-local) — methods reused by more than one
-  actor or optional deep playbooks loaded on demand (progressive disclosure). A single-actor,
-  always-on method belongs in that actor's brief instead: it is only one copy either way, and the
-  brief needs no skill-loading hop.
-- One rule has one home: a universal rule lives in `_shared.md`, a step's route lives in its
-  column, an actor's method lives in its brief, and a shared method lives in a skill. Never
-  restate a rule in a second brief; point at it instead.
+- `skills/` (catalogue) and `factory/skills/` (factory-local) — explicit, invocable methods:
+  shared across actors and bound to `general` so they can be invoked in chat before a ticket
+  exists; loaded on demand (progressive disclosure). A column or actor brief names the skill it
+  must use instead of restating the method.
+- One rule has one home: a universal rule lives in `_shared.md` (including the host boundary), a
+  step's route lives in its column, an actor's identity and boundaries live in its brief, and a
+  method lives in its skill. Never restate a rule in a second brief; point at it instead.
 
 ## Usage
 
@@ -60,8 +61,8 @@ second run. The old `planner` agent is left untouched by
 `--retire`: it is the seat chat runs on until chat moves to `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
-(`triage` is the single dedupe door, `merge` lands on a shared main, `host` owns host state and
-the deploy sequence), and `50` — the practical uncapped value — for every independent step
+(`triage` is the single dedupe door, `merge` lands on a shared main, `host` and `rollout`
+serialise host state and the deploy sequence), and `50` — the practical uncapped value — for every independent step
 (`spec`, `plan`, `implement`, `review`, `verify`, specialists and `general`). Columns declare
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
 reconciles it with `issue-status update`.
@@ -83,8 +84,9 @@ discovering it at run time. Skills are declared once for the whole factory: borr
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
 (`agent skills set`), so a removed binding does not linger. Retired old-contract skills (`code-review`, `pr`, `to-spec`,
-`to-tickets`, `epic`) were removed with the old factory catalogue; `review` was folded into
-`agents/review.md` (single-actor, always-on) and `setup-multica-project` was retired.
+`to-tickets`, `epic`) were removed with the old factory catalogue; `setup-multica-project` was
+retired. The factory-local `review` skill is bound to `review` and `general`, so the review method
+can be invoked in chat or in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create` and `property update`, answered to
 every agent runtime with `You do not have permission to access this resource` (exit 3) — are the
@@ -92,6 +94,6 @@ human's:
 a plan that contains one is written as a `## Human request` block for the human to run under
 their own credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
-`general` (the chat seat) and `host` (the `host` and `rollout` columns) — never a hardcoded
-runtime or workspace ID. Both dsh actors carry the same host boundary: no secrets or account
-credentials, no owner/admin-retried operations, no push to `main`.
+`general` (the chat seat), `host` and `rollout` — never a hardcoded runtime or workspace ID. All
+three dsh actors carry the shared contract's host boundary: no secrets or account credentials,
+no owner/admin-retried operations, no push to `main`.

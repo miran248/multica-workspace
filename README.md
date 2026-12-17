@@ -66,6 +66,8 @@ flowchart TD
   `deploy: yes`.
 - `blocked` is parking with a `## Blocked` block naming the owner and `return:` column; the
   assignee resumes there when the blocker clears.
+- `general` is the chat seat: it can invoke the skills in chat to build a change's context with
+  the person before capturing it with the `change` skill.
 
 ## Layout
 
@@ -75,7 +77,7 @@ flowchart TD
     destination columns.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/` — the factory-local `change` skill.
+  - `skills/change/`, `skills/review/` — factory-local skills.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `README.md` — the factory's behaviour, usage and boundaries.
