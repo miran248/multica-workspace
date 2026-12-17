@@ -124,7 +124,7 @@ target repository — never as a per-repository retrofit ticket.
   rather than keeping linked archives: git history preserves them, and a conclusion that once held
   true must not be silently trusted, so re-derive or test any uncertain conclusion instead. Keep
   the cleanup bounded to the repository's knowledge surface and its links. The only linked
-  knowledge exceptions are a migration runbook and release notes.
+  knowledge exceptions for a target repository are a migration runbook and release notes.
 - Respect the target repository's own documentation contract by default; applying the Change
   factory contract is opt-in, and an active ticket is the authorization. When a ticket exists and
   is still active, its actor may apply the Change factory contract as part of that change without

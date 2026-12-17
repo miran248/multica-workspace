@@ -109,7 +109,7 @@ repository, not only the first interaction: fold live knowledge — including `G
 keeping linked archives: git history preserves them, and a conclusion that once held true must not
 be silently trusted, so re-derive or test any uncertain conclusion instead. Keep this cleanup
 bounded to the repository's knowledge surface and its links. The only linked knowledge exceptions
-are a migration runbook and release notes.
+for a target repository are a migration runbook and release notes.
 
 Respect the target repository's own documentation contract by default; applying the Change factory
 contract is opt-in, and an active ticket is the authorization. When a ticket exists and is still

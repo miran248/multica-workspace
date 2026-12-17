@@ -27,15 +27,19 @@ name; the sync derives all of them from the live platform. Keep it that way.
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
   `.codegraph/` to the root `.gitignore`.
 - Repository hygiene follows the shared brief: CodeGraph's hygiene applies on the first interaction,
-  and the Change factory contract for repository knowledge applies in any change touching the
-  repository. Under that contract the repository's live knowledge lives in this file and
-  `README.md` — except the legacy migration runbook `MIGRATION.md` and release notes
-  `CHANGELOG.md` — with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
-  archive; point-in-time record conclusions are inlined here as current rules and their files
-  deleted, and cleanup stays bounded to the knowledge surface and its links. Respect a target
-  repository's own documentation contract by default; applying the Change factory contract is
-  opt-in, and an active ticket authorizes it without a separate human comment or approval, while a
-  ticket can explicitly request its own contract as the escape hatch in its Request or a human
+  and the Change factory contract for repository knowledge applies in any change touching a target
+  repository. Under that contract a target repository's live project and domain knowledge lives in
+  its `AGENTS.md` and `README.md` — the only linked knowledge exceptions are a migration runbook
+  and release notes — with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
+  archive; point-in-time record conclusions are inlined in `AGENTS.md` as current rules and their
+  files deleted, and cleanup stays bounded to the knowledge surface and its links. This repository
+  is the factory itself: its live knowledge is this file, `README.md`, and the factory sources
+  linked under `## Knowledge` — `factory/README.md`, `factory/config.json`, the declaration under
+  `factory/` and `skills/`, and the canonical `## Vocabulary` in `factory/agents/_shared.md` — with
+  `MIGRATION.md` and `CHANGELOG.md` as its migration runbook and release notes exceptions. Respect
+  a target repository's own documentation contract by default; applying the Change factory contract
+  is opt-in, and an active ticket authorizes it without a separate human comment or approval, while
+  a ticket can explicitly request its own contract as the escape hatch in its Request or a human
   comment before or at ticket start.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
