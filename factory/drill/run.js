@@ -234,12 +234,13 @@ function save() {
     if (!project) continue;
     const issue = findTicketFor(project.id, task);
     if (!issue) continue;
+    const owner = projectPrefix ? (ownerArg || gh(['api', 'user', '--jq', '.login'])) : null;
     const rec = {
       task_id: task.id,
       title: issue.title ?? task.title ?? task.id,
       issue_id: issue.id,
       identifier: issue.identifier,
-      project: { title, project_id: project.id },
+      project: { title, project_id: project.id, ...(owner ? { repo_full_name: `${owner}/${title}` } : {}) },
       repo: task.repo ?? null,
       base_commit: task.base_commit ?? null,
       baseline: task.baseline ?? null,
@@ -373,6 +374,7 @@ function savePatch(rec, metrics) {
     const file = resolve(patchDir, `${String(rec.task_id).replace(/[^A-Za-z0-9_.-]/g, '_')}.patch`);
     writeFileSync(file, diff);
     rec.patch_file = file;
+    rec.patch_dir = patchDir;
   } catch (e) {
     rec.patch_error = String(e.message ?? e).slice(0, 200);
   }
@@ -382,7 +384,10 @@ async function pass() {
   let pending = 0;
   let active = 0;
   for (const rec of results.results) {
-    if (['done', 'cancelled'].includes(rec.status)) continue;
+    if (['done', 'cancelled'].includes(rec.status) && rec.metrics) {
+      if (patchDir && rec.patch_dir !== patchDir) savePatch(rec, rec.metrics);
+      continue;
+    }
     if (rec.needs_human) continue;
     active++;
     const issue = cli(['issue', 'get', rec.issue_id]);
