@@ -28,27 +28,27 @@ workspace that is still on the legacy `Factory` workflow.
 1. **Plan the Change factory** (writes nothing):
 
    ```sh
-   just plan
-   # or: node factory/sync.js
+   just plan --project <name>
+   # or: node factory/sync.js --project <name>
    ```
 
-   Bind any extra projects that should use the `Change` workflow:
-
-   ```sh
-   just apply --project <name>
-   ```
+   Pass `--project <name>` (repeatable) for each extra project that should use the `Change`
+   workflow, and pass the same flags to the apply and readback below.
 
 2. **Apply the Change factory**, then read it back:
 
    ```sh
-   just apply
-   just plan          # expect: status "configured", operations []
+   just apply --project <name>
+   just plan --project <name>          # expect: status "configured", operations []
    ```
 
    This converges the Change workflow columns (colours and icons), the 14 actors (instructions,
-   the shared vocabulary, model, thinking level, concurrency cap), skills and assignments, the
-   workflow handoffs, the project bindings in `config.json` (`projects`) plus any `--project`, and
-   the `Factory sweep` (active) and `Factory sync` (paused) autopilots.
+   the shared vocabulary, model, thinking level, concurrency cap), the declared workspace skills
+   and assignments (undeclared skills are deleted), the workflow handoffs, the project
+   bindings passed with `--project` (none are bound implicitly, and every named project is
+   preflighted before any write), the workspace `Default` workflow (Change columns are removed
+   while it still accepts every status), and the `Factory sweep` (active) and `Factory sync`
+   (paused) autopilots.
 
 3. **Review the retirement plan** (writes nothing):
 
@@ -60,8 +60,9 @@ workspace that is still on the legacy `Factory` workflow.
    The expected operations are one `retire project <title>: Factory -> Change` per active or
    archived project still on the old workflow, then `retire workflow delete Factory`,
    `retire agent archive implementer`, `reviewer`, `release`, `retire autopilot delete Daily
-   catalog sync`, and `retire label delete` for each legacy label in `factory/config.json`'s
-   `retire.labels`.
+   catalog sync`, `retire skill delete` for any legacy skill in `retire.skills` still present
+   (step 2's `--apply` already deletes undeclared skills), and `retire label delete` for each
+   legacy label in `retire.labels` (including `has-loop` and the five `wayfinder:*` labels).
 
 4. **Apply the retirement**:
 
@@ -72,8 +73,10 @@ workspace that is still on the legacy `Factory` workflow.
 
    `--retire` rebinds active and archived projects on the old workflow to `Change` using
    `retire.project_status_map`, deletes the old workflow, archives the legacy `implementer`,
-   `reviewer` and `release` agents, deletes the `Daily catalog sync` autopilot and the legacy
-   labels. It leaves the old `planner` untouched and is idempotent.
+   `reviewer` and `release` agents, deletes the `Daily catalog sync` autopilot and the complete
+   legacy skill and label sets (`retire.skills`, `retire.labels`, including `has-loop` and the
+   five `wayfinder:*` labels). It leaves the old `planner` untouched and is idempotent. `--apply`
+   also converges workspace skills to the declared catalogue.
 
 5. **Human lane** (owner/admin, not an agent):
 
@@ -87,13 +90,15 @@ workspace that is still on the legacy `Factory` workflow.
 6. **Read back the workspace**:
 
    ```sh
-   just retire-plan   # expect: status "configured", operations []
+   just retire-plan --project <name>   # expect: status "configured", operations []
    multica workflow list --output json
    ```
 
-   Expect only the base workflow and `Change` (no `Factory`); every project — active and archived
-   — on `Change`; the legacy labels gone (issues keep their history, labels detach); `Factory
-   sweep` active and `Factory sync` paused; the legacy agents archived and `planner` intact.
+   Expect only the base workflow and `Change` (no `Factory`); the `Default` workflow with no
+   Change columns (it still accepts every status); every project that was on `Factory` — active
+   and archived — plus any project named with `--project` on `Change`; the complete legacy skill
+   and label sets gone (issues keep their history, labels detach); `Factory sweep` active and
+   `Factory sync` paused; the legacy agents archived and `planner` intact.
 
 7. **Repository cleanup** (this repository):
 
@@ -120,9 +125,10 @@ workspace, and the scheduled sync does not migrate one.
   exist after the old-catalogue deletion, so that autopilot fails loudly on its next run instead
   of migrating — pause or replace it once you are ready to migrate.
 - Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
-  the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, and
-  overwrites the existing `general` agent's brief in place (a legacy run still using the old brief
-  can stall — the same failure the Phase B drill hit). Order matters.
+  the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, deletes
+  undeclared legacy skills and cleans Change columns out of `Default`, and overwrites the
+  existing `general` agent's brief in place (a legacy run still using the old brief can stall — the
+  same failure the Phase B drill hit). Order matters.
 - **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
   available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
   `just retire-plan` / `just retire` → archive the property → read back `configured` with zero
@@ -139,6 +145,11 @@ workspace, and the scheduled sync does not migrate one.
   `--map old=new` only if it has issues on statuses the target does not list).
 - **Labels detach, they do not delete tickets.** Deleting the legacy labels leaves every ticket
   and its history intact.
+- **`Default` still accepts every status.** Sync only removes Change columns from the workspace
+  `Default` workflow; issues on statuses it no longer lists keep working.
+- **Project bindings are explicit.** `factory/config.json` declares no project; bind one with
+  `--project <name>`. Every named project is preflighted before any write, so an unknown name
+  refuses before changing the workspace.
 - **Never retry an owner-only property op.** `property create`/`property update` answer exit 3
   for every agent runtime; archiving `hold-reason` is the human's step.
 - **Legacy `general` was overwritten in place.** The Change sync updates the existing `general`

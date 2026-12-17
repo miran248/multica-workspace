@@ -116,27 +116,32 @@ credentials and read the live workspace state before writing anything.
 3. **Plan first** (writes nothing):
 
    ```sh
-   just plan
-   # or: node factory/sync.js
+   just plan --project <name>
+   # or: node factory/sync.js --project <name>
    ```
 
-   Add project bindings with `just plan --project <name>` (or `node factory/sync.js --project
-   <name>`) for every other project that should use the `Change` workflow;
-   `factory/config.json`'s `projects` list is bound by default.
+   Pass `--project <name>` (repeatable) for every project that should use the `Change`
+   workflow, and pass the same flags to the apply in step 4 and the readback in step 5. No
+   project is bound implicitly, and every named project is preflighted before `--apply` writes
+   anything.
 4. **Apply** the plan:
 
    ```sh
-   just apply
-   # or: node factory/sync.js --apply
+   just apply --project <name>
+   # or: node factory/sync.js --apply --project <name>
    ```
 
    This creates or converges the workflow statuses and their colour/icon presentation, the 14
    actors (runtime, model, thinking level, concurrency cap, instructions including the
-   vocabulary), skill definitions and assignments, the `Change` workflow handoffs, project
-   bindings, and the `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions
-   are create-time only, so an existing agent is never retried on an owner/admin-reserved update.
-5. **Read back**: run `just plan` again — it must print `"status": "configured"` with
-   `"operations": []`. A second `just apply` is a no-op.
+   vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
+   the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed
+   while it still accepts every status), project bindings passed with `--project`, and the
+   `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions are create-time
+   only, so an existing agent is never retried on an owner/admin-reserved update.
+5. **Read back**: run `just plan --project <name>` again — it must print `"status":
+   "configured"` with `"operations": []`, with no stale legacy skill or `Default` column left
+   behind. A second `just apply --project <name>` is a no-op; after retirement no stale legacy
+   label remains either.
 6. **Run the offline check**: `just test` (or `npm test`) — no dependencies to install; it runs
    the sync and vocabulary tests against a fake `multica` and touches no live workspace.
 7. **Migrating a workspace still on the legacy Factory**: follow [MIGRATION.md](MIGRATION.md).

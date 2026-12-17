@@ -17,7 +17,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--project' && args[i + 1]) { extraProjects.push(args[i + 1]); i++; }
   else if (args[i].startsWith('--project=')) extraProjects.push(args[i].slice('--project='.length));
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing. --retire also rebinds every project\non the old workflow to the Change workflow, archives the retired agents, deletes the retired\nautopilots and labels, and deletes the old workflow.');
+    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing. Project bindings come only from\n--project and are preflighted before any write. --retire also rebinds every project on the\nold workflow to the Change workflow, archives the retired agents, deletes the retired\nautopilots, skills and labels, and deletes the old workflow.');
     process.exit(0);
   } else if (args[i] !== '--apply' && args[i] !== '--retire') {
     console.error(`unknown argument: ${args[i]}`); process.exit(2);
@@ -56,6 +56,13 @@ const ops = [];
 const log = (msg) => { ops.push(msg); console.log(`${APPLY ? 'apply' : 'plan '}: ${msg}`); };
 
 function norm(s) { return (s ?? '').replace(/\r\n/g, '\n').trim(); }
+function deleteSkill(s, label) {
+  log(`${label} ${s.name}`);
+  if (APPLY) {
+    cli(['skill', 'delete', s.id, '--yes'], { json: false });
+    live.skills = live.skills.filter(x => x.id !== s.id);
+  }
+}
 function descriptionOf(s) {
   if (s.description) return s.description;
   const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(norm(read(s.content)));
@@ -90,6 +97,17 @@ const runtimeFor = (provider) => {
 const usedProviders = [...new Set(cfg.agents.map(providerFor))];
 const runtimes = Object.fromEntries(usedProviders.map(p => [p, runtimeFor(p)]));
 const memberId = live.user.id;
+
+// Project bindings come only from --project. Resolve every one before any write so an
+// --apply cannot leave a partial configuration behind.
+const projects = [...new Set(extraProjects)];
+const projectBindings = projects.map(name => {
+  const project = projectByTitle.get(name);
+  if (!project) throw new Error(`project not found: ${name}`);
+  const effective = cli(['project', 'workflow', 'get', project.id]);
+  const effectiveId = effective.id ?? effective.workflow_id ?? effective.workflow?.id;
+  return { name, project, effectiveId };
+});
 
 // ---------- 1. statuses ----------
 for (const col of cfg.columns.filter(c => !c.system)) {
@@ -185,6 +203,13 @@ for (const s of cfg.skills) {
   }
 }
 
+// Undeclared workspace skills converge away: only the skills declared in the catalogue remain.
+const declaredSkillNames = new Set(cfg.skills.map(s => s.name));
+const retireSkillNames = new Set(RETIRE ? (cfg.retire?.skills ?? []) : []);
+for (const s of live.skills.filter(x => !declaredSkillNames.has(x.name) && !retireSkillNames.has(x.name))) {
+  deleteSkill(s, 'skill delete');
+}
+
 // Assignments converge per actor: each declared actor's skill set replaces stale assignments.
 for (const a of cfg.agents) {
   const desired = cfg.skills.filter(s => (s.agents ?? []).includes(a.name)).map(s => s.name).sort();
@@ -217,7 +242,9 @@ const loadWorkflow = () => {
 };
 const desiredKeys = cfg.columns.map(c => c.key);
 const stepsFile = join(ROOT, '.workflow-steps.json');
-const writeSteps = () => writeFileSync(stepsFile, JSON.stringify(desiredKeys.map(k => ({ status_key: k })), null, 2));
+const writeStepsFile = (steps) => writeFileSync(stepsFile, JSON.stringify(steps, null, 2));
+const writeStepsFor = (keys) => writeStepsFile(keys.map(k => ({ status_key: k })));
+const writeSteps = () => writeStepsFor(desiredKeys);
 
 if (!workflow) {
   log(`workflow create ${wfName} (${desiredKeys.length} steps)`);
@@ -272,22 +299,37 @@ for (const col of cfg.columns) {
     cli(a);
   }
 }
-if (APPLY && workflow) {
+// Keep Change statuses out of the workspace Default workflow by removing its leftover Change
+// columns. Default still accepts every workspace status by platform contract; only its stale
+// board steps are cleaned up.
+const defaultWorkflow = live.workflows.find(w => w.is_default || w.name === 'Default');
+if (defaultWorkflow) {
+  const full = cli(['workflow', 'get', defaultWorkflow.id]);
+  const changeKeys = new Set(cfg.columns.filter(c => !c.system).map(c => c.key));
+  const liveKeys = (full.steps ?? []).map(s => s.status_key);
+  // Keep the full step objects so configured handlers, instructions and routes on kept columns survive.
+  const keptSteps = (full.steps ?? []).filter(s => !changeKeys.has(s.status_key));
+  const keptKeys = keptSteps.map(s => s.status_key);
+  if (keptSteps.length !== liveKeys.length) {
+    log(`workflow update ${full.name ?? 'Default'}: steps ${liveKeys.join(',')} -> ${keptKeys.join(',')}`);
+    if (APPLY) {
+      writeStepsFile(keptSteps);
+      cli(['workflow', 'update', full.id, '--steps-file', stepsFile]);
+    }
+  }
+}
+
+if (APPLY) {
   try { unlinkSync(stepsFile); } catch {}
-  loadWorkflow();
+  if (workflow) loadWorkflow();
 }
 
 // ---------- 5. project workflow assignment ----------
-const projects = [...new Set([...(cfg.projects ?? []), ...extraProjects])];
-for (const name of projects) {
-  const p = projectByTitle.get(name);
-  if (!p) throw new Error(`project not found: ${name}`);
-  const effective = cli(['project', 'workflow', 'get', p.id]);
-  const effectiveId = effective.id ?? effective.workflow_id ?? effective.workflow?.id;
+for (const { name, project, effectiveId } of projectBindings) {
   const targetId = workflow?.id;
   if (targetId && effectiveId === targetId) continue;
   log(`project workflow set ${name} -> ${wfName}`);
-  if (APPLY) cli(['project', 'workflow', 'set', p.id, wfName]);
+  if (APPLY) cli(['project', 'workflow', 'set', project.id, wfName]);
 }
 
 // ---------- 6. autopilots ----------
@@ -380,6 +422,11 @@ if (RETIRE) {
     for (const ap of live.autopilots.filter(x => x.title === title)) {
       log(`retire autopilot delete ${title}`);
       if (APPLY) cli(['autopilot', 'delete', ap.id], { json: false });
+    }
+  }
+  for (const name of r.skills ?? []) {
+    for (const s of live.skills.filter(x => x.name === name)) {
+      deleteSkill(s, 'retire skill delete');
     }
   }
   if ((r.labels ?? []).length) {

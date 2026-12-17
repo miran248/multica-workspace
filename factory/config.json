@@ -3,9 +3,6 @@
     "name": "Change",
     "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with a general host column for out-of-sandbox assistance and human columns for human input and escalation."
   },
-  "projects": [
-    "multica-workspace"
-  ],
   "runtime_provider": "pi",
   "defaults": {
     "models": {
@@ -49,7 +46,30 @@
       "enhancement",
       "has-human-implementer",
       "has-human-release",
-      "has-human-spec"
+      "has-human-spec",
+      "has-loop",
+      "wayfinder:map",
+      "wayfinder:research",
+      "wayfinder:prototype",
+      "wayfinder:grilling",
+      "wayfinder:task",
+      "human-assigned",
+      "manual-merge",
+      "ready-for-agent",
+      "ready-for-human",
+      "needs-triage",
+      "needs-info",
+      "wontfix"
+    ],
+    "skills": [
+      "code-review",
+      "epic",
+      "pr",
+      "retro",
+      "setup-multica-project",
+      "to-spec",
+      "to-tickets",
+      "wayfinder"
     ],
     "project_status_map": {
       "in_progress": "human_triage",

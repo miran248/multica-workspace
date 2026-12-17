@@ -13,7 +13,7 @@ apply *args:
 retire-plan *args:
     node factory/sync.js --retire "$@"
 
-# Apply the retirement: rebind projects, delete the legacy workflow/autopilot/labels, archive its agents.
+# Apply the retirement: rebind projects, delete the legacy workflow/autopilot/legacy skills/labels, archive its agents.
 retire *args:
     node factory/sync.js --apply --retire "$@"
 
