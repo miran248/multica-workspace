@@ -16,7 +16,6 @@ should use the workflow.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
-- `drill/` — the old-vs-new drill driver (`plan.js`, `run.js`, `README.md`).
 
 ## Usage
 
