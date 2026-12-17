@@ -68,7 +68,8 @@ removed from the workspace `Default` workflow while its acceptance of every stat
 unchanged; it creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
-human decision except owner/admin properties, which are the human lane's. The `--retire` step is
+human decision except the owner/admin human-lane steps: workspace properties and adding a missing
+workspace MCP library entry. The `--retire` step is
 explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
 for the full runbook): it rebinds every project still on
 the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
@@ -107,11 +108,12 @@ legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-s
 `review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
 in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
-reserved workspace operations — measured on `property create` and `property update`, answered to
-every agent runtime with `You do not have permission to access this resource` (exit 3) — are the
-human's:
-a plan that contains one is written as a `## Human request` block for the human to run under
-their own credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
+reserved workspace operations — measured on `property create`, `property update` and adding a
+missing workspace MCP library entry, answered to every agent runtime with `You do not have
+permission to access this resource` (exit 3) — are the human's: a missing library entry refuses
+before any write and names the human lane, and a plan that contains an owner/admin property
+operation is written as a `## Human request` block for the human to run under their own
+credentials, never retried by a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
 `general` (the chat seat), `host` and `rollout` — never a hardcoded runtime or workspace ID. All
 three dsh actors carry the shared contract's host boundary: no secrets or account credentials,

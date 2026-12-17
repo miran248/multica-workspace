@@ -45,7 +45,7 @@ workspace that is still on the legacy `Factory` workflow.
    just plan --project <name>          # expect: status "configured", operations []
    ```
 
-   This converges the Change workflow columns (colours and icons), the 14 actors (instructions,
+   This converges the Change workflow columns (colours and icons), the 15 actors (instructions,
    the shared vocabulary, model, thinking level, concurrency cap), the declared workspace skills
    and assignments (undeclared skills are deleted), the declared workspace MCP server assignments
    (`codegraph` enabled on every declared actor), the workflow handoffs, the project
@@ -134,9 +134,11 @@ workspace, and the scheduled sync does not migrate one.
   of migrating — pause or replace it once you are ready to migrate.
 - Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
   the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, deletes
-  undeclared legacy skills and cleans Change columns out of `Default`, and overwrites the
-  existing `general` agent's brief in place (a legacy run still using the old brief can stall — the
-  same failure the Phase B drill hit). Order matters.
+  undeclared legacy skills, assigns every declared workspace MCP server enabled to every declared
+  actor (refusing before any write when the workspace MCP library lacks `codegraph`), cleans
+  Change columns out of `Default`, and overwrites the existing `general` agent's brief in place (a
+  legacy run still using the old brief can stall — the same failure the Phase B drill hit). Order
+  matters.
 - **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
   available for `hold-reason`: finish or cancel legacy runs → `just plan` / `just apply` →
   `just retire-plan` / `just retire` → archive the property → read back `configured` with zero

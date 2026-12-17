@@ -138,7 +138,7 @@ credentials and read the live workspace state before writing anything.
    # or: node factory/sync.js --apply --project <name>
    ```
 
-   This creates or converges the workflow statuses and their colour/icon presentation, the 14
+   This creates or converges the workflow statuses and their colour/icon presentation, the 15
    actors (runtime, model, thinking level, concurrency cap, instructions including the
    vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
    the declared workspace MCP server assignments (`codegraph` enabled on every declared actor), the
