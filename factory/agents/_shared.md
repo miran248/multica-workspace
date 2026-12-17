@@ -97,7 +97,9 @@ that change: run `codegraph init -y`, commit the generated `.codegraph/.gitignor
 `.codegraph/` to the root `.gitignore`, and add this generic discovery line to the repository's
 `AGENTS.md`:
 
+```text
 Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always read the exact file before editing.
+```
 
 Do not create per-repository tickets to retrofit this hygiene; it lands with the change already
 touching the repository.

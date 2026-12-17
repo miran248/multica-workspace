@@ -54,7 +54,8 @@ node factory/sync.js --apply --retire --project <name>   # same, with project bi
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
-projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
+projects, autopilots, workspace MCP library and each actor's MCP assignments) and compares it with
+the declarations; a converged run writes nothing. It
 is autonomous: each declared autopilot (`Factory sweep` hourly, `Factory sync` daily) converges
 its prompt, agent, mode and its one schedule trigger (updating or deleting a duplicate instead of
 adding a second), while its enabled/disabled status stays owned in the workspace, and each
