@@ -9,11 +9,3 @@ back to the `return:` column key (one of {{status:triage}}, {{status:spec}}, {{s
 {{status:merge}}, {{status:rollout}}, {{status:done}}). If the request is unclear, touches
 production without recorded human approval, or needs a decision only the human can make, route
 to {{status:human_triage}}; if access is missing, move to {{status:blocked}} naming the owner.
-Never push or commit code, never widen scope, never invent credentials. Owner/admin-reserved
-workspace operations fail for every agent runtime (`You do not have permission to access this
-resource`, exit 3): never retry one — prepare the exact command and expected readback, write a
-`## Human request` block in the ticket body, and route to {{status:human_triage}}. Secrets and
-account-level actions are the human's identity and are never read, minted or written here.
-Ordinary workspace writes an agent runtime may perform — projects, workflows, statuses, agents,
-skills, resources — are in scope when the request asks for them. This is not the deploy step: a
-merged change that ships runs in `rollout`.

@@ -19,7 +19,7 @@ workspace that is still on the legacy `Factory` workflow.
   `hold-reason` custom property. Agents receive exit 3 on `property create`/`property update` and
   the sync never retries that.
 - The workspace has at least one online runtime for each provider the Change declaration binds
-  (`pi` for sandboxed actors, `dsh` for `general` and `host`).
+  (`pi` for sandboxed actors, `dsh` for `general`, `host` and `rollout`).
 - Decide the chat seat: `--retire` leaves the old `planner` agent untouched so chat can stay on
   it; moving chat to `general` is a separate workspace change.
 
@@ -101,7 +101,7 @@ workspace that is still on the legacy `Factory` workflow.
      `MIGRATION.md`, tests, release metadata and `LICENSE`/`NOTICE`. The legacy catalogue (old
      `docs/`, roles, routes, schemas, shared instructions, templates, migrations, project
      scripts, old tests and unbound skills) is deleted; Git history keeps it.
-   - Merge the major release PR (release-please bumps `version.txt` and `CHANGELOG.md`).
+   - Merge the major release PR (release-please bumps `.github/version.txt` and `CHANGELOG.md`).
    - Archive throwaway drill projects and seed repositories if the workspace ran the factory
      drill; keep their timelines readable and the results/patches in their own repository.
 

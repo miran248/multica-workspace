@@ -31,5 +31,4 @@ Derived skills, by status (see skills/manifest.json for the exact record):
 
   identical  codebase-design, prototype
   fork       research, improve-codebase-architecture
-  rewrite    domain-modeling, diagnosing-bugs, tdd, grilling,
-             setup-multica-project (upstream: setup-matt-pocock-skills)
+  rewrite    domain-modeling, diagnosing-bugs, tdd, grilling

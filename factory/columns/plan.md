@@ -8,7 +8,8 @@ change only when the human agrees — create the split with `--parent <this-tick
 with the result>"` on this ticket, and route this one to {{status:blocked}} naming the child. A
 blocker that is not a child (a release or an upstream ticket) is a `--blocked-by` edge plus
 `multica issue wakeup create <this-ticket-id> --until-issue <blocker-id> --until-issue-state done`
-so this ticket's assignee is woken when the blocker finishes. Do not code. When the plan is complete, route to
-{{status:implement}} or {{status:human_implement}} per `implement:`. If writing the plan needs an out-of-sandbox recon or state check, write a `## Host request`
-block (`return: plan`, the exact acts and the evidence needed) and route to {{status:host}}; the
-host returns the ticket here. If the plan needs a step only the human can take (an owner/admin-reserved workspace operation, or a secret or account-level action), write a `## Human request` block (`return: plan`, the exact command or action, the expected output, and what to paste back) and route to {{status:human_triage}}; the human comments the result; the woken agent writes it under `## Human evidence` and returns the ticket here. If blocked, move to {{status:blocked}} naming the owner.
+so this ticket's assignee is woken when the blocker finishes. Do not code. When the plan is
+complete, route to {{status:implement}} or {{status:human_implement}} per `implement:`. For an
+out-of-sandbox recon or state check, write the `## Host request` block the shared contract
+defines and route to {{status:host}}; for a human-only step write the `## Human request` block
+and route to {{status:human_triage}}; if blocked, route to {{status:blocked}} naming the owner.

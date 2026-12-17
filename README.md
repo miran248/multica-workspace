@@ -66,6 +66,8 @@ flowchart TD
   `deploy: yes`.
 - `blocked` is parking with a `## Blocked` block naming the owner and `return:` column; the
   assignee resumes there when the blocker clears.
+- `general` is the chat seat: it can invoke the skills in chat to build a change's context with
+  the person before capturing it with the `change` skill.
 
 ## Layout
 
@@ -85,8 +87,10 @@ flowchart TD
   `retire`, `test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
-  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks.
-- `CHANGELOG.md`, `version.txt`, `release-please-config.json`, `.release-please-manifest.json`,
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
+  `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files).
+- `CHANGELOG.md` — release notes; `.github/release-please-config.json`,
+  `.github/release-please-manifest.json`, `.github/version.txt` and
   `.github/workflows/release-please.yaml` — release automation.
 - `LICENSE`, `NOTICE`.
 

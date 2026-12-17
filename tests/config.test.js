@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const cfg = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
+
+test('every agent-handled column has its own actor and every declared file exists', () => {
+  const agentColumns = cfg.columns.filter(c => c.actor);
+  const actors = agentColumns.map(c => c.actor);
+  assert.equal(new Set(actors).size, actors.length, 'each agent-handled column has its own actor');
+  const agentNames = new Set(cfg.agents.map(a => a.name));
+  for (const actor of actors) assert.ok(agentNames.has(actor), `unknown column actor: ${actor}`);
+  for (const col of cfg.columns) {
+    if (!col.system && !col.actor && !/^human_/.test(col.key)) {
+      assert.fail(`${col.key}: non-system column needs an actor or a human_ prefix`);
+    }
+  }
+  for (const a of cfg.agents) {
+    assert.ok(existsSync(join(ROOT, 'factory', a.instructions)), `${a.name}: missing brief ${a.instructions}`);
+  }
+  for (const s of cfg.skills) {
+    assert.ok(s.name && s.content, 'skill needs a name and content path');
+    assert.ok(existsSync(join(ROOT, 'factory', s.content)), `skill ${s.name}: missing ${s.content}`);
+    for (const a of s.agents ?? []) assert.ok(agentNames.has(a), `skill ${s.name}: unknown agent ${a}`);
+  }
+});

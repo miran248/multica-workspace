@@ -15,6 +15,11 @@ or by moving it to `blocked` with the reason and the named owner; never leave a 
 in its column — the one exception is a comment that invokes a specialist, where you end the run
 without moving and the specialist's reply wakes you with an explicit mention.
 
+The target repository's `AGENTS.md` is the current truth for that project: read it and keep it
+current — its rules, structure, operations and `## Vocabulary` — in the change's PR. The factory's
+own vocabulary below governs the factory's terms (ticket, column, handoff, finding, ...), never the
+target project's domain language; the two are separate.
+
 Mechanical resumes are exceptions to the "only to a column your brief names" rule:
 - **`blocked` resume** — whenever you move a ticket to `blocked`, write a `## Blocked` block in
 the body naming the reason, the owner or blocker, and `return: <your column key>`. When a wakeup
@@ -74,6 +79,12 @@ action, the expected output or readback, and what to paste back), route to `huma
 verify the result after the human comments it and the woken agent records `## Human evidence`
 and returns the ticket to your column (or the human edits the body and moves it directly).
 
+Host boundary (every runtime, including `dsh` with computer-use): never read, mint, write or
+rotate secrets, credentials or account-level settings (workspace owner and members, GitHub org or
+account settings, billing), even where the runtime would let you; never invent credentials.
+Ordinary workspace writes an agent runtime may perform — projects, workflows and statuses,
+agents, skills, resources, issues, autopilots — are in scope when your brief asks for them.
+
 ## Vocabulary
 
 Canonical vocabulary for the factory. One term per concept: use the term in the left column, not
@@ -87,8 +98,8 @@ through a PR — never coin a second word in a brief or comment.
 | column | a workflow position with a brief; the system columns are `backlog`, `todo`, `blocked`, `done`, `cancelled` | stage, pipeline stage |
 | status key | a column's machine key in `config.json` (e.g. `human_triage`) | status id |
 | handoff | the handler and instructions a workflow attaches to a column | transition |
-| actor | the agent bound to one or more columns or to chat: `general`, `triage`, `spec`, `plan`, `implement`, `review`, `verify`, `merge`, `host`, and the specialists | role |
-| seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host` | — |
+| actor | the agent bound to a column or to chat: `general`, `triage`, `spec`, `plan`, `implement`, `review`, `verify`, `merge`, `host`, `rollout`, and the specialists | role |
+| seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host`, the deploy seat is `rollout` | — |
 | brief | the whole instructions a run follows: `agents/_shared.md` + this glossary + the actor or column instructions | — |
 | human column | `human_triage`, `human_implement`, `human_merge`: a ticket waits there for a human | — |
 | human gate | `human_implement` and `human_merge`: the human's move is the approval; a comment wakes an agent to answer, not to move the ticket | approval stage |
@@ -111,7 +122,7 @@ through a PR — never coin a second word in a brief or comment.
 | factory sync | the daily `Factory sync` autopilot that syncs the workspace from the newest release tag, never `main` | nightly sync, catalog sync |
 | workflow | the `Change` workflow object: its ordered columns and their handoffs | pipeline |
 | project binding | a project switched to the Change workflow via `projects` in `config.json` or `--project` | project assignment |
-| runtime / provider | the Multica runtime and its provider (`pi` for sandboxed actors, `dsh` host runtime with computer-use for `general` and `host`) | executor |
+| runtime / provider | the Multica runtime and its provider (`pi` for sandboxed actors, `dsh` host runtime with computer-use for `general`, `host` and `rollout`) | executor |
 | model / thinking level / concurrency cap | the actor's settings: model id, `thinking_level` (`low`, `high`, `max`), `max_concurrent_tasks` (1–50) | effort |
 | catalogue skill / factory-local skill | a skill shipped in `skills/` with provenance in `skills/manifest.json` and `NOTICE`, or one in `factory/skills/` | plugin |
 | mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`; commit, PR title and branch carry the bare key | — |
