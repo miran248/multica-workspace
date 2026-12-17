@@ -10,7 +10,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - The declaration itself: [factory/config.json](factory/config.json), `factory/agents/`,
   `factory/columns/`, `factory/skills/`, `factory/sweep.md`, `factory/sync.md`
 - Catalogue skills: `skills/` (provenance in `skills/manifest.json` and `NOTICE`)
-- Vocabulary: [GLOSSARY.md](GLOSSARY.md) — the canonical term for every factory concept
+- Vocabulary: the `## Vocabulary` section of
+  [factory/agents/_shared.md](factory/agents/_shared.md) — the canonical term for every factory
+  concept, provisioned into every actor's instructions automatically
+- Legacy migration: [MIGRATION.md](MIGRATION.md)
 - Release notes: [CHANGELOG.md](CHANGELOG.md)
 
 ## Conventions
@@ -21,11 +24,14 @@ name; the sync derives all of them from the live platform. Keep it that way.
   name, no home path, and no private repository or project name.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
-  `multica`, and `tests/glossary.test.js` rejects banned synonyms from `GLOSSARY.md`.
-- One word per concept: use the terms in [GLOSSARY.md](GLOSSARY.md) in briefs, columns, comments and
-  docs; never coin a synonym for an established term. `factory/sync.js` embeds the glossary in
-  every actor's instructions, so a new recurring pattern earns a glossary row in the same PR that
-  names it.
+  `multica`, and `tests/glossary.test.js` rejects banned synonyms from the shared brief's
+  vocabulary table.
+- One word per concept: use the terms in the `## Vocabulary` table of
+  [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
+  never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)
+  for an established term. Every actor's provisioned instructions include `_shared.md`, so the
+  table is loaded automatically on each run; a new recurring pattern earns a row in that table in
+  the same PR that names it.
 - `factory/sync.js` is pure Node stdlib + the `multica` CLI: plan by default, write only with
   `--apply`, read every write back, and converge to zero operations on a second run.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are

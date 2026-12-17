@@ -10,8 +10,8 @@ should use the workflow.
 - `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
   tokens name the allowed destination columns for `route_by_instructions` steps.
-- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (shared contract, the root
-  `GLOSSARY.md`, and the actor's own brief).
+- `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
+  including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
 - `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
@@ -37,7 +37,8 @@ creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
 human decision except owner/admin properties, which are the human lane's. The `--retire` step is
-explicit because the old factory has to survive the drill first: it rebinds every project still on
+explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
+for the full runbook): it rebinds every project still on
 the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
 archives the retired agents, deletes the retired autopilot and labels, and is idempotent on a
 second run. The old `planner` agent is left untouched by

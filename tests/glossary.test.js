@@ -5,11 +5,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GLOSSARY = join(ROOT, 'GLOSSARY.md');
+const SHARED = join(ROOT, 'factory/agents/_shared.md');
 
 function parseGlossary() {
   const rows = [];
-  for (const line of readFileSync(GLOSSARY, 'utf8').split('\n')) {
+  const text = readFileSync(SHARED, 'utf8');
+  const section = text.slice(text.indexOf('## Vocabulary'));
+  for (const line of section.split('\n')) {
     if (!line.startsWith('|')) continue;
     const cells = line.slice(1, line.endsWith('|') ? -1 : undefined).split('|').map(c => c.trim());
     if (cells.length !== 3) continue;
@@ -39,7 +41,7 @@ function lineAt(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 
-test('GLOSSARY.md defines unique canonical terms and banned synonyms', () => {
+test('the shared brief defines unique canonical terms and banned synonyms', () => {
   const rows = parseGlossary();
   assert.ok(rows.length >= 20, `expected a real glossary, got ${rows.length} rows`);
   const terms = new Set();
@@ -78,7 +80,10 @@ test('banned synonyms do not appear in the README, AGENTS.md or factory briefs',
   ];
   const failures = [];
   for (const file of files) {
-    const text = stripCode(readFileSync(file, 'utf8'));
+    const raw = readFileSync(file, 'utf8');
+    // The vocabulary table itself lists the banned synonyms.
+    const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
+    const text = stripCode(prose);
     for (const [alias, term] of aliases) {
       const pattern = new RegExp(`\\b${alias.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}\\b`, 'gi');
       for (const m of text.matchAll(pattern)) {
@@ -90,8 +95,10 @@ test('banned synonyms do not appear in the README, AGENTS.md or factory briefs',
   assert.deepEqual(failures, []);
 });
 
-test('factory/sync.js embeds GLOSSARY.md in every actor brief', () => {
+test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {
+  const shared = readFileSync(SHARED, 'utf8');
+  assert.match(shared, /^## Vocabulary$/m);
   const sync = readFileSync(join(ROOT, 'factory/sync.js'), 'utf8');
-  assert.match(sync, /GLOSSARY\.md/, 'sync.js must read the glossary');
-  assert.match(sync, /function actorInstructions[\s\S]*?GLOSSARY/, 'actorInstructions must include the glossary');
+  assert.match(sync, /function actorInstructions[\s\S]*?agents\/_shared\.md/);
+  assert.ok(!/GLOSSARY/.test(readFileSync(join(ROOT, 'README.md'), 'utf8')), 'README must not point at a removed GLOSSARY.md');
 });

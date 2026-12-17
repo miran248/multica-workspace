@@ -73,23 +73,25 @@ flowchart TD
   - `config.json` — workflow columns, actors (model and `thinking_level`), skills and autopilots.
   - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens name its allowed
     destination columns.
-  - `agents/_shared.md` + `agents/*.md` — the agent-level shared contract and each actor's brief.
+  - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
+    `## Vocabulary` table) and each actor's brief.
   - `skills/change/`, `skills/review/` — factory-local skills.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `README.md` — the factory's behaviour, usage and boundaries.
 - `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
   their provenance.
-- `GLOSSARY.md` — the canonical vocabulary, embedded into every actor's instructions and checked
-  by `npm test`.
+- `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
+  `retire`, `test`).
+- `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
-  fake `multica`; `tests/glossary.test.js` — glossary and banned-synonym checks.
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks.
 - `CHANGELOG.md`, `version.txt`, `release-please-config.json`, `.release-please-manifest.json`,
   `.github/workflows/release-please.yaml` — release automation.
 - `LICENSE`, `NOTICE`.
 
-The legacy epic Factory catalogue (roles, routes, project scripts and `just` recipes) was retired
-with the Change factory; its history remains in Git.
+The legacy epic Factory catalogue (roles, routes, project scripts and old `just` recipes) was
+retired with the Change factory; its history remains in Git.
 
 ## Install and apply
 
@@ -97,8 +99,9 @@ Run these steps from the workspace's own runtime — the commands use that runti
 credentials and read the live workspace state before writing anything.
 
 1. **Check requirements**: Node.js as pinned by `.tool-versions`, an authenticated `multica` CLI
-   on `PATH` (`multica config show`), and `git` with the GitHub CLI (`gh auth status`) for
-   releases. Run `node --version` and `multica user profile get` to confirm.
+   on `PATH` (`multica config show`), `git` with the GitHub CLI (`gh auth status`) for releases,
+   and `just` for the recipes (the `node factory/sync.js` form works without it). Run
+   `node --version` and `multica user profile get` to confirm.
 2. **Clone the repository** and enter it:
 
    ```sh
@@ -109,41 +112,43 @@ credentials and read the live workspace state before writing anything.
 3. **Plan first** (writes nothing):
 
    ```sh
-   node factory/sync.js
+   just plan
+   # or: node factory/sync.js
    ```
 
-   Add `--project <name>` for every project that should also be switched to the `Change`
-   workflow; `factory/config.json`'s `projects` list is bound by default.
+   Add project bindings with `just plan --project <name>` (or `node factory/sync.js --project
+   <name>`) for every other project that should use the `Change` workflow;
+   `factory/config.json`'s `projects` list is bound by default.
 4. **Apply** the plan:
 
    ```sh
-   node factory/sync.js --apply
+   just apply
+   # or: node factory/sync.js --apply
    ```
 
    This creates or converges the workflow statuses and their colour/icon presentation, the 14
-   agents (runtime, model, thinking level, concurrency cap, instructions + glossary), skill
-   definitions and assignments, the `Change` workflow handoffs, project bindings, and the
-   `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions are create-time
-   only, so an existing agent is never retried on an owner/admin-reserved update.
-5. **Read back**: run `node factory/sync.js` again — it must print `"status": "configured"` with
-   `"operations": []`. A second `--apply` is a no-op.
-6. **Run the offline check**: `npm test` (no dependencies to install; it runs the sync and
-   glossary tests against a fake `multica` and touches no live workspace).
-7. **Migrating a workspace still on the legacy Factory**: run
-   `node factory/sync.js --apply --retire` after the plan is clean. It rebinds active and
-   archived projects on the old workflow to `Change`, deletes the old workflow, autopilot and
-   labels, and archives the legacy `implementer`, `reviewer` and `release` agents. Owner/admin-only
-   properties (such as the old `hold-reason`) remain a human step.
+   actors (runtime, model, thinking level, concurrency cap, instructions including the
+   vocabulary), skill definitions and assignments, the `Change` workflow handoffs, project
+   bindings, and the `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions
+   are create-time only, so an existing agent is never retried on an owner/admin-reserved update.
+5. **Read back**: run `just plan` again — it must print `"status": "configured"` with
+   `"operations": []`. A second `just apply` is a no-op.
+6. **Run the offline check**: `just test` (or `npm test`) — no dependencies to install; it runs
+   the sync and vocabulary tests against a fake `multica` and touches no live workspace.
+7. **Migrating a workspace still on the legacy Factory**: follow [MIGRATION.md](MIGRATION.md).
+   In short: `just retire-plan` reviews the retirement, `just retire` applies it, and the
+   owner/admin-only removal of the legacy `hold-reason` property stays with the human lane.
 
 Releases are automated by release-please on `main`; `Factory sync` stays paused until enabled in
 the workspace.
 
 ## Vocabulary
 
-[GLOSSARY.md](GLOSSARY.md) is the one word per concept: `column`, `actor`, `brief`, `handoff`,
-`lane`, `route`, `finding`, `guard run`, `human gate`, and the rest. `factory/sync.js` embeds it
-in every actor's instructions, so a live run reads the same definitions as a reviewer, and
-`tests/glossary.test.js` fails if a banned synonym (`stage`, `role`, `transition`, `iteration`,
-`pipeline`, `effort`, ...) appears in the README, `AGENTS.md` or `factory/` briefs. A new
-recurring pattern gets a glossary row in the same PR that names it — never a second word in a
-brief or comment.
+The canonical vocabulary is the `## Vocabulary` section of
+[`factory/agents/_shared.md`](factory/agents/_shared.md). Because every actor's provisioned
+instructions are `_shared.md` plus its own brief, the table is loaded automatically on every run
+with no extra sync step or instruction; changing a term is one `just apply` away. One word per
+concept: the table's `Avoid` column names the synonyms that must not be used (`stage`,
+`role`, `transition`, `iteration`, `pipeline`, `effort`, ...), and `tests/glossary.test.js` fails
+`just test` if one reappears in the README, `AGENTS.md` or `factory/` briefs. A new recurring
+pattern earns a row in that table in the same PR that names it.
