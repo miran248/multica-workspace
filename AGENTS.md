@@ -31,7 +31,16 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
   fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
   vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
-  shared-brief drift.
+  shared-brief drift and covers the active-ticket, overridable-gate and field-revision rules.
+- Active tickets are the unit of adaptation: while a ticket is active its actors may change
+  whatever the change needs (`## Request`, `## Decisions`, `## Plan`, non-goals, fields block,
+  repository and PR) without asking a human first; human permission is reserved for the human lane.
+  The fields block is live state any column may revise in place with a one-line reason (triage's
+  values are starting defaults, a human override is applied in place), the human gates
+  (`human_implement` for `implement: human`, `human_merge` for `risk: high`) are default routes
+  rather than locks, and in chat `general` may edit or comment on any active ticket without moving
+  it or implementing in chat. These rules live once in `factory/agents/_shared.md`; column and
+  actor briefs point at them.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)

@@ -60,14 +60,25 @@ flowchart TD
 
 - `human_triage` is the escalation column: a human comments the decision and the woken actor
   carries out that decided step, or moves the ticket directly.
-- `human_implement` and `human_merge` are human gates: the human's move is the approval itself.
+- `human_implement` and `human_merge` are human gates: the human's move is the approval itself;
+  they are the default routes for `implement: human` and `risk: high`, not locks.
+- While a ticket is active, its actors may change whatever the change needs — `## Request`,
+  `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without
+  asking a human first; human permission is reserved for the human lane. The fields block is live
+  state any column may revise in place with a one-line reason (including raising or lowering
+  `risk`), triage's values are starting defaults, and a human override is applied in place. In
+  chat, `general` may edit or comment on any active ticket directly — refining the body and fields
+  and posting findings — without going through the ticket's column actor, while never moving a
+  ticket or implementing in chat; column ownership governs routing and moving only, and capturing
+  a new ticket still leaves its fields to `triage`.
 - `host` handles any out-of-sandbox act requested with a `## Host request` block and returns the
   ticket to the requesting column's `return:` key; `rollout` is the deploy step only when
   `deploy: yes`.
 - `blocked` is parking with a `## Blocked` block naming the owner and `return:` column; the
   assignee resumes there when the blocker clears.
 - `general` is the chat seat: it can invoke the skills in chat to build a change's context with
-  the person before capturing it with the `change` skill.
+  the person before capturing it with the `change` skill, and under the active-ticket rule it may
+  edit or comment on an active ticket directly without moving it or implementing in chat.
 
 ## Layout
 
@@ -95,8 +106,8 @@ flowchart TD
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
   a stateful fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
   `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
-  `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
-  shared-brief drift checks.
+  `tests/consistency.test.js` — brief/description ownership, documented skill bindings,
+  shared-brief drift checks and active-ticket/gate/field-revision consistency checks.
 - `.codegraph/.gitignore` — the generated CodeGraph ignore rule; the local index and database stay
   machine-local.
 - `CHANGELOG.md` — release notes; `.github/release-please-config.json`,

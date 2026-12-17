@@ -20,6 +20,26 @@ current — its rules, structure, operations and `## Vocabulary` — in the chan
 own vocabulary below governs the factory's terms (ticket, column, handoff, finding, ...), never the
 target project's domain language; the two are separate.
 
+## Active tickets, plan fields and gates
+
+While a ticket exists and is still active, its actors may change whatever the change needs —
+`## Request`, `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR —
+without asking a human first. Human permission is reserved for the human lane (owner/admin-reserved
+operations, secrets and account-level actions).
+
+The fields block is live state, not a lock. Any column may revise it in place when facts change —
+raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode` —
+with a one-line reason in the ticket body. Triage's values are starting defaults; apply a human
+override in place instead of leaving it for a human edit. The human gates (`human_implement` when
+`implement: human`, `human_merge` when `risk: high`) are the default routes for those field values,
+not locks: on a human gate the human's move is still the approval itself, and a comment there wakes
+an agent to answer and apply any human override in place, not to move the ticket.
+
+Column ownership governs routing and moving only. In chat, `general` may edit or comment on any
+active ticket directly — refining its body and fields and posting findings — without going through
+the ticket's column actor, while never moving a ticket or implementing in chat; capturing a new
+ticket still leaves its fields to triage.
+
 Mechanical resumes are exceptions to the "only to a column your brief names" rule:
 - **`blocked` resume** — whenever you move a ticket to `blocked`, write a `## Blocked` block in
 the body naming the reason, the owner or blocker, and `return: <your column key>`. When a wakeup
@@ -127,11 +147,13 @@ through a PR — never coin a second word in a brief or comment.
 | seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host`, the deploy seat is `rollout` | — |
 | brief | the whole instructions a run follows: `agents/_shared.md` + this glossary + the actor or column instructions | — |
 | human column | `human_triage`, `human_implement`, `human_merge`: a ticket waits there for a human | — |
-| human gate | `human_implement` and `human_merge`: the human's move is the approval; a comment wakes an agent to answer, not to move the ticket | approval stage |
+| active ticket | a ticket that exists and has not reached a done or cancelled column; its actors may change anything the change needs without asking a human first | — |
+| human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `risk: high`, overridable by a field revision; the human's move is the approval and a comment wakes an agent to answer, not to move the ticket | approval stage |
 | human lane | steps only a human may take: owner/admin-reserved operations, secrets, account-level actions | human path |
 | lane | the ticket's route choice: `design` (spec + plan) or `fast` (straight to implement) | track |
-| risk | the ticket's plan field `low` or `high`; `high` requires verification and a human merge gate | — |
-| plan fields | the ticket body's `lane`, `risk`, `deploy`, `verify`, `implement`, `merge_mode`, plus `rollback` when `deploy: yes` | — |
+| risk | the ticket's plan field `low` or `high`; `high` routes to verification and a human merge gate by default and is revisable in place with a one-line reason | — |
+| plan fields | the ticket body's live fields block: `lane`, `risk`, `deploy`, `verify`, `implement`, `merge_mode`, plus `rollback` when `deploy: yes`; any column may revise it in place with a one-line reason | — |
+| field revision | an in-place change to the fields block by any column or human override, stating a one-line reason in the ticket body | — |
 | route | moving a ticket to a column its brief names, or back per a mechanical resume | — |
 | preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable | pre-check |
 | review round | one findings → `implement` → `review` pass; at most 3, the 4th escalates | iteration, review loop |

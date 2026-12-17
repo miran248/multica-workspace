@@ -91,3 +91,67 @@ test('the repository commits CodeGraph hygiene and the generic discovery line', 
   assert.ok(norm(read('AGENTS.md')).includes(discoveryLine),
     'AGENTS.md carries the generic discovery line');
 });
+
+test('the shared brief states active-ticket, overridable-gate and field-revision rules', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /While a ticket exists and is still active, its actors may change whatever the change needs[\s\S]*`## Request`, `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR[\s\S]*without asking a human first/);
+  assert.match(shared,
+    /Human permission is reserved for the human lane \(owner\/admin-reserved operations, secrets and account-level actions\)/);
+  assert.match(shared,
+    /fields block is live state, not a lock[\s\S]*Any column may revise it in place[\s\S]*raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`[\s\S]*one-line reason/);
+  assert.match(shared,
+    /Triage's values are starting defaults[\s\S]*apply a human override in place instead of leaving it for a human edit/);
+  assert.match(shared,
+    /human gates \(`human_implement` when `implement: human`, `human_merge` when `risk: high`\) are the default routes[\s\S]*not locks/);
+  assert.match(shared, /Column ownership governs routing and moving only/);
+  assert.match(shared,
+    /In chat, `general` may edit or comment on any active ticket directly[\s\S]*without going through the ticket's column actor, while never moving a ticket or implementing in chat; capturing a new ticket still leaves its fields to triage/);
+});
+
+test('column and actor briefs point at the shared active-ticket and field rules', () => {
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general,
+    /shared brief's active-ticket rule[\s\S]*edit or comment directly[\s\S]*without going through its column actor/);
+  assert.match(general, /never moving a ticket or implementing in chat/);
+  assert.match(general, /for a new ticket the `triage` actor owns the fields/);
+
+  const triage = norm(read('factory/columns/triage.md'));
+  assert.match(triage, /starting defaults; the shared brief's field-revision rule governs later revisions and human overrides/);
+  assert.doesNotMatch(triage, /frozen/i);
+
+  const review = norm(read('factory/columns/review.md'));
+  assert.match(review, /shared brief's field-revision rule[\s\S]*raising or lowering `risk`/);
+  assert.doesNotMatch(review, /never lower/i);
+
+  const implement = norm(read('factory/columns/implement.md'));
+  assert.match(implement, /shared brief's active-ticket and field-revision rules/);
+
+  const plan = norm(read('factory/columns/plan.md'));
+  assert.match(plan, /fields block is live state under the shared brief's field-revision rule/);
+
+  const humanMerge = norm(read('factory/columns/human_merge.md'));
+  assert.match(humanMerge, /lowers the risk, revise `risk`[\s\S]*shared brief's field-revision rule/);
+});
+
+test('the vocabulary table carries active-ticket, field-revision and overridable-gate terms', () => {
+  const shared = read('factory/agents/_shared.md');
+  const section = shared.slice(shared.indexOf('## Vocabulary'));
+  assert.match(section, /^\| active ticket \|[^\n]*without asking a human first/m);
+  assert.match(section, /^\| field revision \|[^\n]*one-line reason/m);
+  assert.match(section, /^\| human gate \|[^\n]*default routes[^\n]*overridable by a field revision/m);
+  assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
+  assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place/m);
+});
+
+test('README, factory README and AGENTS.md document the active-ticket rules', () => {
+  for (const file of ['README.md', 'factory/README.md', 'AGENTS.md']) {
+    const text = norm(read(file));
+    assert.match(text, /active ticket/i, `${file}: names active tickets`);
+    assert.match(text, /fields block is live state/i, `${file}: describes the live fields block`);
+    assert.match(text, /starting defaults/i, `${file}: names triage's values as starting defaults`);
+    assert.match(text, /human override/i, `${file}: says a human override is applied in place`);
+    assert.match(text, /not locks|rather than locks/i, `${file}: says human gates are overridable default routes`);
+    assert.match(text, /general[^\n]*edit or comment/i, `${file}: states general's active-ticket edit/comment rule`);
+  }
+});

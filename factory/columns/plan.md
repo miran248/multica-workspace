@@ -1,7 +1,8 @@
 Read the ticket's `## Request` and `## Decisions`. Write `## Plan` in the ticket body: scope,
 non-goals, the ordered steps, the checks to run, and the fields block (`lane`, `risk`, `deploy`,
 `verify`, `implement`, `merge_mode`) plus a `rollback` block with command and trigger when
-`deploy: yes`. Keep the plan small enough for one review pass; split into a separate linked
+`deploy: yes`; the fields block is live state under the shared brief's field-revision rule. Keep
+the plan small enough for one review pass; split into a separate linked
 change only when the human agrees — create the split with `--parent <this-ticket-id>` (plus
 `--blocked-by <this-ticket-id>` when it must wait for this change), arm
 `multica issue wakeup create <this-ticket-id> --until-children-done --instruction "<what to do

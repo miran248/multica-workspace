@@ -22,10 +22,25 @@ is bound implicitly, and every named project is preflighted before any write.
   per-actor assignments.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 
+## Active tickets and plan fields
+
+While a ticket is active, its actors may change whatever the change needs — `## Request`,
+`## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without asking
+a human first; human permission is reserved for the human lane. The fields block is live state,
+not a lock: any column may revise it in place with a one-line reason (raising or lowering `risk`,
+or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`), triage's values are starting
+defaults, and a human override is applied in place instead of left for a human edit. The human
+gates (`human_implement` when `implement: human`, `human_merge` when `risk: high`) remain the
+default routes, not locks. In chat, `general` may edit or comment on any active ticket directly —
+refining the body and fields and posting findings — without going through its column actor, while
+never moving a ticket or implementing in chat; column ownership governs routing and moving only,
+and capturing a new ticket still leaves its fields to `triage`.
+
 ## Where a rule lives
 
-- `agents/_shared.md` — the universal run contract and the `## Vocabulary` table; loaded by every
-  actor on every run.
+- `agents/_shared.md` — the universal run contract (including active-ticket adaptation, live
+  field revision, overridable gates and `general`'s chat edit/comment authority) and the
+  `## Vocabulary` table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
