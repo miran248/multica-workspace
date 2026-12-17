@@ -58,6 +58,7 @@ else if (cmd === 'agent create') {
   out(s.agents.find(x => x.id === pos[3]).skills);
 } else if (cmd === 'agent skills' && pos[2] === 'set') {
   const a = s.agents.find(x => x.id === pos[3]);
+  if (!argv.includes('--skill-ids')) { process.stderr.write("--skill-ids is required (comma-separated skill IDs; use --skill-ids '' to clear all)\\n"); process.exit(1); }
   const raw = flag('skill-ids');
   const wanted = raw ? String(raw).split(',') : [];
   a.skills = s.skills.filter(x => wanted.includes(x.id)).map(x => ({ id: x.id, name: x.name, description: x.description, enabled: true }));
@@ -216,6 +217,22 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(sync.triggers.length, 1);
   assert.equal(sync.triggers[0].cron_expression, '0 8 * * *');
   assert.match(sync.description, /release tag/);
+});
+
+test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  const s = f.state();
+  const triage = s.agents.find(a => a.name === 'triage');
+  const change = s.skills.find(k => k.name === 'change');
+  triage.skills = [{ id: change.id, name: change.name, description: change.description, enabled: true }];
+  writeFileSync(f.statePath, JSON.stringify(s, null, 2));
+
+  const plan = f.run([]);
+  assert.ok(plan.operations.includes('skill set triage: change -> (none)'));
+  f.run(['--apply']);
+  assert.deepEqual(f.state().agents.find(a => a.name === 'triage').skills, []);
+  assert.deepEqual(f.run([]).operations, []);
 });
 
 test('factory sync --retire is idempotent and leaves the old planner untouched', t => {
