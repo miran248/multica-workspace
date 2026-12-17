@@ -47,21 +47,24 @@ rules, structure, operations and `## Vocabulary`. The change's PR keeps it curre
 `domain-modeling`, `review`); the factory's own `## Vocabulary` in `_shared.md` governs factory
 terms only and is never the target project's domain language.
 
-Repository hygiene is also universal and lives only in `agents/_shared.md`: on the first
-interaction with a target repository, an actor applies CodeGraph's hygiene and modernizes the
-stale knowledge layout in that same change rather than leaving old constructs in place. Live
-knowledge — including `GLOSSARY.md`, stale `docs/` trees, indexes and duplicated docs — is folded
-into `AGENTS.md` (rules, structure, operations, `## Vocabulary`) and `README.md`; the latest
-point-in-time record conclusions are inlined into `AGENTS.md` as current rules and the record
-files and other obsolete constructs are deleted rather than kept as linked archives (git history
-preserves them, and a conclusion that once held true must not be silently trusted, so re-derive
-or test any uncertain conclusion instead). Cleanup stays bounded to the repository's knowledge
-surface and its links, and no per-repository tickets are created to retrofit it. A
-repository-specific documentation contract is opt-in, never an automatic exception: a ticket may
-explicitly say — in its Request or in a human comment before or at ticket start — to respect that
-repository's docs contract (the escape hatch) or to override it. The default is to modernize, so
-any repository can be brought up to date unless the ticket explicitly says to respect its
-contract.
+Repository hygiene is also universal and lives only in `agents/_shared.md`. On the first
+interaction with a target repository, an actor applies CodeGraph's hygiene in that change; the
+Change factory contract for repository knowledge applies in any change touching the repository,
+not only the first interaction. Under that contract, live knowledge — including `GLOSSARY.md`,
+stale `docs/` trees, indexes and duplicated docs — is folded into `AGENTS.md` (rules, structure,
+operations, `## Vocabulary`) and `README.md`; the latest point-in-time record conclusions are
+inlined into `AGENTS.md` as current rules and the record files and other obsolete constructs are
+deleted rather than kept as linked archives (git history preserves them, and a conclusion that
+once held true must not be silently trusted, so re-derive or test any uncertain conclusion
+instead). Cleanup stays bounded to the repository's knowledge surface and its links, and no
+per-repository tickets are created to retrofit it. The only linked knowledge exceptions are a
+migration runbook and release notes. Respect the target repository's own documentation contract
+by default; applying the Change factory contract is opt-in, and an active ticket is the
+authorization: when a ticket exists and is still active, its actor may apply the Change factory
+contract as part of that change without a separate human comment or approval. Respecting the
+repository's own documentation contract remains the explicit escape hatch a ticket can request —
+in its Request or in a human comment before or at ticket start — instead of applying the Change
+factory contract.
 
 ## Usage
 

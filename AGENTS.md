@@ -26,12 +26,17 @@ name; the sync derives all of them from the live platform. Keep it that way.
   when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
   `.codegraph/` to the root `.gitignore`.
-- Repository hygiene follows the shared brief: the repository's live knowledge lives in this file
-  and `README.md`, with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
+- Repository hygiene follows the shared brief: CodeGraph's hygiene applies on the first interaction,
+  and the Change factory contract for repository knowledge applies in any change touching the
+  repository. Under that contract the repository's live knowledge lives in this file and
+  `README.md` — except the legacy migration runbook `MIGRATION.md` and release notes
+  `CHANGELOG.md` — with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
   archive; point-in-time record conclusions are inlined here as current rules and their files
-  deleted, and cleanup stays bounded to the knowledge surface and its links. A repository-specific
-  documentation contract is respected only when a ticket explicitly says so in its Request or a
-  human comment before or at ticket start; the default is to modernize.
+  deleted, and cleanup stays bounded to the knowledge surface and its links. Respect a target
+  repository's own documentation contract by default; applying the Change factory contract is
+  opt-in, and an active ticket authorizes it without a separate human comment or approval, while a
+  ticket can explicitly request its own contract as the escape hatch in its Request or a human
+  comment before or at ticket start.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace

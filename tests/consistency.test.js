@@ -77,27 +77,31 @@ test('the shared brief carries the CodeGraph, hygiene and current-state rules', 
   assert.match(shared, /states only what is true now[\s\S]*history stays in git and the issue thread/);
 });
 
-test('the shared brief modernizes stale knowledge layout and keeps docs contracts opt-in', () => {
+test('the shared brief applies the Change factory knowledge contract and keeps docs contracts opt-in', () => {
   const shared = norm(read('factory/agents/_shared.md'));
-  assert.match(shared, /Modernize the target repository's stale knowledge layout in that same change[\s\S]*fold live knowledge — including `GLOSSARY\.md`, stale `docs\/` trees, indexes and duplicated docs — into `AGENTS\.md` \(rules, structure, operations, `## Vocabulary`\) and `README\.md`/);
+  assert.match(shared, /Change factory contract for repository knowledge applies in any change touching the target repository, not only the first interaction[\s\S]*fold live knowledge — including `GLOSSARY\.md`, stale `docs\/` trees, indexes and duplicated docs — into `AGENTS\.md` \(rules, structure, operations, `## Vocabulary`\) and `README\.md`/);
   assert.match(shared, /Inline the latest point-in-time record conclusions into `AGENTS\.md` as current rules[\s\S]*delete the record files and other obsolete constructs rather than keeping linked archives[\s\S]*git history preserves them[\s\S]*re-derive or test any uncertain conclusion/);
-  assert.match(shared, /cleanup bounded to the repository's knowledge surface and its links/);
+  assert.match(shared, /cleanup bounded to the repository's knowledge surface and its links[\s\S]*The only linked knowledge exceptions are a migration runbook and release notes/);
   assert.match(shared, /Do not create per-repository tickets to retrofit this hygiene/);
-  assert.match(shared, /documentation contract is opt-in, never an automatic exception[\s\S]*Request or in a human comment before or at ticket start[\s\S]*respect that repository's docs contract \(the escape hatch\) or to override it[\s\S]*default is to modernize[\s\S]*unless the ticket explicitly says to respect its contract/);
+  assert.match(shared, /Respect the target repository's own documentation contract by default; applying the Change factory contract is opt-in, and an active ticket is the authorization[\s\S]*without a separate human comment or approval[\s\S]*explicit escape hatch[\s\S]*Request or in a human comment before or at ticket start/);
 });
 
-test('the repository docs state the knowledge modernization rule', () => {
+test('the repository docs state the Change factory knowledge contract and opt-in rule', () => {
   for (const file of ['README.md', 'factory/README.md']) {
     const text = norm(read(file));
+    assert.match(text, /Change factory contract for repository knowledge:? applies in any change touching the (?:target )?repository, not only the first interaction/,
+      `${file} scopes the knowledge contract to any change, not only the first interaction`);
     assert.match(text, /`GLOSSARY\.md`, stale `docs\/` trees, indexes and duplicated docs/,
       `${file} names the stale knowledge constructs`);
     assert.match(text, /`AGENTS\.md` \(rules, structure, operations, `## Vocabulary`\) and `README\.md`/,
       `${file} documents folding live knowledge into AGENTS.md and README.md`);
-    assert.match(text, /documentation contract is opt-in, never an automatic exception[\s\S]*Request or in a human comment before or at ticket start/,
-      `${file} documents the opt-in documentation contract`);
+    assert.match(text, /The only linked knowledge exceptions are a migration runbook and release notes/,
+      `${file} names the explicit linked knowledge exceptions`);
+    assert.match(text, /Respect the target repository's own documentation contract by default; applying the Change factory contract is opt-in[\s\S]*active ticket[\s\S]*explicit escape hatch[\s\S]*Request or in a human comment before or at ticket start/,
+      `${file} documents the flipped default and opt-in Change factory contract`);
   }
   const agents = norm(read('AGENTS.md'));
-  assert.match(agents, /Repository hygiene follows the shared brief[\s\S]*live knowledge lives in this file[\s\S]*`README\.md`[\s\S]*`GLOSSARY\.md`[\s\S]*`docs\/`[\s\S]*record conclusions are inlined here as current rules[\s\S]*documentation contract is respected only when a ticket explicitly says so in its Request or a human comment before or at ticket start/);
+  assert.match(agents, /Repository hygiene follows the shared brief[\s\S]*Change factory contract for repository knowledge applies in any change touching the repository[\s\S]*live knowledge lives in this file[\s\S]*`README\.md`[\s\S]*migration runbook `MIGRATION\.md` and release notes `CHANGELOG\.md`[\s\S]*`GLOSSARY\.md`[\s\S]*`docs\/`[\s\S]*record conclusions are inlined here as current rules[\s\S]*Respect a target repository's own documentation contract by default[\s\S]*active ticket authorizes it without a separate human comment or approval/);
 });
 
 test('the repository commits CodeGraph hygiene and the generic discovery line', () => {

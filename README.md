@@ -110,25 +110,27 @@ retired with the Change factory; its history remains in Git.
 ## Repository hygiene
 
 Repository hygiene is part of the shared contract in
-[`factory/agents/_shared.md`](factory/agents/_shared.md), so every actor applies it on the first
-interaction with a target repository as part of the change already touching it — never as a
-per-repository retrofit ticket.
+[`factory/agents/_shared.md`](factory/agents/_shared.md), applied as part of the change touching a
+target repository — never as a per-repository retrofit ticket.
 
-- CodeGraph: run `codegraph init -y`, commit the generated `.codegraph/.gitignore`, never add
-  `.codegraph/` to the root `.gitignore`, and add the generic discovery line to the target
-  repository's `AGENTS.md`.
-- Knowledge layout: fold live knowledge — including `GLOSSARY.md`, stale `docs/` trees, indexes
-  and duplicated docs — into `AGENTS.md` (rules, structure, operations, `## Vocabulary`) and
-  `README.md`. Inline the latest point-in-time record conclusions into `AGENTS.md` as current
-  rules and delete the record files and other obsolete constructs rather than keeping linked
-  archives: git history preserves them, and a conclusion that once held true must not be silently
-  trusted, so re-derive or test any uncertain conclusion instead. Keep the cleanup bounded to the
-  repository's knowledge surface and its links.
-- A repository-specific documentation contract is opt-in, never an automatic exception: a ticket
-  may explicitly say — in its Request or in a human comment before or at ticket start — to respect
-  that repository's docs contract (the escape hatch) or to override it. The default is to
-  modernize, so any repository can be brought up to date unless the ticket explicitly says to
-  respect its contract.
+- CodeGraph: on the first interaction with a target repository, run `codegraph init -y`, commit
+  the generated `.codegraph/.gitignore`, never add `.codegraph/` to the root `.gitignore`, and add
+  the generic discovery line to the repository's `AGENTS.md`.
+- Change factory contract for repository knowledge: applies in any change touching the target
+  repository, not only the first interaction. Fold live knowledge — including `GLOSSARY.md`,
+  stale `docs/` trees, indexes and duplicated docs — into `AGENTS.md` (rules, structure,
+  operations, `## Vocabulary`) and `README.md`. Inline the latest point-in-time record conclusions
+  into `AGENTS.md` as current rules and delete the record files and other obsolete constructs
+  rather than keeping linked archives: git history preserves them, and a conclusion that once held
+  true must not be silently trusted, so re-derive or test any uncertain conclusion instead. Keep
+  the cleanup bounded to the repository's knowledge surface and its links. The only linked
+  knowledge exceptions are a migration runbook and release notes.
+- Respect the target repository's own documentation contract by default; applying the Change
+  factory contract is opt-in, and an active ticket is the authorization. When a ticket exists and
+  is still active, its actor may apply the Change factory contract as part of that change without
+  a separate human comment or approval. Respecting the repository's own documentation contract
+  remains the explicit escape hatch a ticket can request — in its Request or in a human comment
+  before or at ticket start — instead of applying the Change factory contract.
 
 ## Install and apply
 
