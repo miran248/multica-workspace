@@ -18,7 +18,6 @@
       "timezone": "UTC",
       "agent": "triage",
       "mode": "run_only",
-      "status": "active",
       "prompt": "sweep.md"
     },
     {
@@ -27,7 +26,6 @@
       "timezone": "UTC",
       "agent": "general",
       "mode": "run_only",
-      "status": "paused",
       "prompt": "sync.md"
     }
   ],

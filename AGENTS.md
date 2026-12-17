@@ -36,7 +36,8 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `--apply`, read every write back, and converge to zero operations on a second run. Project
   bindings come only from `--project` and are preflighted before any write; `--apply` converges
   workspace skills to the declared catalogue and removes Change columns from the workspace
-  `Default` workflow, which still accepts every status.
+  `Default` workflow, which still accepts every status. Autopilot enabled/disabled status is
+  owned in the workspace and never changed by sync.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called

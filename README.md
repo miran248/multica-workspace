@@ -136,8 +136,9 @@ credentials and read the live workspace state before writing anything.
    vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
    the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed
    while it still accepts every status), project bindings passed with `--project`, and the
-   `Factory sweep` (active) and `Factory sync` (paused) autopilots. Permissions are create-time
-   only, so an existing agent is never retried on an owner/admin-reserved update.
+   `Factory sweep` and `Factory sync` autopilots. Each autopilot's enabled/disabled status is
+   owned in the workspace and never changed by sync. Permissions are create-time only, so an
+   existing agent is never retried on an owner/admin-reserved update.
 5. **Read back**: run `just plan --project <name>` again — it must print `"status":
    "configured"` with `"operations": []`, with no stale legacy skill or `Default` column left
    behind. A second `just apply --project <name>` is a no-op; after retirement no stale legacy
@@ -148,8 +149,8 @@ credentials and read the live workspace state before writing anything.
    In short: `just retire-plan` reviews the retirement, `just retire` applies it, and the
    owner/admin-only removal of the legacy `hold-reason` property stays with the human lane.
 
-Releases are automated by release-please on `main`; `Factory sync` stays paused until enabled in
-the workspace.
+Releases are automated by release-please on `main`; enable or pause `Factory sync` in the
+workspace and sync leaves that live status untouched.
 
 ## Vocabulary
 

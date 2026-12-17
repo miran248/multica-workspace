@@ -28,6 +28,12 @@ test('every agent-handled column has its own actor and every declared file exist
   }
 });
 
+test('autopilot specs do not declare workspace-owned status', () => {
+  for (const ap of cfg.autopilots) {
+    assert.equal(Object.hasOwn(ap, 'status'), false, `${ap.title} must not declare status`);
+  }
+});
+
 test('the declaration hardcodes no project binding', () => {
   assert.equal(Object.hasOwn(cfg, 'projects'), false, 'projects must come only from --project');
 });
