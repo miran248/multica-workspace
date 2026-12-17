@@ -28,26 +28,23 @@ workspace that is still on the legacy `Factory` workflow.
 1. **Plan the Change factory** (writes nothing):
 
    ```sh
-   just plan
-   # or: node factory/sync.js
+   just plan --project <name>
+   # or: node factory/sync.js --project <name>
    ```
 
-   Bind any extra projects that should use the `Change` workflow:
-
-   ```sh
-   just apply --project <name>
-   ```
+   Pass `--project <name>` (repeatable) for each extra project that should use the `Change`
+   workflow, and pass the same flags to the apply and readback below.
 
 2. **Apply the Change factory**, then read it back:
 
    ```sh
-   just apply
-   just plan          # expect: status "configured", operations []
+   just apply --project <name>
+   just plan --project <name>          # expect: status "configured", operations []
    ```
 
    This converges the Change workflow columns (colours and icons), the 14 actors (instructions,
    the shared vocabulary, model, thinking level, concurrency cap), the declared workspace skills
-   and assignments (undeclared legacy skills are deleted), the workflow handoffs, the project
+   and assignments (undeclared skills are deleted), the workflow handoffs, the project
    bindings passed with `--project` (none are bound implicitly, and every named project is
    preflighted before any write), the workspace `Default` workflow (Change columns are removed
    while it still accepts every status), and the `Factory sweep` (active) and `Factory sync`
@@ -93,7 +90,7 @@ workspace that is still on the legacy `Factory` workflow.
 6. **Read back the workspace**:
 
    ```sh
-   just retire-plan   # expect: status "configured", operations []
+   just retire-plan --project <name>   # expect: status "configured", operations []
    multica workflow list --output json
    ```
 
