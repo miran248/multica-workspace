@@ -107,6 +107,29 @@ flowchart TD
 The legacy epic Factory catalogue (roles, routes, project scripts and old `just` recipes) was
 retired with the Change factory; its history remains in Git.
 
+## Repository hygiene
+
+Repository hygiene is part of the shared contract in
+[`factory/agents/_shared.md`](factory/agents/_shared.md), so every actor applies it on the first
+interaction with a target repository as part of the change already touching it — never as a
+per-repository retrofit ticket.
+
+- CodeGraph: run `codegraph init -y`, commit the generated `.codegraph/.gitignore`, never add
+  `.codegraph/` to the root `.gitignore`, and add the generic discovery line to the target
+  repository's `AGENTS.md`.
+- Knowledge layout: fold live knowledge — including `GLOSSARY.md`, stale `docs/` trees, indexes
+  and duplicated docs — into `AGENTS.md` (rules, structure, operations, `## Vocabulary`) and
+  `README.md`. Inline the latest point-in-time record conclusions into `AGENTS.md` as current
+  rules and delete the record files and other obsolete constructs rather than keeping linked
+  archives: git history preserves them, and a conclusion that once held true must not be silently
+  trusted, so re-derive or test any uncertain conclusion instead. Keep the cleanup bounded to the
+  repository's knowledge surface and its links.
+- A repository-specific documentation contract is opt-in, never an automatic exception: a ticket
+  may explicitly say — in its Request or in a human comment before or at ticket start — to respect
+  that repository's docs contract (the escape hatch) or to override it. The default is to
+  modernize, so any repository can be brought up to date unless the ticket explicitly says to
+  respect its contract.
+
 ## Install and apply
 
 Run these steps from the workspace's own runtime — the commands use that runtime's `multica`

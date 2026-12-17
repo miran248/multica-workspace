@@ -101,6 +101,21 @@ that change: run `codegraph init -y`, commit the generated `.codegraph/.gitignor
 Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always read the exact file before editing.
 ```
 
+Modernize the target repository's stale knowledge layout in that same change rather than leaving
+old constructs in place: fold live knowledge — including `GLOSSARY.md`, stale `docs/` trees,
+indexes and duplicated docs — into `AGENTS.md` (rules, structure, operations, `## Vocabulary`) and
+`README.md`. Inline the latest point-in-time record conclusions into `AGENTS.md` as current rules
+and delete the record files and other obsolete constructs rather than keeping linked archives:
+git history preserves them, and a conclusion that once held true must not be silently trusted, so
+re-derive or test any uncertain conclusion instead. Keep this cleanup bounded to the repository's
+knowledge surface and its links.
+
+A repository-specific documentation contract is opt-in, never an automatic exception: a ticket may
+explicitly say — in its Request or in a human comment before or at ticket start — to respect that
+repository's docs contract (the escape hatch) or to override it. The default is to modernize, so
+any repository can be brought up to date unless the ticket explicitly says to respect its
+contract.
+
 Do not create per-repository tickets to retrofit this hygiene; it lands with the change already
 touching the repository.
 

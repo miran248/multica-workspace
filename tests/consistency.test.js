@@ -77,6 +77,29 @@ test('the shared brief carries the CodeGraph, hygiene and current-state rules', 
   assert.match(shared, /states only what is true now[\s\S]*history stays in git and the issue thread/);
 });
 
+test('the shared brief modernizes stale knowledge layout and keeps docs contracts opt-in', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /Modernize the target repository's stale knowledge layout in that same change[\s\S]*fold live knowledge — including `GLOSSARY\.md`, stale `docs\/` trees, indexes and duplicated docs — into `AGENTS\.md` \(rules, structure, operations, `## Vocabulary`\) and `README\.md`/);
+  assert.match(shared, /Inline the latest point-in-time record conclusions into `AGENTS\.md` as current rules[\s\S]*delete the record files and other obsolete constructs rather than keeping linked archives[\s\S]*git history preserves them[\s\S]*re-derive or test any uncertain conclusion/);
+  assert.match(shared, /cleanup bounded to the repository's knowledge surface and its links/);
+  assert.match(shared, /Do not create per-repository tickets to retrofit this hygiene/);
+  assert.match(shared, /documentation contract is opt-in, never an automatic exception[\s\S]*Request or in a human comment before or at ticket start[\s\S]*respect that repository's docs contract \(the escape hatch\) or to override it[\s\S]*default is to modernize[\s\S]*unless the ticket explicitly says to respect its contract/);
+});
+
+test('the repository docs state the knowledge modernization rule', () => {
+  for (const file of ['README.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /`GLOSSARY\.md`, stale `docs\/` trees, indexes and duplicated docs/,
+      `${file} names the stale knowledge constructs`);
+    assert.match(text, /`AGENTS\.md` \(rules, structure, operations, `## Vocabulary`\) and `README\.md`/,
+      `${file} documents folding live knowledge into AGENTS.md and README.md`);
+    assert.match(text, /documentation contract is opt-in, never an automatic exception[\s\S]*Request or in a human comment before or at ticket start/,
+      `${file} documents the opt-in documentation contract`);
+  }
+  const agents = norm(read('AGENTS.md'));
+  assert.match(agents, /Repository hygiene follows the shared brief[\s\S]*live knowledge lives in this file[\s\S]*`README\.md`[\s\S]*`GLOSSARY\.md`[\s\S]*`docs\/`[\s\S]*record conclusions are inlined here as current rules[\s\S]*documentation contract is respected only when a ticket explicitly says so in its Request or a human comment before or at ticket start/);
+});
+
 test('the repository commits CodeGraph hygiene and the generic discovery line', () => {
   const codegraphIgnore = read('.codegraph/.gitignore');
   assert.match(codegraphIgnore, /^# CodeGraph data files/);

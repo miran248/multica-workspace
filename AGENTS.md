@@ -26,6 +26,12 @@ name; the sync derives all of them from the live platform. Keep it that way.
   when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
   `.codegraph/` to the root `.gitignore`.
+- Repository hygiene follows the shared brief: the repository's live knowledge lives in this file
+  and `README.md`, with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
+  archive; point-in-time record conclusions are inlined here as current rules and their files
+  deleted, and cleanup stays bounded to the knowledge surface and its links. A repository-specific
+  documentation contract is respected only when a ticket explicitly says so in its Request or a
+  human comment before or at ticket start; the default is to modernize.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
