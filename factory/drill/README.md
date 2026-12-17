@@ -14,8 +14,16 @@ node factory/drill/run.js --manifest .local/drill/manifest.json --project <name>
 
 # Phase B — manifest from a benchmark export (8 instances)
 node factory/drill/plan.js --benchmark path/to/swe-rebench-8.json --limit 8
-node factory/drill/run.js --manifest .local/drill/manifest.json --project <name> --apply
+node factory/drill/run.js --manifest .local/drill/manifest.json --project-prefix <prefix> --apply
 ```
+
+For Phase B every instance has its own repository and base commit, so `--project-prefix` creates
+one private seed repository per task (tree of the instance repository at `base_commit`, on
+`main`), one project on the Change workflow bound to it, and the replay ticket in that project's
+`triage` column. Pass `--no-wait` to create the targets and tickets and return immediately, and
+`--once` to poll/collect once and apply the scripted-human acts (state is recovered from the live
+projects when `.local/drill/results.json` is absent). `--patch-dir <dir>` saves each finished
+PR's diff as `<instance-id>.patch`.
 
 Generated manifests and results default to `.local/drill/` (gitignored). Neither script names a
 private project or repository: the target project is passed at run time with `--project <name>`.
@@ -50,7 +58,9 @@ factory lands cleanly and what it costs per resolved task, not a benchmark score
 
 The benchmark harness owns evaluation: the held-out tests are run by the SWE-rebench harness, not
 by the factory's `verify` column. The manifest holds only the instance id, repo, base commit and
-problem statement; `test_patch` is never placed in the ticket.
+problem statement; `test_patch` and the gold `patch` are never placed in the ticket. The current
+driver records factory process metrics and the predicted patch; `resolved` and cost per resolved
+instance stay null until the benchmark harness evaluates those saved patches.
 
 ## Fairness rules (both phases)
 
@@ -58,8 +68,12 @@ problem statement; `test_patch` is never placed in the ticket.
   image and same scripted-human policy across compared runs.
 - The scripted human stand-in is deterministic and identical in both phases: it answers a spec
   recap with `go`, records the `## Human evidence` a `## Human request` asks for only when the
-  request is a read-only check, and returns the ticket to its `return:` column. It **never** runs
-  a host command, never handles secrets or owner/admin operations, and never approves a merge.
+  request is a read-only check, and returns the ticket to its `return:` column; on a plain
+  `human_triage` escalation it records the decision `continue` and routes to `implement`. It
+  **never** runs a host command, never handles secrets or owner/admin operations, and never
+  approves a merge: a `human_merge` (or `human_implement`) stop is recorded as `needs_human` and
+  left parked for a real person. Every scripted act is recorded under `scripted_human` and counted
+  in `human_touches` beside the timeline's human-column entries.
 - Count "human input needed" separately from wall-clock: the stops where the scripted stand-in
   had to act are the ceremony difference the drill is pricing.
 

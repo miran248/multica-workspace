@@ -110,13 +110,15 @@ if (benchmark) {
   const items = Array.isArray(data) ? data : data.instances ?? data.tasks ?? [];
   if (!items.length) { console.error('benchmark file carries no instances'); process.exit(1); }
   for (const item of items.slice(0, cap)) {
+    const firstLine = String(item.problem_statement ?? item.problem ?? item.request ?? '').split('\n')[0].trim();
     manifest.tasks.push({
       id: item.instance_id ?? item.id,
-      title: item.title ?? item.instance_id ?? item.id,
+      title: item.title ?? (firstLine || item.instance_id || item.id),
       repo: item.repo ?? item.repo_name ?? null,
       base_commit: item.base_commit ?? null,
       request: item.problem_statement ?? item.problem ?? item.request ?? '',
       non_goals: item.non_goals ?? '',
+      difficulty: item.meta?.llm_score?.difficulty_score ?? item.difficulty ?? null,
       evaluation: 'held-out benchmark tests (run by the benchmark harness, not the factory)',
       baseline: null,
     });
