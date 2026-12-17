@@ -75,7 +75,7 @@ flowchart TD
     destination columns.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/`, `skills/review/` — factory-local skills.
+  - `skills/change/` — the factory-local `change` skill.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `README.md` — the factory's behaviour, usage and boundaries.
@@ -86,7 +86,8 @@ flowchart TD
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks.
-- `CHANGELOG.md`, `version.txt`, `release-please-config.json`, `.release-please-manifest.json`,
+- `CHANGELOG.md` — release notes; `.github/release-please-config.json`,
+  `.github/release-please-manifest.json`, `.github/version.txt` and
   `.github/workflows/release-please.yaml` — release automation.
 - `LICENSE`, `NOTICE`.
 

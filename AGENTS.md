@@ -35,4 +35,8 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - `factory/sync.js` is pure Node stdlib + the `multica` CLI: plan by default, write only with
   `--apply`, read every write back, and converge to zero operations on a second run.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
-  deleted rather than kept.
+  deleted rather than kept. A skill is for a method shared by more than one actor or an optional
+  deep playbook; a single-actor always-on method belongs in that actor's brief. Universal rules
+  live in `factory/agents/_shared.md`, the actor's identity/boundaries/method in
+  `factory/agents/<actor>.md`, and the step's procedure and routes in `factory/columns/<key>.md`;
+  a rule keeps one home and other briefs point at it rather than restating it.

@@ -17,6 +17,8 @@
     { "type": "deps", "section": "Dependencies" }
   ],
   "packages": {
-    ".": {}
+    ".": {
+      "version-file": ".github/version.txt"
+    }
   }
 }

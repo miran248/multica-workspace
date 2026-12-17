@@ -310,8 +310,7 @@
       "description": "Use when a chat message asks for a change to a repository: capture it as one ticket and move it to triage.",
       "content": "skills/change/SKILL.md",
       "agents": [
-        "general",
-        "triage"
+        "general"
       ]
     },
     {
@@ -377,20 +376,6 @@
         "general",
         "implement",
         "debug"
-      ]
-    },
-    {
-      "name": "setup-multica-project",
-      "content": "../skills/setup-multica-project/SKILL.md",
-      "agents": [
-        "general"
-      ]
-    },
-    {
-      "name": "review",
-      "content": "skills/review/SKILL.md",
-      "agents": [
-        "review"
       ]
     }
   ]

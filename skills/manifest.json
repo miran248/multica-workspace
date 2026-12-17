@@ -62,13 +62,6 @@
         "status": "identical",
         "upstream": "prototype"
       }
-    },
-    {
-      "logical_id": "setup-multica-project",
-      "provenance": {
-        "status": "rewrite",
-        "upstream": "setup-matt-pocock-skills"
-      }
     }
   ]
 }

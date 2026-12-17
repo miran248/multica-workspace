@@ -12,11 +12,26 @@ should use the workflow.
   tokens name the allowed destination columns for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
-- `skills/change/SKILL.md` — the `change` skill assigned to `general` and `triage`.
-- `skills/review/SKILL.md` — the factory's two-axis review skill assigned to `review`.
+- `skills/change/SKILL.md` — the factory-local `change` skill assigned to `general`.
 - `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`, and is declared `paused` until enabled.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
+
+## Where a rule lives
+
+- `agents/_shared.md` — the universal run contract and the `## Vocabulary` table; loaded by every
+  actor on every run.
+- `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
+  provisioned as part of the actor's instructions and loaded on every run of that actor.
+- `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
+  ticket sits in that column. Its `{{status:<key>}}` tokens name the allowed destination columns.
+- `skills/` (catalogue) and `factory/skills/` (factory-local) — methods reused by more than one
+  actor or optional deep playbooks loaded on demand (progressive disclosure). A single-actor,
+  always-on method belongs in that actor's brief instead: it is only one copy either way, and the
+  brief needs no skill-loading hop.
+- One rule has one home: a universal rule lives in `_shared.md`, a step's route lives in its
+  column, an actor's method lives in its brief, and a shared method lives in a skill. Never
+  restate a rule in a second brief; point at it instead.
 
 ## Usage
 
@@ -68,7 +83,8 @@ discovering it at run time. Skills are declared once for the whole factory: borr
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
 (`agent skills set`), so a removed binding does not linger. Retired old-contract skills (`code-review`, `pr`, `to-spec`,
-`to-tickets`, `epic`) were removed with the old factory catalogue.
+`to-tickets`, `epic`) were removed with the old factory catalogue; `review` was folded into
+`agents/review.md` (single-actor, always-on) and `setup-multica-project` was retired.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create` and `property update`, answered to
 every agent runtime with `You do not have permission to access this resource` (exit 3) — are the

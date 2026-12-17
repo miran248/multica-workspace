@@ -101,7 +101,7 @@ workspace that is still on the legacy `Factory` workflow.
      `MIGRATION.md`, tests, release metadata and `LICENSE`/`NOTICE`. The legacy catalogue (old
      `docs/`, roles, routes, schemas, shared instructions, templates, migrations, project
      scripts, old tests and unbound skills) is deleted; Git history keeps it.
-   - Merge the major release PR (release-please bumps `version.txt` and `CHANGELOG.md`).
+   - Merge the major release PR (release-please bumps `.github/version.txt` and `CHANGELOG.md`).
    - Archive throwaway drill projects and seed repositories if the workspace ran the factory
      drill; keep their timelines readable and the results/patches in their own repository.
 
