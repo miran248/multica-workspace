@@ -201,8 +201,7 @@ for (const a of cfg.agents) {
   if (APPLY) {
     const ids = desired.map(n => skillIds.get(n));
     if (ids.some(id => !id)) throw new Error(`${a.name}: unresolved skill id for ${desired.filter(n => !skillIds.get(n)).join(', ')}`);
-    if (ids.length) cli(['agent', 'skills', 'set', cur.id, '--skill-ids', ids.join(',')]);
-    else cli(['agent', 'skills', 'set', cur.id]);
+    cli(['agent', 'skills', 'set', cur.id, '--skill-ids', ids.join(',')]);
   }
 }
 
