@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/miran248/multica-workspace/compare/v2.0.1...v2.0.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sync:** clear actor skills with an explicit empty --skill-ids ([#247](https://github.com/miran248/multica-workspace/issues/247)) ([e11ad98](https://github.com/miran248/multica-workspace/commit/e11ad982ac07521a766fb3efd2c989cbb122f530))
+
 ## [2.0.1](https://github.com/miran248/multica-workspace/compare/v2.0.0...v2.0.1) (2026-12-17)
 
 
