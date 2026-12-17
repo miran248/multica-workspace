@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/miran248/multica-workspace/compare/v2.0.2...v2.0.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sync:** converge non-dev workspaces and clean legacy assets (MIR-931) ([#249](https://github.com/miran248/multica-workspace/issues/249)) ([f9d951e](https://github.com/miran248/multica-workspace/commit/f9d951e73a4e8fe7cd25dd25d5649562dbdfaf85))
+
 ## [2.0.2](https://github.com/miran248/multica-workspace/compare/v2.0.1...v2.0.2) (2026-12-17)
 
 
