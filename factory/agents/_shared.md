@@ -121,9 +121,9 @@ through a PR — never coin a second word in a brief or comment.
 | sweep | the hourly `Factory sweep` autopilot audit of in-flight tickets | heartbeat, patrol |
 | factory sync | the daily `Factory sync` autopilot that syncs the workspace from the newest release tag, never `main` | nightly sync, catalog sync |
 | workflow | the `Change` workflow object: its ordered columns and their handoffs | pipeline |
-| project binding | a project switched to the Change workflow via `projects` in `config.json` or `--project` | project assignment |
+| project binding | a project switched to the Change workflow via `--project` | project assignment |
 | runtime / provider | the Multica runtime and its provider (`pi` for sandboxed actors, `dsh` host runtime with computer-use for `general`, `host` and `rollout`) | executor |
 | model / thinking level / concurrency cap | the actor's settings: model id, `thinking_level` (`low`, `high`, `max`), `max_concurrent_tasks` (1–50) | effort |
 | catalogue skill / factory-local skill | a skill shipped in `skills/` with provenance in `skills/manifest.json` and `NOTICE`, or one in `factory/skills/` | plugin |
 | mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`; commit, PR title and branch carry the bare key | — |
-| retire | the `--retire` migration from the legacy Factory: rebinds projects, deletes its workflow/autopilot/labels and archives its agents | — |
+| retire | the `--retire` migration from the legacy Factory: rebinds projects, deletes its workflow, autopilot, legacy skills and labels, and archives its agents | — |

@@ -33,7 +33,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
   table is loaded automatically on each run; a new recurring pattern earns a row in that table in
   the same PR that names it.
 - `factory/sync.js` is pure Node stdlib + the `multica` CLI: plan by default, write only with
-  `--apply`, read every write back, and converge to zero operations on a second run.
+  `--apply`, read every write back, and converge to zero operations on a second run. Project
+  bindings come only from `--project` and are preflighted before any write; `--apply` converges
+  workspace skills to the declared catalogue and removes Change columns from the workspace
+  `Default` workflow, which still accepts every status.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called

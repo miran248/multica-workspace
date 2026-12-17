@@ -11,9 +11,12 @@ release tag exists.
    operations — stop there and report the tag and SHA.
 3. Otherwise run `node factory/sync.js --apply` from the same tagged tree, then run the dry run
    again and require `configured` with zero operations. Pass `--project <name>` only for a project
-   named in the run's instruction; never add project names to the repository.
+   named in the run's instruction; never add project names to the repository. No project is bound
+   implicitly, and every named project is preflighted before any write.
 4. Never run `--retire` from this autopilot, never push to `main`, never move or edit tickets, and
-   never retry an owner/admin-reserved operation the platform refuses (exit 3).
+   never retry an owner/admin-reserved operation the platform refuses (exit 3). Normal `--apply`
+   still converges workspace skills to the declared catalogue and keeps Change columns out of the
+   workspace `Default` workflow.
 
 Report in your final message: the tag, commit SHA, every operation applied, the readback state
 and any blocker.

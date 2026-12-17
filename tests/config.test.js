@@ -27,3 +27,16 @@ test('every agent-handled column has its own actor and every declared file exist
     for (const a of s.agents ?? []) assert.ok(agentNames.has(a), `skill ${s.name}: unknown agent ${a}`);
   }
 });
+
+test('the declaration hardcodes no project binding', () => {
+  assert.equal(Object.hasOwn(cfg, 'projects'), false, 'projects must come only from --project');
+});
+
+test('the retirement declaration covers the complete legacy skill and label set', () => {
+  for (const name of ['code-review', 'epic', 'pr', 'retro', 'setup-multica-project', 'to-spec', 'to-tickets', 'wayfinder']) {
+    assert.ok(cfg.retire.skills.includes(name), `retire.skills is missing ${name}`);
+  }
+  for (const name of ['has-loop', 'wayfinder:map', 'wayfinder:research', 'wayfinder:prototype', 'wayfinder:grilling', 'wayfinder:task']) {
+    assert.ok(cfg.retire.labels.includes(name), `retire.labels is missing ${name}`);
+  }
+});

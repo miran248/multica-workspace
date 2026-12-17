@@ -1,9 +1,9 @@
 # Factory definitions
 
 The one-ticket change factory, as provisioned by `factory/sync.js`. See the design summary in
-this directory's briefs. Nothing here names a private caller repository: the sync takes extra
-project names on the command line (`--project <name>`) when a project other than the default
-should use the workflow.
+this directory's briefs. Nothing here names a private caller repository: the sync takes project
+names on the command line (`--project <name>`) when a project should use the workflow. No project
+is bound implicitly, and every named project is preflighted before any write.
 
 ## Layout
 
@@ -47,27 +47,30 @@ terms only and is never the target project's domain language.
 
 ```sh
 node factory/sync.js            # plan only (dry run, writes nothing)
-node factory/sync.js --apply    # converge statuses, agents, skills, workflow, projects, autopilots
+node factory/sync.js --apply    # converge statuses, agents, skills, workflow, Default columns, autopilots
 node factory/sync.js --apply --project <name>   # also switch that project to the workflow
-node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/labels, archive the retired agents
-node factory/sync.js --apply --retire --project <name>   # same, with extra project bindings
+node factory/sync.js --apply --retire           # after the drill: rebind old projects, delete the old workflow/autopilot/legacy skills/labels, archive the retired agents
+node factory/sync.js --apply --retire --project <name>   # same, with project bindings
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
 projects, autopilots) and compares it with the declarations; a converged run writes nothing. It
 is autonomous: each declared autopilot (`Factory sweep` active hourly, `Factory sync` paused
 daily) converges its prompt, agent, mode, status and its one schedule trigger (updating or
-deleting a duplicate instead of adding a second), and each actor's skill set converges; it
-creates new agents workspace-invocable
+deleting a duplicate instead of adding a second), and each actor's skill set converges; workspace
+skills converge to the declared catalogue, so undeclared skills are deleted; Change columns are
+removed from the workspace `Default` workflow while its acceptance of every status stays
+unchanged; it creates new agents workspace-invocable
 (invocation permission is create-time only — `agent update --permission-mode` is owner-only and
 answers every agent runtime exit 3, so sync never retries it on update), and it never needs a
 human decision except owner/admin properties, which are the human lane's. The `--retire` step is
 explicit because the old factory has to survive the drill first (see [MIGRATION.md](../MIGRATION.md)
 for the full runbook): it rebinds every project still on
 the old workflow, archived projects included (mapping its old statuses), deletes the old workflow,
-archives the retired agents, deletes the retired autopilot and labels, and is idempotent on a
-second run. The old `planner` agent is left untouched by
-`--retire`: it is the seat chat runs on until chat moves to `general`.
+archives the retired agents, deletes the retired autopilot and the complete legacy skill and label
+sets declared in `retire.skills` and `retire.labels` (including `has-loop` and the five
+`wayfinder:*` labels), and is idempotent on a second run. The old `planner` agent is left untouched
+by `--retire`: it is the seat chat runs on until chat moves to `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
 (`triage` is the single dedupe door, `merge` lands on a shared main, `host` and `rollout`
@@ -92,10 +95,11 @@ model family's set offline (DeepSeek-family models expose `low`, `high` and `max
 discovering it at run time. Skills are declared once for the whole factory: borrowed catalogue
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
-(`agent skills set`), so a removed binding does not linger. Retired old-contract skills (`code-review`, `pr`, `to-spec`,
-`to-tickets`, `epic`) were removed with the old factory catalogue; `setup-multica-project` was
-retired. The factory-local `review` skill is bound to `review` and `general`, so the review method
-can be invoked in chat or in the review column.
+(`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
+the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
+legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
+`wayfinder`). The factory-local `review` skill is bound to `review` and `general`, so the review
+method can be invoked in chat or in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create` and `property update`, answered to
 every agent runtime with `You do not have permission to access this resource` (exit 3) — are the

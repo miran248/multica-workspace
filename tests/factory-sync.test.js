@@ -8,6 +8,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SYNC = join(ROOT, 'factory/sync.js');
+const CFG = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
+const DECLARED_SKILLS = CFG.skills.map(s => s.name).sort();
+const CHANGE_KEYS = CFG.columns.filter(c => !c.system).map(c => c.key);
+const ALL_COLUMN_KEYS = CFG.columns.map(c => c.key);
+const LEGACY_SKILLS = ['code-review', 'epic', 'pr', 'retro', 'setup-multica-project', 'to-spec', 'to-tickets', 'wayfinder'];
+const LEGACY_LABELS = ['bug', 'enhancement', 'has-human-implementer', 'has-human-release', 'has-human-spec',
+  'has-loop', 'wayfinder:map', 'wayfinder:research', 'wayfinder:prototype', 'wayfinder:grilling', 'wayfinder:task',
+  'human-assigned', 'manual-merge', 'ready-for-agent', 'ready-for-human', 'needs-triage', 'needs-info', 'wontfix'];
 
 /** A stateful stand-in for the `multica` CLI: sync reads live state first and writes only what
  *  differs, so the test proves the plan, the apply, and the zero-operation convergence. */
@@ -72,7 +80,14 @@ else if (cmd === 'skill get') {
 } else if (cmd === 'skill update') {
   const k = s.skills.find(x => x.id === pos[2]);
   k.content = readFileSync(flag('content-file'), 'utf8'); k.description = flag('description'); k.revision = (k.revision ?? 1) + 1; out(k);
-} else if (cmd === 'workflow list') out(s.workflows.map(w => ({ id: w.id, name: w.name })));
+} else if (cmd === 'skill delete') {
+  if (!has('yes')) { process.stderr.write('confirmation required; pass --yes\\n'); process.exit(1); }
+  const id = pos[2];
+  const removed = s.skills.find(x => x.id === id);
+  s.skills = s.skills.filter(x => x.id !== id);
+  if (removed) for (const a of s.agents) a.skills = (a.skills ?? []).filter(x => x.id !== id);
+  out({});
+} else if (cmd === 'workflow list') out(s.workflows.map(w => ({ id: w.id, name: w.name, is_default: Boolean(w.is_default) })));
 else if (cmd === 'workflow create') {
   const keys = JSON.parse(readFileSync(flag('steps-file'), 'utf8')).map(x => x.status_key);
   const w = { id: ids('wf-', s.workflows.length + 1), name: flag('name'), description: flag('description'),
@@ -150,10 +165,18 @@ function fixture(t) {
       { id: 'ag-old-planner', name: 'planner', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
       { id: 'ag-old-impl', name: 'implementer', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
     ],
-    statuses: [], skills: [], labels: [{ id: 'lb-bug', name: 'bug' }],
-    workflows: [{ id: 'wf-old', name: 'Factory', description: 'old', steps: [] }],
+    statuses: [],
+    skills: LEGACY_SKILLS.map((name, i) => ({ id: `sk-old-${i + 1}`, name, description: 'legacy', content: 'legacy', revision: 1 })),
+    labels: LEGACY_LABELS.map((name, i) => ({ id: `lb-${i + 1}`, name })),
+    workflows: [
+      { id: 'wf-default', name: 'Default', is_default: true, description: '',
+        steps: ['backlog', 'todo', 'in_progress', 'in_review', ...CHANGE_KEYS, 'awaiting_merge', 'blocked', 'done', 'cancelled']
+          .map(status_key => ({ status_key, handler: { type: 'none' }, instructions: '', route_by_instructions: false, next_status_key: null })) },
+      { id: 'wf-old', name: 'Factory', description: 'old', steps: [] },
+    ],
     projects: [
       { id: 'p-ws', title: 'multica-workspace', workflow_id: null },
+      { id: 'p-other', title: 'other-workspace', workflow_id: null },
       { id: 'p-old', title: 'legacy-project', workflow_id: 'wf-old' },
     ],
     archived_projects: [
@@ -256,4 +279,76 @@ test('factory sync --retire is idempotent and leaves the old planner untouched',
   const again = f.run(['--retire']);
   assert.equal(again.status, 'configured');
   assert.deepEqual(again.operations, []);
+});
+
+test('project bindings come only from --project and are preflighted before any write', t => {
+  const f = fixture(t);
+  const plan = f.run([]);
+  assert.deepEqual(plan.projects, []);
+  assert.ok(!plan.operations.some(op => op.startsWith('project workflow set ')));
+
+  const f2 = fixture(t);
+  f2.run(['--apply']);
+  let s = f2.state();
+  assert.equal(s.projects.find(p => p.id === 'p-ws').workflow_id, null, 'the catalogue dev project is not bound implicitly');
+  assert.equal(s.projects.find(p => p.id === 'p-other').workflow_id, null);
+
+  const bound = f2.run(['--apply', '--project', 'other-workspace']);
+  assert.ok(bound.operations.includes('project workflow set other-workspace -> Change'));
+  s = f2.state();
+  assert.equal(s.projects.find(p => p.id === 'p-other').workflow_id, s.workflows.find(w => w.name === 'Change').id);
+  assert.equal(s.projects.find(p => p.id === 'p-ws').workflow_id, null);
+  assert.deepEqual(f2.run(['--project', 'other-workspace']).operations, []);
+
+  const f3 = fixture(t);
+  const before = f3.state();
+  assert.throws(() => f3.run(['--apply', '--project', 'missing-project']),
+    err => /project not found: missing-project/.test(String(err.stderr || err.message)));
+  assert.deepEqual(f3.state(), before, 'an unknown project refuses before any write');
+});
+
+test('factory sync converges workspace skills to the declared catalogue', t => {
+  const f = fixture(t);
+  const plan = f.run([]);
+  for (const name of LEGACY_SKILLS) assert.ok(plan.operations.includes(`skill delete ${name}`), name);
+
+  const applied = f.run(['--apply']);
+  assert.equal(applied.status, 'applied');
+  const s = f.state();
+  assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
+  for (const name of LEGACY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  assert.deepEqual(f.run([]).operations, []);
+});
+
+test('factory sync --retire removes the complete legacy skill and label set', t => {
+  const f = fixture(t);
+  const planned = f.run(['--retire']);
+  for (const name of LEGACY_SKILLS) assert.ok(planned.operations.includes(`retire skill delete ${name}`), name);
+  for (const name of LEGACY_LABELS) assert.ok(planned.operations.includes(`retire label delete ${name}`), name);
+
+  f.run(['--apply', '--retire']);
+  const s = f.state();
+  assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
+  assert.deepEqual(s.labels, []);
+  for (const name of LEGACY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  for (const name of LEGACY_LABELS) assert.ok(!s.labels.some(l => l.name === name), `${name} is removed`);
+  assert.deepEqual(f.run(['--retire']).operations, []);
+});
+
+test('factory sync removes Change statuses from the Default workflow and keeps its other columns', t => {
+  const f = fixture(t);
+  const plan = f.run([]);
+  assert.ok(plan.operations.some(op => op.startsWith('workflow update Default: steps ')));
+  assert.ok(f.state().workflows.find(w => w.name === 'Default').steps.some(st => st.status_key === 'triage'));
+
+  f.run(['--apply']);
+  const s = f.state();
+  const def = s.workflows.find(w => w.name === 'Default');
+  assert.equal(def.is_default, true);
+  const keys = def.steps.map(st => st.status_key);
+  for (const key of CHANGE_KEYS) assert.ok(!keys.includes(key), `Default still carries ${key}`);
+  assert.deepEqual(keys, ['backlog', 'todo', 'in_progress', 'in_review', 'awaiting_merge', 'blocked', 'done', 'cancelled']);
+  const change = s.workflows.find(w => w.name === 'Change');
+  assert.deepEqual(change.steps.map(st => st.status_key), ALL_COLUMN_KEYS);
+  assert.deepEqual(f.run([]).operations, []);
 });
