@@ -68,6 +68,16 @@ test('skill bindings claimed in docs match factory/config.json', () => {
   }
 });
 
+test('the shared brief looks up mention IDs with a compact field projection', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /`multica issue get <key> --compact --fields id,identifier --output json`/);
+  assert.doesNotMatch(shared, /`multica issue get <key> --output json`/);
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.doesNotMatch(norm(read(file)), /`multica issue get <key> --output json`/,
+      `${file}: names the compact field-projected issue read`);
+  }
+});
+
 test('the shared brief carries the CodeGraph, hygiene and current-state rules', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /`codegraph` MCP server when it is bound[\s\S]*`codegraph` CLI only where MCP is unavailable/);
