@@ -31,12 +31,47 @@ The canonical rules — active tickets, idling status by declaration, live plan 
 field-to-route substitution and stopping and waiting — live once in
 [`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
 
+## Human-decision flow: `human_reply` now, platform question cards later
+
+The factory's human-decision flow is the shared brief's waiting rule: a step that pauses for a
+human answer writes the `## Waiting` block with the pending item and `return: <column key>` in the
+ticket body and routes the ticket to `human_reply`, a member-handled idling column. Platform agent
+question cards posted with `multica issue question ask` (the platform daemon's `### Asking for a
+decision` guidance in Multica 0.17.0) are scoped out of the factory briefs for now; the shared
+brief's waiting rule is the one rule that says so, and the column and actor briefs point at it.
+Switching the factory to platform-native question cards is a human decision for later.
+
+| Aspect | Factory `human_reply` flow | Platform question card flow |
+| --- | --- | --- |
+| Waiting state and status handling | The ticket is routed to `human_reply`; the status change reassigns it to that column's member handler and leaves it waiting on the board as a member-handled idling column, with the pending item recorded in the ticket body's `## Waiting` block. The agent ends its turn after routing. | The question card is the run's reply in the issue thread; the ticket's status, column and assignee stay unchanged, so nothing on the board marks it as waiting beyond the open question card. The agent ends its turn after posting the question card. |
+| Notification | Entering `human_reply` produces the normal status-change and reassignment inbox notifications; the pending item is readable in the ticket body. | The question card appears in the issue thread under the same parent the reply would use; there is no status or assignment change to notify, and the open question card is the waiting marker. |
+| Answer delivery and wakeup | The human replies by comment or moves the ticket directly; that activity activates the idling ticket, and the woken actor records the decision in the ticket body and routes it back to `return:`. The reply is free-form prose the actor must interpret. | The person answers the question card by picking options or writing an answer and submits once (first answer wins); the answer arrives as a reply under the question and starts the next run automatically, naming each question title and chosen option id/label or `Other`. A plain reply under the question is discussion only; only someone who may start the agent can answer, and a deleted answer reopens the question. Questions and answers cannot be edited. |
+| Routing | `return: <column key>` in the `## Waiting` block tells the woken actor where to route the ticket after recording the decision; routing to `human_reply` is the agent's move and the human may move it back directly. | No status change or route is written while waiting; the next run starts from the answer in the ticket's current column, so no `return:` key is needed. The platform guidance lets a question card replace a `blocked` route when the missing piece is the decision. |
+| Sandbox CLI prerequisite | Uses status, comment and body-edit commands already in the pinned Multica CLI 0.16.0. | Needs `multica issue question ask`, which the pinned sandbox image's Multica CLI 0.16.0 does not have (`multica issue` has no `question` subcommand), while the 0.17.0 daemon already injects `### Asking for a decision` guidance. |
+
+What a later switch to platform-native question cards would require:
+
+- A human decision to switch; this repository keeps the `human_reply` flow until then.
+- Bumping the sandbox image's Multica CLI pin from 0.16.0 to a release that ships `multica issue
+  question ask` (0.17.0 or newer) and verifying the command in every runtime factory actors use,
+  so the installed CLI matches the daemon-injected `### Asking for a decision` guidance.
+- Replacing the shared brief's waiting rule and its column and actor pointers with the platform
+  question card procedure: `multica issue question ask` under the same parent reply, one question
+  card per decision with concrete options, ending the turn after it succeeds and leaving status
+  unchanged; the spec recap/`go` and plan split questions would need explicit option shapes.
+- Deciding the fate of the `human_reply` column and its member handler in `factory/config.json`,
+  `factory/sync.js` and the tests — remove it if every human pause becomes a question card, or
+  keep it for free-form waits — and accounting for the unchanged status while a question card is
+  open in the sweep, failure guard and idling-status rules.
+- Updating `README.md`, `AGENTS.md`, this file and the consistency tests to state the new flow as
+  current.
+
 ## Where a rule lives
 
 - `agents/_shared.md` — the universal run contract (active-ticket adaptation, idling status by
   declaration, live field revision, overridable gates, field-to-route substitution, stopping and
-  waiting, the host boundary and `general`'s chat edit/comment authority) and the `## Vocabulary`
-  table; loaded by every actor on every run.
+  waiting including the human-decision flow, the host boundary and `general`'s chat edit/comment
+  authority) and the `## Vocabulary` table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
