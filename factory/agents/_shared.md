@@ -27,6 +27,13 @@ While a ticket exists and is still active, its actors may change whatever the ch
 without asking a human first. Human permission is reserved for the human lane (owner/admin-reserved
 operations, secrets and account-level actions).
 
+Any activity inside or outside the ticket — chat, a ticket comment, a PR discussion or a direct
+body edit — can introduce a new decision of any kind, and an active ticket adapts: the current
+actor records that decision in place in the ticket body (`## Request`, `## Decisions`, `## Plan`,
+non-goals, fields, as applicable) and continues its column, with no extra gate, column move or
+separate permission step. A human decision can enter the ticket from capture onward: it is carried
+into `## Request` at creation, and any later activity while the ticket is active alters it.
+
 The fields block is live state, not a lock. Any column may revise it in place when facts change —
 raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode` —
 with a one-line reason in the ticket body. Triage's values are starting defaults; apply a human
@@ -37,8 +44,9 @@ an agent to answer and apply any human override in place, not to move the ticket
 
 Column ownership governs routing and moving only. In chat, `general` may edit or comment on any
 active ticket directly — refining its body and fields and posting findings — without going through
-the ticket's column actor, while never moving a ticket or implementing in chat; capturing a new
-ticket still leaves its fields to triage.
+the ticket's column actor, and records a human's chat decision on any active ticket directly;
+while never moving a ticket except the mechanical move a human decision implies and never
+implementing in chat. Capturing a new ticket still leaves its fields to triage.
 
 Mechanical resumes are exceptions to the "only to a column your brief names" rule:
 - **`blocked` resume** — whenever you move a ticket to `blocked`, write a `## Blocked` block in
@@ -147,7 +155,7 @@ through a PR — never coin a second word in a brief or comment.
 | seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host`, the deploy seat is `rollout` | — |
 | brief | the whole instructions a run follows: `agents/_shared.md` + this glossary + the actor or column instructions | — |
 | human column | `human_triage`, `human_implement`, `human_merge`: a ticket waits there for a human | — |
-| active ticket | a ticket that exists and has not reached a done or cancelled column; its actors may change anything the change needs without asking a human first | — |
+| active ticket | a ticket that exists and has not reached a done or cancelled column; any activity can introduce a decision, which the current actor records in place so the ticket changes whatever the change needs without asking a human first | — |
 | human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `risk: high`, overridable by a field revision; the human's move is the approval and a comment wakes an agent to answer, not to move the ticket | approval stage |
 | human lane | steps only a human may take: owner/admin-reserved operations, secrets, account-level actions | human path |
 | lane | the ticket's route choice: `design` (spec + plan) or `fast` (straight to implement) | track |

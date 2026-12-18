@@ -26,15 +26,22 @@ is bound implicitly, and every named project is preflighted before any write.
 
 While a ticket is active, its actors may change whatever the change needs — `## Request`,
 `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without asking
-a human first; human permission is reserved for the human lane. The fields block is live state,
-not a lock: any column may revise it in place with a one-line reason (raising or lowering `risk`,
-or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`), triage's values are starting
-defaults, and a human override is applied in place instead of left for a human edit. The human
-gates (`human_implement` when `implement: human`, `human_merge` when `risk: high`) remain the
-default routes, not locks. In chat, `general` may edit or comment on any active ticket directly —
-refining the body and fields and posting findings — without going through its column actor, while
-never moving a ticket or implementing in chat; column ownership governs routing and moving only,
-and capturing a new ticket still leaves its fields to `triage`.
+a human first; human permission is reserved for the human lane. Any activity inside or outside
+the ticket — chat, a ticket comment, a PR discussion or a direct body edit — can introduce a new
+decision of any kind: the current actor records it in place in the ticket body (`## Request`,
+`## Decisions`, `## Plan`, non-goals, fields, as applicable) and continues its column, with no
+extra gate, column move or separate permission step; a human decision can enter at capture in
+`## Request`, and any later activity while the ticket is active alters it. The fields block is
+live state, not a lock: any column may revise it in place with a one-line reason (raising or
+lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`), triage's
+values are starting defaults, and a human override is applied in place instead of left for a
+human edit. The human gates (`human_implement` when `implement: human`, `human_merge` when `risk:
+high`) remain the default routes, not locks. In chat, `general` may edit or comment on any active
+ticket directly — refining the body and fields and posting findings — and records a human's chat
+decision on any active ticket directly, without going through its column actor; it never moves a
+ticket except the mechanical move a human decision implies and never implements in chat, while
+column ownership governs routing and moving only and capturing a new ticket still leaves its
+fields to `triage`.
 
 ## Where a rule lives
 

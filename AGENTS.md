@@ -35,12 +35,17 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - Active tickets are the unit of adaptation: while a ticket is active its actors may change
   whatever the change needs (`## Request`, `## Decisions`, `## Plan`, non-goals, fields block,
   repository and PR) without asking a human first; human permission is reserved for the human lane.
-  The fields block is live state any column may revise in place with a one-line reason (triage's
-  values are starting defaults, a human override is applied in place), the human gates
-  (`human_implement` for `implement: human`, `human_merge` for `risk: high`) are default routes
-  rather than locks, and in chat `general` may edit or comment on any active ticket without moving
-  it or implementing in chat. These rules live once in `factory/agents/_shared.md`; column and
-  actor briefs point at them.
+  Any activity inside or outside the ticket — chat, a ticket comment, a PR discussion or a direct
+  body edit — can introduce a new decision of any kind: the current actor records it in place in
+  the ticket body and continues its column with no extra gate, column move or separate permission
+  step; a human decision can enter at capture in `## Request`, and any later activity while the
+  ticket is active alters it. The fields block is live state any column may revise in place with a
+  one-line reason (triage's values are starting defaults, a human override is applied in place),
+  the human gates (`human_implement` for `implement: human`, `human_merge` for `risk: high`) are
+  default routes rather than locks, and in chat `general` may edit or comment on any active ticket
+  and record a human's chat decision on it directly, never implementing in chat and never moving a
+  ticket except the mechanical move a human decision implies. These rules live once in
+  `factory/agents/_shared.md`; column and actor briefs point at them.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)

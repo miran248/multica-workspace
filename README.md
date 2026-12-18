@@ -64,13 +64,20 @@ flowchart TD
   they are the default routes for `implement: human` and `risk: high`, not locks.
 - While a ticket is active, its actors may change whatever the change needs — `## Request`,
   `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without
-  asking a human first; human permission is reserved for the human lane. The fields block is live
-  state any column may revise in place with a one-line reason (including raising or lowering
-  `risk`), triage's values are starting defaults, and a human override is applied in place. In
-  chat, `general` may edit or comment on any active ticket directly — refining the body and fields
-  and posting findings — without going through the ticket's column actor, while never moving a
-  ticket or implementing in chat; column ownership governs routing and moving only, and capturing
-  a new ticket still leaves its fields to `triage`.
+  asking a human first; human permission is reserved for the human lane. Any activity inside or
+  outside the ticket — chat, a ticket comment, a PR discussion or a direct body edit — can
+  introduce a new decision of any kind: the current actor records it in place in the ticket body
+  (`## Request`, `## Decisions`, `## Plan`, non-goals, fields, as applicable) and continues its
+  column, with no extra gate, column move or separate permission step; a human decision can enter
+  at capture in `## Request`, and any later activity while the ticket is active alters it. The
+  fields block is live state any column may revise in place with a one-line reason (including
+  raising or lowering `risk`), triage's values are starting defaults, and a human override is
+  applied in place. In chat, `general` may edit or comment on any active ticket directly —
+  refining the body and fields and posting findings — without going through the ticket's column
+  actor, and records a human's chat decision on any active ticket directly; it never moves a
+  ticket except the mechanical move a human decision implies and never implements in chat, while
+  column ownership governs routing and moving only and capturing a new ticket still leaves its
+  fields to `triage`.
 - `host` handles any out-of-sandbox act requested with a `## Host request` block and returns the
   ticket to the requesting column's `return:` key; `rollout` is the deploy step only when
   `deploy: yes`.
@@ -78,7 +85,9 @@ flowchart TD
   assignee resumes there when the blocker clears.
 - `general` is the chat seat: it can invoke the skills in chat to build a change's context with
   the person before capturing it with the `change` skill, and under the active-ticket rule it may
-  edit or comment on an active ticket directly without moving it or implementing in chat.
+  edit or comment on an active ticket directly and record a human's chat decision in place; it
+  never chooses routing, never moves a ticket except the mechanical move a human decision implies,
+  and never implements in chat.
 
 ## Layout
 

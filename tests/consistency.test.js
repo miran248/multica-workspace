@@ -106,14 +106,23 @@ test('the shared brief states active-ticket, overridable-gate and field-revision
     /human gates \(`human_implement` when `implement: human`, `human_merge` when `risk: high`\) are the default routes[\s\S]*not locks/);
   assert.match(shared, /Column ownership governs routing and moving only/);
   assert.match(shared,
-    /In chat, `general` may edit or comment on any active ticket directly[\s\S]*without going through the ticket's column actor, while never moving a ticket or implementing in chat; capturing a new ticket still leaves its fields to triage/);
+    /Any activity inside or outside the ticket — chat, a ticket comment, a PR discussion or a direct body edit — can introduce a new decision of any kind[\s\S]*current actor records that decision in place in the ticket body[\s\S]*continues its column, with no extra gate, column move or separate permission step/);
+  assert.match(shared,
+    /A human decision can enter the ticket from capture onward: it is carried into `## Request` at creation, and any later activity while the ticket is active alters it/);
+  assert.match(shared,
+    /In chat, `general` may edit or comment on any active ticket directly[\s\S]*without going through the ticket's column actor, and records a human's chat decision on any active ticket directly; while never moving a ticket except the mechanical move a human decision implies and never implementing in chat. Capturing a new ticket still leaves its fields to triage/);
 });
 
 test('column and actor briefs point at the shared active-ticket and field rules', () => {
   const general = norm(read('factory/agents/general.md'));
   assert.match(general,
     /shared brief's active-ticket rule[\s\S]*edit or comment directly[\s\S]*without going through its column actor/);
-  assert.match(general, /never moving a ticket or implementing in chat/);
+  assert.match(general, /record a human's chat decision on any active ticket directly/);
+  assert.match(general,
+    /When a human decision requires a workflow move[\s\S]*apply that move directly in chat instead of asking for another confirmation/);
+  assert.match(general, /never choose routing or decide a direction on your own/);
+  assert.match(general, /never move a ticket except the mechanical move a human decision implies/);
+  assert.match(general, /never implement in chat/);
   assert.match(general, /for a new ticket the `triage` actor owns the fields/);
 
   const triage = norm(read('factory/columns/triage.md'));
@@ -137,7 +146,7 @@ test('column and actor briefs point at the shared active-ticket and field rules'
 test('the vocabulary table carries active-ticket, field-revision and overridable-gate terms', () => {
   const shared = read('factory/agents/_shared.md');
   const section = shared.slice(shared.indexOf('## Vocabulary'));
-  assert.match(section, /^\| active ticket \|[^\n]*without asking a human first/m);
+  assert.match(section, /^\| active ticket \|[^\n]*any activity can introduce a decision[^\n]*records in place[^\n]*without asking a human first/m);
   assert.match(section, /^\| field revision \|[^\n]*one-line reason/m);
   assert.match(section, /^\| human gate \|[^\n]*default routes[^\n]*overridable by a field revision/m);
   assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
@@ -152,6 +161,12 @@ test('README, factory README and AGENTS.md document the active-ticket rules', ()
     assert.match(text, /starting defaults/i, `${file}: names triage's values as starting defaults`);
     assert.match(text, /human override/i, `${file}: says a human override is applied in place`);
     assert.match(text, /not locks|rather than locks/i, `${file}: says human gates are overridable default routes`);
+    assert.match(text, /any activity[^\n]*(?:inside or outside the ticket|can introduce a new decision)/i,
+      `${file}: states the generic activity-to-decision rule`);
+    assert.match(text, /records? (?:it|that decision|a human's chat decision)[^\n]*(?:in place|directly)/i,
+      `${file}: says a decision is recorded in place by the current actor or general`);
     assert.match(text, /general[^\n]*edit or comment/i, `${file}: states general's active-ticket edit/comment rule`);
+    assert.match(text, /mechanical move a human decision implies/i,
+      `${file}: states general's mechanical-move exception`);
   }
 });
