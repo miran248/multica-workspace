@@ -9,12 +9,15 @@ is bound implicitly, and every named project is preflighted before any write.
 
 - `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), workspace MCP servers, skills and autopilots.
 - `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
-  tokens name the allowed destination columns for `route_by_instructions` steps.
+  tokens reference a route's nominal destination column for `route_by_instructions` steps; the
+  shared brief's field-to-route substitution maps it to the live fields.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
-- `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared agent-handled columns.
+- `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared
+  agent-handled columns, and `{{idling_columns}}` and `{{terminal_columns}}` render the derived
+  idling and terminal columns in declaration order.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`; its enabled/disabled status is owned in the workspace.
 - `sync.js` — idempotent, autonomous provisioner, pure Node stdlib + the `multica` CLI.
 - `mcp-assign.js` — human-lane workspace MCP assignment recipe (pure Node stdlib + the `multica`
@@ -24,42 +27,21 @@ is bound implicitly, and every named project is preflighted before any write.
 
 ## Active tickets and plan fields
 
-While a ticket is active, its actors may change whatever the change needs — `## Request`,
-`## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without asking
-a human first; human permission is reserved for the human lane. An **idling status** is a column
-where a ticket waits for a human or an external trigger rather than an agent's next step:
-`backlog`, `todo`, `blocked`, `human_triage`, `human_implement` and `human_merge` (`done` and
-`cancelled` are terminal, not idling). Any activity of any kind on the ticket — a ticket
-comment, a human decision in chat, a PR discussion or update, a direct body edit, or a wakeup
-event such as a child closing, a dependency finishing, access being granted or missing input
-being supplied — makes a ticket idling in any column an active ticket: the actor woken by that
-activity records the decision in place in the ticket body (`## Request`, `## Decisions`,
-`## Plan`, non-goals, fields, as applicable) and routes the ticket to the next step its brief
-names, carrying out the decided step, not leaving it parked for a second move. A human decision
-can enter at capture in `## Request`, and any later activity while the ticket is active alters
-it. The fields block is live state, not a lock: any column may revise it in place with a
-one-line reason (raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement`
-or `merge_mode`), triage's values are starting defaults, and a human override is applied in
-place instead of left for a human edit. The human gates (`human_implement` when `implement:
-human`, `human_merge` when `risk: high`) remain the default routes, not locks; activity on an
-idling gate ticket is not parked: activity that implies another step (such as back to
-`implement`) routes there, and an answer that leaves the pending decision with the human is
-recorded in the body and routed back to that human column. In chat, `general` may edit or
-comment on any active ticket directly — refining the body and fields and posting findings — and
-records a human's chat decision on any active ticket directly, without going through its column
-actor, routing an idling ticket to the next step the decision implies while leaving a human
-gate's approval move to the human; it never implements in chat, while column ownership governs
-routing and moving only and capturing a new ticket still leaves its fields to `triage`.
+The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
+field-to-route substitution and stopping and waiting — live once in
+[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
 
 ## Where a rule lives
 
-- `agents/_shared.md` — the universal run contract (including active-ticket adaptation,
-  idling-status activation, live field revision, overridable gates and `general`'s chat
-  edit/comment authority) and the `## Vocabulary` table; loaded by every actor on every run.
+- `agents/_shared.md` — the universal run contract (active-ticket adaptation, idling status by
+  declaration, live field revision, overridable gates, field-to-route substitution, stopping and
+  waiting, the host boundary and `general`'s chat edit/comment authority) and the `## Vocabulary`
+  table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
-  ticket sits in that column. Its `{{status:<key>}}` tokens name the allowed destination columns.
+  ticket sits in that column. Its `{{status:<key>}}` tokens reference a route's nominal destination
+  column.
 - `skills/` (catalogue) and `factory/skills/` (factory-local) — explicit, invocable methods:
   shared across actors and bound to `general` so they can be invoked in chat before a ticket
   exists; loaded on demand (progressive disclosure). A column or actor brief names the skill it
@@ -68,9 +50,8 @@ routing and moving only and capturing a new ticket still leaves its fields to `t
   step's route lives in its column, an actor's identity and boundaries live in its brief, and a
   method lives in its skill. Never restate a rule in a second brief; point at it instead.
 - Every agent-handled column has its own actor (`columns[].actor`); the human columns
-  (`human_triage`, `human_implement`, `human_merge`) are member-handled and the five system
-  positions (`backlog`, `todo`, `blocked`, `done`, `cancelled`) carry no handler.
-  `tests/config.test.js` enforces one actor per agent column.
+  (`human_triage`, `human_implement`, `human_merge`, `human_reply`) are member-handled and the
+  system positions carry no handler. `tests/config.test.js` enforces one actor per agent column.
 
 The target repository's `AGENTS.md` is the current truth for the project a ticket changes: its
 rules, structure, operations and `## Vocabulary`. The change's PR keeps it current (`implement`,
@@ -157,12 +138,8 @@ their workspace-catalog presentation (colour and icon) in `factory/config.json`;
 reconciles it with `issue-status update`.
 
 Idling tickets are activated by activity under the shared brief's idling-status rule, so no human
-click is needed for bookkeeping: a `blocked` ticket records `## Blocked` with `return:` and the
-activity that clears its blocker activates it to route there; a human comment answering a
-`## Human request` is recorded as `## Human evidence` and routed to `return:` by the woken
-actor; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so a failed run
-retries its column once before escalating; and `merge` waits on checks, retries a transient API
-rejection once, and only escalates a policy rejection it cannot fix.
+click is needed for bookkeeping; stopping and waiting, failure-guard arming and the step retry
+budgets follow the shared brief.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`
@@ -189,5 +166,4 @@ as a `## Human request` block for the human to run under their own credentials, 
 a seat. Runtime binding is by provider — `pi` (the oldest
 online runtime) for sandboxed actors, and `provider: dsh`, the host runtime with computer-use, for
 `general` (the chat seat), `host` and `rollout` — never a hardcoded runtime or workspace ID. All
-three dsh actors carry the shared contract's host boundary: no secrets or account credentials,
-no owner/admin-retried operations, no push to `main`.
+three dsh actors carry the shared brief's `## Host boundary`.

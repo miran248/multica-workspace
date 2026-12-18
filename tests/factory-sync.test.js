@@ -282,7 +282,22 @@ test('factory sync plans, applies and converges to zero operations', t => {
   const audit = s.autopilots.find(a => a.title === 'Factory sweep');
   assert.equal(audit.status, 'active');
   assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
+  const auditText = audit.description.replace(/\s+/g, ' ').trim();
+  const idling = CFG.columns.filter(c => !c.terminal && !c.actor).map(c => c.key);
+  const terminal = CFG.columns.filter(c => c.terminal).map(c => c.key);
+  assert.ok(auditText.includes(`idling columns (${idling.join(', ')})`),
+    'the rendered sweep prompt names the derived idling columns');
+  assert.ok(auditText.includes(`terminal columns (${terminal.join(', ')})`),
+    'the rendered sweep prompt names the derived terminal columns');
+  assert.ok(!audit.description.includes('{{'), 'no template token survives rendering');
   assert.equal(audit.triggers.length, 1);
+  const change = s.workflows.find(w => w.name === 'Change');
+  const replyStep = change.steps.find(st => st.status_key === 'human_reply');
+  assert.equal(replyStep.handler.type, 'member', 'human_reply is provisioned with the member handler');
+  assert.equal(replyStep.handler.id, 'u1');
+  assert.equal(replyStep.next_status_key, null, 'human_reply has no fixed next');
+  assert.equal(replyStep.route_by_instructions, false);
+  assert.match(replyStep.instructions, /## Waiting/);
   const sync = s.autopilots.find(a => a.title === 'Factory sync');
   assert.equal(sync.assignee_id, s.agents.find(a => a.name === 'general').id);
   assert.equal(sync.triggers.length, 1);

@@ -8,10 +8,7 @@ Commit under the run's preconfigured Git identity; never set, change or invent o
 When routed back from `merge` because the PR conflicts with `main`, merge `origin/main` into the
 branch (never rewrite or force-push) and resolve the conflicts so `main`'s landed behaviour
 stays intact while this ticket's request and plan are met; re-run the plan's checks, push the
-merge commit and route to {{status:review}} (which re-routes to verify when required). If the
-two changes cannot both hold — meeting this ticket's request would override what `main` already
-landed — post the incompatibility and route to {{status:human_triage}}.
-For an out-of-sandbox act or a human-only step, write the `## Host request` / `## Human request`
-block the shared contract defines and route to {{status:host}} or {{status:human_triage}}; if
-blocked by a decision, route to {{status:blocked}} naming the owner and what unblocks it.
+merge commit and route to {{status:review}}. If the two changes cannot both hold — meeting this
+ticket's request would override what `main` already landed — post the incompatibility and route
+to {{status:human_triage}}.
 When the checks are green, route to {{status:review}}.

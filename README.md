@@ -8,14 +8,15 @@ declaration applies to any workspace on any Multica account.
 ## The Change workflow
 
 A ticket enters through chat or intake, is triaged once, then follows the lane its fields select.
-The column briefs are authoritative; this diagram is the shape they implement.
+The column briefs are authoritative; this diagram draws nominal routes only, and the shared brief's
+field-to-route substitution rule maps them to `human_implement`, `human_merge` and `rollout` from
+the live fields.
 
 ```mermaid
 flowchart TD
   chat["chat (general)"] -->|"change skill creates ticket"| triage
-  triage -->|"design lane"| spec
-  triage -->|"fast lane, implement: agent"| implement
-  triage -->|"lane fast, implement: human"| human_implement
+  triage -->|"needs design"| spec
+  triage -->|"straight to implement"| implement
   triage -->|"uncertain"| human_triage
   triage -->|"duplicate"| cancelled
   triage -->|"not a change"| done
@@ -23,24 +24,17 @@ flowchart TD
   spec -->|"go: plan needed"| plan
   spec -->|"go: trivial implementation"| implement
   spec -->|"go: no implementation"| done
-  plan -->|"implement: agent"| implement
-  plan -->|"implement: human"| human_implement
+  spec -.->|"human reply needed: ## Waiting"| human_reply
+  human_reply -->|"human reply recorded"| spec
+  plan -->|"plan complete"| implement
 
   implement -->|"checks green"| review
   review -->|"findings (max 3 rounds)"| implement
-  review -->|"risk: high, deploy: yes or verify: yes"| verify
-  review -->|"otherwise"| merge
+  review -->|"satisfied"| verify
   verify -->|"fail"| implement
-  verify -->|"pass, risk: low"| merge
-  verify -->|"pass, risk: high"| human_merge
-  human_implement -->|"human moves"| review
-  human_merge -->|"human approves"| merge
-
-  merge -->|"merged, deploy: no"| done
-  merge -->|"merged, deploy: yes"| rollout
+  verify -->|"pass"| merge
   merge -->|"base moved or conflict"| implement
-  rollout -->|"deployed"| done
-  rollout -->|"failed, after rollback"| human_triage
+  merge -->|"merged"| done
 
   host -->|"returns to return: column"| implement
   host --> human_triage
@@ -50,7 +44,6 @@ flowchart TD
   implement -.->|"out-of-sandbox act"| host
   implement -.->|"human-only step"| human_triage
   implement -.->|"parked: ## Blocked"| blocked
-  spec -.->|"human decision needed"| human_triage
   spec -.->|"out-of-sandbox act"| host
   plan -.->|"out-of-sandbox act"| host
   review -.->|"out-of-sandbox act"| host
@@ -58,54 +51,20 @@ flowchart TD
   merge -.->|"policy rejection"| human_triage
 ```
 
-- `human_triage` is the escalation column: a human comments the decision and the woken actor
-  records it in place and routes the ticket to the next step its brief names, or the human moves
-  the ticket directly.
-- `human_implement` and `human_merge` are human gates: the human's move is the approval itself;
-  they are the default routes for `implement: human` and `risk: high`, not locks. Activity on an
-  idling gate ticket is not parked: activity that implies another step (such as back to
-  `implement`) routes there, and an answer that leaves the pending decision with the human is
-  recorded in the body and routed back to that human column.
-- While a ticket is active, its actors may change whatever the change needs — `## Request`,
-  `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without
-  asking a human first; human permission is reserved for the human lane. An **idling status** is
-  a column where a ticket waits for a human or an external trigger rather than an agent's next
-  step: `backlog`, `todo`, `blocked`, `human_triage`, `human_implement` and `human_merge` (`done`
-  and `cancelled` are terminal, not idling). Any activity of any kind on the ticket — a ticket
-  comment, a human decision in chat, a PR discussion or update, a direct body edit, or a wakeup
-  event such as a child closing, a dependency finishing, access being granted or missing input
-  being supplied — makes a ticket idling in any column an active ticket: the actor woken by that
-  activity records the decision in place in the ticket body (`## Request`, `## Decisions`,
-  `## Plan`, non-goals, fields, as applicable) and routes the ticket to the next step its brief
-  names, carrying out the decided step, not leaving it parked for a second move. A human decision
-  can enter at capture in `## Request`, and any later activity while the ticket is active alters
-  it. The fields block is live state any column may revise in place with a one-line reason
-  (including raising or lowering `risk`), triage's values are starting defaults, and a human
-  override is applied in place. In chat, `general` may edit or comment on any active ticket
-  directly — refining the body and fields and posting findings — without going through the
-  ticket's column actor, and records a human's chat decision on any active ticket directly,
-  routing an idling ticket to the next step the decision implies while leaving a human gate's
-  approval move to the human; it never implements in chat, while column ownership governs routing
-  and moving only and capturing a new ticket still leaves its fields to `triage`.
-- `host` handles any out-of-sandbox act requested with a `## Host request` block and returns the
-  ticket to the requesting column's `return:` key; `rollout` is the deploy step only when
-  `deploy: yes`.
-- `blocked` is an idling status: parking with a `## Blocked` block naming the owner and `return:`
-  column; any activity that clears the blocker activates the ticket and the woken actor routes it
-  to `return:` (or `triage` when none is recorded), never leaving it parked.
-- `general` is the chat seat: it can invoke the skills in chat to build a change's context with
-  the person before capturing it with the `change` skill, and under the active-ticket and
-  idling-status rules it may edit or comment on an active ticket directly and record a human's
-  chat decision in place, routing an idling ticket to the next step the decision implies; it
-  never chooses routing on its own, never writes an assignee, and never implements in chat.
+The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
+human gates, field-to-route substitution and stopping and waiting — live once in
+[`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
+The human columns are the escalation `human_triage`, the gates `human_implement` and
+`human_merge`, and the waiting column `human_reply`.
 
 ## Layout
 
 - `factory/` — the Change factory declaration:
   - `config.json` — workflow columns, actors (model and `thinking_level`), workspace MCP servers,
     skills and autopilots.
-  - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens name its allowed
-    destination columns.
+  - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens reference a route's
+    nominal destination column, which the shared brief's field-to-route substitution maps from
+    the live fields.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
   - `skills/change/`, `skills/review/` — factory-local skills.
@@ -125,8 +84,8 @@ flowchart TD
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
   a stateful fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
   `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
-  `tests/consistency.test.js` — brief/description ownership, documented skill bindings,
-  shared-brief drift checks and active-ticket/gate/field-revision consistency checks.
+  `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
+  shared-rule pointers with one-home checks.
 - `.codegraph/.gitignore` — the generated CodeGraph ignore rule; the local index and database stay
   machine-local.
 - `CHANGELOG.md` — release notes; `.github/release-please-config.json`,

@@ -28,6 +28,24 @@ test('every agent-handled column has its own actor and every declared file exist
   }
 });
 
+test('the declaration derives the terminal and idling column sets', () => {
+  const terminal = cfg.columns.filter(c => c.terminal).map(c => c.key).sort();
+  assert.deepEqual(terminal, ['cancelled', 'done'], 'terminal columns are declared terminal');
+  for (const key of terminal) {
+    const col = cfg.columns.find(c => c.key === key);
+    assert.equal(col.system, true, `${key}: terminal column keeps the system declaration`);
+  }
+  const idling = cfg.columns.filter(c => !c.terminal && !c.actor).map(c => c.key).sort();
+  assert.deepEqual(idling, ['backlog', 'blocked', 'human_implement', 'human_merge',
+    'human_reply', 'human_triage', 'todo'], 'idling is derived as non-terminal columns without an actor');
+  const reply = cfg.columns.find(c => c.key === 'human_reply');
+  assert.equal(reply.member, true, 'human_reply is member-handled');
+  assert.equal(reply.actor, undefined, 'human_reply has no agent actor');
+  assert.equal(reply.next, undefined, 'human_reply has no fixed next column');
+  assert.equal(reply.instructions, 'columns/human_reply.md');
+  assert.ok(existsSync(join(ROOT, 'factory', reply.instructions)), 'human_reply brief exists');
+});
+
 test('autopilot specs do not declare workspace-owned status', () => {
   for (const ap of cfg.autopilots) {
     assert.equal(Object.hasOwn(ap, 'status'), false, `${ap.title} must not declare status`);
