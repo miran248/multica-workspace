@@ -80,7 +80,7 @@ require live in [factory/README.md](factory/README.md).
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `ops.js` — common factory ticket operations: ensure the ticket's one-shot failure guard from
     the shared brief's canonical instruction and mention the current agent assignee on a stalled
-    ticket.
+    ticket, keeping any CLI file input inside the current working directory.
   - `README.md` — the factory's behaviour, usage and boundaries.
 - `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
   their provenance.

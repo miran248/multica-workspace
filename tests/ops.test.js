@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ function canonicalFromShared() {
 /** A stateful fake `multica` for ticket wakeup and comment operations. */
 const FAKE = `#!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 const path = process.env.FAKE_MULTICA_STATE;
 const s = JSON.parse(readFileSync(path, 'utf8'));
 const save = () => writeFileSync(path, JSON.stringify(s, null, 2));
@@ -37,6 +38,21 @@ for (let i = 0; i < argv.length; i++) {
 }
 s.calls = s.calls ?? [];
 s.calls.push(argv.join(' '));
+const cwd = process.cwd();
+const inCwd = file => {
+  const rel = relative(cwd, resolve(cwd, file));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+for (const name of ['instruction-file', 'content-file']) {
+  if (flags[name] === undefined) continue;
+  const file = resolve(cwd, flags[name]);
+  if (!inCwd(file)) {
+    process.stderr.write('--' + name + ' path "' + flags[name] + '" resolves outside the current working directory\\n');
+    process.exit(1);
+  }
+  s.files = s.files ?? [];
+  s.files.push(file);
+}
 const out = v => { process.stdout.write(JSON.stringify(v ?? {})); save(); };
 const cmd = pos[0] === 'agent' ? 'agent list'
   : pos[1] === 'wakeup' ? 'issue wakeup ' + pos[2]
@@ -77,7 +93,13 @@ else if (cmd === 'issue wakeup create') {
   s.wakeups = s.wakeups.filter(w => w.id !== pos[4]);
   out({});
 } else if (cmd === 'issue comment add') {
-  const comment = { id: 'c-' + (s.comments.length + 1), content: flags.content, parent: flags.parent ?? null };
+  if (s.failComment) { process.stderr.write('forced comment failure\\n'); process.exit(1); }
+  const contentFile = flags['content-file'];
+  const comment = {
+    id: 'c-' + (s.comments.length + 1),
+    content: contentFile ? readFileSync(contentFile, 'utf8') : flags.content,
+    parent: flags.parent ?? null,
+  };
   s.comments.push(comment);
   out(comment);
 } else { process.stderr.write('fake multica: unhandled ' + argv.join(' ') + '\\n'); process.exit(3); }
@@ -97,12 +119,15 @@ function stateWith(overrides = {}) {
     },
     comments: [],
     calls: [],
+    files: [],
     ...overrides,
   };
 }
 
 function fixture(t, initialState = stateWith()) {
   const dir = mkdtempSync(join(tmpdir(), 'ops-'));
+  const workdir = join(dir, 'work');
+  mkdirSync(workdir);
   const fake = join(dir, 'multica');
   writeFileSync(fake, FAKE);
   chmodSync(fake, 0o755);
@@ -110,6 +135,7 @@ function fixture(t, initialState = stateWith()) {
   writeFileSync(statePath, JSON.stringify(initialState, null, 2));
   const run = (args = []) => {
     const text = execFileSync(process.execPath, [OPS, ...args], {
+      cwd: workdir,
       env: { ...process.env, MULTICA_CLI_PATH: fake, FAKE_MULTICA_STATE: statePath },
       encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
     });
@@ -118,7 +144,7 @@ function fixture(t, initialState = stateWith()) {
   };
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
   const saveState = next => writeFileSync(statePath, JSON.stringify(next, null, 2));
-  return { run, state, saveState };
+  return { run, state, saveState, workdir };
 }
 
 test('guard creates the one-shot failure guard from the shared brief canonical instruction', t => {
@@ -216,4 +242,35 @@ test('retry defaults to the canonical guard marker from the status key and refus
   assert.throws(() => member.run(['retry', 't-2']),
     err => /has no agent assignee to wake/.test(String(err.stderr || err.message)));
   assert.equal(member.state().comments.length, 0, 'no comment is posted for a non-agent assignee');
+});
+
+test('guard and retry stay inside the current workdir and clean up temporary files under CLI 0.17.0', t => {
+  const f = fixture(t);
+  f.run(['guard', 't-1']);
+  let s = f.state();
+  assert.ok(!s.calls.some(c => c.includes('--instruction-file')),
+    'guard passes the canonical instruction natively instead of writing an external file');
+  assert.deepEqual(s.files, []);
+  assert.deepEqual(readdirSync(f.workdir), [], 'guard leaves no temporary files in the workdir');
+
+  f.run(['retry', 't-1']);
+  s = f.state();
+  assert.equal(s.calls.filter(c => c.includes('issue comment add')).length, 1);
+  assert.equal(s.comments.length, 1);
+  assert.equal(s.comments[0].content,
+    "[factory-guard:implement] Retry this column's step after the failed run. [@implement](mention://agent/ag-implement)");
+  assert.equal(s.files.length, 1, 'retry writes its comment body to one temporary file');
+  assert.ok(s.files[0].startsWith(f.workdir),
+    `temp file path stays inside the current workdir: ${s.files[0]}`);
+  assert.ok(!existsSync(s.files[0]), 'retry removes its temporary comment file after posting');
+  assert.deepEqual(readdirSync(f.workdir), [], 'retry leaves no temporary files in the workdir');
+});
+
+test('retry cleans up its temporary comment file when the CLI fails', t => {
+  const f = fixture(t);
+  const s = f.state();
+  s.failComment = true;
+  f.saveState(s);
+  assert.throws(() => f.run(['retry', 't-1']));
+  assert.deepEqual(readdirSync(f.workdir), [], 'failed retry still cleans up its temporary file');
 });
