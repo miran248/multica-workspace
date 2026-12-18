@@ -26,6 +26,14 @@ mcp-assign *args:
 mcp-assign-plan *args:
     node factory/mcp-assign.js --dry-run "$@"
 
-# Run the offline factory sync, MCP assignment, config, consistency and glossary tests.
+# Ensure the ticket's one-shot failure guard from the shared brief's canonical instruction.
+guard *args:
+    node factory/ops.js guard "$@"
+
+# Mention the ticket's current agent assignee on a stalled ticket.
+retry *args:
+    node factory/ops.js retry "$@"
+
+# Run the offline factory sync, MCP assignment, ops, config, consistency and glossary tests.
 test *args:
     node --test "$@"

@@ -45,12 +45,18 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
+  fake `multica`, `tests/ops.test.js` drives the `just guard` and `just retry` recipes against a
   fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
   vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
   shared-brief drift and enforces the shared-rule pointers and one-home checks.
 - The canonical factory rules — active tickets, idling status by declaration, live plan fields,
-  human gates, field-to-route substitution and stopping and waiting — live once in
-  [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
+  human gates, field-to-route substitution, the factory guard and stopping and waiting — live once
+  in [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
+  The guard's canonical `[factory-guard]` instruction has one home there, is armed at ticket
+  capture before the first `triage` run (`general` through the `change` skill, a human with
+  `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
+  workflow-mandated mutation authorization (arming the factory guard, recording a decision and
+  retrying a failed column without a separate confirmation) lives there too.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)
@@ -76,6 +82,13 @@ name; the sync derives all of them from the live platform. Keep it that way.
   idempotently adds missing assignments enabled and enables disabled ones for every actor from
   live `agent list` and `agent mcp list`, leaving enabled assignments alone and reporting per
   workspace/actor with a repeat run as a no-op.
+- `factory/ops.js` backs the `just guard <ticket-id>` and `just retry <ticket-id>` recipes:
+  `guard` writes the canonical `[factory-guard]` instruction from its one home in
+  `factory/agents/_shared.md` and ensures the ticket carries exactly one enabled one-shot
+  `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it when
+  absent, converging or re-enabling an existing guard in place and deleting duplicates, reading
+  back the result); `retry` posts a comment with an explicit mention link to the ticket's current
+  agent assignee and refuses a non-agent assignee.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
