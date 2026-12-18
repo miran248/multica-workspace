@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.2.0](https://github.com/miran248/multica-workspace/compare/v2.1.0...v2.2.0) (2026-12-18)
+
+
+### Features
+
+* **factory:** add human-run multi-workspace MCP assignment recipe (MIR-935) ([#254](https://github.com/miran248/multica-workspace/issues/254)) ([dbf6678](https://github.com/miran248/multica-workspace/commit/dbf6678369cc8b45e575699d0317844645367b36))
+* **factory:** consolidate stale repository knowledge under the Change factory contract (MIR-937) ([#256](https://github.com/miran248/multica-workspace/issues/256)) ([8404d7c](https://github.com/miran248/multica-workspace/commit/8404d7c181ac2322e635d9e395fb29418e8e6619))
+* **factory:** generalize per-column and per-status factory rules (MIR-939) ([#258](https://github.com/miran248/multica-workspace/issues/258)) ([385cb05](https://github.com/miran248/multica-workspace/commit/385cb05acd204f8c88f5efcbe950f56a36f31c11))
+* **factory:** make active tickets adaptable with live plan fields (MIR-938) ([#257](https://github.com/miran248/multica-workspace/issues/257)) ([f65810e](https://github.com/miran248/multica-workspace/commit/f65810e3a7c781e173815f9353bd7e8ce131bb2c))
+
 ## [2.1.0](https://github.com/miran248/multica-workspace/compare/v2.0.3...v2.1.0) (2026-12-17)
 
 
