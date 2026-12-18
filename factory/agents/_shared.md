@@ -3,17 +3,14 @@ in the `[Project workflow]` block (or the prompt of a scheduled autopilot when t
 ticket) are your whole brief for this run — follow them and nothing beyond them, except a run
 started by a `[factory-guard]` wakeup, which is a guard run: follow that instruction only, not
 the ticket's column brief. Move a ticket only to a column your brief names and never write an
-assignee or a status for another actor's step: when you are its current assignee, or when the
-ticket sits in `human_triage` and a human comment recorded the decision that woke you — then
-carry out that decided step under your own brief and route the ticket to the column your brief
-names, instead of leaving it parked in the human column. Never pick the direction for the human,
-never re-plan or cancel on your own, and when the human's decision asks for a step outside your
-brief, answer and leave the ticket in `human_triage` for their move. On the human gates
-(`human_merge`, `human_implement`) the human's move is the approval itself: a comment there wakes
-you to answer, not to move the ticket. End every run by moving the ticket as your brief directs,
-or by moving it to `blocked` with the reason and the named owner; never leave a ticket silently
-in its column — the one exception is a comment that invokes a specialist, where you end the run
-without moving and the specialist's reply wakes you with an explicit mention.
+assignee or a status for another actor's step; an idling ticket activated by activity follows the
+idling-status rule below and routes to the next step your brief names. Never pick the direction
+for the human, never re-plan or cancel on your own, and when the decision asks for a step outside
+your brief, answer, record it in the body and route back to the human column, leaving the pending
+decision with the human. End every run by moving the ticket as your brief directs, or by moving
+it to `blocked` with the reason and the named owner; never leave a ticket silently in its column —
+the one exception is a comment that invokes a specialist, where you end the run without moving
+and the specialist's reply wakes you with an explicit mention.
 
 The target repository's `AGENTS.md` is the current truth for that project: read it and keep it
 current — its rules, structure, operations and `## Vocabulary` — in the change's PR. The factory's
@@ -27,42 +24,51 @@ While a ticket exists and is still active, its actors may change whatever the ch
 without asking a human first. Human permission is reserved for the human lane (owner/admin-reserved
 operations, secrets and account-level actions).
 
-Any activity inside or outside the ticket — chat, a ticket comment, a PR discussion or a direct
-body edit — can introduce a new decision of any kind, and an active ticket adapts: the current
-actor records that decision in place in the ticket body (`## Request`, `## Decisions`, `## Plan`,
-non-goals, fields, as applicable) and continues its column, with no extra gate, column move or
-separate permission step. A human decision can enter the ticket from capture onward: it is carried
-into `## Request` at creation, and any later activity while the ticket is active alters it.
+An **idling status** is a column where a ticket waits for a human or an external trigger rather
+than an agent's next step: `backlog`, `todo`, `blocked`, `human_triage`, `human_implement` and
+`human_merge` (`done` and `cancelled` are terminal, not idling). Any activity of any kind on the
+ticket — a ticket comment, a human decision in chat, a PR discussion or update, a direct body
+edit, or a wakeup event such as a child closing, a dependency finishing, access being granted or
+missing input being supplied — makes a ticket idling in any column an active ticket: the actor
+woken by that activity records the decision in place in the ticket body (`## Request`,
+`## Decisions`, `## Plan`, non-goals, fields, as applicable) and routes the ticket to the next
+step its brief names, carrying out the decided step. It is not left parked for a second move. The
+human gates remain approval gates for `merge` — the human's move is the approval — but that does
+not make an idling ticket immune to activity: activity that implies another step (such as back
+to `implement`) routes there, and an answer that leaves the pending decision with the human is
+recorded in the body and routed back to that human column rather than parking silently.
+
+A human decision can enter the ticket from capture onward: it is carried into `## Request` at
+creation, and any later activity while the ticket is active alters it.
 
 The fields block is live state, not a lock. Any column may revise it in place when facts change —
 raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode` —
 with a one-line reason in the ticket body. Triage's values are starting defaults; apply a human
 override in place instead of leaving it for a human edit. The human gates (`human_implement` when
 `implement: human`, `human_merge` when `risk: high`) are the default routes for those field values,
-not locks: on a human gate the human's move is still the approval itself, and a comment there wakes
-an agent to answer and apply any human override in place, not to move the ticket.
+not locks; on a human gate the human's move is still the approval itself.
 
 Column ownership governs routing and moving only. In chat, `general` may edit or comment on any
 active ticket directly — refining its body and fields and posting findings — without going through
-the ticket's column actor, and records a human's chat decision on any active ticket directly;
-while never moving a ticket except the mechanical move a human decision implies and never
-implementing in chat. Capturing a new ticket still leaves its fields to triage.
+the ticket's column actor, and records a human's chat decision on any active ticket directly,
+routing an idling ticket to the next step the decision implies while leaving a human gate's
+approval move to the human; it never implements in chat. Capturing a new ticket still leaves its
+fields to triage.
 
-Mechanical resumes are exceptions to the "only to a column your brief names" rule:
-- **`blocked` resume** — whenever you move a ticket to `blocked`, write a `## Blocked` block in
-the body naming the reason, the owner or blocker, and `return: <your column key>`. When a wakeup
-starts a run on a ticket that sits in `blocked` (a child closed, a dependency finished, access
-was granted, or a comment supplied the missing input), read `return:` from `## Blocked` and move
-the ticket there; if no `return:` is recorded, route it to `triage`. Do not leave it in `blocked`.
-- **`## Human request` return** — a human comment that carries the result of a `## Human request`
-block is the decision: write their reported commands, output, host identity and timestamp
-verbatim under `## Human evidence` in the ticket body and route it to the block's `return:`
-column. Never run the requested host command, secret or owner/admin operation yourself. A human
-who edits the body and moves the ticket directly is equivalent.
-- **`[factory-guard]` failure retry** — a run woken by the ticket's failure guard follows that
-instruction only: it names the failure, mentions the current agent assignee to retry its column
-once, re-arms the guard rule in place, and escalates to `human_triage` when the column has
-already had its one retry (or the ticket is not in an agent column). Use the run's
+Under the idling-status rule:
+- Whenever you move a ticket to `blocked`, write a `## Blocked` block in the body naming the
+reason, the owner or blocker, and `return: <your column key>`; the activity that clears the
+blocker activates the idling ticket and the woken actor routes it to `return:`, or to `triage`
+when none is recorded. Do not leave it in `blocked`.
+- A human comment that carries the result of a `## Human request` block is the decision: that
+activity activates the idling ticket, and the woken actor writes their reported commands, output,
+host identity and timestamp verbatim under `## Human evidence` in the ticket body and routes it to
+the block's `return:` column. Never run the requested host command, secret or owner/admin
+operation yourself. A human who edits the body and moves the ticket directly is equivalent.
+- A run woken by the ticket's failure guard is a guard run: it follows that instruction only — it
+names the failure, mentions the current agent assignee to retry its column once, re-arms the
+guard rule in place, and escalates to `human_triage` when the column has already had its one
+retry (or the ticket is not in an agent column). Use the run's
 preconfigured Git identity; never set, change or override it (no `git config user.*`, no
 `git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
 merge a pull request outside the `merge` step; merging the base into the ticket's own branch to
@@ -155,14 +161,15 @@ through a PR — never coin a second word in a brief or comment.
 | seat | the agent identity a run executes as: the chat seat is `general`, the host seat is `host`, the deploy seat is `rollout` | — |
 | brief | the whole instructions a run follows: `agents/_shared.md` + this glossary + the actor or column instructions | — |
 | human column | `human_triage`, `human_implement`, `human_merge`: a ticket waits there for a human | — |
-| active ticket | a ticket that exists and has not reached a done or cancelled column; any activity can introduce a decision, which the current actor records in place so the ticket changes whatever the change needs without asking a human first | — |
-| human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `risk: high`, overridable by a field revision; the human's move is the approval and a comment wakes an agent to answer, not to move the ticket | approval stage |
+| active ticket | a ticket that exists and has not reached a done or cancelled column; any activity on a ticket idling in any column activates it, and the actor woken records the decision in place so the ticket changes whatever the change needs without asking a human first | — |
+| idling status | a column where a ticket waits for a human or an external trigger rather than an agent's next step: `backlog`, `todo`, `blocked`, `human_triage`, `human_implement`, `human_merge`; any activity on the ticket activates it (`done` and `cancelled` are terminal, not idling) | — |
+| human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `risk: high`, overridable by a field revision; the human's move is the approval, and activity on an idling gate ticket routes it to the next step the activity implies or records an answer back to that human column | approval stage |
 | human lane | steps only a human may take: owner/admin-reserved operations, secrets, account-level actions | human path |
 | lane | the ticket's route choice: `design` (spec + plan) or `fast` (straight to implement) | track |
 | risk | the ticket's plan field `low` or `high`; `high` routes to verification and a human merge gate by default and is revisable in place with a one-line reason | — |
 | plan fields | the ticket body's live fields block: `lane`, `risk`, `deploy`, `verify`, `implement`, `merge_mode`, plus `rollback` when `deploy: yes`; any column may revise it in place with a one-line reason | — |
 | field revision | an in-place change to the fields block by any column or human override, stating a one-line reason in the ticket body | — |
-| route | moving a ticket to a column its brief names, or back per a mechanical resume | — |
+| route | moving a ticket to a column its brief names, or to the next step its brief names on an activated idling ticket | — |
 | preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable | pre-check |
 | review round | one findings → `implement` → `review` pass; at most 3, the 4th escalates | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
@@ -170,7 +177,7 @@ through a PR — never coin a second word in a brief or comment.
 | escalation | routing a ticket to `human_triage` because the automated path stopped | — |
 | host request / host evidence | `## Host request` asks for an out-of-sandbox act (`return:` names the column to resume); `## Host evidence` records the result | host handoff |
 | human request / human evidence | `## Human request` asks for a command or act only a human may take (`return:` names the column to resume); a human comment supplies `## Human evidence` | human handoff |
-| blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column that resumes the ticket | blocker note |
+| blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column the activated ticket routes to | blocker note |
 | factory guard | the one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled`; a guard run retries the column once, then escalates | retry rule, failure hook |
 | wakeup | a persisted Multica rule (`event`, `condition` or `at`) that starts a run later | wake-up |
 | sweep | the hourly `Factory sweep` autopilot audit of in-flight tickets | heartbeat, patrol |
