@@ -31,7 +31,9 @@ is bound implicitly, and every named project is preflighted before any write.
   canonical retry comment mentioning the current agent assignee, defaulting to marker
   `[factory-guard:<status key>]` and message `Retry this column's step after the failed run.`, with
   optional `--marker`, `--message` and `--parent <comment-id>` (reply under that comment thread),
-  and refuses a non-agent assignee.
+  and refuses a non-agent assignee. It stays inside Multica CLI 0.17.0's workdir-only file rule:
+  `guard` passes the instruction natively with `--instruction`, and `retry` writes its comment body
+  to a unique temporary file under the current working directory that is removed afterward.
 
 ## Active tickets and plan fields
 

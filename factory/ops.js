@@ -4,13 +4,14 @@
  *  `factory/agents/_shared.md` and ensure the ticket carries exactly one enabled one-shot
  *  `task.failed`,`task.cancelled` event wakeup targeting the live `triage` actor: reuse a matching
  *  guard, converge or re-enable a drifted one in place, delete duplicates, create only when absent.
+ *  The canonical instruction is passed natively with `--instruction` rather than an external file.
  *  retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]: post the
  *  canonical retry comment with an explicit mention link to the ticket's current agent assignee
  *  (default marker `[factory-guard:<status key>]`, default message "Retry this column's step after
- *  the failed run."; --parent replies under a comment thread); refuse a non-agent assignee. */
+ *  the failed run."; --parent replies under a comment thread); refuse a non-agent assignee. Its
+ *  comment body uses a unique temporary file inside the current workdir, removed afterward. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -92,27 +93,20 @@ function guard(ticketId) {
   const duplicates = sorted.filter(w => w !== keep);
   const operations = [];
 
-  const dir = mkdtempSync(join(tmpdir(), 'factory-guard-'));
-  const instructionFile = join(dir, 'guard.txt');
-  writeFileSync(instructionFile, `${instruction}\n`, 'utf8');
   const flags = [
     '--kind', 'event', '--event', GUARD_EVENTS.join(','), '--mode', 'once',
-    '--agent-id', triageId, '--instruction-file', instructionFile,
+    '--agent-id', triageId, '--instruction', instruction,
   ];
-  try {
-    if (!keep) {
-      const created = cli(['issue', 'wakeup', 'create', ticketId, ...flags]);
-      operations.push(`create guard ${created.id}`);
-    } else if (!guardMatches(keep, triageId, instruction)) {
-      cli(['issue', 'wakeup', 'update', ticketId, keep.id, ...flags]);
-      operations.push(`update guard ${keep.id}`);
-    }
-    for (const dup of duplicates) {
-      cli(['issue', 'wakeup', 'delete', ticketId, dup.id]);
-      operations.push(`delete duplicate guard ${dup.id}`);
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+  if (!keep) {
+    const created = cli(['issue', 'wakeup', 'create', ticketId, ...flags]);
+    operations.push(`create guard ${created.id}`);
+  } else if (!guardMatches(keep, triageId, instruction)) {
+    cli(['issue', 'wakeup', 'update', ticketId, keep.id, ...flags]);
+    operations.push(`update guard ${keep.id}`);
+  }
+  for (const dup of duplicates) {
+    cli(['issue', 'wakeup', 'delete', ticketId, dup.id]);
+    operations.push(`delete duplicate guard ${dup.id}`);
   }
 
   const final = cli(['issue', 'wakeup', 'list', ticketId]).filter(isGuard);
@@ -147,9 +141,19 @@ function retry(ticketId, flags) {
   const assignee = agents.find(a => a.id === issue.assignee_id);
   const name = assignee?.name ?? issue.assignee_id;
   const content = `${marker} ${message} [@${name}](mention://agent/${issue.assignee_id})`;
-  const argv = ['issue', 'comment', 'add', ticketId, '--content', content];
-  if (flags.parent) argv.push('--parent', flags.parent);
-  const comment = cli(argv);
+  // CLI 0.17.0 only accepts file inputs inside the current working directory; create a unique
+  // temporary directory there and remove it after the comment is posted (or on failure).
+  const dir = mkdtempSync(join(process.cwd(), '.factory-ops-'));
+  let comment;
+  try {
+    const contentFile = join(dir, 'comment.txt');
+    writeFileSync(contentFile, content, 'utf8');
+    const argv = ['issue', 'comment', 'add', ticketId, '--content-file', contentFile];
+    if (flags.parent) argv.push('--parent', flags.parent);
+    comment = cli(argv);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   console.log(JSON.stringify({
     status: 'applied',
     ticket: issue.identifier ?? ticketId,

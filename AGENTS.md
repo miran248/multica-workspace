@@ -98,7 +98,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `[factory-guard:<status key>]` from the ticket's status key and message `Retry this column's step
   after the failed run.`, with optional `--marker`, `--message` and `--parent <comment-id>` (reply
   under that comment thread); the default marker is what the canonical guard instruction recognises
-  as the column's retry.
+  as the column's retry. Both obey Multica CLI 0.17.0's workdir-only file rule: `guard` passes the
+  canonical instruction with the native `--instruction` flag instead of writing an external temp
+  file, and `retry` writes its comment body to a unique temporary file inside the current working
+  directory and removes it after the CLI call (also on failure).
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
