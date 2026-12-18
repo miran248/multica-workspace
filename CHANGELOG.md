@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.0](https://github.com/miran248/multica-workspace/compare/v2.2.0...v2.3.0) (2026-12-18)
+
+
+### Features
+
+* **factory:** arm failure guard at capture and add common recipes (MIR-944) ([#262](https://github.com/miran248/multica-workspace/issues/262)) ([39aa007](https://github.com/miran248/multica-workspace/commit/39aa007eab0cebd2a76ed87b11083482a499e958))
+* **factory:** keep human_reply flow and scope out question cards (MIR-941) ([#260](https://github.com/miran248/multica-workspace/issues/260)) ([d9b7a93](https://github.com/miran248/multica-workspace/commit/d9b7a9365cc196146887bb25707a2348a4c6e383))
+
+
+### Documentation
+
+* **factory:** use compact field-projected issue lookup (MIR-942) ([#259](https://github.com/miran248/multica-workspace/issues/259)) ([53de1c6](https://github.com/miran248/multica-workspace/commit/53de1c6974bc58a0880a5fa151b4eb26625fb560))
+
 ## [2.2.0](https://github.com/miran248/multica-workspace/compare/v2.1.0...v2.2.0) (2026-12-18)
 
 
