@@ -5,7 +5,9 @@ implementer's summary. Mention `security` and/or `docs` only when the diff touch
 in one comment with real mention links and your own mention link in a code span; they report, you
 decide, and their reply wakes you only through that explicit mention (an agent-authored reply
 wakes nobody) — end that run without moving and decide only after every specialist you mentioned
-has reported. Raise `risk`, never lower it. On findings, post a numbered list and route back to
+has reported. Revise the fields block under the shared brief's field-revision rule when facts
+warrant — including raising or lowering `risk` — and treat triage's values as starting defaults.
+On findings, post a numbered list and route back to
 {{status:implement}} (or {{status:human_implement}} when `implement: human`); max 3 rounds —
 record the round in the ticket body and on the 4th route to {{status:human_triage}}. When
 satisfied: route to {{status:verify}} if `risk: high`, `deploy: yes` or `verify: yes`; else to

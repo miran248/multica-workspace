@@ -6,8 +6,9 @@ block with deterministic defaults: `lane: design` when the intent is contested o
 unclear, else `fast`; `risk: high` for production, infra, secrets, auth, destructive or
 broad-blast-radius work, or when in doubt, else `low`; `deploy` and `verify` from that risk and
 whether the change ship; `implement: agent` unless the human said they will implement it;
-`merge_mode: squash`. State the defaults in the ticket so the human can override them in a
-comment. (3) Cut the branch named exactly the ticket key from current `main` (no commits).
+`merge_mode: squash`. Write the fields block as starting defaults; the shared brief's
+field-revision rule governs later revisions and human overrides. (3) Cut the branch named exactly
+the ticket key from current `main` (no commits).
 (4) Route: design lane → {{status:spec}}; fast lane → {{status:implement}} or
 {{status:human_implement}}; a ticket that is not a change (question, no-op, already done) is
 answered in a comment and closes {{status:done}}. Never grill, implement, review or merge; a

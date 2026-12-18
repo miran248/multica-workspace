@@ -22,10 +22,40 @@ is bound implicitly, and every named project is preflighted before any write.
   per-actor assignments.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 
+## Active tickets and plan fields
+
+While a ticket is active, its actors may change whatever the change needs — `## Request`,
+`## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR — without asking
+a human first; human permission is reserved for the human lane. An **idling status** is a column
+where a ticket waits for a human or an external trigger rather than an agent's next step:
+`backlog`, `todo`, `blocked`, `human_triage`, `human_implement` and `human_merge` (`done` and
+`cancelled` are terminal, not idling). Any activity of any kind on the ticket — a ticket
+comment, a human decision in chat, a PR discussion or update, a direct body edit, or a wakeup
+event such as a child closing, a dependency finishing, access being granted or missing input
+being supplied — makes a ticket idling in any column an active ticket: the actor woken by that
+activity records the decision in place in the ticket body (`## Request`, `## Decisions`,
+`## Plan`, non-goals, fields, as applicable) and routes the ticket to the next step its brief
+names, carrying out the decided step, not leaving it parked for a second move. A human decision
+can enter at capture in `## Request`, and any later activity while the ticket is active alters
+it. The fields block is live state, not a lock: any column may revise it in place with a
+one-line reason (raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement`
+or `merge_mode`), triage's values are starting defaults, and a human override is applied in
+place instead of left for a human edit. The human gates (`human_implement` when `implement:
+human`, `human_merge` when `risk: high`) remain the default routes, not locks; activity on an
+idling gate ticket is not parked: activity that implies another step (such as back to
+`implement`) routes there, and an answer that leaves the pending decision with the human is
+recorded in the body and routed back to that human column. In chat, `general` may edit or
+comment on any active ticket directly — refining the body and fields and posting findings — and
+records a human's chat decision on any active ticket directly, without going through its column
+actor, routing an idling ticket to the next step the decision implies while leaving a human
+gate's approval move to the human; it never implements in chat, while column ownership governs
+routing and moving only and capturing a new ticket still leaves its fields to `triage`.
+
 ## Where a rule lives
 
-- `agents/_shared.md` — the universal run contract and the `## Vocabulary` table; loaded by every
-  actor on every run.
+- `agents/_shared.md` — the universal run contract (including active-ticket adaptation,
+  idling-status activation, live field revision, overridable gates and `general`'s chat
+  edit/comment authority) and the `## Vocabulary` table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
@@ -126,12 +156,13 @@ serialise host state and the deploy sequence), and `50` — the practical uncapp
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
 reconciles it with `issue-status update`.
 
-Mechanical resumes are brief-owned so no human click is needed for bookkeeping: a `blocked`
-ticket records `## Blocked` with `return:` and resumes there when its blocker clears; a human
-comment answering a `## Human request` is recorded as `## Human evidence` and routed to `return:`
-by the woken agent; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so
-a failed run retries its column once before escalating; and `merge` waits on checks, retries a
-transient API rejection once, and only escalates a policy rejection it cannot fix.
+Idling tickets are activated by activity under the shared brief's idling-status rule, so no human
+click is needed for bookkeeping: a `blocked` ticket records `## Blocked` with `return:` and the
+activity that clears its blocker activates it to route there; a human comment answering a
+`## Human request` is recorded as `## Human evidence` and routed to `return:` by the woken
+actor; `triage` arms a one-shot `[factory-guard]` failure wakeup on every ticket so a failed run
+retries its column once before escalating; and `merge` waits on checks, retries a transient API
+rejection once, and only escalates a policy rejection it cannot fix.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`

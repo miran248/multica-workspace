@@ -47,7 +47,30 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
   fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
   vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
-  shared-brief drift.
+  shared-brief drift and covers the active-ticket, idling-status, overridable-gate and
+  field-revision rules.
+- Active tickets are the unit of adaptation: while a ticket is active its actors may change
+  whatever the change needs (`## Request`, `## Decisions`, `## Plan`, non-goals, fields block,
+  repository and PR) without asking a human first; human permission is reserved for the human lane.
+  An **idling status** is a column where a ticket waits for a human or an external trigger rather
+  than an agent's next step: `backlog`, `todo`, `blocked`, `human_triage`, `human_implement` and
+  `human_merge` (`done` and `cancelled` are terminal, not idling). Any activity of any kind on
+  the ticket — a ticket comment, a human decision in chat, a PR discussion or update, a direct
+  body edit, or a wakeup event such as a child closing, a dependency finishing, access being
+  granted or missing input being supplied — makes a ticket idling in any column an active ticket:
+  the actor woken by that activity records the decision in place in the ticket body and routes
+  the ticket to the next step its brief names, carrying out the decided step, not leaving it
+  parked for a second move; a human decision can enter at capture in `## Request`, and any later
+  activity while the ticket is active alters it. The fields block is live state any column may
+  revise in place with a one-line reason (triage's values are starting defaults, a human override
+  is applied in place), the human gates (`human_implement` for `implement: human`, `human_merge`
+  for `risk: high`) are default routes rather than locks and remain approval gates, and activity
+  on an idling gate ticket still routes to the next step it implies, or records an answer and
+  routes back to that human column. In chat `general` may edit or comment on any active ticket
+  and record a human's chat decision on it directly, routing an idling ticket to the next step the
+  decision implies while leaving a human gate's approval move to the human, never implementing in
+  chat and never writing an assignee. These rules live once in `factory/agents/_shared.md`;
+  column and actor briefs point at them.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)

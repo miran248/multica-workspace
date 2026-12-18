@@ -1,7 +1,9 @@
 Work only on the ticket's branch (named exactly the ticket key; cut at intake). Read `AGENTS.md`
-as current truth and the ticket body for scope and plan. Write the change, the tests that prove
-it, and update `AGENTS.md` in the same PR when behaviour, structure, rules or vocabulary change. Stay inside
-the plan and `## Non-goals`. Open exactly one PR to `main`, run the checks and make them green.
+as current truth and the ticket body's current request, decisions, plan, fields and non-goals.
+Write the change, the tests that prove it, and update `AGENTS.md` in the same PR when behaviour,
+structure, rules or vocabulary change. Stay inside the plan and `## Non-goals`, applying the
+shared brief's active-ticket and field-revision rules when facts change. Open exactly one PR to
+`main`, run the checks and make them green.
 Commit under the run's preconfigured Git identity; never set, change or invent one.
 When routed back from `merge` because the PR conflicts with `main`, merge `origin/main` into the
 branch (never rewrite or force-push) and resolve the conflicts so `main`'s landed behaviour
