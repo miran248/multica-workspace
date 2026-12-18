@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/miran248/multica-workspace/compare/v2.3.0...v2.3.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **factory:** keep guard and retry file inputs inside workdir (MIR-946) ([#263](https://github.com/miran248/multica-workspace/issues/263)) ([6af0fa2](https://github.com/miran248/multica-workspace/commit/6af0fa2c6a57182d9a14c5cf9de7bbaf08e1db00))
+
 ## [2.3.0](https://github.com/miran248/multica-workspace/compare/v2.2.0...v2.3.0) (2026-12-18)
 
 
