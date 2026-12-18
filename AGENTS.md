@@ -38,9 +38,10 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `factory/` and `skills/`, and the canonical `## Vocabulary` in `factory/agents/_shared.md` — with
   `MIGRATION.md` and `CHANGELOG.md` as its migration runbook and release notes exceptions. Respect
   a target repository's own documentation contract by default; applying the Change factory contract
-  is opt-in, and an active ticket authorizes it without a separate human comment or approval, while
-  a ticket can explicitly request its own contract as the escape hatch in its Request or a human
-  comment before or at ticket start.
+  is opt-in. The choice can be made or changed by the ticket's Request or Decisions, or by any
+  human decision at any time while the ticket is active — in chat, on the ticket or by a direct
+  body edit — with no separate permission step; respecting the repository's own contract remains
+  the explicit escape hatch a ticket can request.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace

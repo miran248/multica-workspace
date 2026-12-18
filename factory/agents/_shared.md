@@ -112,11 +112,10 @@ bounded to the repository's knowledge surface and its links. The only linked kno
 for a target repository are a migration runbook and release notes.
 
 Respect the target repository's own documentation contract by default; applying the Change factory
-contract is opt-in, and an active ticket is the authorization. When a ticket exists and is still
-active, its actor may apply the Change factory contract as part of that change without a separate
-human comment or approval. Respecting the repository's own documentation contract remains the
-explicit escape hatch a ticket can request — in its Request or in a human comment before or at
-ticket start — instead of applying the Change factory contract.
+contract is opt-in. The choice can be made or changed by the ticket's Request or Decisions, or by
+any human decision at any time while the ticket is active — in chat, on the ticket or by a direct
+body edit — with no separate permission step. Respecting the repository's own documentation
+contract remains the explicit escape hatch a ticket can request.
 
 Do not create per-repository tickets to retrofit this hygiene; it lands with the change already
 touching the repository.
