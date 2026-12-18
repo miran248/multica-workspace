@@ -58,6 +58,11 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
   workflow-mandated mutation authorization (arming the factory guard, recording a decision and
   retrying a failed column without a separate confirmation) lives there too.
+- The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
+  block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
+  question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The
+  comparison of the two flows and what switching to platform-native question cards would require
+  live in [factory/README.md](factory/README.md).
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs;
   never coin a synonym (`stage`, `role`, `transition`, `iteration`, `pipeline`, `effort`, ...)
