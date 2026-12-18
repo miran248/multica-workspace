@@ -91,7 +91,14 @@ naming the pending item and `return: <waiting column key>` and routes the ticket
 a member-handled human column where it waits with the human assignee. The human's reply is activity
 that activates the idling ticket: the woken actor records the decision in place in the ticket body
 and routes the ticket back to `return:`, where the waiting step continues. The human may also move
-the ticket back directly. An agent never picks the direction for the human.
+the ticket back directly. An agent never picks the direction for the human. While `human_reply` is
+the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting`
+block and routing the ticket to `human_reply`; no factory run posts a platform question card with
+`multica issue question ask` or ends its turn in place instead of routing the ticket to
+`human_reply`. This scopes the platform daemon's
+`### Asking for a decision` guidance out of the factory briefs for now; the comparison of the two
+flows and what a later switch to platform-native question cards would require live in
+`factory/README.md`.
 
 One wait-and-retry rule: a step that cannot proceed now arms a wakeup or writes `## Blocked` and
 ends the run; a transient recoverable failure retries at most once; anything unfixable escalates
@@ -238,6 +245,7 @@ through a PR — never coin a second word in a brief or comment.
 | host request / host evidence | `## Host request` asks for an out-of-sandbox act (`return:` names the column to resume); `## Host evidence` records the result | host handoff |
 | human request / human evidence | `## Human request` asks for a command or act only a human may take (`return:` names the column to resume); a human comment supplies `## Human evidence` | human handoff |
 | waiting block | `## Waiting` in the ticket body naming the pending item and the `return:` waiting column key; the human's reply activates the idling ticket in `human_reply` and the woken actor records the decision and routes to `return:` | — |
+| question card | the platform agent question card posted with `multica issue question ask`; scoped out of the factory briefs while `human_reply` is the factory's human-decision flow | — |
 | blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column the activated ticket routes to | blocker note |
 | factory guard | the one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled`; a guard run retries the column once, then escalates | failure hook |
 | wakeup | a persisted Multica rule (`event`, `condition` or `at`) that starts a run later | wake-up |

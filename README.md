@@ -24,8 +24,10 @@ flowchart TD
   spec -->|"go: plan needed"| plan
   spec -->|"go: trivial implementation"| implement
   spec -->|"go: no implementation"| done
-  spec -.->|"human reply needed: ## Waiting"| human_reply
+  spec -.->|"pause: ## Waiting (return: spec)"| human_reply
+  plan -.->|"pause: ## Waiting (return: plan)"| human_reply
   human_reply -->|"human reply recorded"| spec
+  human_reply -->|"human reply recorded"| plan
   plan -->|"plan complete"| implement
 
   implement -->|"checks green"| review
@@ -55,7 +57,10 @@ The canonical rules — active tickets, idling statuses derived by declaration, 
 human gates, field-to-route substitution and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
-`human_merge`, and the waiting column `human_reply`.
+`human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
+waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
+cards are scoped out of the factory briefs for now; the comparison and what a later switch would
+require live in [factory/README.md](factory/README.md).
 
 ## Layout
 

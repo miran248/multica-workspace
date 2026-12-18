@@ -65,14 +65,17 @@ test('the shared brief defines unique canonical terms and banned synonyms', () =
 });
 
 test('banned synonyms do not appear in the README, AGENTS.md or factory briefs', () => {
+  const rows = parseGlossary();
   const aliases = new Map();
-  for (const row of parseGlossary()) {
+  for (const row of rows) {
     if (!row.avoid || row.avoid === '—') continue;
     for (const raw of row.avoid.split(',')) {
       const alias = raw.trim().replace(/^`|`$/g, '');
       if (alias) aliases.set(alias.toLowerCase(), row.term);
     }
   }
+  const canonicalTerms = rows.map(r => r.term).sort((a, b) => b.length - a.length);
+  const escape = word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const files = [
     join(ROOT, 'README.md'),
     join(ROOT, 'AGENTS.md'),
@@ -83,9 +86,15 @@ test('banned synonyms do not appear in the README, AGENTS.md or factory briefs',
     const raw = readFileSync(file, 'utf8');
     // The vocabulary table itself lists the banned synonyms.
     const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
-    const text = stripCode(prose);
+    let text = stripCode(prose);
+    // A canonical multi-word term may contain a word banned on its own (for example
+    // "question card" contains "card"); keep the term and scan the rest for aliases.
+    for (const term of canonicalTerms) {
+      const pattern = new RegExp(`\\b${term.split(/\s+/).map(escape).join('\\s+')}\\b`, 'gi');
+      text = text.replace(pattern, m => m.replace(/[^\n]/g, ' '));
+    }
     for (const [alias, term] of aliases) {
-      const pattern = new RegExp(`\\b${alias.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}\\b`, 'gi');
+      const pattern = new RegExp(`\\b${alias.split(/\s+/).map(escape).join('\\s+')}\\b`, 'gi');
       for (const m of text.matchAll(pattern)) {
         const rel = file.slice(ROOT.length + 1);
         failures.push(`${rel}:${lineAt(text, m.index)} uses "${m[0]}" instead of "${term}"`);
