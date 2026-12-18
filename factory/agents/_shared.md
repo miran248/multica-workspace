@@ -94,7 +94,8 @@ and routes the ticket back to `return:`, where the waiting step continues. The h
 the ticket back directly. An agent never picks the direction for the human. While `human_reply` is
 the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting`
 block and routing the ticket to `human_reply`; no factory run posts a platform question card with
-`multica issue question ask` or ends its turn in place. This scopes the platform daemon's
+`multica issue question ask` or ends its turn in place instead of routing the ticket to
+`human_reply`. This scopes the platform daemon's
 `### Asking for a decision` guidance out of the factory briefs for now; the comparison of the two
 flows and what a later switch to platform-native question cards would require live in
 `factory/README.md`.

@@ -24,8 +24,10 @@ flowchart TD
   spec -->|"go: plan needed"| plan
   spec -->|"go: trivial implementation"| implement
   spec -->|"go: no implementation"| done
-  spec -.->|"human reply needed: ## Waiting"| human_reply
+  spec -.->|"pause: ## Waiting (return: spec)"| human_reply
+  plan -.->|"pause: ## Waiting (return: plan)"| human_reply
   human_reply -->|"human reply recorded"| spec
+  human_reply -->|"human reply recorded"| plan
   plan -->|"plan complete"| implement
 
   implement -->|"checks green"| review

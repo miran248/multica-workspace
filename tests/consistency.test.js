@@ -181,7 +181,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /Waiting rule:[\s\S]*## Waiting[\s\S]*`return: <waiting column key>`[\s\S]*routes the ticket to `human_reply`[\s\S]*The human's reply is activity that activates the idling ticket: the woken actor records the decision in place in the ticket body and routes the ticket back to `return:`/);
   assert.match(shared,
-    /While `human_reply` is the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting` block and routing the ticket to `human_reply`; no factory run posts a platform question card with `multica issue question ask` or ends its turn in place/);
+    /While `human_reply` is the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting` block and routing the ticket to `human_reply`; no factory run posts a platform question card with `multica issue question ask` or ends its turn in place instead of routing the ticket to `human_reply`/);
   assert.match(shared,
     /One wait-and-retry rule: a step that cannot proceed now arms a wakeup or writes `## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates to `human_triage` with the exact error; never loop retries in one run\. The step budgets are parameters of their steps: the `\[factory-guard\]` retries once, `merge` retries a transient rejection once, and `review` runs at most 3 rounds/);
   assert.match(shared,
@@ -302,12 +302,14 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   const humanReply = norm(read('factory/columns/human_reply.md'));
   assert.match(humanReply, /`## Waiting` block[\s\S]*`return:` key and pending item/);
   assert.match(humanReply, /factory's human-decision flow under the shared brief's idling-status rule and waiting rule/);
-  assert.match(humanReply, /routes the ticket back to `return:`/);
-  assert.match(humanReply, /An agent never picks the direction for the human/);
+  assert.doesNotMatch(humanReply, /woken actor records|routes the ticket back|human may also move|An agent never picks the direction/,
+    'human_reply points at the shared waiting rule instead of restating it');
 });
 
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {
   const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /no factory run posts a platform question card with `multica issue question ask` or ends its turn in place instead of routing the ticket to `human_reply`/);
   assert.match(shared,
     /This scopes the platform daemon's `### Asking for a decision` guidance out of the factory briefs for now/);
   assert.match(shared,
@@ -358,7 +360,14 @@ test('docs record the current human_reply flow and compare platform question car
   assert.match(factoryReadme,
     /status change reassigns it to that column's member handler[\s\S]*status, column and assignee stay unchanged/);
   assert.match(factoryReadme,
-    /status-change and reassignment inbox notifications[\s\S]*no status or assignment change to notify/);
+    /status-change and reassignment inbox notifications[\s\S]*question card is the run's thread reply[\s\S]*no status or assignment change to notify/);
+  const readmeRaw = read('README.md');
+  assert.match(readmeRaw, /spec -\.->\|"pause: ## Waiting \(return: spec\)"\| human_reply/,
+    'README diagram shows the spec waiting route with its return key');
+  assert.match(readmeRaw, /plan -\.->\|"pause: ## Waiting \(return: plan\)"\| human_reply/,
+    'README diagram shows the plan waiting route with its return key');
+  assert.match(readmeRaw, /human_reply -->\|"human reply recorded"\| spec/);
+  assert.match(readmeRaw, /human_reply -->\|"human reply recorded"\| plan/);
   assert.match(factoryReadme,
     /activity activates the idling ticket[\s\S]*first answer wins[\s\S]*starts the next run automatically/);
   assert.match(factoryReadme,
