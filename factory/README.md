@@ -27,8 +27,11 @@ is bound implicitly, and every named project is preflighted before any write.
 - `ops.js` — common factory ticket operations behind `just guard` and `just retry`: writes the
   canonical `[factory-guard]` instruction from its one home in `agents/_shared.md` and ensures the
   ticket has exactly one enabled one-shot `task.failed,task.cancelled` event wakeup targeting the
-  `triage` actor (reusing, converging or re-enabling a guard and deleting duplicates); mentions the
-  current agent assignee on a stalled ticket.
+  `triage` actor (reusing, converging or re-enabling a guard and deleting duplicates); posts the
+  canonical retry comment mentioning the current agent assignee, defaulting to marker
+  `[factory-guard:<status key>]` and message `Retry this column's step after the failed run.`, with
+  optional `--marker`, `--message` and `--parent <comment-id>` (reply under that comment thread),
+  and refuses a non-agent assignee.
 
 ## Active tickets and plan fields
 
@@ -98,9 +101,12 @@ just mcp-assign-plan                            # preview the assignment plan (w
 
 # Factory ticket operations:
 just guard <ticket-id>                          # arm or reuse the ticket's one-shot failure guard from the shared brief
-just retry <ticket-id>                          # mention the ticket's current agent assignee on a stalled ticket
+just retry <ticket-id>                          # post the canonical [factory-guard:<status key>] retry comment
 # or: node factory/ops.js guard <ticket-id>
 #     node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
+# retry defaults to marker [factory-guard:<ticket status key>] and message
+# "Retry this column's step after the failed run."; --marker and --message override them and
+# --parent replies under that comment thread.
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
@@ -153,7 +159,9 @@ click is needed for bookkeeping; stopping and waiting, factory-guard arming and 
 budgets follow the shared brief. The factory guard is armed at ticket capture — `general` through
 the `change` skill, or a human with `just guard <ticket-id>` — before the first `triage` run, and
 `triage` ensures and reuses it through the same recipe so the ticket carries exactly one guard that
-stays effective for later columns; `just retry <ticket-id>` posts a comment mentioning the ticket's
+stays effective for later columns; `just retry <ticket-id>` posts the canonical
+`[factory-guard:<status key>]` retry comment (optional `--marker`, `--message` and `--parent
+<comment-id>` to override the marker or message or reply under that comment thread) mentioning the
 current agent assignee and refuses a non-agent assignee.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model

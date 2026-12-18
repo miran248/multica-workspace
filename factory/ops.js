@@ -4,8 +4,10 @@
  *  `factory/agents/_shared.md` and ensure the ticket carries exactly one enabled one-shot
  *  `task.failed`,`task.cancelled` event wakeup targeting the live `triage` actor: reuse a matching
  *  guard, converge or re-enable a drifted one in place, delete duplicates, create only when absent.
- *  retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]: post a comment
- *  with an explicit mention link to the ticket's current agent assignee; refuse a non-agent assignee. */
+ *  retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]: post the
+ *  canonical retry comment with an explicit mention link to the ticket's current agent assignee
+ *  (default marker `[factory-guard:<status key>]`, default message "Retry this column's step after
+ *  the failed run."; --parent replies under a comment thread); refuse a non-agent assignee. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +25,10 @@ guard writes the canonical [factory-guard] instruction from factory/agents/_shar
 the ticket has exactly one enabled one-shot task.failed,task.cancelled event wakeup targeting the
 triage actor (reusing, converging or re-enabling an existing guard and deleting duplicates;
 creating one only when absent).
-retry posts a comment with an explicit mention link to the ticket's current agent assignee.`;
+retry posts the canonical retry comment with an explicit mention link to the ticket's current agent
+assignee and refuses a non-agent assignee. The marker defaults to [factory-guard:<status key>]
+from the ticket's status key and the message defaults to "Retry this column's step after the
+failed run."; --marker, --message and --parent <comment-id> override them or reply in a thread.`;
 
 const norm = s => (s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -128,12 +133,16 @@ function guard(ticketId) {
 
 function retry(ticketId, flags) {
   if (!ticketId) throw new Error('usage: node factory/ops.js retry <ticket-id>');
-  const marker = flags.marker ?? '[factory-retry]';
-  const message = flags.message ?? "Please continue from the ticket's current column.";
   const issue = cli(['issue', 'get', ticketId]);
   if (issue.assignee_type !== 'agent' || !issue.assignee_id) {
     throw new Error(`ticket ${issue.identifier ?? ticketId} has no agent assignee to wake; route it to human_triage instead`);
   }
+  const statusKey = issue.status ?? issue.status_name;
+  if (!flags.marker && !statusKey) {
+    throw new Error(`ticket ${issue.identifier ?? ticketId} has no status key for the default [factory-guard:<column>] marker`);
+  }
+  const marker = flags.marker ?? `[factory-guard:${statusKey}]`;
+  const message = flags.message ?? "Retry this column's step after the failed run.";
   const agents = cli(['agent', 'list']);
   const assignee = agents.find(a => a.id === issue.assignee_id);
   const name = assignee?.name ?? issue.assignee_id;
@@ -153,8 +162,7 @@ function retry(ticketId, flags) {
 const [command, ...rest] = process.argv.slice(2);
 if (!command || command === '--help' || command === '-h') { console.log(USAGE); process.exit(command ? 0 : 2); }
 if (command === 'guard') {
-  const { positional, flags } = parse(rest, []);
-  if (Object.keys(flags).length) throw new Error('guard takes no flags');
+  const { positional } = parse(rest, []);
   guard(positional[0]);
 } else if (command === 'retry') {
   const { positional, flags } = parse(rest, ['marker', 'message', 'parent']);

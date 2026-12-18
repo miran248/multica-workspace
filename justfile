@@ -30,7 +30,7 @@ mcp-assign-plan *args:
 guard *args:
     node factory/ops.js guard "$@"
 
-# Mention the ticket's current agent assignee on a stalled ticket.
+# Post the canonical [factory-guard:<status key>] retry comment mentioning the ticket's agent assignee.
 retry *args:
     node factory/ops.js retry "$@"
 

@@ -52,7 +52,7 @@ flowchart TD
 ```
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
-human gates, field-to-route substitution and stopping and waiting — live once in
+human gates, field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`.
@@ -81,12 +81,14 @@ The human columns are the escalation `human_triage`, the gates `human_implement`
   their provenance.
 - `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
   `retire`), the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe, the factory ticket
-  operations `just guard <ticket-id>` and `just retry <ticket-id>`, and `just test` (`node --test`).
+  operations `just guard <ticket-id>` and `just retry <ticket-id>` (default marker
+  `[factory-guard:<status key>]`, optional `--marker`, `--message` and `--parent <comment-id>`),
+  and `just test` (`node --test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
-  a stateful fake `multica`; `tests/ops.test.js` — `just guard` and `just retry` recipe tests against
-  a fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
+  a stateful fake `multica`; `tests/ops.test.js` — `factory/ops.js` guard and retry tests against a
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
   `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
   `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
   shared-rule pointers with one-home checks.

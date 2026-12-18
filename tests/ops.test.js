@@ -188,15 +188,27 @@ test('guard reuses one canonical guard in place, re-enables or converges it, and
   assert.ok(!drifted.state().calls.some(c => c.includes('issue wakeup create')));
 });
 
-test('retry mentions the current agent assignee and refuses a non-agent assignee', t => {
+test('retry defaults to the canonical guard marker from the status key and refuses a non-agent assignee', t => {
   const f = fixture(t);
-  const result = f.run(['retry', 't-1', '--marker', '[factory-guard:implement]', '--message', "Retry this column's step."]);
+  const result = f.run(['retry', 't-1']);
   assert.equal(result.status, 'applied');
+  assert.equal(result.marker, '[factory-guard:implement]');
   assert.deepEqual(result.assignee, { id: 'ag-implement', name: 'implement' });
   const s = f.state();
   assert.equal(s.comments.length, 1);
-  assert.match(s.comments[0].content, /^\[factory-guard:implement\] Retry this column's step\. \[@implement\]\(mention:\/\/agent\/ag-implement\)$/);
+  assert.equal(s.comments[0].content,
+    "[factory-guard:implement] Retry this column's step after the failed run. [@implement](mention://agent/ag-implement)");
   assert.ok(s.calls.some(c => c.includes('issue comment add')));
+
+  const overridden = fixture(t);
+  const custom = overridden.run(['retry', 't-1', '--marker', '[factory-sweep]',
+    '--message', 'Please continue from the current column.', '--parent', 'c-9']);
+  assert.equal(custom.marker, '[factory-sweep]');
+  const customState = overridden.state();
+  assert.equal(customState.comments.length, 1);
+  assert.equal(customState.comments[0].content,
+    '[factory-sweep] Please continue from the current column. [@implement](mention://agent/ag-implement)');
+  assert.equal(customState.comments[0].parent, 'c-9');
 
   const member = fixture(t, stateWith({
     issue: { id: 't-2', identifier: 'MIR-2', status: 'human_triage', assignee_id: 'u-1', assignee_type: 'member' },

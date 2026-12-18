@@ -322,7 +322,12 @@ test('the factory guard has one home and is armed at capture without a separate 
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /Workflow-mandated mutations on an active ticket[\s\S]*arming the factory guard, recording a decision and retrying a failed column[\s\S]*authorized without a separate confirmation/);
   assert.match(shared, /Factory guard: every active ticket carries exactly one one-shot factory guard[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
-  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-guard\] A run on this ticket failed or was cancelled/);
+  assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment: `just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
+  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
+
+  const triageConfig = cfg.agents.find(a => a.name === 'triage');
+  assert.match(triageConfig.description, /ensure the failure guard/);
+  assert.doesNotMatch(triageConfig.description, /\barm(?:s|ing)? the failure guard\b/);
 
   const change = norm(read('factory/skills/change/SKILL.md'));
   assert.match(change, /Before moving it to `triage`, arm the ticket's one-shot failure guard with `just guard <ticket-id>`/);
@@ -335,9 +340,17 @@ test('the factory guard has one home and is armed at capture without a separate 
     const text = norm(read(file));
     assert.match(text, /just guard/, `${file} documents just guard`);
     assert.match(text, /just retry/, `${file} documents just retry`);
+    assert.match(text, /\[factory-guard:<status key>\]/, `${file} documents the canonical retry marker`);
     assert.doesNotMatch(text, /\[factory-guard\] A run on this ticket failed or was cancelled/,
       `${file} does not restate the canonical guard instruction`);
   }
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /--marker[\s\S]*--message[\s\S]*--parent <comment-id>/);
+  const agentsDoc = norm(read('AGENTS.md'));
+  assert.match(agentsDoc, /defaults to marker `\[factory-guard:<status key>\]`[\s\S]*--marker`, `--message` and `--parent <comment-id>`/);
+  assert.match(agentsDoc, /tests\/config\.test\.js/);
+  assert.match(norm(read('README.md')),
+    /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, the factory guard and stopping and waiting/);
 
   const mdFiles = [
     'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',

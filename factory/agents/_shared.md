@@ -124,7 +124,11 @@ instruction below. Arm it at ticket capture before the first `triage` run: `gene
 the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`; `triage`
 ensures and reuses the existing guard with the same recipe (creating it only when missing and
 keeping exactly one), so it stays effective for later columns. The `just guard` recipe writes the
-canonical instruction from this one home.
+canonical instruction from this one home. The guard run's retry comment is the canonical
+`[factory-guard:<column>]` comment: `just retry <ticket-id>` posts it by default with marker
+`[factory-guard:<ticket status key>]` and message `Retry this column's step after the failed run.`,
+mentioning the ticket's current agent assignee; `--marker`, `--message` and `--parent <comment-id>`
+override the marker or message, or reply under that comment thread.
 
 Canonical `[factory-guard]` instruction (the `just guard` recipe writes this text into the guard
 wakeup):
@@ -134,7 +138,8 @@ do not retry or move; re-arm this rule in place with multica issue wakeup update
 <rule-id> and the same flags. If the ticket sits in an agent-handled column and no comment starting
 [factory-guard:<column>] already records a retry for that column, post one short comment starting
 [factory-guard:<column>] naming the failed run and mentioning the current agent assignee with its
-explicit mention link to retry this column's step; then re-arm the rule in place with multica
+explicit mention link to retry this column's step (the just retry recipe posts this comment with
+its default marker); then re-arm the rule in place with multica
 issue wakeup update <ticket-id> <rule-id> and the same flags. If a retry comment already exists
 for that column, or the ticket is not in an agent-handled column, move it to human_triage naming
 the failing run and do not re-arm.`

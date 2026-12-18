@@ -45,10 +45,11 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
-  fake `multica`, `tests/ops.test.js` drives the `just guard` and `just retry` recipes against a
-  fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared brief's
-  vocabulary table, and `tests/consistency.test.js` rejects actor-description, skill-binding and
-  shared-brief drift and enforces the shared-rule pointers and one-home checks.
+  fake `multica`, `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) directly
+  against a fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared
+  brief's vocabulary table, `tests/config.test.js` checks the declaration invariants, and
+  `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief drift and
+  enforces the shared-rule pointers and one-home checks.
 - The canonical factory rules — active tickets, idling status by declaration, live plan fields,
   human gates, field-to-route substitution, the factory guard and stopping and waiting — live once
   in [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
@@ -87,8 +88,12 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `factory/agents/_shared.md` and ensures the ticket carries exactly one enabled one-shot
   `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it when
   absent, converging or re-enabling an existing guard in place and deleting duplicates, reading
-  back the result); `retry` posts a comment with an explicit mention link to the ticket's current
-  agent assignee and refuses a non-agent assignee.
+  back the result); `retry` posts the canonical retry comment with an explicit mention link to the
+  ticket's current agent assignee and refuses a non-agent assignee. It defaults to marker
+  `[factory-guard:<status key>]` from the ticket's status key and message `Retry this column's step
+  after the failed run.`, with optional `--marker`, `--message` and `--parent <comment-id>` (reply
+  under that comment thread); the default marker is what the canonical guard instruction recognises
+  as the column's retry.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
