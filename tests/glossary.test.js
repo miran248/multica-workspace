@@ -100,5 +100,7 @@ test('the shared brief carries the vocabulary and sync provisions it into every 
   assert.match(shared, /^## Vocabulary$/m);
   const sync = readFileSync(join(ROOT, 'factory/sync.js'), 'utf8');
   assert.match(sync, /function actorInstructions[\s\S]*?agents\/_shared\.md/);
-  assert.ok(!/GLOSSARY/.test(readFileSync(join(ROOT, 'README.md'), 'utf8')), 'README must not point at a removed GLOSSARY.md');
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.doesNotMatch(readme, /\]\([^)]*GLOSSARY\.md\)/i, 'README must not link to a removed GLOSSARY.md');
+  assert.match(readme, /## Vocabulary[\s\S]*factory\/agents\/_shared\.md/, 'README vocabulary points at the shared brief');
 });

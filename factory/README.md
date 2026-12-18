@@ -47,6 +47,24 @@ rules, structure, operations and `## Vocabulary`. The change's PR keeps it curre
 `domain-modeling`, `review`); the factory's own `## Vocabulary` in `_shared.md` governs factory
 terms only and is never the target project's domain language.
 
+Repository hygiene is also universal and lives only in `agents/_shared.md`. On the first
+interaction with a target repository, an actor applies CodeGraph's hygiene in that change; the
+Change factory contract for repository knowledge applies in any change touching the repository,
+not only the first interaction. Under that contract, live knowledge — including `GLOSSARY.md`,
+stale `docs/` trees, indexes and duplicated docs — is folded into `AGENTS.md` (rules, structure,
+operations, `## Vocabulary`) and `README.md`; the latest point-in-time record conclusions are
+inlined into `AGENTS.md` as current rules and the record files and other obsolete constructs are
+deleted rather than kept as linked archives (git history preserves them, and a conclusion that
+once held true must not be silently trusted, so re-derive or test any uncertain conclusion
+instead). Cleanup stays bounded to the repository's knowledge surface and its links, and no
+per-repository tickets are created to retrofit it. The only linked knowledge exceptions for a
+target repository are a migration runbook and release notes. Respect the target repository's own
+documentation contract by default; applying the Change factory contract is opt-in. The choice can
+be made or changed by the ticket's Request or Decisions, or by any human decision at any time while
+the ticket is active — in chat, on the ticket or by a direct body edit — with no separate
+permission step. Respecting the repository's own documentation contract remains the explicit escape
+hatch a ticket can request.
+
 ## Usage
 
 ```sh

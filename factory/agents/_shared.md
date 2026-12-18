@@ -101,6 +101,22 @@ that change: run `codegraph init -y`, commit the generated `.codegraph/.gitignor
 Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always read the exact file before editing.
 ```
 
+The Change factory contract for repository knowledge applies in any change touching the target
+repository, not only the first interaction: fold live knowledge — including `GLOSSARY.md`, stale
+`docs/` trees, indexes and duplicated docs — into `AGENTS.md` (rules, structure, operations,
+`## Vocabulary`) and `README.md`. Inline the latest point-in-time record conclusions into
+`AGENTS.md` as current rules and delete the record files and other obsolete constructs rather than
+keeping linked archives: git history preserves them, and a conclusion that once held true must not
+be silently trusted, so re-derive or test any uncertain conclusion instead. Keep this cleanup
+bounded to the repository's knowledge surface and its links. The only linked knowledge exceptions
+for a target repository are a migration runbook and release notes.
+
+Respect the target repository's own documentation contract by default; applying the Change factory
+contract is opt-in. The choice can be made or changed by the ticket's Request or Decisions, or by
+any human decision at any time while the ticket is active — in chat, on the ticket or by a direct
+body edit — with no separate permission step. Respecting the repository's own documentation
+contract remains the explicit escape hatch a ticket can request.
+
 Do not create per-repository tickets to retrofit this hygiene; it lands with the change already
 touching the repository.
 

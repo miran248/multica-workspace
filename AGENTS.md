@@ -26,6 +26,22 @@ name; the sync derives all of them from the live platform. Keep it that way.
   when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
   `.codegraph/` to the root `.gitignore`.
+- Repository hygiene follows the shared brief: CodeGraph's hygiene applies on the first interaction,
+  and the Change factory contract for repository knowledge applies in any change touching a target
+  repository. Under that contract a target repository's live project and domain knowledge lives in
+  its `AGENTS.md` and `README.md` — the only linked knowledge exceptions are a migration runbook
+  and release notes — with no `GLOSSARY.md`, stale `docs/` tree, index, duplicated docs or linked
+  archive; point-in-time record conclusions are inlined in `AGENTS.md` as current rules and their
+  files deleted, and cleanup stays bounded to the knowledge surface and its links. This repository
+  is the factory itself: its live knowledge is this file, `README.md`, and the factory sources
+  linked under `## Knowledge` — `factory/README.md`, `factory/config.json`, the declaration under
+  `factory/` and `skills/`, and the canonical `## Vocabulary` in `factory/agents/_shared.md` — with
+  `MIGRATION.md` and `CHANGELOG.md` as its migration runbook and release notes exceptions. Respect
+  a target repository's own documentation contract by default; applying the Change factory contract
+  is opt-in. The choice can be made or changed by the ticket's Request or Decisions, or by any
+  human decision at any time while the ticket is active — in chat, on the ticket or by a direct
+  body edit — with no separate permission step; respecting the repository's own contract remains
+  the explicit escape hatch a ticket can request.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace

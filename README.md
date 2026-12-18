@@ -107,6 +107,30 @@ flowchart TD
 The legacy epic Factory catalogue (roles, routes, project scripts and old `just` recipes) was
 retired with the Change factory; its history remains in Git.
 
+## Repository hygiene
+
+Repository hygiene is part of the shared contract in
+[`factory/agents/_shared.md`](factory/agents/_shared.md), applied as part of the change touching a
+target repository — never as a per-repository retrofit ticket.
+
+- CodeGraph: on the first interaction with a target repository, run `codegraph init -y`, commit
+  the generated `.codegraph/.gitignore`, never add `.codegraph/` to the root `.gitignore`, and add
+  the generic discovery line to the repository's `AGENTS.md`.
+- Change factory contract for repository knowledge: applies in any change touching the target
+  repository, not only the first interaction. Fold live knowledge — including `GLOSSARY.md`,
+  stale `docs/` trees, indexes and duplicated docs — into `AGENTS.md` (rules, structure,
+  operations, `## Vocabulary`) and `README.md`. Inline the latest point-in-time record conclusions
+  into `AGENTS.md` as current rules and delete the record files and other obsolete constructs
+  rather than keeping linked archives: git history preserves them, and a conclusion that once held
+  true must not be silently trusted, so re-derive or test any uncertain conclusion instead. Keep
+  the cleanup bounded to the repository's knowledge surface and its links. The only linked
+  knowledge exceptions for a target repository are a migration runbook and release notes.
+- Respect the target repository's own documentation contract by default; applying the Change
+  factory contract is opt-in. The choice can be made or changed by the ticket's Request or
+  Decisions, or by any human decision at any time while the ticket is active — in chat, on the
+  ticket or by a direct body edit — with no separate permission step. Respecting the repository's
+  own documentation contract remains the explicit escape hatch a ticket can request.
+
 ## Install and apply
 
 Run these steps from the workspace's own runtime — the commands use that runtime's `multica`
