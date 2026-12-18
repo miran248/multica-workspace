@@ -14,7 +14,8 @@ answered in a comment and closes {{status:done}}. Never grill, implement, review
 priority or ownership call you cannot make goes to {{status:human_triage}}. For a blocker, write
 the shared brief's `## Blocked` block with `return: triage` and route to {{status:blocked}}.
 
-When you route to an agent column, arm the ticket's one-shot failure guard before you end the run:
-`multica issue wakeup create <this-ticket-id> --kind event --event task.failed,task.cancelled
---mode once --agent-id <triage agent id from multica agent list> --instruction-file <guard-file>`,
-where the guard file carries the shared brief's canonical `[factory-guard]` instruction.
+Before you route to an agent column, ensure the ticket's one-shot failure guard exists with
+`just guard <this-ticket-id>`: it reuses the guard armed at capture (creating it only when a human
+cut the ticket without one), converges it in place to the shared brief's canonical `[factory-guard]`
+instruction and keeps exactly one guard on the ticket so it stays effective for later columns.
+Never create a second guard.

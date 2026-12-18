@@ -24,11 +24,19 @@ is bound implicitly, and every named project is preflighted before any write.
   CLI): discovers workspaces, resolves declared `mcp_servers` by name and idempotently converges
   per-actor assignments.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
+- `ops.js` — common factory ticket operations behind `just guard` and `just retry`: writes the
+  canonical `[factory-guard]` instruction from its one home in `agents/_shared.md` and ensures the
+  ticket has exactly one enabled one-shot `task.failed,task.cancelled` event wakeup targeting the
+  `triage` actor (reusing, converging or re-enabling a guard and deleting duplicates); posts the
+  canonical retry comment mentioning the current agent assignee, defaulting to marker
+  `[factory-guard:<status key>]` and message `Retry this column's step after the failed run.`, with
+  optional `--marker`, `--message` and `--parent <comment-id>` (reply under that comment thread),
+  and refuses a non-agent assignee.
 
 ## Active tickets and plan fields
 
 The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
-field-to-route substitution and stopping and waiting — live once in
+field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
 
 ## Human-decision flow: `human_reply` now, platform question cards later
@@ -125,6 +133,15 @@ just mcp-assign                                 # assign declared mcp_servers to
 just mcp-assign <workspace-name-or-id>...       # only the selected workspaces
 just mcp-assign-plan                            # preview the assignment plan (writes nothing)
 # or: node factory/mcp-assign.js [--dry-run] [<workspace-name-or-id>]...
+
+# Factory ticket operations:
+just guard <ticket-id>                          # arm or reuse the ticket's one-shot failure guard from the shared brief
+just retry <ticket-id>                          # post the canonical [factory-guard:<status key>] retry comment
+# or: node factory/ops.js guard <ticket-id>
+#     node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
+# retry defaults to marker [factory-guard:<ticket status key>] and message
+# "Retry this column's step after the failed run."; --marker and --message override them and
+# --parent replies under that comment thread.
 ```
 
 The script resolves live state first (workspace user, runtimes, agents, statuses, workflow,
@@ -173,8 +190,14 @@ their workspace-catalog presentation (colour and icon) in `factory/config.json`;
 reconciles it with `issue-status update`.
 
 Idling tickets are activated by activity under the shared brief's idling-status rule, so no human
-click is needed for bookkeeping; stopping and waiting, failure-guard arming and the step retry
-budgets follow the shared brief.
+click is needed for bookkeeping; stopping and waiting, factory-guard arming and the step retry
+budgets follow the shared brief. The factory guard is armed at ticket capture — `general` through
+the `change` skill, or a human with `just guard <ticket-id>` — before the first `triage` run, and
+`triage` ensures and reuses it through the same recipe so the ticket carries exactly one guard that
+stays effective for later columns; `just retry <ticket-id>` posts the canonical
+`[factory-guard:<status key>]` retry comment (optional `--marker`, `--message` and `--parent
+<comment-id>` to override the marker or message or reply under that comment thread) mentioning the
+current agent assignee and refuses a non-agent assignee.
 
 Each actor resolves a model and a `thinking_level`: `defaults.models` names each provider's model
 id (Pi's `deepseek/deepseek-flash`, Dsh's `deepseek-official/deepseek-flash`), `defaults.thinking_level`

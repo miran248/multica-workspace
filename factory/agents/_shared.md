@@ -22,7 +22,9 @@ target project's domain language; the two are separate.
 While a ticket exists and is still active, its actors may change whatever the change needs —
 `## Request`, `## Decisions`, `## Plan`, non-goals, the fields block, the repository and the PR —
 without asking a human first. Human permission is reserved for the human lane (owner/admin-reserved
-operations, secrets and account-level actions).
+operations, secrets and account-level actions). Workflow-mandated mutations on an active ticket —
+arming the factory guard, recording a decision and retrying a failed column — are authorized
+without a separate confirmation.
 
 An **idling status** is any non-terminal column with no agent `actor` — the system positions and
 the member-handled human columns — derived from the workflow declaration; a **terminal column** is
@@ -123,14 +125,28 @@ completion wakeup with the cross-ticket condition
 cancellation too); `--blocked-by` alone holds the ticket, the condition wakeup is what starts you
 when the blocker finishes.
 
-Canonical `[factory-guard]` instruction (the guard file armed by `triage` carries this text):
+Factory guard: every active ticket carries exactly one one-shot factory guard — a `task.failed`,
+`task.cancelled` event wakeup targeting the `triage` actor with the canonical `[factory-guard]`
+instruction below. Arm it at ticket capture before the first `triage` run: `general` does so through
+the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`; `triage`
+ensures and reuses the existing guard with the same recipe (creating it only when missing and
+keeping exactly one), so it stays effective for later columns. The `just guard` recipe writes the
+canonical instruction from this one home. The guard run's retry comment is the canonical
+`[factory-guard:<column>]` comment: `just retry <ticket-id>` posts it by default with marker
+`[factory-guard:<ticket status key>]` and message `Retry this column's step after the failed run.`,
+mentioning the ticket's current agent assignee; `--marker`, `--message` and `--parent <comment-id>`
+override the marker or message, or reply under that comment thread.
+
+Canonical `[factory-guard]` instruction (the `just guard` recipe writes this text into the guard
+wakeup):
 `[factory-guard] A run on this ticket failed or was cancelled. You are the guard run: do not act
 as the column. Read the latest run and the ticket. If another run is already active on the ticket,
 do not retry or move; re-arm this rule in place with multica issue wakeup update <ticket-id>
 <rule-id> and the same flags. If the ticket sits in an agent-handled column and no comment starting
 [factory-guard:<column>] already records a retry for that column, post one short comment starting
 [factory-guard:<column>] naming the failed run and mentioning the current agent assignee with its
-explicit mention link to retry this column's step; then re-arm the rule in place with multica
+explicit mention link to retry this column's step (the just retry recipe posts this comment with
+its default marker); then re-arm the rule in place with multica
 issue wakeup update <ticket-id> <rule-id> and the same flags. If a retry comment already exists
 for that column, or the ticket is not in an agent-handled column, move it to human_triage naming
 the failing run and do not re-arm.`
@@ -247,7 +263,7 @@ through a PR — never coin a second word in a brief or comment.
 | waiting block | `## Waiting` in the ticket body naming the pending item and the `return:` waiting column key; the human's reply activates the idling ticket in `human_reply` and the woken actor records the decision and routes to `return:` | — |
 | question card | the platform agent question card posted with `multica issue question ask`; scoped out of the factory briefs while `human_reply` is the factory's human-decision flow | — |
 | blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column the activated ticket routes to | blocker note |
-| factory guard | the one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled`; a guard run retries the column once, then escalates | failure hook |
+| factory guard | the one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled`, armed at ticket capture and ensured by `triage`; a guard run retries the column once, then escalates | failure hook |
 | wakeup | a persisted Multica rule (`event`, `condition` or `at`) that starts a run later | wake-up |
 | sweep | the hourly `Factory sweep` autopilot audit of in-flight tickets | heartbeat, patrol |
 | factory sync | the daily `Factory sync` autopilot that syncs the workspace from the newest release tag, never `main` | nightly sync, catalog sync |

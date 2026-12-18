@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -208,9 +208,10 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
 test('column and actor briefs point at the shared rules and keep one home', () => {
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /use the `change` skill rather than editing in chat/);
-  assert.match(general, /it owns capture and moves the new ticket to `triage`, where the `triage` actor owns the fields, the branch, the lane and the route from there/);
+  assert.match(general, /it owns capture[\s\S]*creating the ticket, arming its one-shot failure guard with `just guard <ticket-id>` from the shared brief's canonical `\[factory-guard\]` instruction before the first `triage` run[\s\S]*moving the new ticket to `triage`, where the `triage` actor owns the fields, the branch, the lane and the route from there/);
   assert.match(general, /shared brief's active-ticket and idling-status rules[\s\S]*edit or comment directly[\s\S]*without going through its column actor/);
   assert.match(general, /record a human's chat decision on any active ticket directly, applying the workflow move it implies directly instead of asking for another confirmation and leaving a human gate's approval move to the human/);
+  assert.match(general, /active-ticket rule authorizes workflow-mandated mutations[\s\S]*arming the factory guard, recording a decision and retrying a failed column[\s\S]*without a separate confirmation/);
   assert.match(general, /never choose routing or decide a direction on your own/);
   assert.match(general, /never write an assignee/);
   assert.match(general, /never implement in chat/);
@@ -223,8 +224,11 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage, /starting defaults; the shared brief's field-revision rule governs later revisions and human overrides/);
   assert.match(triage, /shared brief's `## Blocked` block with `return: triage` and route to \{\{status:blocked\}\}/);
-  assert.match(triage, /--instruction-file <guard-file>`, where the guard file carries the shared brief's canonical `\[factory-guard\]` instruction/);
+  assert.match(triage, /Before you route to an agent column, ensure the ticket's one-shot failure guard exists with `just guard <this-ticket-id>`/);
+  assert.match(triage, /reuses the guard armed at capture[\s\S]*converges it in place to the shared brief's canonical `\[factory-guard\]` instruction[\s\S]*keeps exactly one guard on the ticket so it stays effective for later columns/);
+  assert.match(triage, /Never create a second guard/);
   assert.doesNotMatch(triage, /\[factory-guard\] A run on this ticket/);
+  assert.doesNotMatch(triage, /--instruction-file|multica issue wakeup create/);
   assert.doesNotMatch(triage, /frozen/i);
   assert.doesNotMatch(triage, /\{\{status:human_implement\}\}/);
 
@@ -337,6 +341,50 @@ test('the shared brief scopes platform question cards out of the human-decision 
     assert.match(norm(read(file)), /shared brief's (?:idling-status rule and )?waiting rule/,
       `${file}: points at the shared waiting rule`);
   }
+});
+
+test('the factory guard has one home and is armed at capture without a separate confirmation', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /Workflow-mandated mutations on an active ticket[\s\S]*arming the factory guard, recording a decision and retrying a failed column[\s\S]*authorized without a separate confirmation/);
+  assert.match(shared, /Factory guard: every active ticket carries exactly one one-shot factory guard[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
+  assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment: `just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
+  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
+
+  const triageConfig = cfg.agents.find(a => a.name === 'triage');
+  assert.match(triageConfig.description, /ensure the failure guard/);
+  assert.doesNotMatch(triageConfig.description, /\barm(?:s|ing)? the failure guard\b/);
+
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change, /Before moving it to `triage`, arm the ticket's one-shot failure guard with `just guard <ticket-id>`/);
+  assert.match(change, /shared brief's canonical `\[factory-guard\]` instruction into a one-shot `task\.failed,task\.cancelled` event wakeup targeting the `triage` actor/);
+  assert.match(change, /workflow-mandated mutation on an active ticket, authorized without a separate confirmation/);
+  assert.doesNotMatch(change, /\[factory-guard\] A run on this ticket/);
+  assert.doesNotMatch(change, /--instruction-file/);
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /just guard/, `${file} documents just guard`);
+    assert.match(text, /just retry/, `${file} documents just retry`);
+    assert.match(text, /\[factory-guard:<status key>\]/, `${file} documents the canonical retry marker`);
+    assert.doesNotMatch(text, /\[factory-guard\] A run on this ticket failed or was cancelled/,
+      `${file} does not restate the canonical guard instruction`);
+  }
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /--marker[\s\S]*--message[\s\S]*--parent <comment-id>/);
+  const agentsDoc = norm(read('AGENTS.md'));
+  assert.match(agentsDoc, /defaults to marker `\[factory-guard:<status key>\]`[\s\S]*--marker`, `--message` and `--parent <comment-id>`/);
+  assert.match(agentsDoc, /tests\/config\.test\.js/);
+  assert.match(norm(read('README.md')),
+    /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, the factory guard and stopping and waiting/);
+
+  const mdFiles = [
+    'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',
+    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/review/SKILL.md',
+    ...readdirSync(join(ROOT, 'factory/agents')).map(f => `factory/agents/${f}`),
+    ...readdirSync(join(ROOT, 'factory/columns')).map(f => `factory/columns/${f}`),
+  ];
+  const hits = mdFiles.filter(f => read(f).includes('[factory-guard] A run on this ticket failed or was cancelled'));
+  assert.deepEqual(hits, ['factory/agents/_shared.md'], 'the canonical guard instruction has one home');
 });
 
 test('the vocabulary table carries the derived-status, human-column and waiting terms', () => {

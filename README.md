@@ -54,7 +54,7 @@ flowchart TD
 ```
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
-human gates, field-to-route substitution and stopping and waiting — live once in
+human gates, field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
@@ -78,16 +78,22 @@ require live in [factory/README.md](factory/README.md).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
+  - `ops.js` — common factory ticket operations: ensure the ticket's one-shot failure guard from
+    the shared brief's canonical instruction and mention the current agent assignee on a stalled
+    ticket.
   - `README.md` — the factory's behaviour, usage and boundaries.
 - `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
   their provenance.
 - `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
-  `retire`), the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe, and `just test`
-  (`node --test`).
+  `retire`), the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe, the factory ticket
+  operations `just guard <ticket-id>` and `just retry <ticket-id>` (default marker
+  `[factory-guard:<status key>]`, optional `--marker`, `--message` and `--parent <comment-id>`),
+  and `just test` (`node --test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
-  a stateful fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
+  a stateful fake `multica`; `tests/ops.test.js` — `factory/ops.js` guard and retry tests against a
+  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
   `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
   `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
   shared-rule pointers with one-home checks.
@@ -205,8 +211,8 @@ credentials and read the live workspace state before writing anything.
    behind. A second `just apply --project <name>` is a no-op; after retirement no stale legacy
    label remains either.
 7. **Run the offline check**: `just test` (or `npm test`) — no dependencies to install; it runs
-   the offline sync and MCP assignment tests against a fake `multica` plus the config,
-   consistency and vocabulary checks, and touches no live workspace.
+   the offline sync, MCP assignment and ticket-operations tests against a fake `multica` plus the
+   config, consistency and vocabulary checks, and touches no live workspace.
 8. **Migrating a workspace still on the legacy Factory**: follow [MIGRATION.md](MIGRATION.md).
    In short: `just retire-plan` reviews the retirement, `just retire` applies it, and the
    owner/admin-only removal of the legacy `hold-reason` property stays with the human lane.
