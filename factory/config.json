@@ -205,6 +205,15 @@
       "instructions": "columns/human_triage.md"
     },
     {
+      "key": "human_reply",
+      "name": "human_reply",
+      "category": "started",
+      "color": "#8b5cf6",
+      "icon": "half",
+      "member": true,
+      "instructions": "columns/human_reply.md"
+    },
+    {
       "key": "blocked",
       "name": "Blocked",
       "system": true
@@ -212,12 +221,14 @@
     {
       "key": "done",
       "name": "Done",
-      "system": true
+      "system": true,
+      "terminal": true
     },
     {
       "key": "cancelled",
       "name": "Cancelled",
-      "system": true
+      "system": true,
+      "terminal": true
     }
   ],
   "agents": [

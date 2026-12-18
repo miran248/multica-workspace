@@ -4,4 +4,4 @@ for rollback, verify production, record the evidence (commands, outcomes, host i
 before and after, timestamp) in the ticket body, then route to {{status:done}}. On any failure,
 execute the rollback command first and record its outcome; the branch is gone after merge, so
 route to {{status:human_triage}} for fix-forward as a new linked change or close — never back to
-`implement`. If missing access, move to {{status:blocked}} naming the owner.
+`implement`. Follow the shared brief's host boundary.

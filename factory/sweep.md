@@ -11,6 +11,6 @@ For each stalled ticket:
 - If it already has a `[factory-sweep]` comment and the ticket is still in the same column, move
   it to `human_triage` with a one-line reason (what stalled and how long).
 
-Never touch tickets in member-handled columns (`human_implement`, `human_merge`, `human_triage`)
-or in `blocked`, `done`, `cancelled` or `backlog`/`todo`. Never re-decide a ticket that moved
-since the previous sweep. Do not implement, review, merge or deploy.
+Never touch tickets in idling columns ({{idling_columns}}) or terminal columns
+({{terminal_columns}}). Never re-decide a ticket that moved since the previous sweep. Do not
+implement, review, merge or deploy.

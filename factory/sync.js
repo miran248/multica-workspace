@@ -378,8 +378,13 @@ for (const { name, project, effectiveId } of projectBindings) {
 
 // ---------- 6. autopilots ----------
 const agentColumns = cfg.columns.filter(c => c.actor).map(c => c.key);
+const idlingColumns = cfg.columns.filter(c => !c.terminal && !c.actor).map(c => c.key);
+const terminalColumns = cfg.columns.filter(c => c.terminal).map(c => c.key);
 for (const spec of cfg.autopilots ?? []) {
-  const prompt = norm(read(spec.prompt)).replaceAll('{{agent_columns}}', agentColumns.join(', '));
+  const prompt = norm(read(spec.prompt))
+    .replaceAll('{{agent_columns}}', agentColumns.join(', '))
+    .replaceAll('{{idling_columns}}', idlingColumns.join(', '))
+    .replaceAll('{{terminal_columns}}', terminalColumns.join(', '));
   const agent = agentByName.get(spec.agent);
   const wantMode = spec.mode ?? 'run_only';
   let ap = live.autopilots.find(x => x.title === spec.title);
