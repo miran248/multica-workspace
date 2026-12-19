@@ -47,11 +47,14 @@ The commit and PR title convention and the ticket-closure and PR-automation rule
 [`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
 implements those rules: `implement` titles the PR under the convention, `review` checks it under
 Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
-approved head, capture and `triage` keep PR auto-complete off, `human_merge` may merge the PR
-directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
-`rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
-and that production serves it; a missing release is a rollout failure routed to `human_triage`
-for fix-forward.
+approved head, checking the PR's merged head (`headRefOid`) against the approved head and
+recording the squash commit SHA readback, capture and `triage` keep PR auto-complete off, routing
+to `human_merge` with an open linked PR registers the shared brief's one-shot `--until-pr merged`
+wakeup targeting `merge` so a direct human merge still continues the ticket, `human_merge` may
+merge the PR directly, and only the declared ticket-closure actors move a ticket to `done`. For
+`deploy: yes`, `rollout` verifies that the release tag, image or deploy artifact for the merged
+commit exists and that production serves it; a missing release is a rollout failure routed to
+`human_triage` for fix-forward.
 
 Release automation stays with release-please: open the PR with a Conventional Commit title and
 let release-please create and merge the version PR; `Factory sync` applies only the new release
