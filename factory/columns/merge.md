@@ -3,12 +3,9 @@ linked PR at that approved head.
 
 For an already-merged linked PR (for example one a human merged directly through `human_merge`,
 or one that woke the `merge` actor through the human merge gate's `--until-pr merged` wakeup):
-verify the PR's merged head (`headRefOid` at merge) equals the approved head — the squash commit
-SHA on `main` is not the approved head, so comparing the squash commit to the approved head would
-wrongly escalate — and when it is not, route to {{status:human_triage}} with the evidence; record
-the squash commit SHA on `main`, the merged head and readback in the ticket body, and route as
-the shared brief's field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise
-`done`.
+perform the shared brief's ticket-closure and PR-automation rule's already-merged check and
+readback, then route as the shared brief's field-to-route substitution directs: `rollout` when
+`deploy: yes`, otherwise `done`.
 
 For an open PR, refuse and route back to {{status:implement}} before touching anything unless all
 hold: the PR title or commit subject satisfies the shared brief's commit and PR title convention;
