@@ -46,6 +46,15 @@ test('the declaration derives the terminal and idling column sets', () => {
   assert.ok(existsSync(join(ROOT, 'factory', reply.instructions)), 'human_reply brief exists');
 });
 
+test('agent columns keep route_by_instructions beside the flow route table', () => {
+  for (const col of cfg.columns.filter(c => c.actor)) {
+    assert.equal(col.route_by_instructions, true, `${col.key}: agent columns stay route_by_instructions`);
+  }
+  const flow = readFileSync(join(ROOT, 'factory/flow.js'), 'utf8');
+  assert.match(flow, /export function computeDestination\(status, outcome, fields/);
+  assert.match(flow, /export function desiredWakeups\(ticketState\)/);
+});
+
 test('autopilot specs do not declare workspace-owned status', () => {
   for (const ap of cfg.autopilots) {
     assert.equal(Object.hasOwn(ap, 'status'), false, `${ap.title} must not declare status`);

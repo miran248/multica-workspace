@@ -161,7 +161,7 @@ test('guard creates the one-shot failure guard from the shared brief canonical i
   assert.equal(w.agent_id, 'ag-triage', 'guard targets the triage actor resolved from live agents');
   assert.equal(w.enabled, true);
   assert.equal(norm(w.instruction), canonicalFromShared());
-  assert.ok(w.instruction.startsWith('[factory-guard]'));
+  assert.ok(w.instruction.startsWith('[factory-wakeup:guard authority=wakeup] [factory-guard]'));
   assert.ok(s.calls.some(c => c.includes('issue wakeup create')));
 });
 

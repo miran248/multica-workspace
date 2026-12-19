@@ -7,8 +7,8 @@ a recap: the decisions as recorded, the proposed plan fields, and one explicit q
 corrections). Only an explicit human `go` ends grilling; labels, modes and defaults are never
 grill questions. After every grilling round and after the `go` recap, pause for the human reply
 under the shared brief's waiting rule: write a `## Waiting` block with `return: spec` and the
-pending questions or recap, and route to {{status:human_reply}}. On `go`: if the change needs no
-implementation, close {{status:done}} (or edit `AGENTS.md` in the single PR when current truth
-changes); if the plan is trivial route to {{status:implement}}; otherwise route to
-{{status:plan}}. A crashed or truncated run leaves the column untouched — re-running is
+pending questions or recap, and route with `just route <this-ticket-id> wait`. On `go`: if the
+change needs no implementation, route with `just route <this-ticket-id> go-done`; if the plan is
+trivial route with `just route <this-ticket-id> go-implement`; otherwise route with `just route
+<this-ticket-id> go-plan`. A crashed or truncated run leaves the column untouched — re-running is
 idempotent.

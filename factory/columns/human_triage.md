@@ -1,15 +1,19 @@
 Escalation. The automated path stopped and needs a human decision: continue (move to the working
 column you choose), re-plan (move to `plan` or `spec`), or cancel (move to `cancelled`). State
 the decision in one short comment, or move the ticket yourself; moving it directly is the faster
-way to choose a specific column. The human's comment activates the idling ticket under the shared
-brief's idling-status rule: the woken actor records the decision in place in the ticket body and
-routes the ticket to the next step its brief names, carrying out the decided step. An agent never
-picks the direction, re-plans or cancels on its own, and an answer that leaves the pending
-decision with the human is recorded in the body and routed back to `human_triage`.
+way to choose a specific column. The human's comment activates the idling ticket under the
+shared brief's idling-status rule: the woken actor records the decision in place in the ticket
+body and routes with `just route <this-ticket-id> <outcome>`: `continue-<column key>` for the
+working column the human chose (for example `continue-spec`, `continue-plan`, `continue-implement`,
+`continue-review`), `cancel` to cancel, or `defer` when the answer leaves the pending decision
+with the human. An agent never picks the direction, re-plans or cancels on its own, and an answer
+that leaves the pending decision with the human is recorded in the body and routed back to
+`human_triage` with `just route <this-ticket-id> defer`.
 
 If the ticket body carries a `## Human request` block, that is a copy-paste step: run its exact
 command or action under your own credentials and report the commands, output, host identity and
 timestamp in one short comment. That comment activates the idling ticket and the woken actor
-records it verbatim under `## Human evidence` in the ticket body and routes to the block's
-`return:` column, so you do not need to edit the body or move the ticket yourself. If the command
-is unclear or fails, say so in a comment and leave the ticket here.
+records it verbatim under `## Human evidence` in the ticket body and runs `just route
+<this-ticket-id> human-request-returned` to resume the block's `return:` column, so you do not
+need to edit the body or move the ticket yourself. If the command is unclear or fails, say so in
+a comment and leave the ticket here.

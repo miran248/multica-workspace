@@ -8,14 +8,15 @@ is bound implicitly, and every named project is preflighted before any write.
 ## Layout
 
 - `config.json` — the declared workflow, columns, actors (with their model and `thinking_level`), workspace MCP servers, skills and autopilots.
-- `columns/*.md` — each column's instructions (the run's scope in that column). `{{status:<key>}}`
-  tokens reference a route's nominal destination column for `route_by_instructions` steps; the
-  shared brief's field-to-route substitution maps it to the live fields.
+- `columns/*.md` — each column's instructions (the run's scope in that column). Routes name
+  outcome tokens passed to `just route <ticket> <outcome>`; the route table in `flow.js` reads the
+  live fields block and applies field-to-route substitution for `route_by_instructions` steps.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
-- `sweep.md` — the scheduled liveness sweep prompt; `{{agent_columns}}` renders the declared
+- `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
+  in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
   agent-handled columns, and `{{idling_columns}}` and `{{terminal_columns}}` render the derived
   idling and terminal columns in declaration order.
 - `sync.md` — the scheduled factory sync prompt: syncs from the newest release tag only, never from `main`; its enabled/disabled status is owned in the workspace.
@@ -24,22 +25,39 @@ is bound implicitly, and every named project is preflighted before any write.
   CLI): discovers workspaces, resolves declared `mcp_servers` by name and idempotently converges
   per-actor assignments.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
-- `ops.js` — common factory ticket operations behind `just guard` and `just retry`: writes the
-  canonical `[factory-guard]` instruction from its one home in `agents/_shared.md` and ensures the
-  ticket has exactly one enabled one-shot `task.failed,task.cancelled` event wakeup targeting the
-  `triage` actor (reusing, converging or re-enabling a guard and deleting duplicates); posts the
-  canonical retry comment mentioning the current agent assignee, defaulting to marker
-  `[factory-guard:<status key>]` and message `Retry this column's step after the failed run.`, with
-  optional `--marker`, `--message` and `--parent <comment-id>` (reply under that comment thread),
-  and refuses a non-agent assignee. It stays inside Multica CLI 0.17.0's workdir-only file rule:
-  `guard` passes the instruction natively with `--instruction`, and `retry` writes its comment body
-  to a unique temporary file under the current working directory that is removed afterward.
+- `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
+  fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
+  `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
+  `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
+  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
+  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
+  (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
+  return column and reapplies field substitution. The validated `just field <ticket> set <key>
+  <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
+  the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
+  missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
+  duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
+  known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
+  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
+  rows are the guard on any active ticket, `pr-merged` for `human_merge` with an open linked PR,
+  `pr-checks` for `merge` while checks are pending, `children-done`/`issue-done` for `blocked`
+  with a child or dependency, and guard-only for the other columns and human gates.
+- `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
+  agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
+  `Retry this column's step after the failed run.`, with optional `--marker`, `--message` and
+  `--parent <comment-id>` (reply under that comment thread), and refusing a non-agent assignee;
+  `guard` delegates to the guard row of the wakeup reconciler. It stays inside Multica CLI 0.17.0's
+  workdir-only file rule: `retry` writes its comment body to a unique temporary file under the
+  current working directory that is removed afterward.
 
 ## Active tickets and plan fields
 
 The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
 field-to-route substitution, the factory guard and stopping and waiting — live once in
-[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
+[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them. Briefs
+name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
+raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
+run-authority table says whether a generated wakeup replaces or re-runs the column brief.
 
 ## Commit, PR title and ticket closure
 
@@ -104,8 +122,7 @@ What a later switch to platform-native question cards would require:
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
-  ticket sits in that column. Its `{{status:<key>}}` tokens reference a route's nominal destination
-  column.
+  ticket sits in that column. Its routes name outcome tokens for `just route`.
 - `skills/` (catalogue) and `factory/skills/` (factory-local) — explicit, invocable methods:
   shared across actors and bound to `general` so they can be invoked in chat before a ticket
   exists; loaded on demand (progressive disclosure). A column or actor brief names the skill it
@@ -156,9 +173,12 @@ just mcp-assign-plan                            # preview the assignment plan (w
 # or: node factory/mcp-assign.js [--dry-run] [<workspace-name-or-id>]...
 
 # Factory ticket operations:
-just guard <ticket-id>                          # arm or reuse the ticket's one-shot failure guard from the shared brief
+just route <ticket-id> <outcome>                # move by outcome token; applies fields substitution and reconciles wakeups
+just field <ticket-id> set <key> <value> --reason <text>   # validated fields-block writer with a one-line reason
+just wake <ticket-id>                           # converge factory-owned wakeups from live ticket state
+just guard <ticket-id>                          # alias for the guard row of the wakeup reconciler
 just retry <ticket-id>                          # post the canonical [factory-guard:<status key>] retry comment
-# or: node factory/ops.js guard <ticket-id>
+# or: node factory/flow.js route|field|wake|guard ...
 #     node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
 # retry defaults to marker [factory-guard:<ticket status key>] and message
 # "Retry this column's step after the failed run."; --marker and --message override them and

@@ -8,8 +8,10 @@ with real mention links and your own mention link in a code span; they report, y
 their reply wakes you only through that explicit mention (an agent-authored reply wakes nobody) —
 end that run without moving and decide only after every specialist you mentioned has reported.
 Revise the fields block under the shared brief's field-revision rule when facts warrant —
-including raising or lowering `risk` — and treat triage's values as starting defaults. On
-findings, post a numbered list and route back to {{status:implement}}; max 3 rounds — record the
-round in the ticket body and on the 4th route to {{status:human_triage}}. When satisfied, route
-to {{status:merge}} — which registers the human merge gate wakeup under the shared brief's
-ticket-closure and PR-automation rule when it substitutes to `human_merge`.
+including raising or lowering `risk` — with `just field <this-ticket-id> set <key> <value>
+--reason <text>`, and treat triage's values as starting defaults. On findings, post a numbered
+list and route back with `just route <this-ticket-id> findings`; max 3 rounds — record the round
+in the ticket body and on the 4th route with `just route <this-ticket-id> escalate`. When
+satisfied, route with `just route <this-ticket-id> satisfied` — the route table applies
+field-to-route substitution and reconciles the human merge gate `pr-merged` wakeup when the
+destination is `human_merge`.
