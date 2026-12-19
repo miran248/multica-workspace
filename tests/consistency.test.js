@@ -276,7 +276,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(merge, /Route to \{\{status:done\}\}/);
   assert.doesNotMatch(merge, /Never loop retries in one run/);
   assert.doesNotMatch(merge, /\{\{status:human_implement\}\}|\{\{status:rollout\}\}/);
-  assert.match(merge, /shared brief's field-to-route substitution[\s\S]*`deploy: yes`[\s\S]*`rollout`/);
+  assert.match(merge, /shared brief's field-to-route substitution[\s\S]*`rollout` when `deploy: yes`/);
 
   const mergeActor = norm(read('factory/agents/merge.md'));
   assert.doesNotMatch(mergeActor, /human_implement/);
@@ -497,6 +497,10 @@ test('the shared brief carries the commit, PR title and ticket-closure rules', (
     /A human may merge the PR directly: `human_merge` may either move the ticket to `merge` or merge the PR and move it there/);
   assert.match(shared,
     /`merge` accepts either an open PR at the approved head or an already-merged linked PR at the approved head[\s\S]*merged SHA is the approved head[\s\S]*records the readback[\s\S]*`rollout` when `deploy: yes`, otherwise `done`/);
+  assert.match(shared,
+    /never merge a pull request as a factory actor outside the `merge` step — a human may merge the PR directly through `human_merge`/);
+  assert.match(shared,
+    /commit subject, PR title or branch carries the bare key[\s\S]*follow the commit and PR title convention above/);
 });
 
 test('implement, review, merge and human_merge use the commit and PR title convention', () => {
@@ -516,13 +520,18 @@ test('implement, review, merge and human_merge use the commit and PR title conve
 
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge,
-    /route back to \{\{status:implement\}\} before touching anything when the PR title or commit subject does not satisfy the shared brief's commit and PR title convention/);
+    /For an open PR, refuse and route back to \{\{status:implement\}\} before touching anything unless all hold: the PR title or commit subject satisfies the shared brief's commit and PR title convention/);
+  const alreadyMerged = merge.slice(merge.indexOf('For an already-merged'), merge.indexOf('For an open PR'));
+  assert.doesNotMatch(alreadyMerged, /PR title|commit subject|route back/,
+    'the title refusal is scoped to the open PR path');
   assert.match(merge,
-    /accepts either an open PR at the approved head or an already-merged linked PR at that approved head/);
+    /The step accepts either an open PR at the approved head or an already-merged linked PR at that approved head/);
   assert.match(merge,
     /verify the merged SHA is the approved head[\s\S]*record the merged SHA and readback/);
   assert.match(merge,
     /field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise `done`/);
+  assert.match(merge,
+    /Route to \{\{status:done\}\} under the shared brief's field-to-route substitution and ticket-closure rule/);
   const mergeActor = norm(read('factory/agents/merge.md'));
   assert.match(mergeActor,
     /only factory actor[\s\S]*shared brief's commit and PR title convention/);
@@ -546,31 +555,39 @@ test('capture and triage keep PR auto-complete off and rollout verifies the rele
     /release tag, image or deploy artifact for the merged commit actually exists and that production serves it/);
   assert.match(rollout,
     /no release, tag or deploy for its merged commit — for example because release-please skipped it — is a rollout failure: route to \{\{status:human_triage\}\} for fix-forward, never to `done`/);
-  assert.match(rollout,
-    /Only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
+  assert.match(rollout, /do not attempt a rollback because nothing was deployed/);
+  assert.match(rollout, /On any failure after the switch or deploy, execute the rollback command first/);
+  assert.match(rollout, /shared brief's ticket-closure rule/);
 });
 
 test('the commit convention has one brief home and factory docs stay anonymous and current', () => {
-  const briefs = [
+  const files = [
+    'AGENTS.md',
+    'factory/README.md',
     'factory/agents/_shared.md',
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
     'factory/skills/review/SKILL.md',
   ];
-  const shapeHomes = briefs.filter(file => /`type\(scope\): description, [A-Z]+-\d+`/.test(read(file)));
+  const shapeHomes = files.filter(file => /`type\(scope\): description, [A-Z]+-\d+`/.test(norm(read(file))));
   assert.deepEqual(shapeHomes, ['factory/agents/_shared.md'],
     'the commit shape lives in the shared brief and other briefs point at it');
+  const closureHomes = files.filter(file =>
+    /only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/.test(norm(read(file))));
+  assert.deepEqual(closureHomes, ['factory/agents/_shared.md'],
+    'the ticket-closure sentence lives in the shared brief and other briefs point at it');
 
   const factoryReadme = norm(read('factory/README.md'));
-  assert.match(factoryReadme, /`type\(scope\): description, KEY-123`/);
-  assert.match(factoryReadme, /--pr-auto-complete off/);
+  assert.match(factoryReadme,
+    /commit and PR title convention and the ticket-closure and PR-automation rules live once in \[`agents\/_shared\.md`\]/);
+  assert.match(factoryReadme, /keep PR auto-complete off/);
   assert.match(factoryReadme, /already-merged linked PR/);
   assert.match(factoryReadme, /release tag, image or deploy artifact[\s\S]*production serves it/);
   assert.match(factoryReadme, /`Factory sync` applies only the new release tag to workspaces/);
 
   const agents = norm(read('AGENTS.md'));
-  assert.match(agents, /Conventional Commits: `type\(scope\): description, ABC-123`/);
-  assert.match(agents, /--pr-auto-complete off/);
-  assert.match(agents, /only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
+  assert.match(agents, /shared brief's commit and PR title convention[\s\S]*factory\/agents\/_shared\.md/);
+  assert.match(agents, /shared brief's ticket-closure and PR-automation rule/);
+  assert.doesNotMatch(agents, /`type\(scope\): description, [A-Z]+-\d+`/);
 });

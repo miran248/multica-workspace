@@ -43,33 +43,19 @@ field-to-route substitution, the factory guard and stopping and waiting — live
 
 ## Commit, PR title and ticket closure
 
-The shared brief's commit and PR title rule lives once in
-[`agents/_shared.md`](agents/_shared.md): the commit subject and PR title satisfy the target
-repository's release/commit convention and carry the bare ticket key. For Conventional Commits or
-release-please repositories the shape is `type(scope): description, KEY-123` — optional scope,
-`!` for breaking changes, the bare key after a comma at the end — with one PR as one squash
-commit and the PR title as its subject. `implement` chooses a conforming PR title, `review`
-checks it under Standards, and `merge` preflights it before squash-merging and routes back when
-it is wrong. The PR stays linked by the ticket key in its title for visibility.
+The commit and PR title convention and the ticket-closure and PR-automation rules live once in
+[`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
+implements those rules: `implement` titles the PR under the convention, `review` checks it under
+Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
+approved head, capture and `triage` keep PR auto-complete off, `human_merge` may merge the PR
+directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
+`rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
+and that production serves it; a missing release is a rollout failure routed to `human_triage`
+for fix-forward.
 
-Ticket status is owned only by factory actors: only `merge` (`deploy: no`) or `rollout`
-(`deploy: yes` after verified deployment) moves a ticket to `done`. A PR merge has no other
-default side effect — it does not start an agent run unless a `--until-pr merged` wakeup is
-registered. Every factory ticket is created and kept with `--pr-auto-complete off`: the `change`
-skill passes `multica issue create ... --pr-auto-complete off` at capture, and `triage` ensures
-it with `multica issue update <this-ticket-id> --pr-auto-complete off` for every ticket entering
-triage, including tickets created without it. A human may merge the PR directly: `human_merge`
-may either move the ticket to `merge` or merge the PR and move it there. `merge` accepts either
-an open PR at the approved head or an already-merged linked PR at the approved head; for an
-already-merged PR it verifies the merged SHA is the approved head, records the readback, and
-routes to `rollout` when `deploy: yes`, otherwise `done`.
-
-For `deploy: yes`, `rollout` verifies that the release tag, image or deploy artifact for the
-merged commit actually exists and that production serves it. A merged PR with no release, tag or
-deploy (for example release-please skipped) is a rollout failure routed to `human_triage` for
-fix-forward, never `done`. Release automation stays with release-please: open the PR with a
-Conventional Commit title, let release-please create and merge the version PR, and `Factory sync`
-applies only the new release tag to workspaces.
+Release automation stays with release-please: open the PR with a Conventional Commit title and
+let release-please create and merge the version PR; `Factory sync` applies only the new release
+tag to workspaces.
 
 ## Human-decision flow: `human_reply` now, platform question cards later
 

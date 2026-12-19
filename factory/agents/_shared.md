@@ -178,15 +178,18 @@ the failing run and do not re-arm.`
 
 Use the run's preconfigured Git identity; never set, change or override it (no `git config user.*`,
 no `git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
-merge a pull request outside the `merge` step; merging the base into the ticket's own branch to
-pick up drift or resolve a conflict is allowed and never rewrites history. Name a ticket with a
+merge a pull request as a factory actor outside the `merge` step — a human may merge the PR
+directly through `human_merge` under the ticket-closure and PR-automation rule; merging the base
+into the ticket's own branch to pick up drift or resolve a conflict is allowed and never rewrites
+history. Name a ticket with a
 real link, never a bare key or inline code — code spans are inert. In ticket comments and ticket
 bodies use the Multica mention `[MIR-123](mention://issue/<issue-id>)` (the id from
 `multica issue get <key> --compact --fields id,identifier --output json`); it renders a chip and
 starts nothing. In pull request bodies and any text read on GitHub use the workspace URL
 `[MIR-123](<app-url>/<workspace-slug>/issues/MIR-123)` — app-url from `multica config show`
 (default `https://multica.ai`), slug from `multica workspace list --output json`. A commit subject,
-PR title or branch carries the bare key (`MIR-123`). Keep comments short and factual; the ticket
+PR title or branch carries the bare key (`MIR-123`), and the commit subject and PR title follow
+the commit and PR title convention above. Keep comments short and factual; the ticket
 body is the current state, the thread is handoff. If someone moved the ticket while you worked,
 stop — do not retry. If invoked in chat with no ticket, answer the message and create nothing
 unless your brief says otherwise. To invoke a specialist, post one comment with the real mention
