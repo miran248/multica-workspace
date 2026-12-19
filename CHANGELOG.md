@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/miran248/multica-workspace/compare/v2.4.0...v2.5.0) (2026-12-19)
+
+
+### Features
+
+* **factory:** route outcomes and reconcile wakeups deterministically, MIR-951 ([#268](https://github.com/miran248/multica-workspace/issues/268)) ([d7a3adf](https://github.com/miran248/multica-workspace/commit/d7a3adf74243a1a9bd9a99eb10aa9f04b69d587b))
+
 ## [2.4.0](https://github.com/miran248/multica-workspace/compare/v2.3.1...v2.4.0) (2026-12-19)
 
 
