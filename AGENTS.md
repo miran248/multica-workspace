@@ -18,8 +18,13 @@ name; the sync derives all of them from the live platform. Keep it that way.
 
 ## Conventions
 
-- Use Conventional Commits: `type(scope): description`, optional `!` for breaking changes. One PR
-  is one squash commit and the PR title is the subject; the squash appends `(#N)`.
+- Commit subjects and PR titles follow the shared brief's commit and PR title convention in
+  [factory/agents/_shared.md](factory/agents/_shared.md): the target repository's release/commit
+  convention plus the bare ticket key, as one squash commit whose subject is the PR title.
+  Preserve history.
+- Factory ticket status is owned by factory actors under the shared brief's ticket-closure and
+  PR-automation rule: PR auto-complete is off on every ticket, and a merged linked PR has no
+  other default side effect.
 - Keep the repository anonymous in code, tests and docs: no live UUIDs, no personal email or user
   name, no home path, and no private repository or project name.
 - Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server

@@ -67,6 +67,29 @@ routing an idling ticket to the next step the decision implies while leaving a h
 approval move to the human; it never implements in chat. Capturing a new ticket still leaves its
 fields to triage.
 
+## Commit, PR and ticket-closure rules
+
+Commit and PR title convention: the commit subject and PR title must satisfy the target
+repository's release/commit convention and carry the bare ticket key. For Conventional Commits
+or release-please repositories the shape is `type(scope): description, KEY-123` — optional scope,
+`!` for breaking changes, the bare key after a comma at the end (for example
+`feat(bars): add 1s bar base layer and ladder, KEY-123`); one PR is one squash commit with the PR
+title as its subject, and the squash appends `(#N)` which nobody types. The PR title links the PR
+to the ticket by that bare key for visibility. `implement` chooses a conforming PR title,
+`review` checks it under Standards, and `merge` preflights it before squash-merging and routes
+back when it is wrong; other briefs point at this rule rather than restating it.
+
+Ticket closure and PR automation: a PR merge has no other default side effect — it does not start
+an agent run unless a `--until-pr merged` wakeup is registered. Ticket status is owned only by
+factory actors: only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment)
+moves a ticket to `done`. Every factory ticket carries PR auto-complete off: `general` sets it at
+capture through the `change` skill and `triage` ensures it for every ticket entering triage,
+including tickets created without it. A human may merge the PR directly: `human_merge` may either
+move the ticket to `merge` or merge the PR and move it there. `merge` accepts either an open PR at
+the approved head or an already-merged linked PR at the approved head: for the already-merged PR
+it verifies the merged SHA is the approved head, records the readback, and routes per the
+field-to-route substitution — `rollout` when `deploy: yes`, otherwise `done`.
+
 ## Stopping and waiting
 
 Stop-and-recovery rule: when a run cannot complete its step inside the sandbox, write the matching
@@ -155,15 +178,18 @@ the failing run and do not re-arm.`
 
 Use the run's preconfigured Git identity; never set, change or override it (no `git config user.*`,
 no `git -c user.*`, no `git commit --author`) and never invent one. Never push to `main` and never
-merge a pull request outside the `merge` step; merging the base into the ticket's own branch to
-pick up drift or resolve a conflict is allowed and never rewrites history. Name a ticket with a
+merge a pull request as a factory actor outside the `merge` step — a human may merge the PR
+directly through `human_merge` under the ticket-closure and PR-automation rule; merging the base
+into the ticket's own branch to pick up drift or resolve a conflict is allowed and never rewrites
+history. Name a ticket with a
 real link, never a bare key or inline code — code spans are inert. In ticket comments and ticket
 bodies use the Multica mention `[MIR-123](mention://issue/<issue-id>)` (the id from
 `multica issue get <key> --compact --fields id,identifier --output json`); it renders a chip and
 starts nothing. In pull request bodies and any text read on GitHub use the workspace URL
 `[MIR-123](<app-url>/<workspace-slug>/issues/MIR-123)` — app-url from `multica config show`
 (default `https://multica.ai`), slug from `multica workspace list --output json`. A commit subject,
-PR title or branch carries the bare key (`MIR-123`). Keep comments short and factual; the ticket
+PR title or branch carries the bare key (`MIR-123`), and the commit subject and PR title follow
+the commit and PR title convention above. Keep comments short and factual; the ticket
 body is the current state, the thread is handoff. If someone moved the ticket while you worked,
 stop — do not retry. If invoked in chat with no ticket, answer the message and create nothing
 unless your brief says otherwise. To invoke a specialist, post one comment with the real mention
@@ -253,7 +279,10 @@ through a PR — never coin a second word in a brief or comment.
 | field-to-route substitution | the rule mapping a brief's nominal destination token through the live fields block: `implement` to `human_implement` for `implement: human`, `merge` to `human_merge` for `risk: high`, `verify` when it runs, and `rollout` after `merge` for `deploy: yes` | — |
 | wait-and-retry rule | a step that cannot proceed now arms a wakeup or writes `## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates to `human_triage` with the exact error; never loop retries in one run | — |
 | route | moving a ticket to a column its brief names, or to the next step its brief names on an activated idling ticket | — |
-| preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable | pre-check |
+| preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |
+| commit and PR title convention | the universal rule that a commit subject and PR title satisfy the target repository's release/commit convention and carry the bare ticket key; for Conventional Commits or release-please repositories the shape is `type(scope): description, KEY-123` | — |
+| PR auto-complete | the workspace setting that moves a linked ticket when its PR merges; every factory ticket carries it off (`--pr-auto-complete off`) and ticket status is owned only by factory actors | — |
+| ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done`; a PR merge has no other default side effect | — |
 | review round | one findings → `implement` → `review` pass; at most 3, the 4th escalates | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
 | specialist | `security`, `docs` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |
@@ -272,5 +301,5 @@ through a PR — never coin a second word in a brief or comment.
 | runtime / provider | the Multica runtime and its provider (`pi` for sandboxed actors, `dsh` host runtime with computer-use for `general`, `host` and `rollout`) | executor |
 | model / thinking level / concurrency cap | the actor's settings: model id, `thinking_level` (`low`, `high`, `max`), `max_concurrent_tasks` (1–50) | effort |
 | catalogue skill / factory-local skill | a skill shipped in `skills/` with provenance in `skills/manifest.json` and `NOTICE`, or one in `factory/skills/` | plugin |
-| mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`; commit, PR title and branch carry the bare key | — |
+| mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`; commit subject, PR title and branch carry the bare key, with the commit subject and PR title following the commit and PR title convention | — |
 | retire | the `--retire` migration from the legacy Factory: rebinds projects, deletes its workflow, autopilot, legacy skills and labels, and archives its agents | — |
