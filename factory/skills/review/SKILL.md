@@ -19,7 +19,8 @@ Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fi
   implemented but are wrong. Quote the ticket line for each finding.
 - **Standards** — does the diff follow the repository's documented conventions and the smell
   baseline below? Report every place the diff violates a documented standard (cite the file and
-  the rule) and any baseline smell (name it and quote the hunk). A documented repo standard
+  the rule), including the commit subject and PR title against the shared brief's commit and PR
+  title convention, and any baseline smell (name it and quote the hunk). A documented repo standard
   overrides the baseline; each smell is a labelled judgement call ("possible Feature Envy"),
   never a hard violation. Skip anything tooling enforces.
 

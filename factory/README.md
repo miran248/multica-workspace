@@ -41,6 +41,22 @@ The canonical rules — active tickets, idling status by declaration, live plan 
 field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
 
+## Commit, PR title and ticket closure
+
+The commit and PR title convention and the ticket-closure and PR-automation rules live once in
+[`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
+implements those rules: `implement` titles the PR under the convention, `review` checks it under
+Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
+approved head, capture and `triage` keep PR auto-complete off, `human_merge` may merge the PR
+directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
+`rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
+and that production serves it; a missing release is a rollout failure routed to `human_triage`
+for fix-forward.
+
+Release automation stays with release-please: open the PR with a Conventional Commit title and
+let release-please create and merge the version PR; `Factory sync` applies only the new release
+tag to workspaces.
+
 ## Human-decision flow: `human_reply` now, platform question cards later
 
 The factory's human-decision flow is the shared brief's waiting rule: a step that pauses for a
@@ -79,9 +95,10 @@ What a later switch to platform-native question cards would require:
 ## Where a rule lives
 
 - `agents/_shared.md` — the universal run contract (active-ticket adaptation, idling status by
-  declaration, live field revision, overridable gates, field-to-route substitution, stopping and
-  waiting including the human-decision flow, the host boundary and `general`'s chat edit/comment
-  authority) and the `## Vocabulary` table; loaded by every actor on every run.
+  declaration, live field revision, overridable gates, field-to-route substitution, the commit
+  and PR title convention, ticket closure and PR automation, stopping and waiting including the
+  human-decision flow, the host boundary and `general`'s chat edit/comment authority) and the
+  `## Vocabulary` table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a

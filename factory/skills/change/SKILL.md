@@ -11,8 +11,9 @@ the person before creating the ticket: `grilling` to settle open decisions, `dom
 terms, invariants or boundaries, `codebase-design` or `prototype` for a design question,
 `research` for facts the chat cannot answer. Carry the settled context into `## Request`.
 
-A change: create one ticket on the project whose repository is the target. Title it from the
-intent; start the body with `## Request` as one clear paragraph. Do not set a fields block, do
+A change: create one ticket on the project whose repository is the target with
+`multica issue create ... --pr-auto-complete off` so a merged linked PR never moves the ticket.
+Title it from the intent; start the body with `## Request` as one clear paragraph. Do not set a fields block, do
 not cut a branch and do not implement. Before moving it to `triage`, arm the ticket's one-shot
 failure guard with `just guard <ticket-id>` — it writes the shared brief's canonical
 `[factory-guard]` instruction into a one-shot `task.failed,task.cancelled` event wakeup targeting
