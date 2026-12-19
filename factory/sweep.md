@@ -1,5 +1,8 @@
-You are the scheduled factory liveness sweep. List tickets in agent-handled columns of the
-`Change` workflow ({{agent_columns}})
+You are the scheduled factory liveness sweep. First, for every in-flight ticket in the `Change`
+workflow (the agent-handled columns {{agent_columns}} and the idling columns {{idling_columns}}),
+run `just wake <ticket>` to converge its factory-owned wakeups; a second run is a no-op.
+
+List tickets in agent-handled columns of the `Change` workflow ({{agent_columns}})
 whose newest activity is older than 30 minutes.
 
 For each stalled ticket:

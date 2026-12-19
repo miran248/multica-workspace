@@ -26,7 +26,19 @@ mcp-assign *args:
 mcp-assign-plan *args:
     node factory/mcp-assign.js --dry-run "$@"
 
-# Ensure the ticket's one-shot failure guard from the shared brief's canonical instruction.
+# Route a ticket by outcome token from the route table and live fields, then reconcile wakeups.
+route *args:
+    node factory/flow.js route "$@"
+
+# Validate and write one live fields-block key with a one-line reason in the ticket body.
+field *args:
+    node factory/flow.js field "$@"
+
+# Reconcile the ticket's factory-owned wakeups from live ticket state.
+wake *args:
+    node factory/flow.js wake "$@"
+
+# Alias for the guard row of the wakeup table (the ticket's one-shot failure guard).
 guard *args:
     node factory/ops.js guard "$@"
 
@@ -34,6 +46,6 @@ guard *args:
 retry *args:
     node factory/ops.js retry "$@"
 
-# Run the offline factory sync, MCP assignment, ops, config, consistency and glossary tests.
+# Run the offline factory sync, MCP assignment, flow, ops, config, consistency and glossary tests.
 test *args:
     node --test "$@"

@@ -25,9 +25,9 @@ without a separate confirmation.
 
 A request that belongs to an existing ticket — a follow-up, a fix found in it, or a piece split
 out of it — is a linked child, not a standalone root: create it with `--parent <existing-ticket-id>`
-(add `--blocked-by <existing-ticket-id>` when it must wait for that ticket) and arm the wakeup on
-the existing ticket with `multica issue wakeup create <existing-ticket-id> --until-children-done
---instruction "<what to do with the result>"` so its assignee reacts when the child finishes.
+(add `--blocked-by <existing-ticket-id>` when it must wait for that ticket) and link the child in
+the existing ticket, then run `just wake <existing-ticket-id>` so the wakeup reconciler derives the
+completion wakeup from the live child link and its assignee reacts when the child finishes.
 
 If the request touches several repositories or is not clearly a single change, ask the person
 in chat before creating anything.

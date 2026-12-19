@@ -56,6 +56,10 @@ flowchart TD
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
 human gates, field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
+Agents name outcome tokens and use `just route` and `just wake`; the route table, validated fields
+writer and wakeup reconciler live in `factory/flow.js`, and every generated wakeup instruction
+starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
+run-authority table.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
 waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
@@ -67,9 +71,8 @@ require live in [factory/README.md](factory/README.md).
 - `factory/` — the Change factory declaration:
   - `config.json` — workflow columns, actors (model and `thinking_level`), workspace MCP servers,
     skills and autopilots.
-  - `columns/*.md` — each column's instructions; `{{status:<key>}}` tokens reference a route's
-    nominal destination column, which the shared brief's field-to-route substitution maps from
-    the live fields.
+  - `columns/*.md` — each column's instructions; routes name outcome tokens passed to
+    `just route <ticket> <outcome>`, whose route table and live fields block own the destination.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
   - `skills/change/`, `skills/review/` — factory-local skills.
@@ -78,22 +81,28 @@ require live in [factory/README.md](factory/README.md).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
-  - `ops.js` — common factory ticket operations: ensure the ticket's one-shot failure guard from
-    the shared brief's canonical instruction and mention the current agent assignee on a stalled
-    ticket, keeping any CLI file input inside the current working directory.
+  - `flow.js` — deterministic factory operations: the pure route table and field-to-route
+    substitution behind `just route`, the validated fields-block writer behind `just field`, the
+    pure desired-wakeup table behind `just wake`, and the guard row behind `just guard`.
+  - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
+    agent assignee and keeping its CLI file input inside the current working directory); `guard`
+    is the alias for the guard row of `flow.js`.
   - `README.md` — the factory's behaviour, usage and boundaries.
 - `skills/` — the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE` record
   their provenance.
 - `justfile` — thin recipes over `node factory/sync.js` (`just plan`, `apply`, `retire-plan`,
   `retire`), the human-lane `just mcp-assign` / `just mcp-assign-plan` recipe, the factory ticket
-  operations `just guard <ticket-id>` and `just retry <ticket-id>` (default marker
-  `[factory-guard:<status key>]`, optional `--marker`, `--message` and `--parent <comment-id>`),
-  and `just test` (`node --test`).
+  operations `just route <ticket> <outcome>`, `just field <ticket> set <key> <value> --reason
+  <text>`, `just wake <ticket>`, `just guard <ticket-id>`, and `just retry <ticket-id>` (default
+  marker `[factory-guard:<status key>]`, optional `--marker`, `--message` and `--parent
+  <comment-id>`), and `just test` (`node --test`).
 - `MIGRATION.md` — the legacy Epic Factory → Change factory migration runbook.
 - `tests/factory-sync.test.js` — offline plan, apply, convergence and `--retire` tests against a
   fake `multica`; `tests/mcp-assign.test.js` — multi-workspace MCP assignment recipe tests against
-  a stateful fake `multica`; `tests/ops.test.js` — `factory/ops.js` guard and retry tests against a
-  fake `multica`; `tests/glossary.test.js` — vocabulary and banned-synonym checks;
+  a stateful fake `multica`; `tests/flow.test.js` — pure route-table and desired-wakeup tests plus
+  fake-`multica` convergence tests for `just route`, `just field` and `just wake`;
+  `tests/ops.test.js` — `factory/ops.js` guard and retry tests against a fake `multica`;
+  `tests/glossary.test.js` — vocabulary and banned-synonym checks;
   `tests/config.test.js` — declaration invariants (one actor per agent column, referenced files);
   `tests/consistency.test.js` — brief/description ownership, documented skill bindings and
   shared-rule pointers with one-home checks.

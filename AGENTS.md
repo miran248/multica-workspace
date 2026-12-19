@@ -51,11 +51,12 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - The repository runs no CI: `npm test` is the check, run it before delivery. Tests never touch a
   live workspace; `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake
   `multica`, `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace
-  fake `multica`, `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) directly
-  against a fake `multica`, `tests/glossary.test.js` rejects banned synonyms from the shared
-  brief's vocabulary table, `tests/config.test.js` checks the declaration invariants, and
-  `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief drift and
-  enforces the shared-rule pointers and one-home checks.
+  fake `multica`, `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `wake`,
+  `guard`) and its pure route/wakeup tables, `tests/ops.test.js` drives `factory/ops.js` (`guard`
+  and `retry`) directly against a fake `multica`, `tests/glossary.test.js` rejects banned synonyms
+  from the shared brief's vocabulary table, `tests/config.test.js` checks the declaration
+  invariants, and `tests/consistency.test.js` rejects actor-description, skill-binding and
+  shared-brief drift and enforces the shared-rule pointers and one-home checks.
 - The canonical factory rules — active tickets, idling status by declaration, live plan fields,
   human gates, field-to-route substitution, the factory guard and stopping and waiting — live once
   in [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
@@ -64,6 +65,16 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
   workflow-mandated mutation authorization (arming the factory guard, recording a decision and
   retrying a failed column without a separate confirmation) lives there too.
+- Factory routes and wakeups are deterministic: `factory/flow.js` owns the pure route table and
+  field-to-route substitution (`just route <ticket> <outcome>`), the validated fields-block writer
+  (`just field <ticket> set <key> <value> --reason <text>`), and the pure desired-wakeup table
+  behind the wakeup reconciler (`just wake <ticket>`, also called by `just route` after every move
+  and by the hourly sweep for in-flight tickets). The failure guard is the `guard` row
+  (`just guard <ticket-id>` remains its alias). Every generated wakeup instruction starts with a
+  `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's run-authority
+  table; column and actor briefs name outcome tokens instead of status keys or raw wakeup
+  commands. `tests/flow.test.js` covers the route table, desired-wakeup table and fake-`multica`
+  convergence (second run no-op, duplicate and stale cleanup, stale wakeup refusal, one guard).
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The
@@ -94,13 +105,14 @@ name; the sync derives all of them from the live platform. Keep it that way.
   idempotently adds missing assignments enabled and enables disabled ones for every actor from
   live `agent list` and `agent mcp list`, leaving enabled assignments alone and reporting per
   workspace/actor with a repeat run as a no-op.
-- `factory/ops.js` backs the `just guard <ticket-id>` and `just retry <ticket-id>` recipes:
-  `guard` writes the canonical `[factory-guard]` instruction from its one home in
-  `factory/agents/_shared.md` and ensures the ticket carries exactly one enabled one-shot
-  `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it when
-  absent, converging or re-enabling an existing guard in place and deleting duplicates, reading
-  back the result); `retry` posts the canonical retry comment with an explicit mention link to the
-  ticket's current agent assignee and refuses a non-agent assignee. It defaults to marker
+- `factory/ops.js` backs the `just retry <ticket-id>` recipe and the `just guard <ticket-id>`
+  alias: `guard` delegates to the guard row of the wakeup reconciler in `factory/flow.js`, which
+  writes the canonical `[factory-wakeup:guard authority=wakeup] [factory-guard]` instruction from
+  its one home in `factory/agents/_shared.md` and ensures the ticket carries exactly one enabled
+  one-shot `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it
+  when absent, converging or re-enabling an existing guard in place and deleting duplicates,
+  reading back the result); `retry` posts the canonical retry comment with an explicit mention link
+  to the ticket's current agent assignee and refuses a non-agent assignee. It defaults to marker
   `[factory-guard:<status key>]` from the ticket's status key and message `Retry this column's step
   after the failed run.`, with optional `--marker`, `--message` and `--parent <comment-id>` (reply
   under that comment thread); the default marker is what the canonical guard instruction recognises
