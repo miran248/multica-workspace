@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.0](https://github.com/miran248/multica-workspace/compare/v2.3.1...v2.4.0) (2026-12-19)
+
+
+### Features
+
+* **factory:** enforce commit PR titles and factory-owned ticket closure, MIR-949 ([#265](https://github.com/miran248/multica-workspace/issues/265)) ([0c3ee29](https://github.com/miran248/multica-workspace/commit/0c3ee29b7587e704613cce8b567c18af4fe1edb7))
+
+
+### Bug Fixes
+
+* **factory:** wake merge on human-gate PR merge and fix squash head check, MIR-950 ([#267](https://github.com/miran248/multica-workspace/issues/267)) ([b41e739](https://github.com/miran248/multica-workspace/commit/b41e73951c2308a2e2ae223b040ab73fdef3a976))
+
 ## [2.3.1](https://github.com/miran248/multica-workspace/compare/v2.3.0...v2.3.1) (2026-12-18)
 
 
