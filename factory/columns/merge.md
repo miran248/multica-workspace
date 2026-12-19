@@ -1,11 +1,11 @@
 Preflight first. The step accepts either an open PR at the approved head or an already-merged
 linked PR at that approved head.
 
-For an already-merged linked PR (for example one a human merged directly through `human_merge`):
-verify the merged SHA is the approved head — when it is not, route to {{status:human_triage}}
-with the evidence — record the merged SHA and readback in the ticket body, and route as the
-shared brief's field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise
-`done`.
+For an already-merged linked PR (for example one a human merged directly through `human_merge`,
+or one that woke the `merge` actor through the human merge gate's `--until-pr merged` wakeup):
+perform the shared brief's ticket-closure and PR-automation rule's already-merged check and
+readback, then route as the shared brief's field-to-route substitution directs: `rollout` when
+`deploy: yes`, otherwise `done`.
 
 For an open PR, refuse and route back to {{status:implement}} before touching anything unless all
 hold: the PR title or commit subject satisfies the shared brief's commit and PR title convention;
@@ -26,6 +26,6 @@ once (this step's retry budget under the shared wait-and-retry rule); if the sam
 repeats, arm one-shot
 `multica issue wakeup create <ticket-id> --kind at --after 2m --instruction "Retry the merge preflight from the merge column."`
 for a transient recoverable rejection or route to {{status:human_triage}} with the exact rejection
-when a retry cannot fix it. Record the merged SHA and readback in the ticket body. Route to
+when a retry cannot fix it. Record the squash commit SHA and readback in the ticket body. Route to
 {{status:done}} under the shared brief's field-to-route substitution and ticket-closure rule.
 Never push to `main` directly.

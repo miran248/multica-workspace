@@ -53,7 +53,8 @@ not locks; on a human gate the human's move is still the approval itself.
 Field-to-route substitution: column briefs name only a route's nominal destination column in
 `{{status:<key>}}` tokens, and these rules apply the live fields block:
 - any route naming `implement` goes to `human_implement` when `implement: human`;
-- any route naming `merge` goes to `human_merge` when `risk: high`;
+- any route naming `merge` goes to `human_merge` when `risk: high`, which registers the human
+  merge gate wakeup under the ticket-closure and PR-automation rule;
 - `verify` runs between `review` and `merge` when `risk: high`, `deploy: yes` or `verify: yes`:
   `review`'s satisfied route names `merge` and goes to `verify` first when it runs, and `verify`'s
   pass route names `merge`, never back to itself;
@@ -85,10 +86,22 @@ factory actors: only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after ve
 moves a ticket to `done`. Every factory ticket carries PR auto-complete off: `general` sets it at
 capture through the `change` skill and `triage` ensures it for every ticket entering triage,
 including tickets created without it. A human may merge the PR directly: `human_merge` may either
-move the ticket to `merge` or merge the PR and move it there. `merge` accepts either an open PR at
-the approved head or an already-merged linked PR at the approved head: for the already-merged PR
-it verifies the merged SHA is the approved head, records the readback, and routes per the
-field-to-route substitution — `rollout` when `deploy: yes`, otherwise `done`.
+move the ticket to `merge` or merge the PR and move it there. Whenever a ticket is routed to a
+human merge gate (`human_merge`) with an open linked PR — including when a route naming `merge`
+substitutes there — the routing actor registers a one-shot `--until-pr merged` wakeup targeting
+the `merge` actor, resolving its live agent id from `multica agent list --output json`:
+`multica issue wakeup create <ticket-id> --until-pr merged --agent-id <merge-actor-id>
+--instruction "Linked PR merged on the human merge gate; if the ticket has already advanced past
+human_merge, no-op; otherwise run the merge column's already-merged path: confirm the PR's merged
+head equals the approved head; on mismatch route to human_triage with the evidence; record the
+squash commit SHA on main, the merged head and the readback in the ticket body; and route to
+rollout when deploy: yes, otherwise done."` `merge` accepts either an open PR at the
+approved head or an already-merged linked PR at the approved head: for the already-merged PR it
+verifies the PR's merged head (`headRefOid` at merge) equals the approved head — the squash
+commit SHA on `main` is not the approved head — and when it does not, routes to `human_triage`
+with the evidence; it records the squash commit SHA on `main`, the merged head and readback in the
+ticket body, and routes per the field-to-route substitution — `rollout` when `deploy: yes`,
+otherwise `done`.
 
 ## Stopping and waiting
 

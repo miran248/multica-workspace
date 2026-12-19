@@ -11,4 +11,5 @@ Revise the fields block under the shared brief's field-revision rule when facts 
 including raising or lowering `risk` — and treat triage's values as starting defaults. On
 findings, post a numbered list and route back to {{status:implement}}; max 3 rounds — record the
 round in the ticket body and on the 4th route to {{status:human_triage}}. When satisfied, route
-to {{status:merge}}.
+to {{status:merge}} — which registers the human merge gate wakeup under the shared brief's
+ticket-closure and PR-automation rule when it substitutes to `human_merge`.

@@ -262,13 +262,15 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(review, /shared brief's field-revision rule[\s\S]*raising or lowering `risk`/);
   assert.match(review, /max 3 rounds/);
   assert.match(review, /When satisfied, route to \{\{status:merge\}\}/);
+  assert.match(review, /registers the human merge gate wakeup under the shared brief's ticket-closure and PR-automation rule/);
   assert.doesNotMatch(review, /`security` and\/or `docs`/);
   assert.doesNotMatch(review, /\{\{status:human_implement\}\}|when `risk: high`/);
   assert.doesNotMatch(review, /## Host request/);
 
   const verify = norm(read('factory/columns/verify.md'));
   assert.match(verify, /On pass, route to \{\{status:merge\}\}/);
-  assert.doesNotMatch(verify, /human_merge|human_implement|## Host request/);
+  assert.match(verify, /registers the human merge gate wakeup under the shared brief's ticket-closure and PR-automation rule/);
+  assert.doesNotMatch(verify, /human_implement|## Host request/);
 
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge, /retry the call once \(this step's retry budget under the shared wait-and-retry rule\)/);
@@ -496,11 +498,67 @@ test('the shared brief carries the commit, PR title and ticket-closure rules', (
   assert.match(shared,
     /A human may merge the PR directly: `human_merge` may either move the ticket to `merge` or merge the PR and move it there/);
   assert.match(shared,
-    /`merge` accepts either an open PR at the approved head or an already-merged linked PR at the approved head[\s\S]*merged SHA is the approved head[\s\S]*records the readback[\s\S]*`rollout` when `deploy: yes`, otherwise `done`/);
+    /`merge` accepts either an open PR at the approved head or an already-merged linked PR at the approved head[\s\S]*PR's merged head \(`headRefOid` at merge\) equals the approved head — the squash commit SHA on `main` is not the approved head[\s\S]*records the squash commit SHA on `main`, the merged head and readback[\s\S]*`rollout` when `deploy: yes`, otherwise `done`/);
   assert.match(shared,
     /never merge a pull request as a factory actor outside the `merge` step — a human may merge the PR directly through `human_merge`/);
   assert.match(shared,
     /commit subject, PR title or branch carries the bare key[\s\S]*follow the commit and PR title convention above/);
+});
+
+test('routing to a human merge gate registers the merged-PR wakeup and the already-merged check is squash-aware', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /- any route naming `merge` goes to `human_merge` when `risk: high`, which registers the human merge gate wakeup under the ticket-closure and PR-automation rule;/);
+  assert.doesNotMatch(shared, /routing with an open linked PR/,
+    'the field-to-route bullet points at the wakeup rule instead of restating its trigger');
+  assert.match(shared,
+    /Whenever a ticket is routed to a human merge gate \(`human_merge`\) with an open linked PR — including when a route naming `merge` substitutes there — the routing actor registers a one-shot `--until-pr merged` wakeup targeting the `merge` actor/);
+  assert.match(shared,
+    /multica issue wakeup create <ticket-id> --until-pr merged --agent-id <merge-actor-id> --instruction "Linked PR merged on the human merge gate; if the ticket has already advanced past human_merge, no-op; otherwise run the merge column's already-merged path: confirm the PR's merged head equals the approved head; on mismatch route to human_triage with the evidence; record the squash commit SHA on main, the merged head and the readback in the ticket body; and route to rollout when deploy: yes, otherwise done\."/);
+  assert.doesNotMatch(shared, /merged SHA is the approved head/,
+    'the already-merged check compares the PR merged head, not the squash commit SHA');
+
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge,
+    /perform the shared brief's ticket-closure and PR-automation rule's already-merged check and readback/);
+  const alreadyMerged = merge.slice(merge.indexOf('For an already-merged'), merge.indexOf('For an open PR'));
+  assert.doesNotMatch(alreadyMerged, /headRefOid|human_triage|approved head|squash commit SHA/,
+    'the merge column points at the shared already-merged check instead of restating it');
+  assert.match(merge, /Record the squash commit SHA and readback in the ticket body/);
+  assert.doesNotMatch(merge, /merged SHA is the approved head/);
+
+  const mergeActor = norm(read('factory/agents/merge.md'));
+  assert.doesNotMatch(mergeActor, /verify the merged SHA/,
+    'the merge actor brief points at the squash-aware merged-head check');
+  assert.match(mergeActor, /shared brief's ticket-closure and PR-automation rule/);
+
+  const humanMerge = norm(read('factory/columns/human_merge.md'));
+  assert.match(humanMerge,
+    /shared brief's ticket-closure and PR-automation rule registered the human merge gate wakeup targeting the `merge` actor/);
+
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme,
+    /accepts an open PR or an already-merged linked PR at the approved head under the shared brief's already-merged check and readback/);
+  assert.match(factoryReadme,
+    /routing to `human_merge` registers the shared brief's human merge gate wakeup/);
+
+  const agents = norm(read('AGENTS.md'));
+  assert.match(agents,
+    /shared brief's ticket-closure and PR-automation rule, which also covers the human merge gate wakeup and the squash-aware already-merged check and readback/);
+
+  const files = [
+    'AGENTS.md',
+    'factory/README.md',
+    'factory/agents/_shared.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md',
+    'factory/skills/review/SKILL.md',
+  ];
+  const wakeupHomes = files.filter(file =>
+    norm(read(file)).includes('multica issue wakeup create <ticket-id> --until-pr merged --agent-id <merge-actor-id>'));
+  assert.deepEqual(wakeupHomes, ['factory/agents/_shared.md'],
+    'the human merge gate wakeup command lives in the shared brief and other briefs point at it');
 });
 
 test('implement, review, merge and human_merge use the commit and PR title convention', () => {
@@ -527,7 +585,7 @@ test('implement, review, merge and human_merge use the commit and PR title conve
   assert.match(merge,
     /The step accepts either an open PR at the approved head or an already-merged linked PR at that approved head/);
   assert.match(merge,
-    /verify the merged SHA is the approved head[\s\S]*record the merged SHA and readback/);
+    /perform the shared brief's ticket-closure and PR-automation rule's already-merged check and readback/);
   assert.match(merge,
     /field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise `done`/);
   assert.match(merge,

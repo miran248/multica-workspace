@@ -23,8 +23,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   convention plus the bare ticket key, as one squash commit whose subject is the PR title.
   Preserve history.
 - Factory ticket status is owned by factory actors under the shared brief's ticket-closure and
-  PR-automation rule: PR auto-complete is off on every ticket, and a merged linked PR has no
-  other default side effect.
+  PR-automation rule, which also covers the human merge gate wakeup and the squash-aware
+  already-merged check and readback: PR auto-complete is off on every ticket, and a merged linked
+  PR has no other default side effect.
 - Keep the repository anonymous in code, tests and docs: no live UUIDs, no personal email or user
   name, no home path, and no private repository or project name.
 - Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server
