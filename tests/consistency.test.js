@@ -164,7 +164,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /Any activity of any kind on the ticket — a ticket comment, a human decision in chat, a PR discussion or update, a direct body edit, or a wakeup event such as a child closing, a dependency finishing, access being granted or missing input being supplied — makes a ticket idling in any column an active ticket: the actor woken by that activity records the decision in place in the ticket body[\s\S]*routes the ticket with `just route <ticket> <outcome>` using the outcome token for the next step its brief names, carrying out the decided step\. It is not left parked for a second move/);
   assert.match(shared,
-    /human gates remain approval gates for `merge`[\s\S]*activity that implies another step \(such as back to `implement`\) routes there, and an answer that leaves the pending decision with the human is recorded in the body and routed back to that human column rather than parking silently/);
+    /human gates remain approval gates for `merge`[\s\S]*activity that implies another step \(such as back to `implement`\) routes there, and an answer that leaves the pending decision with the human is recorded in the body and routed back to that human column with its `defer` outcome token rather than parking silently/);
   assert.match(shared,
     /fields block is live state, not a lock[\s\S]*Any column may revise it in place[\s\S]*raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`[\s\S]*one-line reason/);
   assert.match(shared,
@@ -183,21 +183,21 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
 
   assert.match(shared, /## Stopping and waiting[\s\S]*Stop-and-recovery rule:/);
   assert.match(shared,
-    /an out-of-sandbox act: write a `## Host request` block \(`return: <your column key>`[\s\S]*and route with `just route <ticket> host-request`[\s\S]*runs `just route <ticket> returned` to resume the column key named in the request block/);
+    /an out-of-sandbox act: write a `## Host request` block \(`return: <your column key>`[\s\S]*and route with `just route <ticket> host-request`[\s\S]*runs `just route <ticket> host-returned` to resume the column key named in the request block/);
   assert.match(shared,
     /a step only a human can take[\s\S]*write a `## Human request` block[\s\S]*and route with `just route <ticket> human-request`/);
   assert.match(shared,
-    /A human comment that carries the result of a `## Human request` block is the decision[\s\S]*## Human evidence[\s\S]*runs `just route <ticket> returned` to resume the block's `return:` column/);
+    /A human comment that carries the result of a `## Human request` block is the decision[\s\S]*## Human evidence[\s\S]*runs `just route <ticket> human-request-returned` to resume the block's `return:` column/);
   assert.match(shared,
-    /a blocker: write a `## Blocked` block in the ticket body naming the reason, the owner or blocker, and `return: <your column key>`, and route with `just route <ticket> blocked`[\s\S]*runs `just route <ticket> returned` \(the flow script falls back to `triage` when no `return:` is recorded\)/);
+    /a blocker: write a `## Blocked` block in the ticket body naming the reason, the owner or blocker, and `return: <your column key>`, and route with `just route <ticket> blocked`[\s\S]*runs `just route <ticket> unblocked` \(the flow script falls back to `triage` when no `return:` is recorded\)/);
   assert.match(shared,
-    /Waiting rule:[\s\S]*## Waiting[\s\S]*`return: <waiting column key>`[\s\S]*routes with `just route <ticket> wait` to `human_reply`[\s\S]*The human's reply is activity that activates the idling ticket: the woken actor records the decision in place in the ticket body and runs `just route <ticket> returned`/);
+    /Waiting rule:[\s\S]*## Waiting[\s\S]*`return: <waiting column key>`[\s\S]*routes with `just route <ticket> wait` to `human_reply`[\s\S]*The human's reply is activity that activates the idling ticket: the woken actor records the decision in place in the ticket body and runs `just route <ticket> reply-returned`/);
   assert.match(shared,
     /While `human_reply` is the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting` block and routing with `just route <ticket> wait`; no factory run posts a platform question card with `multica issue question ask` or ends its turn in place instead of routing the ticket to `human_reply`/);
   assert.match(shared,
     /One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes `## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates to `human_triage` with the exact error; never loop retries in one run\. The step budgets are parameters of their steps: the `\[factory-guard\]` retries once, `merge` retries a transient rejection once, and `review` runs at most 3 rounds/);
   assert.match(shared,
-    /Child and dependency wakeup rule:[\s\S]*`just wake <current-ticket-id>` derives the `children-done` completion wakeup[\s\S]*`issue-done` completion wakeup/);
+    /Child and dependency wakeup rule:[\s\S]*move it with `just route <current-ticket-id> blocked` and name the child in its `## Blocked` block; `just wake <current-ticket-id>` derives the `children-done` completion wakeup[\s\S]*move it with `just route <current-ticket-id> blocked` and write its `## Blocked` block with `return:`, and run `just wake <current-ticket-id>`, which derives the `issue-done` completion wakeup/);
   assert.match(shared,
     /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
   assert.match(shared,
@@ -292,7 +292,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(rollout, /If missing access/);
 
   const host = norm(read('factory/columns/host.md'));
-  assert.match(host, /route with `just route <this-ticket-id> returned`, which resumes the `return:` column key named by the request block/);
+  assert.match(host, /route with `just route <this-ticket-id> host-returned`, which resumes the `return:` column key named by the request block/);
   assert.match(host, /Follow the shared brief's host boundary/);
   assert.doesNotMatch(host, /one of \{\{status:/);
   assert.doesNotMatch(host, /touches production without recorded human approval/);
@@ -311,12 +311,14 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
   assert.match(humanMerge, /lowers the risk, revise `risk`[\s\S]*shared brief's field-revision rule/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
+  assert.match(humanMerge, /`approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the human, `cancel` when the human cancels/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
   assert.doesNotMatch(humanMerge, /not to move/i);
 
   const humanTriage = norm(read('factory/columns/human_triage.md'));
   assert.match(humanTriage, /continue[\s\S]*re-plan[\s\S]*cancel/);
-  assert.match(humanTriage, /activates the idling ticket under the shared brief's idling-status rule[\s\S]*records the decision in place in the ticket body and routes with `just route <this-ticket-id> <outcome>` using the outcome token for the next step the decision implies/);
+  assert.match(humanTriage, /activates the idling ticket under the shared brief's idling-status rule[\s\S]*records the decision in place in the ticket body and routes with `just route <this-ticket-id> <outcome>`: `continue-<column key>`[\s\S]*`cancel`[\s\S]*`defer`/);
+  assert.match(humanTriage, /human-request-returned/);
   assert.match(humanTriage, /## Human request[\s\S]*copy-paste step[\s\S]*## Human evidence/);
   assert.doesNotMatch(humanTriage, /ticket sits in `blocked`/);
   assert.doesNotMatch(humanTriage, /The comment is the decision\. Once it is recorded/);
@@ -414,7 +416,7 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`[^\n]*`research`, `debug`, `scout`/m);
   assert.doesNotMatch(section, /not to move the ticket/i);
   assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
-  assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place/m);
+  assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);
 });
 
 test('docs record the current human_reply flow and compare platform question cards', () => {

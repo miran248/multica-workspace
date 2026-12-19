@@ -82,8 +82,9 @@ require live in [factory/README.md](factory/README.md).
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
-    substitution behind `just route`, the validated fields-block writer behind `just field`, the
-    pure desired-wakeup table behind `just wake`, and the guard row behind `just guard`.
+    substitution behind `just route` (fail-closed fields block, scoped return tokens), the
+    validated fields-block writer behind `just field`, the pure desired-wakeup table behind
+    `just wake`, and the guard row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.

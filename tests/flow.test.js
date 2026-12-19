@@ -43,6 +43,23 @@ test('computeDestination covers every outcome × field combination with field-to
     ['plan', 'complete', 'IMPLEMENT'],
     ['implement', 'green', 'review'],
     ['human_implement', 'green', 'review'],
+    ['human_implement', 'defer', 'human_implement'],
+    ['human_implement', 'cancel', 'cancelled'],
+    ['human_triage', 'continue-triage', 'triage'],
+    ['human_triage', 'continue-spec', 'spec'],
+    ['human_triage', 'continue-plan', 'plan'],
+    ['human_triage', 'continue-implement', 'IMPLEMENT'],
+    ['human_triage', 'continue-human_implement', 'human_implement'],
+    ['human_triage', 'continue-review', 'review'],
+    ['human_triage', 'continue-verify', 'verify'],
+    ['human_triage', 'continue-host', 'host'],
+    ['human_triage', 'continue-human_merge', 'human_merge'],
+    ['human_triage', 'continue-merge', 'REVIEW_SATISFIED'],
+    ['human_triage', 'continue-rollout', 'rollout'],
+    ['human_triage', 'continue-human_triage', 'human_triage'],
+    ['human_triage', 'continue-human_reply', 'human_reply'],
+    ['human_triage', 'cancel', 'cancelled'],
+    ['human_triage', 'defer', 'human_triage'],
     ['review', 'findings', 'IMPLEMENT'],
     ['review', 'satisfied', 'REVIEW_SATISFIED'],
     ['verify', 'fail', 'IMPLEMENT'],
@@ -58,12 +75,15 @@ test('computeDestination covers every outcome × field combination with field-to
     ['human_merge', 'send-back', 'IMPLEMENT'],
     ['human_merge', 'already-merged', 'DONE_OR_ROLLOUT'],
     ['human_merge', 'head-mismatch', 'human_triage'],
+    ['human_merge', 'defer', 'human_merge'],
+    ['human_merge', 'cancel', 'cancelled'],
     ['rollout', 'deployed', 'done'],
     ['triage', 'blocked', 'blocked'],
     ['triage', 'host-request', 'host'],
     ['triage', 'human-request', 'human_triage'],
     ['triage', 'wait', 'human_reply'],
     ['triage', 'escalate', 'human_triage'],
+    ['human_reply', 'defer', 'human_reply'],
   ];
   const values = [
     ['lane', ['fast', 'design']],
@@ -73,7 +93,7 @@ test('computeDestination covers every outcome × field combination with field-to
     ['implement', ['agent', 'human']],
   ];
   const combos = values.reduce((rows, [key, vals]) =>
-    rows.flatMap(row => vals.map(v => ({ ...row, [key]: v }))), [{}]);
+    rows.flatMap(row => vals.map(v => ({ ...row, [key]: v }))), [{ merge_mode: 'squash' }]);
   for (const fields of combos) {
     const verifyRuns = fields.risk === 'high' || fields.deploy === 'yes' || fields.verify === 'yes';
     const expected = nominal => {
@@ -93,30 +113,46 @@ test('computeDestination covers every outcome × field combination with field-to
   }
 });
 
-test('computeDestination handles the returned outcome, human_merge approval and invalid input', () => {
-  const fields = { lane: 'fast', risk: 'high', deploy: 'yes', verify: 'yes', implement: 'human', merge_mode: 'squash' };
-  assert.equal(computeDestination('host', 'returned', fields, { returnTo: 'implement' }), 'implement',
-    'returned resumes the recorded return column without field substitution');
-  assert.equal(computeDestination('human_reply', 'returned', fields, { returnTo: 'spec' }), 'spec');
-  assert.equal(computeDestination('blocked', 'returned', fields), 'triage',
+test('computeDestination handles scoped return outcomes, field validation and invalid input', () => {
+  const fields = { lane: 'fast', risk: 'high', deploy: 'no', verify: 'yes', implement: 'human', merge_mode: 'squash' };
+  assert.equal(computeDestination('host', 'host-returned', fields, { returnTo: 'implement' }), 'human_implement',
+    'returned columns reapply field-to-route substitution');
+  assert.equal(computeDestination('human_reply', 'reply-returned', fields, { returnTo: 'review' }), 'review');
+  assert.equal(computeDestination('human_triage', 'human-request-returned', fields, { returnTo: 'spec' }), 'spec');
+  assert.equal(computeDestination('blocked', 'unblocked', fields), 'triage',
     'blocked falls back to triage when no return: is recorded');
   assert.equal(computeDestination('human_merge', 'approved', fields), 'merge',
     'approval at the human gate moves to merge instead of substituting back to human_merge');
   assert.equal(computeDestination('verify', 'pass', { ...fields, risk: 'high' }), 'human_merge',
     'verify pass goes to human_merge for high risk, never back to verify');
+  assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'done' }),
+    /not a returnable non-terminal column/);
+  assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'cancelled' }),
+    /not a returnable non-terminal column/);
   assert.throws(() => computeDestination('review', 'nope', fields), /not valid/);
   assert.throws(() => computeDestination('nope', 'satisfied', fields), /unknown status/);
-  assert.throws(() => computeDestination('host', 'returned', fields), /return: column key/);
+  assert.throws(() => computeDestination('host', 'host-returned', fields), /return: column key/);
   assert.throws(() => computeDestination('implement', 'green', { ...fields, risk: 'maybe' }), /invalid risk/);
+  assert.throws(() => computeDestination('review', 'satisfied', { ...fields, merge_mode: undefined }), /missing plan field "merge_mode"/);
 });
 
-test('parseFields reads the live fields block and falls back to deterministic defaults', () => {
+test('parseFields requires a complete, unambiguous live fields block', () => {
   assert.deepEqual(parseFields(FIELDS({ lane: 'design', risk: 'high', deploy: 'yes', implement: 'human' })), {
     lane: 'design', risk: 'high', deploy: 'yes', verify: 'no', implement: 'human', merge_mode: 'squash',
   });
-  assert.deepEqual(parseFields('## Request\n\nno fields block'), {
-    lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash',
-  });
+  assert.throws(() => parseFields('## Request\n\nno fields block'), /no ## Fields block/);
+  assert.throws(() => parseFields('## Fields\n\n- lane: fast\n- risk: low\n'), /missing deploy/);
+  assert.throws(() => parseFields(FIELDS({ risk: 'maybe' })), /invalid risk/);
+  assert.throws(() => parseFields(`${FIELDS()}\n## Fields\n\n- lane: fast\n`), /ambiguous "## Fields"/);
+  assert.equal(parseFields(`${FIELDS()}
+\`\`\`
+## Fields
+- lane: fast
+\`\`\`
+`).risk, 'low',
+    'a fenced snippet heading cannot override the live fields block');
+  assert.deepEqual(parseFields(`${FIELDS()}\n\`\`\`\n- risk: high\n\`\`\`\n`).risk, 'low',
+    'a fenced snippet cannot override the live fields block');
 });
 
 // ---------- pure desired wakeups ----------
@@ -218,6 +254,7 @@ test('desiredWakeups adds blocked completion rows for an unfinished child or dep
   assert.equal(childRule.agentId, 'ag-implement');
   assert.deepEqual(childRule.condition, { type: 'children_done' });
   assert.match(childRule.instruction, /^\[factory-wakeup:children-done authority=wakeup\]/);
+  assert.match(childRule.instruction, /just route MIR-1 unblocked/);
 
   const doneChild = desiredWakeups(ticketState({
     ...base,
@@ -235,6 +272,7 @@ test('desiredWakeups adds blocked completion rows for an unfinished child or dep
   const blockerRule = withBlocker.find(r => r.name === 'issue-done:i-2');
   assert.deepEqual(blockerRule.condition, { type: 'issue', issue_id: 'i-2', state: 'done' });
   assert.match(blockerRule.instruction, /^\[factory-wakeup:issue-done:i-2 authority=wakeup\]/);
+  assert.match(blockerRule.instruction, /just route MIR-1 unblocked/);
 });
 
 test('every desired wakeup instruction starts with a factory-wakeup authority header', () => {
@@ -457,6 +495,12 @@ test('wake removes duplicates and stale factory-owned rules while leaving unrela
         instruction: 'custom reminder, not factory-owned', enabled: true, disabled_at: null,
         created_at: '2026-01-01T00:03:00Z',
       },
+      {
+        id: 'w-foreign', issue_id: 't-1', kind: 'event', event_types: ['comment.created'], mode: 'continuous',
+        agent_id: 'ag-implement', condition: null,
+        instruction: '[factory-wakeup:custom authority=wakeup] quoted but not a reconciler rule',
+        enabled: true, disabled_at: null, created_at: '2026-01-01T00:04:00Z',
+      },
     ],
   }));
   const result = f.run(['wake', 't-1']);
@@ -464,7 +508,7 @@ test('wake removes duplicates and stale factory-owned rules while leaving unrela
   assert.ok(result.operations.includes('delete duplicate guard w-dup'));
   assert.ok(result.operations.includes('delete stale pr-merged w-stale'));
   const s = f.state();
-  assert.deepEqual(s.wakeups.map(w => w.id).sort(), ['w-custom', 'w-keep']);
+  assert.deepEqual(s.wakeups.map(w => w.id).sort(), ['w-custom', 'w-foreign', 'w-keep']);
   assert.equal(s.wakeups.filter(w => w.instruction.startsWith('[factory-wakeup:guard')).length, 1);
   s.calls = [];
   f.saveState(s);
@@ -552,22 +596,23 @@ test('route refuses a stale wakeup whose outcome is not valid from the live stat
   assert.ok(!s.calls.some(c => /issue status/.test(c)));
 });
 
-test('route returned resumes the return: column recorded in Waiting, Host request or Blocked', () => {
+test('route scoped return tokens resume only their own return block and reapply substitution', () => {
   const waiting = fixture(stateWith({
     issue: {
       status: 'human_reply',
       description: `${FIELDS()}\n## Waiting\n\npending item\nreturn: spec\n`,
     },
   }));
-  assert.equal(waiting.run(['route', 't-1', 'returned']).to, 'spec');
+  assert.equal(waiting.run(['route', 't-1', 'reply-returned']).to, 'spec');
 
   const host = fixture(stateWith({
     issue: {
       status: 'host',
-      description: `${FIELDS()}\n## Host request\n\nreturn: review\n`,
+      description: `${FIELDS({ implement: 'human' })}\n## Host request\n\nreturn: implement\n`,
     },
   }));
-  assert.equal(host.run(['route', 't-1', 'returned']).to, 'review');
+  assert.equal(host.run(['route', 't-1', 'host-returned']).to, 'human_implement',
+    'host-returned reapplies field-to-route substitution');
 
   const blocked = fixture(stateWith({
     issue: {
@@ -575,18 +620,140 @@ test('route returned resumes the return: column recorded in Waiting, Host reques
       description: `${FIELDS()}\n## Blocked\n\nreason: wait\nreturn: plan\n`,
     },
   }));
-  assert.equal(blocked.run(['route', 't-1', 'returned']).to, 'plan');
+  assert.equal(blocked.run(['route', 't-1', 'unblocked']).to, 'plan');
+
+  const triage = fixture(stateWith({
+    issue: {
+      status: 'human_triage',
+      description: `${FIELDS()}\n## Human request\n\nreturn: review\n`,
+    },
+  }));
+  assert.equal(triage.run(['route', 't-1', 'human-request-returned']).to, 'review');
+});
+
+test('route refuses terminal return columns and stale completion wakeups from other columns', () => {
+  const terminalReturn = fixture(stateWith({
+    issue: {
+      status: 'blocked',
+      description: `${FIELDS()}\n## Blocked\n\nreturn: done\n`,
+    },
+  }));
+  assert.throws(() => terminalReturn.run(['route', 't-1', 'unblocked']),
+    err => /not a returnable non-terminal column/.test(String(err.stderr || err.message)));
+  assert.equal(terminalReturn.state().issue.status, 'blocked');
+  assert.ok(!terminalReturn.state().calls.some(c => /issue status/.test(c)));
+
+  const mergeReturn = fixture(stateWith({
+    issue: {
+      status: 'blocked',
+      description: `${FIELDS({ risk: 'high', verify: 'yes' })}\n## Blocked\n\nreturn: merge\n`,
+    },
+  }));
+  assert.equal(mergeReturn.run(['route', 't-1', 'unblocked']).to, 'verify',
+    'return: merge reapplies verify substitution');
+
+  const crossColumn = fixture(stateWith({
+    issue: {
+      status: 'host',
+      description: `${FIELDS()}\n## Host request\n\nreturn: review\n`,
+    },
+  }));
+  assert.throws(() => crossColumn.run(['route', 't-1', 'unblocked']),
+    err => /stale wakeup or invalid outcome "unblocked" for status "host"/.test(String(err.stderr || err.message)));
+  assert.equal(crossColumn.state().issue.status, 'host');
+
+  const advanced = fixture(stateWith({ issue: { status: 'done' } }));
+  const noop = advanced.run(['route', 't-1', 'unblocked']);
+  assert.equal(noop.moved, false);
+  assert.equal(noop.reason, 'live state advanced');
+  assert.ok(!advanced.state().calls.some(c => /issue status/.test(c)));
+});
+
+test('route refuses ambiguous or fenced return keys and fails closed on missing fields', () => {
+  const ambiguous = fixture(stateWith({
+    issue: {
+      status: 'human_reply',
+      description: `${FIELDS()}\n## Waiting\n\nreturn: spec\nreturn: plan\n`,
+    },
+  }));
+  assert.throws(() => ambiguous.run(['route', 't-1', 'reply-returned']),
+    err => /ambiguous return: key/.test(String(err.stderr || err.message)));
+
+  const fenced = fixture(stateWith({
+    issue: {
+      status: 'host',
+      description: `${FIELDS()}\n## Host request\n\nreturn: review\n\n\`\`\`\nreturn: done\n\`\`\`\n`,
+    },
+  }));
+  assert.equal(fenced.run(['route', 't-1', 'host-returned']).to, 'review',
+    'a fenced snippet cannot supply the return key');
+
+  const noFields = fixture(stateWith({
+    issue: { status: 'review', description: '## Request\n\nno fields block\n' },
+  }));
+  assert.throws(() => noFields.run(['route', 't-1', 'satisfied']),
+    err => /no ## Fields block/.test(String(err.stderr || err.message)));
+  assert.equal(noFields.state().issue.status, 'review');
+  assert.ok(!noFields.state().calls.some(c => /issue status/.test(c)));
+
+  const partialFields = fixture(stateWith({
+    issue: {
+      status: 'review',
+      description: '## Fields\n\n- lane: fast\n- risk: low\n',
+    },
+  }));
+  assert.throws(() => partialFields.run(['route', 't-1', 'satisfied']),
+    err => /missing deploy/.test(String(err.stderr || err.message)));
+  assert.equal(partialFields.state().issue.status, 'review');
+});
+
+test('wake converges a drifted pr-checks expiry and leaves unknown factory-like headers alone', () => {
+  const state = stateWith({
+    issue: { status: 'merge' },
+    pull_requests: { pull_requests: [{ state: 'open', checks_running: 1, checks_total: 1 }] },
+  });
+  const rules = desiredWakeups({
+    ticket: state.issue,
+    agents: AGENTS,
+    wakeups: [],
+    pullRequests: state.pull_requests,
+    children: state.children,
+  });
+  const guard = rules.find(r => r.name === 'guard');
+  const checks = rules.find(r => r.name === 'pr-checks');
+  const seed = id => ({
+    id, issue_id: 't-1', kind: 'event', mode: 'once', agent_id: 'ag-merge',
+    event_types: [], condition: { type: 'pull_request', event: 'checks' },
+    instruction: checks.instruction, expiry_seconds: null, enabled: true, disabled_at: null,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+  state.wakeups = [
+    {
+      id: 'w-guard', issue_id: 't-1', kind: 'event', mode: 'once', agent_id: 'ag-triage',
+      event_types: ['task.failed', 'task.cancelled'], condition: null,
+      instruction: guard.instruction, enabled: true, disabled_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+    },
+    seed('w-checks'),
+  ];
+  const f = fixture(state);
+  const result = f.run(['wake', 't-1']);
+  assert.equal(result.status, 'applied');
+  assert.ok(result.operations.includes('update pr-checks w-checks'));
+  assert.equal(f.state().wakeups.find(w => w.id === 'w-checks').expiry_seconds, 7200);
+  assert.deepEqual(f.run(['wake', 't-1']).operations, []);
 });
 
 test('field validates and writes the fields block plus a one-line reason, cleaning temp files', () => {
   const f = fixture();
-  const result = f.run(['field', 't-1', 'set', 'risk', 'high', '--reason', 'touches auth']);
+  const result = f.run(['field', 't-1', 'set', 'risk', 'high', '--reason', 'touches auth [see](mention://member/x)']);
   assert.equal(result.status, 'applied');
   assert.equal(result.from, 'low');
   assert.equal(result.to, 'high');
   const s = f.state();
   assert.equal(parseFields(s.issue.description).risk, 'high');
   assert.match(s.issue.description, /## Field revisions[\s\S]*- risk low -> high: touches auth/);
+  assert.ok(!s.issue.description.includes('[see](mention://member/x)'), 'reason markdown and mention links are escaped');
   assert.ok(s.calls.some(c => c.includes('issue update t-1 --description-file')));
   assert.equal(s.issue.description_revision, 2);
   assert.deepEqual(readdirSync(f.workdir).filter(x => x.startsWith('.factory-flow-')), [],

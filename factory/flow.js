@@ -41,9 +41,6 @@ const FIELD_VALUES = {
   implement: ['agent', 'human'],
   merge_mode: ['squash', 'merge', 'rebase'],
 };
-const FIELD_DEFAULTS = {
-  lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash',
-};
 const TERMINAL_STATUSES = ['done', 'cancelled'];
 const GUARD_EVENTS = ['task.failed', 'task.cancelled'];
 
@@ -71,57 +68,112 @@ function parseArgs(argv, valueFlags = []) {
   return { positional, flags };
 }
 
+// ---------- markdown sections (fence-aware) ----------
+
+/** Split the ticket body into lines, marking fenced code blocks so headings or return: lines
+ *  pasted inside a log or snippet cannot be read as live sections. */
+function scanLines(description) {
+  let fenceChar = null;
+  let fenceLen = 0;
+  return (description ?? '').split('\n').map((text, index) => {
+    const trimmed = text.trim();
+    if (fenceChar) {
+      const close = new RegExp(`^${fenceChar}{${fenceLen},}\\s*$`);
+      if (close.test(trimmed)) { fenceChar = null; fenceLen = 0; }
+      return { text, index, fenced: true };
+    }
+    const open = /^(`{3,}|~{3,})/.exec(trimmed);
+    if (open) {
+      fenceChar = open[1][0];
+      fenceLen = open[1].length;
+      return { text, index, fenced: true };
+    }
+    return { text, index, fenced: false };
+  });
+}
+
+function headingMatch(lines, title) {
+  const expected = `## ${title}`;
+  const matches = lines.filter(l => !l.fenced && l.text.trim() === expected);
+  if (matches.length > 1) throw new Error(`ambiguous "${expected}" section in the ticket body`);
+  return matches[0] ?? null;
+}
+
+function sectionRange(description, title) {
+  const lines = scanLines(description);
+  const heading = headingMatch(lines, title);
+  if (!heading) return null;
+  let end = lines.length;
+  for (let i = heading.index + 1; i < lines.length; i++) {
+    if (!lines[i].fenced && /^##\s+/.test(lines[i].text.trim())) { end = i; break; }
+  }
+  return { lines, headingIndex: heading.index, end };
+}
+
+function sectionLines(description, title) {
+  const range = sectionRange(description, title);
+  if (!range) return null;
+  return range.lines.slice(range.headingIndex + 1, range.end)
+    .filter(l => !l.fenced)
+    .map(l => l.text);
+}
+
 // ---------- plan fields ----------
 
-function fieldSection(description) {
-  const text = description ?? '';
-  const m = /^## Fields\s*$/m.exec(text);
-  if (!m) return null;
-  const start = m.index;
-  const bodyStart = start + m[0].length;
-  const next = /\n## \S/m.exec(text.slice(bodyStart));
-  const end = next ? bodyStart + next.index : text.length;
-  return { start, bodyStart, end, body: text.slice(bodyStart, end) };
+function escapeReason(reason) {
+  return norm(reason).replace(/[\\`*_[\]()<>#@]/g, ch => `\\${ch}`);
 }
 
 export function parseFields(description) {
-  const fields = { ...FIELD_DEFAULTS };
-  const section = fieldSection(description);
-  if (!section) return fields;
-  for (const line of section.body.split('\n')) {
+  const lines = sectionLines(description, 'Fields');
+  if (lines === null) throw new Error('ticket body has no ## Fields block');
+  const raw = {};
+  for (const line of lines) {
     const m = /^\s*[-*]\s*([a-z_]+)\s*:\s*([^\s#]+)\s*$/i.exec(line);
     if (!m) continue;
     const key = m[1].toLowerCase();
-    if (Object.hasOwn(FIELD_VALUES, key)) fields[key] = m[2].toLowerCase();
+    if (!Object.hasOwn(FIELD_VALUES, key)) continue;
+    if (Object.hasOwn(raw, key)) throw new Error(`duplicate ${key} entry in the ## Fields block`);
+    raw[key] = m[2].toLowerCase();
   }
-  return fields;
+  for (const key of Object.keys(FIELD_VALUES)) {
+    if (!Object.hasOwn(raw, key)) throw new Error(`## Fields block is missing ${key}`);
+  }
+  return normalizeFields(raw);
 }
 
 export function updateFieldsBlock(description, key, value, reason) {
   const text = description ?? '';
-  const section = fieldSection(text);
-  let next = text;
+  const range = sectionRange(text, 'Fields');
+  if (!range) throw new Error('ticket body has no ## Fields block');
+  const oldValue = parseFields(text)[key];
+  const lines = range.lines.map(l => ({ ...l }));
   const bullet = new RegExp(`^(\\s*[-*]\\s*)${key}(\\s*:\\s*)[^\\n]*$`, 'mi');
-  if (section) {
-    if (bullet.test(section.body)) {
-      const body = section.body.replace(bullet, `$1${key}$2${value}`);
-      next = text.slice(0, section.bodyStart) + body + text.slice(section.end);
-    } else {
-      const clean = section.body.replace(/\s+$/, '');
-      const body = `${clean}${clean ? '\n' : '\n'}- ${key}: ${value}\n`;
-      next = text.slice(0, section.bodyStart) + body + text.slice(section.end);
+  let replaced = false;
+  for (let i = range.headingIndex + 1; i < range.end; i++) {
+    if (lines[i].fenced) continue;
+    if (bullet.test(lines[i].text)) {
+      lines[i].text = lines[i].text.replace(bullet, `$1${key}$2${value}`);
+      replaced = true;
+      break;
     }
-  } else {
-    next = `${text.replace(/\s+$/, '')}\n\n## Fields\n\n- ${key}: ${value}\n`;
   }
-  const revision = `- ${key} ${parseFields(description)[key]} -> ${value}: ${norm(reason)}`;
-  const revisions = /^## Field revisions\s*$/m.exec(next);
-  if (revisions) {
-    const bodyStart = revisions.index + revisions[0].length;
-    const after = next.slice(bodyStart);
-    next = `${next.slice(0, bodyStart)}${after.replace(/\s+$/, '')}\n${revision}\n`;
+  if (!replaced) {
+    let insertAt = range.end;
+    while (insertAt > range.headingIndex + 1 && lines[insertAt - 1].text.trim() === '') insertAt--;
+    lines.splice(insertAt, 0, { text: `- ${key}: ${value}`, index: -1, fenced: false });
+  }
+  let next = lines.map(l => l.text).join('\n');
+  const revision = `- ${key} ${oldValue} -> ${value}: ${escapeReason(reason)}`;
+  const revRange = sectionRange(next, 'Field revisions');
+  if (revRange) {
+    const revLines = revRange.lines.map(l => ({ ...l }));
+    let insertAt = revRange.end;
+    while (insertAt > revRange.headingIndex + 1 && revLines[insertAt - 1].text.trim() === '') insertAt--;
+    revLines.splice(insertAt, 0, { text: revision, index: -1, fenced: false });
+    next = revLines.map(l => l.text).join('\n');
   } else {
-    next = `${next.replace(/\s+$/, '')}\n\n## Field revisions\n\n${revision}\n`;
+    next = `${next.replace(/\s+$/, '')}\n\n## Field revisions\n\n${revision}`;
   }
   return next;
 }
@@ -148,11 +200,31 @@ const OUTCOMES = {
   plan: {
     complete: 'implement',
   },
+  human_implement: {
+    green: 'review',
+    defer: 'human_implement',
+    cancel: 'cancelled',
+  },
   implement: {
     green: 'review',
   },
-  human_implement: {
-    green: 'review',
+  human_triage: {
+    'continue-triage': 'triage',
+    'continue-spec': 'spec',
+    'continue-plan': 'plan',
+    'continue-implement': 'implement',
+    'continue-human_implement': 'human_implement',
+    'continue-review': 'review',
+    'continue-verify': 'verify',
+    'continue-host': 'host',
+    'continue-human_merge': 'human_merge',
+    'continue-merge': 'merge',
+    'continue-rollout': 'rollout',
+    'continue-human_triage': 'human_triage',
+    'continue-human_reply': 'human_reply',
+    'human-request-returned': RETURNED,
+    cancel: 'cancelled',
+    defer: 'human_triage',
   },
   review: {
     findings: 'implement',
@@ -167,6 +239,8 @@ const OUTCOMES = {
     'send-back': 'implement',
     'already-merged': 'done',
     'head-mismatch': 'human_triage',
+    defer: 'human_merge',
+    cancel: 'cancelled',
   },
   merge: {
     merged: 'done',
@@ -181,13 +255,14 @@ const OUTCOMES = {
     deployed: 'done',
   },
   host: {
-    returned: RETURNED,
+    'host-returned': RETURNED,
   },
   human_reply: {
-    returned: RETURNED,
+    'reply-returned': RETURNED,
+    defer: 'human_reply',
   },
   blocked: {
-    returned: RETURNED,
+    unblocked: RETURNED,
   },
 };
 
@@ -199,6 +274,21 @@ const UNIVERSAL_OUTCOMES = {
   escalate: 'human_triage',
 };
 
+const RETURN_OUTCOME_SOURCE = {
+  'host-returned': 'host',
+  'reply-returned': 'human_reply',
+  unblocked: 'blocked',
+  'human-request-returned': 'human_triage',
+};
+const RETURN_HEADINGS = {
+  'host-returned': 'Host request',
+  'reply-returned': 'Waiting',
+  unblocked: 'Blocked',
+  'human-request-returned': 'Human request',
+};
+const RETURN_CAPABLE = new Set(Object.values(RETURN_OUTCOME_SOURCE));
+const RETURNABLE_STATUSES = new Set([...Object.keys(OUTCOMES), 'backlog', 'todo']);
+
 /** Outcomes whose generated wakeup may fire after the ticket already moved on; those are no-ops. */
 const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged']);
 const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
@@ -208,13 +298,18 @@ function verifyRuns(fields) {
   return fields.risk === 'high' || fields.deploy === 'yes' || fields.verify === 'yes';
 }
 
-function normalizeFields(fields = {}) {
-  const out = { ...FIELD_DEFAULTS };
+function normalizeFields(fields) {
+  if (!fields || typeof fields !== 'object') throw new Error('plan fields are required');
+  const out = {};
   for (const [key, allowed] of Object.entries(FIELD_VALUES)) {
-    if (fields[key] !== undefined && fields[key] !== null) out[key] = String(fields[key]).toLowerCase();
-    if (!allowed.includes(out[key])) {
-      throw new Error(`invalid ${key} value "${out[key]}" (expected ${allowed.join(' or ')})`);
+    if (fields[key] === undefined || fields[key] === null || fields[key] === '') {
+      throw new Error(`missing plan field "${key}"`);
     }
+    const value = String(fields[key]).toLowerCase();
+    if (!allowed.includes(value)) {
+      throw new Error(`invalid ${key} value "${value}" (expected ${allowed.join(' or ')})`);
+    }
+    out[key] = value;
   }
   return out;
 }
@@ -225,7 +320,7 @@ export function outcomesFor(status) {
 }
 
 /** Pure route table with field-to-route substitution. `context.returnTo` is used only by the
- *  `returned` outcome of host, blocked and human_reply. */
+ *  scoped return outcomes of host, human_reply, blocked and human_triage. */
 export function computeDestination(status, outcome, fields, context = {}) {
   const f = normalizeFields(fields);
   const table = OUTCOMES[status];
@@ -235,13 +330,19 @@ export function computeDestination(status, outcome, fields, context = {}) {
   else if (Object.hasOwn(UNIVERSAL_OUTCOMES, outcome)) nominal = UNIVERSAL_OUTCOMES[outcome];
   else throw new Error(`outcome "${outcome}" is not valid from status "${status}"`);
 
+  let dest;
   if (nominal === RETURNED) {
-    if (context.returnTo) return context.returnTo;
-    if (status === 'blocked') return 'triage';
-    throw new Error(`outcome "returned" from ${status} needs a return: column key in the ticket body`);
+    let target = context.returnTo;
+    if (!target && status === 'blocked') target = 'triage';
+    if (!target) throw new Error(`outcome "${outcome}" from ${status} needs a return: column key in the ticket body`);
+    target = String(target).toLowerCase();
+    if (!RETURNABLE_STATUSES.has(target)) {
+      throw new Error(`return: column "${target}" is not a returnable non-terminal column`);
+    }
+    dest = target;
+  } else {
+    dest = nominal;
   }
-
-  let dest = nominal;
   if (!NO_SUBSTITUTE.has(`${status}:${outcome}`)) {
     if (dest === 'implement' && f.implement === 'human') {
       dest = 'human_implement';
@@ -410,7 +511,7 @@ export function desiredWakeups(ticketState) {
           eventTypes: [],
           mode: 'once',
           condition: { type: 'children_done' },
-          instruction: `[factory-wakeup:children-done authority=wakeup] Children of ${ref} are done; run \`just route ${ref} returned\` to resume the column recorded in the \`## Blocked\` block.`,
+          instruction: `[factory-wakeup:children-done authority=wakeup] Children of ${ref} are done; run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
         });
       }
       for (const blocker of blockerRefs(ticket).sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
@@ -422,7 +523,7 @@ export function desiredWakeups(ticketState) {
           eventTypes: [],
           mode: 'once',
           condition: { type: 'issue', issue_id: blocker.id, state: 'done' },
-          instruction: `[factory-wakeup:issue-done:${blocker.id} authority=wakeup] Blocker ${blocker.label} finished; run \`just route ${ref} returned\` to resume the column recorded in the \`## Blocked\` block.`,
+          instruction: `[factory-wakeup:issue-done:${blocker.id} authority=wakeup] Blocker ${blocker.label} finished; run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
         });
       }
     }
@@ -432,10 +533,15 @@ export function desiredWakeups(ticketState) {
 
 // ---------- reconciliation ----------
 
+const KNOWN_RULE_NAMES = new Set(['guard', 'pr-merged', 'pr-checks', 'children-done']);
+function knownRuleName(name) {
+  return KNOWN_RULE_NAMES.has(name) || /^issue-done:.+$/.test(name);
+}
+
 function ownedWakeupName(w) {
   const instr = typeof w.instruction === 'string' ? w.instruction.trim() : '';
   const m = /^\[factory-wakeup:([^\s\]]+)\s+authority=(?:wakeup|column)\]/.exec(instr);
-  if (m) return m[1];
+  if (m && knownRuleName(m[1])) return m[1];
   if (instr.startsWith('[factory-guard]')) return 'guard';
   return null;
 }
@@ -465,8 +571,8 @@ function wakeupMatches(w, rule) {
     const events = w.event_types ?? [];
     if (events.length > 0) return false;
     if (!conditionEqual(w.condition, rule.condition)) return false;
-    if (rule.expiresInSeconds != null && w.expiry_seconds != null) {
-      if (Number(w.expiry_seconds) !== rule.expiresInSeconds) return false;
+    if (rule.expiresInSeconds != null) {
+      if (w.expiry_seconds == null || Number(w.expiry_seconds) !== rule.expiresInSeconds) return false;
     }
     return true;
   }
@@ -580,27 +686,23 @@ export function reconcileWakeups(ticketId, options = {}) {
 
 // ---------- commands ----------
 
-function sectionBody(description, heading) {
-  const lines = (description ?? '').split('\n');
-  const start = lines.findIndex(line => line.trim() === heading);
-  if (start === -1) return null;
-  let end = lines.findIndex((line, i) => i > start && /^## /.test(line));
-  if (end === -1) end = lines.length;
-  return lines.slice(start + 1, end).join('\n');
-}
-
-function returnKeyFor(issue) {
-  const description = issue.description ?? '';
-  const heading = issue.status === 'host' ? '## Host request'
-    : issue.status === 'human_reply' ? '## Waiting'
-    : issue.status === 'blocked' ? '## Blocked' : null;
-  if (heading) {
-    const body = sectionBody(description, heading);
-    const km = body && /\breturn:\s*`?([a-z][a-z0-9_]*)`?/i.exec(body);
-    if (km) return km[1];
+function returnKeyFor(issue, outcome) {
+  const heading = RETURN_HEADINGS[outcome];
+  if (!heading) throw new Error(`outcome "${outcome}" is not a return outcome`);
+  const lines = sectionLines(issue.description ?? '', heading);
+  if (lines === null) {
+    if (outcome === 'unblocked') return 'triage';
+    throw new Error(`ticket ${issue.identifier ?? issue.id} has no ## ${heading} block`);
   }
-  if (issue.status === 'blocked') return 'triage';
-  throw new Error(`ticket ${issue.identifier ?? issue.id} has no return: column key in its ${heading ?? 'body'} block`);
+  const matches = lines
+    .map(line => /^\s*(?:[-*]\s*)?return:\s*`?([a-z][a-z0-9_]*)`?\s*$/i.exec(line))
+    .filter(Boolean);
+  if (matches.length > 1) {
+    throw new Error(`ambiguous return: key in the ## ${heading} block`);
+  }
+  if (matches.length === 1) return matches[0][1].toLowerCase();
+  if (outcome === 'unblocked') return 'triage';
+  throw new Error(`ticket ${issue.identifier ?? issue.id} has no return: line in its ## ${heading} block`);
 }
 
 function advancedNoop(status, outcome) {
@@ -610,6 +712,21 @@ function advancedNoop(status, outcome) {
 function routeCommand(ticketId, outcome) {
   if (!ticketId || !outcome) throw new Error('usage: node factory/flow.js route <ticket> <outcome>');
   const issue = cli(['issue', 'get', ticketId]);
+  const returnSource = RETURN_OUTCOME_SOURCE[outcome];
+  if (returnSource && issue.status !== returnSource) {
+    if (!RETURN_CAPABLE.has(issue.status)) {
+      console.log(JSON.stringify({
+        status: 'configured',
+        ticket: issue.identifier ?? ticketId,
+        from: issue.status,
+        outcome,
+        moved: false,
+        reason: 'live state advanced',
+      }, null, 2));
+      return;
+    }
+    throw new Error(`stale wakeup or invalid outcome "${outcome}" for status "${issue.status}": outcome is only valid from "${returnSource}"`);
+  }
   if (advancedNoop(issue.status, outcome)) {
     console.log(JSON.stringify({
       status: 'configured',
@@ -622,7 +739,7 @@ function routeCommand(ticketId, outcome) {
     return;
   }
   const fields = parseFields(issue.description ?? '');
-  const context = outcome === 'returned' ? { returnTo: returnKeyFor(issue) } : {};
+  const context = returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {};
   let destination;
   try {
     destination = computeDestination(issue.status, outcome, fields, context);
@@ -668,16 +785,24 @@ function fieldCommand(positional, flags) {
   }
   const next = updateFieldsBlock(description, key, lower, reason);
   const dir = mkdtempSync(join(process.cwd(), '.factory-flow-'));
+  const cleanup = () => rmSync(dir, { recursive: true, force: true });
+  const onSignal = sig => { cleanup(); process.exit(sig === 'SIGINT' ? 130 : 143); };
+  process.once('exit', cleanup);
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
   try {
     const file = join(dir, 'description.md');
-    writeFileSync(file, next, 'utf8');
+    writeFileSync(file, next, { encoding: 'utf8', mode: 0o600 });
     const argv = ['issue', 'update', ticketId, '--description-file', file];
     if (issue.description_revision !== undefined) {
       argv.push('--description-base-revision', String(issue.description_revision));
     }
     cli(argv);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    process.removeListener('exit', cleanup);
+    process.removeListener('SIGINT', onSignal);
+    process.removeListener('SIGTERM', onSignal);
+    cleanup();
   }
   const readback = cli(['issue', 'get', ticketId]);
   const after = parseFields(readback.description ?? '')[key];

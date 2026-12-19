@@ -73,8 +73,11 @@ name; the sync derives all of them from the live platform. Keep it that way.
   (`just guard <ticket-id>` remains its alias). Every generated wakeup instruction starts with a
   `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's run-authority
   table; column and actor briefs name outcome tokens instead of status keys or raw wakeup
-  commands. `tests/flow.test.js` covers the route table, desired-wakeup table and fake-`multica`
-  convergence (second run no-op, duplicate and stale cleanup, stale wakeup refusal, one guard).
+  commands. `just route` fails closed on a missing or ambiguous fields block, scopes return tokens
+  to their return-capable column, validates return columns and reapplies substitution, and
+  `just wake` converges drifted expiry and ignores unknown rule names. `tests/flow.test.js` covers
+  the route table, desired-wakeup table and fake-`multica` convergence (second run no-op, duplicate
+  and stale cleanup, stale wakeup refusal, one guard).
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The

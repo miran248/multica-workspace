@@ -4,5 +4,6 @@ recovery — using your own configured Git identity. When the checks are green, 
 route <this-ticket-id> green`. For a blocker, human-only step or decision, follow the shared
 brief's stopping and waiting rules. Activity on this idling gate follows the shared brief's
 idling-status rule: the woken actor records the decision and routes with `just route
-<this-ticket-id> <outcome>` using the outcome token for the next step the activity implies, or
-records an answer back to `human_implement`.
+<this-ticket-id> <outcome>` using `green` for a green PR, `defer` for an answer that leaves the
+pending decision with the human, or `cancel` when the human cancels, carrying out the decided
+step.

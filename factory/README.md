@@ -29,11 +29,15 @@ is bound implicitly, and every named project is preflighted before any write.
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
   `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
   `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups; the validated `just field <ticket> set <key>
-  <value> --reason <text>` writer for the live fields block; and the pure `desiredWakeups` table
-  behind the wakeup reconciler `just wake <ticket>`, which creates missing factory-owned rules,
-  updates drifted ones, deletes duplicates and stale rules, reads back, and is a no-op on a second
-  run. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
+  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
+  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
+  (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
+  return column and reapplies field substitution. The validated `just field <ticket> set <key>
+  <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
+  the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
+  missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
+  duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
+  known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
   generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
   rows are the guard on any active ticket, `pr-merged` for `human_merge` with an open linked PR,
   `pr-checks` for `merge` while checks are pending, `children-done`/`issue-done` for `blocked`
