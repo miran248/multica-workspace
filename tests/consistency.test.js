@@ -275,13 +275,15 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(merge, /multica issue wakeup create <ticket-id> --kind at --after 2m --instruction "Retry the merge preflight from the merge column\."/);
   assert.match(merge, /Route to \{\{status:done\}\}/);
   assert.doesNotMatch(merge, /Never loop retries in one run/);
-  assert.doesNotMatch(merge, /\{\{status:human_implement\}\}|\{\{status:rollout\}\}|when `deploy: yes`/);
+  assert.doesNotMatch(merge, /\{\{status:human_implement\}\}|\{\{status:rollout\}\}/);
+  assert.match(merge, /shared brief's field-to-route substitution[\s\S]*`deploy: yes`[\s\S]*`rollout`/);
 
   const mergeActor = norm(read('factory/agents/merge.md'));
   assert.doesNotMatch(mergeActor, /human_implement/);
 
   const rollout = norm(read('factory/columns/rollout.md'));
   assert.match(rollout, /Follow the shared brief's host boundary/);
+  assert.match(rollout, /release tag, image or deploy[\s\S]*merged commit[\s\S]*exists[\s\S]*production serves it/);
   assert.doesNotMatch(rollout, /If missing access/);
 
   const host = norm(read('factory/columns/host.md'));
@@ -301,6 +303,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
   assert.match(humanMerge, /approve by moving the ticket to `merge`/);
+  assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
   assert.match(humanMerge, /lowers the risk, revise `risk`[\s\S]*shared brief's field-revision rule/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
@@ -477,4 +480,97 @@ test('README, factory README and AGENTS.md point at the shared brief and drop du
   assert.match(sweep, /\{\{terminal_columns\}\}/);
   assert.match(sweep, /Never re-decide a ticket that moved since the previous sweep/);
   assert.doesNotMatch(sweep, /`backlog`|`todo`|`blocked`|`human_implement`|`human_merge`/);
+});
+
+test('the shared brief carries the commit, PR title and ticket-closure rules', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /commit subject and PR title must satisfy the target repository's release\/commit convention and carry the bare ticket key/);
+  assert.match(shared, /`type\(scope\): description, KEY-123`/);
+  assert.match(shared, /one PR is one squash commit with the PR title as its subject/);
+  assert.match(shared,
+    /only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
+  assert.match(shared,
+    /a PR merge has no other default side effect — it does not start an agent run unless a `--until-pr merged` wakeup is registered/);
+  assert.match(shared, /Every factory ticket carries PR auto-complete off/);
+  assert.match(shared,
+    /A human may merge the PR directly: `human_merge` may either move the ticket to `merge` or merge the PR and move it there/);
+  assert.match(shared,
+    /`merge` accepts either an open PR at the approved head or an already-merged linked PR at the approved head[\s\S]*merged SHA is the approved head[\s\S]*records the readback[\s\S]*`rollout` when `deploy: yes`, otherwise `done`/);
+});
+
+test('implement, review, merge and human_merge use the commit and PR title convention', () => {
+  const implementColumn = norm(read('factory/columns/implement.md'));
+  assert.match(implementColumn,
+    /PR title that follows the shared brief's commit and PR title convention/);
+  const implementActor = norm(read('factory/agents/implement.md'));
+  assert.match(implementActor,
+    /PR title under the shared brief's commit and PR title convention/);
+
+  const review = norm(read('factory/columns/review.md'));
+  assert.match(review,
+    /Check the commit subject and PR title against the shared brief's commit and PR title convention under Standards/);
+  const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(reviewSkill,
+    /Standards[\s\S]*commit subject and PR title against the shared brief's commit and PR title convention/);
+
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge,
+    /route back to \{\{status:implement\}\} before touching anything when the PR title or commit subject does not satisfy the shared brief's commit and PR title convention/);
+  assert.match(merge,
+    /accepts either an open PR at the approved head or an already-merged linked PR at that approved head/);
+  assert.match(merge,
+    /verify the merged SHA is the approved head[\s\S]*record the merged SHA and readback/);
+  assert.match(merge,
+    /field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise `done`/);
+  const mergeActor = norm(read('factory/agents/merge.md'));
+  assert.match(mergeActor,
+    /only factory actor[\s\S]*shared brief's commit and PR title convention/);
+
+  const humanMerge = norm(read('factory/columns/human_merge.md'));
+  assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
+  assert.doesNotMatch(humanMerge, /never merge|must not merge/i,
+    'human_merge may merge the PR directly');
+});
+
+test('capture and triage keep PR auto-complete off and rollout verifies the release', () => {
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change, /`multica issue create \.\.\. --pr-auto-complete off`/);
+
+  const triage = norm(read('factory/columns/triage.md'));
+  assert.match(triage, /multica issue update <this-ticket-id> --pr-auto-complete off/);
+  assert.match(triage, /including tickets created without `--pr-auto-complete off`/);
+
+  const rollout = norm(read('factory/columns/rollout.md'));
+  assert.match(rollout,
+    /release tag, image or deploy artifact for the merged commit actually exists and that production serves it/);
+  assert.match(rollout,
+    /no release, tag or deploy for its merged commit — for example because release-please skipped it — is a rollout failure: route to \{\{status:human_triage\}\} for fix-forward, never to `done`/);
+  assert.match(rollout,
+    /Only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
+});
+
+test('the commit convention has one brief home and factory docs stay anonymous and current', () => {
+  const briefs = [
+    'factory/agents/_shared.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md',
+    'factory/skills/review/SKILL.md',
+  ];
+  const shapeHomes = briefs.filter(file => /`type\(scope\): description, [A-Z]+-\d+`/.test(read(file)));
+  assert.deepEqual(shapeHomes, ['factory/agents/_shared.md'],
+    'the commit shape lives in the shared brief and other briefs point at it');
+
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /`type\(scope\): description, KEY-123`/);
+  assert.match(factoryReadme, /--pr-auto-complete off/);
+  assert.match(factoryReadme, /already-merged linked PR/);
+  assert.match(factoryReadme, /release tag, image or deploy artifact[\s\S]*production serves it/);
+  assert.match(factoryReadme, /`Factory sync` applies only the new release tag to workspaces/);
+
+  const agents = norm(read('AGENTS.md'));
+  assert.match(agents, /Conventional Commits: `type\(scope\): description, ABC-123`/);
+  assert.match(agents, /--pr-auto-complete off/);
+  assert.match(agents, /only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
 });

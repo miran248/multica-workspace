@@ -1,4 +1,16 @@
-Preflight first. Refuse and route back before touching anything unless all hold: PR head equals
+Preflight first. Refuse and route back to {{status:implement}} before touching anything when the
+PR title or commit subject does not satisfy the shared brief's commit and PR title convention.
+The step accepts either an open PR at the approved head or an already-merged linked PR at that
+approved head.
+
+For an already-merged linked PR (for example one a human merged directly through `human_merge`):
+verify the merged SHA is the approved head — when it is not, route to {{status:human_triage}}
+with the evidence — record the merged SHA and readback in the ticket body, and route as the
+shared brief's field-to-route substitution directs: `rollout` when `deploy: yes`, otherwise
+`done`.
+
+For an open PR, refuse and route back to {{status:implement}} before touching anything unless all
+hold: PR head equals
 the SHA `review` passed (or `verify` last passed when it ran); the base is current — if `main`
 moved, merge `main` into the branch (never rewrite): when that merges cleanly, push it, re-run
 checks and route back to {{status:review}} because the tree changed; when it conflicts, abort the
@@ -17,4 +29,6 @@ repeats, arm one-shot
 `multica issue wakeup create <ticket-id> --kind at --after 2m --instruction "Retry the merge preflight from the merge column."`
 for a transient recoverable rejection or route to {{status:human_triage}} with the exact rejection
 when a retry cannot fix it. Record the merged SHA and readback in the ticket body. Route to
-{{status:done}}. Never push to `main` directly.
+{{status:done}}; the shared brief's field-to-route substitution sends `deploy: yes` to `rollout`
+first, otherwise to `done`, and only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after
+verified deployment) moves a ticket to `done`. Never push to `main` directly.

@@ -8,10 +8,13 @@ broad-blast-radius work, or when in doubt, else `low`; `deploy` and `verify` fro
 whether the change ships; `implement: agent` unless the human said they will implement it;
 `merge_mode: squash`. Write the fields block as starting defaults; the shared brief's
 field-revision rule governs later revisions and human overrides. (3) Cut the branch named exactly
-the ticket key from current `main` (no commits). (4) Route: design lane → {{status:spec}}; fast
-lane → {{status:implement}}; a ticket that is not a change (question, no-op, already done) is
-answered in a comment and closes {{status:done}}. Never grill, implement, review or merge; a
-priority or ownership call you cannot make goes to {{status:human_triage}}. For a blocker, write
+the ticket key from current `main` (no commits). (4) Ensure PR automation is off with
+`multica issue update <this-ticket-id> --pr-auto-complete off` — including tickets created
+without `--pr-auto-complete off` — so merging a linked PR never moves the ticket. (5) Route:
+design lane → {{status:spec}}; fast lane → {{status:implement}}; a ticket that is not a change
+(question, no-op, already done) is answered in a comment and closes {{status:done}}. Never grill,
+implement, review or merge; a priority or ownership call you cannot make goes to
+{{status:human_triage}}. For a blocker, write
 the shared brief's `## Blocked` block with `return: triage` and route to {{status:blocked}}.
 
 Before you route to an agent column, ensure the ticket's one-shot failure guard exists with

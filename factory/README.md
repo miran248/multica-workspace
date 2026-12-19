@@ -41,6 +41,36 @@ The canonical rules — active tickets, idling status by declaration, live plan 
 field-to-route substitution, the factory guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them.
 
+## Commit, PR title and ticket closure
+
+The shared brief's commit and PR title rule lives once in
+[`agents/_shared.md`](agents/_shared.md): the commit subject and PR title satisfy the target
+repository's release/commit convention and carry the bare ticket key. For Conventional Commits or
+release-please repositories the shape is `type(scope): description, KEY-123` — optional scope,
+`!` for breaking changes, the bare key after a comma at the end — with one PR as one squash
+commit and the PR title as its subject. `implement` chooses a conforming PR title, `review`
+checks it under Standards, and `merge` preflights it before squash-merging and routes back when
+it is wrong. The PR stays linked by the ticket key in its title for visibility.
+
+Ticket status is owned only by factory actors: only `merge` (`deploy: no`) or `rollout`
+(`deploy: yes` after verified deployment) moves a ticket to `done`. A PR merge has no other
+default side effect — it does not start an agent run unless a `--until-pr merged` wakeup is
+registered. Every factory ticket is created and kept with `--pr-auto-complete off`: the `change`
+skill passes `multica issue create ... --pr-auto-complete off` at capture, and `triage` ensures
+it with `multica issue update <this-ticket-id> --pr-auto-complete off` for every ticket entering
+triage, including tickets created without it. A human may merge the PR directly: `human_merge`
+may either move the ticket to `merge` or merge the PR and move it there. `merge` accepts either
+an open PR at the approved head or an already-merged linked PR at the approved head; for an
+already-merged PR it verifies the merged SHA is the approved head, records the readback, and
+routes to `rollout` when `deploy: yes`, otherwise `done`.
+
+For `deploy: yes`, `rollout` verifies that the release tag, image or deploy artifact for the
+merged commit actually exists and that production serves it. A merged PR with no release, tag or
+deploy (for example release-please skipped) is a rollout failure routed to `human_triage` for
+fix-forward, never `done`. Release automation stays with release-please: open the PR with a
+Conventional Commit title, let release-please create and merge the version PR, and `Factory sync`
+applies only the new release tag to workspaces.
+
 ## Human-decision flow: `human_reply` now, platform question cards later
 
 The factory's human-decision flow is the shared brief's waiting rule: a step that pauses for a
@@ -79,9 +109,10 @@ What a later switch to platform-native question cards would require:
 ## Where a rule lives
 
 - `agents/_shared.md` — the universal run contract (active-ticket adaptation, idling status by
-  declaration, live field revision, overridable gates, field-to-route substitution, stopping and
-  waiting including the human-decision flow, the host boundary and `general`'s chat edit/comment
-  authority) and the `## Vocabulary` table; loaded by every actor on every run.
+  declaration, live field revision, overridable gates, field-to-route substitution, the commit
+  and PR title convention, ticket closure and PR automation, stopping and waiting including the
+  human-decision flow, the host boundary and `general`'s chat edit/comment authority) and the
+  `## Vocabulary` table; loaded by every actor on every run.
 - `agents/<actor>.md` — who the actor is, its permanent boundaries and its always-on method;
   provisioned as part of the actor's instructions and loaded on every run of that actor.
 - `columns/<key>.md` — the step's procedure, outputs and routes; the workflow injects it when a
