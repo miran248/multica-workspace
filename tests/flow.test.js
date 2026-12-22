@@ -865,6 +865,22 @@ test('wake re-arms consumed persistent watchers in place and removes them only o
   assert.deepEqual(f.state().wakeups, [], 'terminal tickets carry no factory-owned wakeups');
 });
 
+test('wake recognizes the platform checks_finished condition event as the checks watcher', () => {
+  const f = fixture(stateWith({
+    issue: { status: 'merge' },
+    pull_requests: { pull_requests: [{ state: 'open' }] },
+  }));
+  f.run(['wake', 't-1']);
+  const s = f.state();
+  const checks = s.wakeups.find(w => w.instruction.startsWith('[factory-wakeup:pr-checks'));
+  checks.condition.event = 'checks_finished';
+  f.saveState(s);
+  const result = f.run(['wake', 't-1']);
+  assert.equal(result.status, 'configured');
+  assert.deepEqual(result.operations, [],
+    'the platform normalizes the checks condition event to checks_finished');
+});
+
 test('field validates and writes the fields block plus a one-line reason, cleaning temp files', () => {
   const f = fixture();
   const result = f.run(['field', 't-1', 'set', 'risk', 'high', '--reason', 'touches auth [see](mention://member/x)']);

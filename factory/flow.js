@@ -548,10 +548,15 @@ function ownedWakeupName(w) {
   return null;
 }
 
+function prEventName(event) {
+  const name = String(event ?? 'merged');
+  return name === 'checks_finished' ? 'checks' : name;
+}
+
 function conditionEqual(a, b) {
   if (!a || !b) return false;
   if ((a.type ?? '') !== (b.type ?? '')) return false;
-  if (a.type === 'pull_request') return (a.event ?? 'merged') === (b.event ?? 'merged');
+  if (a.type === 'pull_request') return prEventName(a.event) === prEventName(b.event);
   if (a.type === 'children_done') return true;
   if (a.type === 'issue' || a.type === 'issue_state') {
     const aid = a.issue_id ?? a.issueId ?? a.issue;
