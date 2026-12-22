@@ -29,8 +29,9 @@ is bound implicitly, and every named project is preflighted before any write.
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
   `merge: human` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
   `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
-  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
+  with `multica issue status` and reconciles wakeups. The route refuses a missing or ambiguous
+  `## Fields` block and any missing required field (an absent `merge` defaults to `agent`), reads
+  return blocks fence-aware with a status-scoped return token
   (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
   return column and reapplies field substitution. The validated `just field <ticket> set <key>
   <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;

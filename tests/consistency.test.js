@@ -204,6 +204,8 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
     /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
   assert.match(shared,
     /## Host boundary[\s\S]*never read, mint, write or rotate secrets, credentials or account-level settings[\s\S]*The `host` and `rollout` seats never push or commit code, never widen scope, and never touch production without a plan entry and, for `risk: high`, recorded human approval/);
+  assert.match(shared,
+    /never touch production without a plan entry and, for `risk: high`, recorded human approval — a human approval comment in the ticket body, or approval at the `human_merge` gate when `merge: human`/);
   assert.doesNotMatch(shared, /mechanical resume|mechanical move/i);
   assert.doesNotMatch(shared, /wakes an agent to answer|wakes you to answer|not to move the ticket/i);
   assert.doesNotMatch(shared, /ticket sits in `human_triage` and a human comment/);
@@ -246,6 +248,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   const plan = norm(read('factory/columns/plan.md'));
   assert.match(plan, /fields block is live state under the shared brief's field-revision rule/);
   assert.match(plan, /`lane`, `risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`/);
+  assert.match(plan, /for `risk: high`, deepen verification beyond the standard suite by adding at least one check aimed at the risky surface or failure mode and requiring an isolated candidate environment/);
   assert.match(plan, /shared brief's waiting rule[\s\S]*child and dependency wakeup rule/);
   assert.match(plan, /When the plan is complete, route with `just route <this-ticket-id> complete`/);
   assert.doesNotMatch(plan, /--until-children-done|--until-issue/);
@@ -277,14 +280,15 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(review, /## Host request/);
 
   const verify = norm(read('factory/columns/verify.md'));
-  assert.match(verify, /Verification is the trust gate for autonomous merging and is decoupled from human approval; `risk: high` deepens it/);
+  assert.match(verify, /Verification is the trust gate for autonomous merging and is decoupled from human approval/);
+  assert.match(verify, /on `risk: high`, deepen verification beyond the standard suite by running the additional risky-surface or failure-mode checks the plan names in an isolated candidate environment/);
   assert.match(verify, /On pass, route with `just route <this-ticket-id> pass`/);
   assert.match(verify, /sending `merge: human` to `human_merge` and `merge: agent` to `merge`/);
   assert.match(verify, /reconciles the human merge gate `pr-merged` wakeup/);
   assert.doesNotMatch(verify, /human_implement|## Host request/);
 
   const verifyActor = norm(read('factory/agents/verify.md'));
-  assert.match(verifyActor, /trust gate for autonomous merging, decoupled from human approval, and `risk: high` deepens it/);
+  assert.match(verifyActor, /trust gate for autonomous merging, decoupled from human approval; on `risk: high`, deepen verification beyond the standard suite with the plan's additional risky-surface or failure-mode checks and an isolated candidate environment/);
 
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge, /autonomous merge path for the default `merge: agent`; `merge: human` routes a merge outcome through `human_merge` first/);
@@ -322,10 +326,11 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(rolloutActor, /never widen scope|never push or commit code|never touch production/);
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
-  assert.match(humanMerge, /Human merge gate, reached only when the live fields block carries `merge: human`/);
+  assert.match(humanMerge, /Human merge gate, entered from a merge outcome only when the live fields block carries `merge: human`/);
   assert.match(humanMerge, /approve by moving the ticket to `merge`/);
   assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
-  assert.match(humanMerge, /lowers the risk, revise `risk`[\s\S]*shared brief's field-revision rule/);
+  assert.match(humanMerge, /`risk` controls verification depth, not entry to this gate, and revising `merge` to `agent` lets the `merge` actor land the change instead/);
+  assert.doesNotMatch(humanMerge, /lowers the risk|still move it to `merge`; approval is the decision/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
   assert.match(humanMerge, /`approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the human, `cancel` when the human cancels/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
@@ -738,6 +743,7 @@ test('docs, config and the review skill record merge autonomy and verification a
   const factoryReadme = norm(read('factory/README.md'));
   assert.match(factoryReadme, /`merge: human` → `human_merge`/);
   assert.match(factoryReadme, /`verify` when `risk: high`, `deploy: yes` or `verify: yes`/);
+  assert.match(factoryReadme, /an absent `merge` defaults to `agent`/);
 
   const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
   assert.match(reviewSkill, /`lane`, `risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`/);

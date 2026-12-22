@@ -141,6 +141,13 @@ test('computeDestination handles scoped return outcomes, field validation and in
     'merge: agent lands a verified change autonomously');
   assert.equal(computeDestination('review', 'satisfied', { ...fields, risk: 'low', verify: 'no', deploy: 'no', merge: 'human' }), 'human_merge',
     'review satisfied reaches the human gate when merge: human');
+  assert.equal(
+    computeDestination('verify', 'pass', {
+      lane: 'fast', risk: 'low', deploy: 'no', verify: 'yes', implement: 'agent', merge_mode: 'squash',
+    }),
+    'merge',
+    'an absent merge field defaults to agent',
+  );
   assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'done' }),
     /not a returnable non-terminal column/);
   assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'cancelled' }),
@@ -152,13 +159,14 @@ test('computeDestination handles scoped return outcomes, field validation and in
   assert.throws(() => computeDestination('review', 'satisfied', { ...fields, merge_mode: undefined }), /missing plan field "merge_mode"/);
 });
 
-test('parseFields requires a complete, unambiguous live fields block', () => {
+test('parseFields requires a complete, unambiguous live fields block and defaults absent merge to agent', () => {
   assert.deepEqual(parseFields(FIELDS({ lane: 'design', risk: 'high', deploy: 'yes', implement: 'human', merge: 'human' })), {
     lane: 'design', risk: 'high', deploy: 'yes', verify: 'no', implement: 'human', merge: 'human', merge_mode: 'squash',
   });
   assert.throws(() => parseFields('## Request\n\nno fields block'), /no ## Fields block/);
   assert.throws(() => parseFields('## Fields\n\n- lane: fast\n- risk: low\n'), /missing deploy/);
-  assert.throws(() => parseFields(FIELDS().replace('- merge: agent\n', '')), /missing merge/);
+  assert.equal(parseFields(FIELDS().replace('- merge: agent\n', '')).merge, 'agent',
+    'a pre-existing fields block without merge defaults to agent');
   assert.throws(() => parseFields(FIELDS({ risk: 'maybe' })), /invalid risk/);
   assert.throws(() => parseFields(FIELDS({ merge: 'maybe' })), /invalid merge/);
   assert.throws(() => parseFields(`${FIELDS()}\n## Fields\n\n- lane: fast\n`), /ambiguous "## Fields"/);
@@ -597,6 +605,12 @@ test('route moves with multica issue status and reconciles wakeups for the new s
   assert.equal(routed.to, 'rollout');
   assert.equal(merged.state().issue.status, 'rollout');
   assert.deepEqual(merged.state().wakeups.map(w => w.instruction.startsWith('[factory-wakeup:guard')), [true]);
+
+  const legacy = fixture(stateWith({
+    issue: { status: 'verify', description: FIELDS().replace('- merge: agent\n', '') },
+  }));
+  assert.equal(legacy.run(['route', 't-1', 'pass']).to, 'merge',
+    'pre-existing tickets without merge still route as merge: agent');
 });
 
 test('route clears wakeups when a terminal move completes and no-ops an advanced wakeup', () => {
@@ -798,6 +812,19 @@ test('field validates and writes the fields block plus a one-line reason, cleani
   assert.equal(merge.to, 'human');
   assert.equal(parseFields(f.state().issue.description).merge, 'human');
   assert.match(f.state().issue.description, /- merge agent -> human: human will merge this change/);
+});
+
+test('field repairs a pre-existing fields block without merge', () => {
+  const legacy = FIELDS().replace('- merge: agent\n', '');
+  const f = fixture(stateWith({ issue: { description: legacy } }));
+  const result = f.run(['field', 't-1', 'set', 'merge', 'human', '--reason', 'human will merge']);
+  assert.equal(result.status, 'applied');
+  assert.equal(result.from, 'agent');
+  assert.equal(result.to, 'human');
+  const description = f.state().issue.description;
+  assert.match(description, /- merge: human/);
+  assert.equal(parseFields(description).merge, 'human');
+  assert.match(description, /- merge agent -> human: human will merge/);
 });
 
 test('field rejects unknown keys, invalid values and a missing reason before writing', () => {

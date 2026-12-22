@@ -245,7 +245,8 @@ Every runtime, including `dsh` with computer-use: never read, mint, write or rot
 credentials or account-level settings (workspace owner and members, GitHub org or account
 settings, billing), even where the runtime would let you; never invent credentials. The `host` and
 `rollout` seats never push or commit code, never widen scope, and never touch production without a
-plan entry and, for `risk: high`, recorded human approval. Ordinary workspace writes an agent
+plan entry and, for `risk: high`, recorded human approval — a human approval comment in the ticket
+body, or approval at the `human_merge` gate when `merge: human`. Ordinary workspace writes an agent
 runtime may perform — projects, workflows and statuses, agents, skills, resources, issues,
 autopilots — are in scope when your brief asks for them.
 
