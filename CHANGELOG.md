@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.6.0](https://github.com/miran248/multica-workspace/compare/v2.5.0...v2.6.0) (2026-12-22)
+
+
+### Features
+
+* **factory:** add prompt-only idea skill, MIR-958 ([#275](https://github.com/miran248/multica-workspace/issues/275)) ([d242953](https://github.com/miran248/multica-workspace/commit/d242953c16ac4c96bfea97e5ddd3c79f7b4be90a))
+* **factory:** add read-only quality specialist for named quality bars, MIR-957 ([#272](https://github.com/miran248/multica-workspace/issues/272)) ([7d489e8](https://github.com/miran248/multica-workspace/commit/7d489e868f20f999afe2a301f27b8de8bae90a39))
+* **factory:** add thin integration parents and epic skill, MIR-953 ([91b2124](https://github.com/miran248/multica-workspace/commit/91b2124ff4e650a031fda6977031bdd184c9d85d))
+* **factory:** codify guardrails and exact-head check evidence, MIR-956 ([#274](https://github.com/miran248/multica-workspace/issues/274)) ([08a8d67](https://github.com/miran248/multica-workspace/commit/08a8d67d4dbc2a6082e0aa2d4bf77001a657ee74))
+* **factory:** make agent merge the default and verification the trust gate, MIR-955 ([#273](https://github.com/miran248/multica-workspace/issues/273)) ([f67cf6d](https://github.com/miran248/multica-workspace/commit/f67cf6d3516e0d3b005b8144a87b62bd273d5c36))
+* **factory:** watch every open linked PR persistently, MIR-954 ([#277](https://github.com/miran248/multica-workspace/issues/277)) ([9225ee9](https://github.com/miran248/multica-workspace/commit/9225ee9dd4ae560a034b9358ebc9337ae0341d61))
+
+
+### Code Refactoring
+
+* **factory:** replace numeric step budgets with actor-judged non-convergence, MIR-952 ([#270](https://github.com/miran248/multica-workspace/issues/270)) ([b1e2923](https://github.com/miran248/multica-workspace/commit/b1e29234e8c459d2ddb98c39bea5cfd593e92530))
+
 ## [2.5.0](https://github.com/miran248/multica-workspace/compare/v2.4.0...v2.5.0) (2026-12-19)
 
 
