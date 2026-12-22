@@ -32,7 +32,7 @@ child only after the parent's integration branch has been cut and pushed by `tri
 parent has not reached `triage` yet, leave the parent to complete triage first. While the parent
 waits on the child, move it with `just route <existing-ticket-id> blocked` and name the child in
 its `## Blocked` block with `return: implement`; then run `just wake <existing-ticket-id>` so the
-wakeup reconciler derives the `children-done` wakeup from the live `--parent` child link and its
+wakeup reconciler derives the persistent `children-done` watcher from the live `--parent` child link and its
 assignee reacts when the child finishes.
 
 If the request touches several repositories or is not clearly a single change, ask the person

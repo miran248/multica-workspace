@@ -4,7 +4,7 @@ description: "Use when a change ticket owns linked child tickets and stays the i
 ---
 
 Carry out the shared brief's integration-parent rule in the normal Change flow. The contract — the
-parent/child branch topology, PR bases, closure, parking, `children-done` wakeup and `flow.js`
+parent/child branch topology, PR bases, closure, parking, `children-done` watcher and `flow.js`
 guard — lives only in `factory/agents/_shared.md`; this skill is the operational method for the
 steps that are not in that contract.
 
@@ -23,7 +23,7 @@ multica issue create ... --parent <parent-ticket-id> --pr-auto-complete off
 ```
 
 Link the child in the parent's ticket body with the ticket mention form for visibility only; the
-`--parent` relation drives the `children-done` wakeup. Do not add `--blocked-by` for the
+`--parent` relation drives the `children-done` watcher. Do not add `--blocked-by` for the
 integration parent.
 
 ## Carry out the flow
@@ -31,7 +31,7 @@ integration parent.
 - Cut and target each ticket's branch and PR against the base the shared rule assigns to that
   ticket; never assume `main` for a child.
 - For a parent with children, move it through the shared rule's parking state using `return:
-  implement` and `just route <parent-ticket-id> blocked`; when its `children-done` wakeup fires,
+  implement` and `just route <parent-ticket-id> blocked`; when its `children-done` watcher fires,
   record the integration readback, clear the blocker and route with `just route
   <parent-ticket-id> unblocked`.
 - If a child's parent branch is missing, do not park the child: report the missing branch in a

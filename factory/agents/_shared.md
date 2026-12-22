@@ -50,7 +50,8 @@ stale wakeup on a terminal or advanced ticket no-ops). `pr-merged` (`--until-pr 
 continuous) wakes `merge` to perform the ticket-closure already-merged check and readback and run
 `just route <ticket> already-merged`: only `merge` and `human_merge` close to `done` (or
 `rollout` for `deploy: yes`); any other active column routes to `human_triage` for a human
-decision, and `head-mismatch` reaches `human_triage`. `pr-checks` (`--until-pr checks`,
+decision, and `head-mismatch` reaches `human_triage`. A child ticket closes at `done` there even
+when `deploy: yes`, because the integration parent carries deploy and rollout. `pr-checks` (`--until-pr checks`,
 continuous, `authority=column`) is derived only while the ticket sits in `merge` or `verify` with
 an open or draft PR, targeting that column's actor to resume the merge preflight or verify
 verification. `children-done` and `issue-done` stay continuous while an open child or non-terminal
@@ -231,13 +232,13 @@ and the parent stops moving the integration branch while children are active. Ch
 the parent branch, child `merge` lands into the parent branch and closes the child there, and
 the parent's PR to `main` is the single integration PR that `review`, `verify` and `merge` gate
 once after its children close. The parent parks with `## Blocked` (`return: implement`) and the
-`children-done` wakeup while children are active, and `flow.js` refuses the parent advancing to
-review/merge while any child is open. A child whose parent branch is not pushed is never parked
-in `blocked`; its `triage` routes it with the `uncertain` outcome to `human_triage`. Conflicts inside a child branch are
-resolved by that child's `implement` against the integration target, with semantic incompatibility
-escalating. The `children-done` completion wakeup wakes the parent's assignee after its last child
-closes; the parent records the integration readback, clears the blocker and routes with `just
-route <parent-ticket-id> unblocked` to resume `implement`.
+persistent `children-done` watcher while children are active, and `flow.js` refuses the parent
+advancing to review/merge while any child is open. A child whose parent branch is not pushed is
+never parked in `blocked`; its `triage` routes it with the `uncertain` outcome to `human_triage`.
+Conflicts inside a child branch are resolved by that child's `implement` against the integration
+target, with semantic incompatibility escalating. The persistent `children-done` watcher wakes
+the parent's assignee after its last child closes; the parent records the integration readback,
+clears the blocker and routes with `just route <parent-ticket-id> unblocked` to resume `implement`.
 
 Factory guard: every active ticket carries exactly one persistent continuous factory guard — the
 `guard` row of the wakeup reconciler, a `task.failed`, `task.cancelled` event wakeup targeting
@@ -382,7 +383,7 @@ through a PR — never coin a second word in a brief or comment.
 | wakeup reconciler | `just wake <ticket>` and `factory/flow.js`: derive the desired factory-owned wakeups from live ticket state and converge create, update and delete to a no-op second run; every rule is persistent and continuous, removed only at a terminal column or when its PR or relation is gone | — |
 | PR watcher | the persistent continuous watcher rows the wakeup reconciler derives for an active ticket's open or draft linked PRs: `pr-conflicts` and `pr-merged` cover the whole active life (with GitHub-only conflict detection and the sweep fallback for other forges), while `pr-checks` is derived only in `merge` or `verify` and resumes that gate's preflight or verification; `pr-conflicts` wakes `implement` for the confirmed-conflict `conflict` rework route, and `pr-merged` wakes `merge` for the ticket-closure already-merged check and readback; kept alive and re-armed until terminal or the PR is gone, respecting platform circuit-breaker pauses | PR hook, PR poller |
 | conflict/rework route | the status-agnostic, stale-safe `conflict` outcome token valid from any active column and routing to `implement` (or `human_implement` by field substitution), no-oping when the live PR no longer conflicts or on a stale wakeup after a terminal or advanced ticket | — |
-| closure route | the status-agnostic, stale-safe `already-merged` outcome token valid from any active column: it reaches `done` (or `rollout` for `deploy: yes`) only from `merge` or `human_merge` and reaches `human_triage` from any other active column, as does `head-mismatch`; a stale wakeup on a terminal or advanced ticket no-ops | — |
+| closure route | the status-agnostic, stale-safe `already-merged` outcome token valid from any active column: it reaches `done` (or `rollout` for `deploy: yes`) only from `merge` or `human_merge` — a child ticket closes at `done` there even when `deploy: yes`, because the integration parent carries deploy and rollout — and reaches `human_triage` from any other active column, as does `head-mismatch`; a stale wakeup on a terminal or advanced ticket no-ops | — |
 | wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop; no numeric step budgets — non-convergence is actor-judged and escalates when the same failure or finding recurs without progress | — |
 | route | moving a ticket to a column its brief names, or to the next step its brief names on an activated idling ticket | — |
 | preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |

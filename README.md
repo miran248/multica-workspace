@@ -118,7 +118,7 @@ reports before deciding.
     merge closing the child at `done` instead of rollout, and the status-agnostic stale-safe
     conflict and closure routes), the validated fields-block writer behind `just field`, the pure
     desired-wakeup table behind `just wake` (the persistent continuous guard, PR and relation
-    watchers, including the parent's `children-done` wakeup, defined by the shared brief's rule),
+    watchers, including the parent's `children-done` watcher, defined by the shared brief's rule),
     and the guard row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
