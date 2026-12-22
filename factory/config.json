@@ -277,14 +277,14 @@
     },
     {
       "name": "verify",
-      "description": "Verify the candidate head in isolation before merge.",
+      "description": "Verify the candidate head in isolation as the trust gate for autonomous merging; risk: high deepens verification.",
       "thinking_level": "high",
       "instructions": "agents/verify.md",
       "max_concurrent_tasks": 50
     },
     {
       "name": "merge",
-      "description": "Preflight, squash-merge at the expected head, delete the branch, readback.",
+      "description": "Preflight, squash-merge at the expected head, delete the branch, readback; the autonomous merge path for merge: agent.",
       "thinking_level": "low",
       "instructions": "agents/merge.md",
       "max_concurrent_tasks": 1
@@ -334,6 +334,13 @@
       "max_concurrent_tasks": 50
     },
     {
+      "name": "quality",
+      "description": "Read-only specialist: check a diff's touched surfaces against named quality bars; reports concrete gaps or says no meaningful bar exists, and never moves tickets.",
+      "thinking_level": "high",
+      "instructions": "agents/quality.md",
+      "max_concurrent_tasks": 50
+    },
+    {
       "name": "debug",
       "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.",
       "thinking_level": "high",
@@ -349,6 +356,14 @@
       "name": "change",
       "description": "Use when a chat message asks for a change to a repository: build the context with the matching skills, capture it as one ticket and move it to triage.",
       "content": "skills/change/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "idea",
+      "description": "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt.",
+      "content": "skills/idea/SKILL.md",
       "agents": [
         "general"
       ]
@@ -424,6 +439,22 @@
       "agents": [
         "general",
         "review"
+      ]
+    },
+    {
+      "name": "epic",
+      "description": "Use when a change ticket owns linked child tickets and stays the integration target under the normal Change flow: follow the shared integration-parent rule, split into children, and carry out the parent's parking, resume and conflict steps.",
+      "content": "skills/epic/SKILL.md",
+      "agents": [
+        "general",
+        "triage",
+        "spec",
+        "plan",
+        "implement",
+        "review",
+        "verify",
+        "merge",
+        "rollout"
       ]
     }
   ]

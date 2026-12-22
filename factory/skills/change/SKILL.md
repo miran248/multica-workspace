@@ -14,22 +14,26 @@ terms, invariants or boundaries, `codebase-design` or `prototype` for a design q
 A change: create one ticket on the project whose repository is the target with
 `multica issue create ... --pr-auto-complete off` so a merged linked PR never moves the ticket.
 Title it from the intent; start the body with `## Request` as one clear paragraph. Do not set a fields block, do
-not cut a branch and do not implement. Before moving it to `triage`, arm the ticket's one-shot
-failure guard with `just guard <ticket-id>` — it writes the shared brief's canonical
-`[factory-guard]` instruction into a one-shot `task.failed,task.cancelled` event wakeup targeting
-the `triage` actor — so a failed initial `triage` run retries instead of sitting failed. Then
+not cut a branch and do not implement. Before moving it to `triage`, arm the ticket's persistent
+continuous failure guard with `just guard <ticket-id>` — it writes the shared brief's canonical
+`[factory-guard]` instruction into a continuous `task.failed,task.cancelled` event wakeup
+targeting the `triage` actor — so a failed initial `triage` run retries instead of sitting
+failed. Then
 move the ticket to `triage` — that column's actor owns the fields, the branch, the lane and the
 route from there, and ensures the guard exists and reuses it rather than adding a second one.
 Arming the guard at capture is a workflow-mandated mutation on an active ticket, authorized
 without a separate confirmation.
 
 A request that belongs to an existing ticket — a follow-up, a fix found in it, or a piece split
-out of it — is a linked child, not a standalone root: create it with `--parent <existing-ticket-id>`
-(add `--blocked-by <existing-ticket-id>` when it must wait for that ticket) and link the child in
-the existing ticket. While the existing ticket waits on the child, move it with `just route
-<existing-ticket-id> blocked` and name the child in its `## Blocked` block with `return:`; then run
-`just wake <existing-ticket-id>` so the wakeup reconciler derives the completion wakeup from the
-live child link and its assignee reacts when the child finishes.
+out of it — is a linked child, not a standalone root: follow the shared brief's
+integration-parent rule and the `epic` skill, create it with `--parent <existing-ticket-id>` (not
+`--blocked-by` for its integration parent) and link the child in the existing ticket. Create a
+child only after the parent's integration branch has been cut and pushed by `triage`; if the
+parent has not reached `triage` yet, leave the parent to complete triage first. While the parent
+waits on the child, move it with `just route <existing-ticket-id> blocked` and name the child in
+its `## Blocked` block with `return: implement`; then run `just wake <existing-ticket-id>` so the
+wakeup reconciler derives the persistent `children-done` watcher from the live `--parent` child link and its
+assignee reacts when the child finishes.
 
 If the request touches several repositories or is not clearly a single change, ask the person
 in chat before creating anything.

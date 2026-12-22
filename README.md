@@ -9,8 +9,8 @@ declaration applies to any workspace on any Multica account.
 
 A ticket enters through chat or intake, is triaged once, then follows the lane its fields select.
 The column briefs are authoritative; this diagram draws nominal routes only, and the shared brief's
-field-to-route substitution rule maps them to `human_implement`, `human_merge` and `rollout` from
-the live fields.
+field-to-route substitution rule maps them to `verify`, `human_implement`, `human_merge` and
+`rollout` from the live fields.
 
 ```mermaid
 flowchart TD
@@ -56,7 +56,7 @@ flowchart TD
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
 human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
-guard and stopping and waiting — live once in
+guard, persistent PR and relation watchers and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
 The shared brief's guardrails and check evidence rule puts deterministic mechanisms before
 prompting and requires exact-head check evidence before merge; the step briefs and the `review`
@@ -67,11 +67,34 @@ starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
 run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
 to `human_triage` when the same failure or finding recurs without progress, with "never retry an
 identical failure in a loop" as the safety line.
+An **integration parent** is an optional, thin epic handled inside the normal Change flow with no
+new column or actor: any active change ticket may spawn linked child tickets and remain their
+integration target. The canonical contract lives in
+[`factory/agents/_shared.md`](factory/agents/_shared.md) and the method lives once in the
+factory-local `epic` skill.
+
+Persistent PR and relation watchers, the status-agnostic stale-safe conflict rework and closure
+routes, and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
+watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md); the hourly sweep prompt
+carries the operational fallback.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
-`human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
-waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
-cards are scoped out of the factory briefs for now; the comparison and what a later switch would
-require live in [factory/README.md](factory/README.md).
+`human_merge`, and the waiting column `human_reply`. `merge: agent` is the default, so the `merge`
+actor lands a verified change autonomously; only `merge: human` routes a merge outcome to
+`human_merge`. Verification is the trust gate for autonomous merging: `verify` defaults to `yes`
+for any ticket with executable behaviour (docs/config-only tickets may opt out with a stated
+reason), and `risk: high` deepens verification rather than routing to the human gate. The
+human-decision flow is the shared brief's waiting rule — pause with `## Waiting` and route to
+`human_reply` — and platform agent question cards are scoped out of the factory briefs for now;
+the comparison and what a later switch would require live in [factory/README.md](factory/README.md).
+
+Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+report findings and never edit files or move the ticket. The `debug` specialist also has no column
+and never moves the ticket; it works read-only unless the invoking brief explicitly asks for a fix
+in the working tree. The `quality` specialist checks each touched surface against its quality bar —
+a named comparable reference or measurable threshold — and reports concrete gaps or says explicitly
+when no meaningful bar exists; `review` invokes every catalog specialist whose description matches
+a domain the diff touches, including `quality` alongside `docs` and `security`, and waits for their
+reports before deciding.
 
 ## Layout
 
@@ -82,17 +105,25 @@ require live in [factory/README.md](factory/README.md).
     `just route <ticket> <outcome>`, whose route table and live fields block own the destination.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/`, `skills/review/` — factory-local skills; `review` carries the exact-head
-    check-evidence and guardrail-finding method.
+  - `skills/change/`, `skills/idea/`, `skills/review/`, `skills/epic/` — factory-local skills:
+    `change` captures a change ticket, `idea` is the prompt-only formalization method in
+    `factory/skills/idea/SKILL.md`, and `review` performs the exact-head two-axis review with the
+    check-evidence and guardrail-finding method. The factory-local `epic` skill is bound to
+    `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and `rollout` and owns
+    the integration-parent method without adding a column or actor.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
-    substitution behind `just route` (fail-closed fields block, scoped return tokens), the
-    validated fields-block writer behind `just field`, the pure desired-wakeup table behind
-    `just wake`, and the guard row behind `just guard`.
+    substitution behind `just route` (fail-closed fields block, scoped return tokens, the
+    integration-parent refusal to advance to review or merge while any child is open, a child
+    merge closing the child at `done` instead of rollout, and the status-agnostic stale-safe
+    conflict and closure routes), the validated fields-block writer behind `just field`, the pure
+    desired-wakeup table behind `just wake` (the persistent continuous guard, PR and relation
+    watchers, including the parent's `children-done` watcher, defined by the shared brief's rule),
+    and the guard row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.
@@ -191,7 +222,7 @@ credentials and read the live workspace state before writing anything.
    # or: node factory/sync.js --apply --project <name>
    ```
 
-   This creates or converges the workflow statuses and their colour/icon presentation, the 15
+   This creates or converges the workflow statuses and their colour/icon presentation, the 16
    actors (runtime, model, thinking level, concurrency cap, instructions including the
    vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
    the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed

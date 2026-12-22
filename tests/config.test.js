@@ -46,6 +46,21 @@ test('the declaration derives the terminal and idling column sets', () => {
   assert.ok(existsSync(join(ROOT, 'factory', reply.instructions)), 'human_reply brief exists');
 });
 
+test('the epic skill is factory-local and bound to the normal-flow actors that can own a parent', () => {
+  const epic = cfg.skills.find(s => s.name === 'epic');
+  assert.ok(epic, 'the factory-local epic skill is declared');
+  assert.equal(epic.content, 'skills/epic/SKILL.md');
+  const bound = new Set(epic.agents ?? []);
+  for (const name of ['general', 'triage', 'spec', 'plan', 'implement', 'review', 'verify', 'merge', 'rollout']) {
+    assert.ok(bound.has(name), `epic skill is bound to ${name}`);
+  }
+  for (const name of ['host', 'research', 'scout', 'security', 'docs', 'debug']) {
+    assert.ok(!bound.has(name), `epic skill is not bound to ${name}`);
+  }
+  assert.ok(!cfg.columns.some(c => c.key === 'epic' || c.actor === 'epic'), 'no epic column is declared');
+  assert.ok(!cfg.agents.some(a => a.name === 'epic'), 'no epic actor is declared');
+});
+
 test('agent columns keep route_by_instructions beside the flow route table', () => {
   for (const col of cfg.columns.filter(c => c.actor)) {
     assert.equal(col.route_by_instructions, true, `${col.key}: agent columns stay route_by_instructions`);
@@ -72,4 +87,11 @@ test('the retirement declaration covers the complete legacy skill and label set'
   for (const name of ['has-loop', 'wayfinder:map', 'wayfinder:research', 'wayfinder:prototype', 'wayfinder:grilling', 'wayfinder:task']) {
     assert.ok(cfg.retire.labels.includes(name), `retire.labels is missing ${name}`);
   }
+});
+
+test('the factory-local idea skill is declared only for general', () => {
+  const idea = cfg.skills.find(s => s.name === 'idea');
+  assert.ok(idea, 'the idea skill is declared');
+  assert.equal(idea.content, 'skills/idea/SKILL.md');
+  assert.deepEqual(idea.agents, ['general'], 'the idea skill binds only to general');
 });

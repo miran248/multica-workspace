@@ -14,8 +14,12 @@ is bound implicitly, and every named project is preflighted before any write.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
+- `skills/idea/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`, with the
   exact-head check-evidence and guardrail-finding method.
+- `skills/epic/SKILL.md` — factory-local skill bound to `general` `triage` `spec` `plan` `implement`
+  `review` `verify` `merge` and `rollout`: the integration-parent method under the normal flow,
+  with no new column or actor.
 - `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
   in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
   agent-handled columns, and `{{idling_columns}}` and `{{terminal_columns}}` render the derived
@@ -28,21 +32,26 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 - `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
-  `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
-  `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
-  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
+  `merge: human` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
+  `rollout` after `merge` or `already-merged` when `deploy: yes`) behind `just route <ticket>
+  <outcome>`, which moves with `multica issue status` and reconciles wakeups. It reads live child
+  links and refuses an integration parent advancing to review/merge while any child is open; a
+  child ticket's merge closes the child at `done` there rather than substituting rollout. The
+  route refuses a missing, incomplete or ambiguous `## Fields` block and any missing required
+  field (an absent `merge` defaults to `agent`), reads return blocks fence-aware with a
+  status-scoped return token
   (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
   return column and reapplies field substitution. The validated `just field <ticket> set <key>
   <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
   the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
-  missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
-  duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
-  known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
-  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
-  rows are the guard on any active ticket, `pr-merged` for `human_merge` with an open linked PR,
-  `pr-checks` for `merge` while checks are pending, `children-done`/`issue-done` for `blocked`
-  with a child or dependency, and guard-only for the other columns and human gates.
+  missing factory-owned rules, updates drifted ones (removing expiry drift, respecting
+  circuit-breaker pauses and re-arming drifted watcher pauses), deletes duplicates and stale
+  rules, reads back, and is a no-op on a second run; only the reconciler's known rule names are
+  factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias).
+  Every generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]`
+  header; the persistent PR and relation watchers, the status-agnostic stale-safe conflict and
+  closure routes, and the non-GitHub conflict fallback are canonical in
+  [`agents/_shared.md`](agents/_shared.md), with the operational fallback in `sweep.md`.
 - `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
   agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
   `Retry this column's step after the failed run.`, with optional `--marker`, `--message` and
@@ -55,8 +64,10 @@ is bound implicitly, and every named project is preflighted before any write.
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
 human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
-guard and stopping and waiting — live once in
-[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them. Briefs
+guard, persistent PR and relation watchers and stopping and waiting — live once in
+[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at the shared
+brief's persistent PR and relation watcher rule, and `sweep.md` owns the operational fallback.
+Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
@@ -69,16 +80,31 @@ before prompting and requires exact-head check evidence before merge. The step b
 `review` skill point at that one rule, and `tests/consistency.test.js` enforces that the canonical
 definition stays single-homed.
 
+## Integration parents
+
+An integration parent is an optional, thin epic handled by the normal Change flow with no new
+column or actor and no second flow. The canonical contract lives once in
+[`agents/_shared.md`](agents/_shared.md); the method lives once in the factory-local `epic` skill
+for the normal-flow actors that can own a parent. Column and actor briefs point at both rather
+than restating them.
+
+The live `merge` field defaults to `agent`: with `merge: agent` the `merge` actor lands a verified
+change autonomously; only `merge: human`, set with `just field <ticket> set merge human --reason
+<text>`, routes a merge outcome to `human_merge`. Verification is the trust gate for autonomous merging and
+is decoupled from human approval: `verify` defaults to `yes` for any ticket with executable
+behaviour (docs/config-only tickets may opt out with a stated reason), and `risk: high` deepens
+verification rather than routing to the human gate.
+
 ## Commit, PR title and ticket closure
 
 The commit and PR title convention and the ticket-closure and PR-automation rules live once in
 [`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
 implements those rules: `implement` titles the PR under the convention, `review` checks it under
-Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
+Standards, `merge` preflights it and accepts an open or draft PR or an already-merged linked PR at the
 approved head under the shared brief's already-merged check and readback, capture and `triage`
-keep PR auto-complete off, routing to `human_merge` registers the shared brief's human merge gate
-wakeup so a direct human merge still continues the ticket, `human_merge` may merge the PR
-directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
+keep PR auto-complete off, the shared brief's ticket-closure and PR-automation rule continues the
+ticket on a direct human merge, `human_merge` may merge the PR directly, and only the declared
+ticket-closure actors move a ticket to `done`. For `deploy: yes`,
 `rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
 and that production serves it; a missing release is a rollout failure routed to `human_triage`
 for fix-forward.
@@ -143,6 +169,14 @@ What a later switch to platform-native question cards would require:
 - Every agent-handled column has its own actor (`columns[].actor`); the human columns
   (`human_triage`, `human_implement`, `human_merge`, `human_reply`) are member-handled and the
   system positions carry no handler. `tests/config.test.js` enforces one actor per agent column.
+  Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+  report findings and never edit files or move the ticket. The `debug` specialist also has no
+  column and never moves the ticket; it works read-only unless the invoking brief explicitly asks
+  for a fix in the working tree. The `quality` specialist checks each touched surface against its
+  quality bar — a named comparable reference or measurable threshold — and says explicitly when no
+  meaningful bar exists; `review` invokes every catalog specialist whose description matches a
+  domain the diff touches, including `quality` alongside `docs` and `security`, and waits for
+  their reports before deciding.
 
 The target repository's `AGENTS.md` is the current truth for the project a ticket changes: its
 rules, structure, operations and `## Vocabulary`. The change's PR keeps it current (`implement`,
@@ -234,7 +268,7 @@ sets declared in `retire.skills` and `retire.labels` (including `has-loop` and t
 by `--retire`: it is outside the factory and chat runs on `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
-(`triage` is the single dedupe door, `merge` lands on a shared main, `host` and `rollout`
+(`triage` is the single dedupe door, `merge` lands on its PR's base, `host` and `rollout`
 serialise host state and the deploy sequence), and `50` — the practical uncapped value — for every independent step
 (`spec`, `plan`, `implement`, `review`, `verify`, specialists and `general`). Columns declare
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
@@ -263,11 +297,15 @@ discovering it at run time. Skills are declared once for the whole factory: borr
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
 (`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
-the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
-legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
-`wayfinder`). The factory-local `change` skill is bound only to `general`, and the factory-local
-`review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
-in the review column.
+the declared catalogue: `--apply` deletes undeclared workspace skills, including the legacy set
+(`code-review`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`, `wayfinder`); the
+legacy `epic` skill name is reclaimed and converged to the declared factory-local `epic` skill.
+The factory-local `change` skill is bound only to `general`, the factory-local `idea` skill is
+bound only to `general` (its method lives in `factory/skills/idea/SKILL.md`), and the
+factory-local `review` skill is bound to `general` and `review`, so the review method can be
+invoked in chat or in the review column. The factory-local `epic` skill is bound to `general`
+`triage` `spec` `plan` `implement` `review` `verify` `merge` and `rollout`, owning the
+integration-parent method with no new column or actor.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create`, `property update`, adding a missing
 workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with

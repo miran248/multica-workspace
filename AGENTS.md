@@ -23,7 +23,7 @@ name; the sync derives all of them from the live platform. Keep it that way.
   convention plus the bare ticket key, as one squash commit whose subject is the PR title.
   Preserve history.
 - Factory ticket status is owned by factory actors under the shared brief's ticket-closure and
-  PR-automation rule, which also covers the human merge gate wakeup and the squash-aware
+  PR-automation rule, which also covers the persistent `pr-merged` watcher and the squash-aware
   already-merged check and readback: PR auto-complete is off on every ticket, and a merged linked
   PR has no other default side effect.
 - Keep the repository anonymous in code, tests and docs: no live UUIDs, no personal email or user
@@ -59,8 +59,14 @@ name; the sync derives all of them from the live platform. Keep it that way.
   shared-brief drift and enforces the shared-rule pointers and one-home checks.
 - The canonical factory rules — active tickets, idling statuses derived by declaration, live plan
   fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the
-  factory guard and stopping and waiting — live once in
+  factory guard, persistent PR and relation watchers and stopping and waiting — live once in
   [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
+  The live `merge` field defaults to `agent`: only `merge: human`, set with `just field <ticket>
+  set merge human --reason <text>`, routes a merge outcome to `human_merge`, while `merge: agent`
+  lets the `merge` actor land a verified change autonomously; `risk: high` deepens verification
+  rather than routing to the human gate, `verify` defaults to `yes` for any ticket with executable
+  behaviour (docs/config-only tickets may opt out with a stated reason), and verification is the
+  trust gate for autonomous merging.
   The guard's canonical `[factory-guard]` instruction has one home there, is armed at ticket
   capture before the first `triage` run (`general` through the `change` skill, a human with
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
@@ -73,17 +79,28 @@ name; the sync derives all of them from the live platform. Keep it that way.
   (`just field <ticket> set <key> <value> --reason <text>`), and the pure desired-wakeup table
   behind the wakeup reconciler (`just wake <ticket>`, also called by `just route` after every move
   and by the hourly sweep for in-flight tickets). The failure guard is the `guard` row
-  (`just guard <ticket-id>` remains its alias). Every generated wakeup instruction starts with a
+  (`just guard <ticket-id>` remains its alias), and the persistent PR and relation watchers, the
+  status-agnostic stale-safe rework and closure routes, and the non-GitHub conflict fallback
+  follow the shared brief's persistent PR and relation watcher rule; the hourly sweep prompt owns
+  the operational fallback. Every generated wakeup instruction starts with a
   `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's run-authority
   table; column and actor briefs name outcome tokens instead of status keys or raw wakeup
   commands. `just route` fails closed on a missing or ambiguous fields block, scopes return tokens
-  to their return-capable column, validates return columns and reapplies substitution, and
-  `just wake` converges drifted expiry and ignores unknown rule names. `tests/flow.test.js` covers
-  the route table, desired-wakeup table and fake-`multica` convergence (second run no-op, duplicate
-  and stale cleanup, stale wakeup refusal, one guard).
+  to their return-capable column, validates return columns and reapplies substitution, and no-ops
+  a stale rework or closure wakeup on a terminal or advanced ticket; `just wake` respects
+  circuit-breaker pauses, re-arms drifted watcher pauses, removes expiry drift, and ignores unknown
+  rule names. `tests/flow.test.js`
+  covers the route table, desired-wakeup table and fake-`multica` convergence (second run no-op,
+  persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard,
+  the integration-parent guard and child closure).
 - Deterministic guardrails and exact-head check evidence follow the shared brief's guardrails and
   check evidence rule, which defines `guardrail`; the step briefs and the `review` skill point at
   that one rule, and `tests/consistency.test.js` keeps its definition single-homed.
+- An integration parent is an optional, thin epic under the normal Change flow with no new column
+  or actor. The canonical contract lives in
+  [factory/agents/_shared.md](factory/agents/_shared.md) and the method in the factory-local `epic`
+  skill bound to `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and
+  `rollout`.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The
@@ -118,7 +135,7 @@ name; the sync derives all of them from the live platform. Keep it that way.
   alias: `guard` delegates to the guard row of the wakeup reconciler in `factory/flow.js`, which
   writes the canonical `[factory-wakeup:guard authority=wakeup] [factory-guard]` instruction from
   its one home in `factory/agents/_shared.md` and ensures the ticket carries exactly one enabled
-  one-shot `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it
+  persistent continuous `task.failed,task.cancelled` event wakeup targeting the live `triage` actor (creating it
   when absent, converging or re-enabling an existing guard in place and deleting duplicates,
   reading back the result); `retry` posts the canonical retry comment with an explicit mention link
   to the ticket's current agent assignee and refuses a non-agent assignee. It defaults to marker
@@ -129,10 +146,21 @@ name; the sync derives all of them from the live platform. Keep it that way.
   canonical instruction with the native `--instruction` flag instead of writing an external temp
   file, and `retry` writes its comment body to a unique temporary file inside the current working
   directory and removes it after the CLI call (also on failure).
+- Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+  report findings and never edit files or move the ticket. The `debug` specialist also has no
+  column and never moves the ticket; it works read-only unless the invoking brief explicitly asks
+  for a fix in the working tree. The `quality` specialist checks each touched surface against its
+  quality bar — a named comparable reference or measurable threshold — and reports concrete gaps
+  or says explicitly when no meaningful bar exists; `review` invokes every specialist whose catalog
+  description matches a domain the diff touches, including `quality` alongside `docs` and
+  `security`, and waits for their reports before deciding.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
-  by a column brief instead of restated. Universal rules (including the host boundary) live in
+  by a column brief instead of restated. The factory-local `change` skill is bound only to
+  `general`; the factory-local `idea` skill is bound only to `general` and lives in
+  `factory/skills/idea/SKILL.md`; and the factory-local `review` skill is bound to `general` and
+  `review`. Universal rules (including the host boundary) live in
   `factory/agents/_shared.md`, the actor's identity/boundaries in `factory/agents/<actor>.md`, and
   the step's procedure and routes in `factory/columns/<key>.md`; a rule keeps one home and other
   briefs point at it rather than restating it.

@@ -38,7 +38,7 @@ field *args:
 wake *args:
     node factory/flow.js wake "$@"
 
-# Alias for the guard row of the wakeup table (the ticket's one-shot failure guard).
+# Alias for the guard row of the wakeup table (the ticket's persistent continuous failure guard).
 guard *args:
     node factory/ops.js guard "$@"
 
