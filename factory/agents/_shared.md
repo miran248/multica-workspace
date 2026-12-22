@@ -87,6 +87,24 @@ routing an idling ticket to the next step the decision implies while leaving a h
 approval move to the human; it never implements in chat. Capturing a new ticket still leaves its
 fields to triage.
 
+## Guardrails and check evidence
+
+Determinism before prompting; spend tokens on checking: when a mistake can be made
+mechanically impossible or made to fail loudly, do that instead of adding another instruction. A
+**guardrail** is mechanical enforcement in the target repository — types, compiler or lint rules,
+tests, property checks, schemas, codemods or deleting a legacy path — that makes a bad pattern
+fail loudly or become inexpressible. When a review finding could be tooling-enforced, or the same
+finding or mistake recurs, the PR adds the guardrail (or a linked change when the refactor is too
+large) instead of repeating the instruction. `plan` names the repository's existing checks and
+any new guardrail; `implement` prefers a type, deletion or refactor over a comment, adds the
+check that fails without the change, and records the exact-head check evidence (commands,
+outcomes and head SHA) in the ticket body; `review` runs the checks at the exact head, treats
+missing or red evidence as a finding, and turns mechanically enforceable findings into guardrail
+findings; `verify` runs the highest-fidelity surface available — the real app, CLI, endpoint or UI
+path, with static, formal or property checks where appropriate; and `merge` preflight refuses an
+open PR without exact-head check and verify evidence. Apply the same ratchet to the factory's own
+briefs through tests or checks when a factory mistake recurs.
+
 ## Commit, PR and ticket-closure rules
 
 Commit and PR title convention: the commit subject and PR title must satisfy the target
@@ -321,6 +339,7 @@ through a PR — never coin a second word in a brief or comment.
 | ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done`; a PR merge has no other default side effect | — |
 | review round | one findings → `implement` → `review` pass; judge non-convergence and escalate to `human_triage` when the same finding recurs without progress | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
+| guardrail | mechanical enforcement in the target repository — types, compiler or lint rules, tests, property checks, schemas, codemods or deleting a legacy path — that makes a bad pattern fail loudly or become inexpressible; a review finding that could be tooling-enforced or a mistake that recurs is fixed by adding a guardrail (or a linked change when the refactor is too large) instead of repeating the instruction | — |
 | specialist | `security`, `docs` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |
 | escalation | routing a ticket to `human_triage` because the automated path stopped | — |
 | non-convergence | actor-judged stop condition: escalate to `human_triage` when the same failure or finding recurs without progress; never retry an identical failure in a loop | — |

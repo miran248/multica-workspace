@@ -14,7 +14,8 @@ is bound implicitly, and every named project is preflighted before any write.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
-- `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
+- `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`, with the
+  exact-head check-evidence and guardrail-finding method.
 - `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
   in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
   agent-handled columns, and `{{idling_columns}}` and `{{terminal_columns}}` render the derived
@@ -58,6 +59,23 @@ field-to-route substitution, the factory guard and stopping and waiting — live
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
+
+## Guardrails and check evidence
+
+Determinism before prompting and spend tokens on checking: the shared brief's guardrails and check
+evidence rule defines `guardrail` — mechanical enforcement in the target repository (types,
+compiler or lint rules, tests, property checks, schemas, codemods or deleting a legacy path) that
+makes a bad pattern fail loudly or become inexpressible — and says that a review finding that
+could be tooling-enforced or a mistake that recurs is fixed by adding the guardrail (or a linked
+change when the refactor is too large) instead of repeating the instruction. The step briefs point
+at that one rule: `plan` names the repository's existing checks and any new guardrail; `implement`
+prefers a type, deletion or refactor over a comment, adds the check that fails without the change
+and records exact-head check evidence (commands, outcomes and head SHA) in the ticket body;
+`review` runs the checks at the exact head, treats missing or red evidence as a finding and turns
+mechanically enforceable findings into guardrail findings; `verify` runs the highest-fidelity
+surface available; `merge` preflight refuses an open PR without exact-head check and verify
+evidence. The same ratchet applies to the factory's own briefs through tests or checks when a
+factory mistake recurs, and `tests/consistency.test.js` enforces that the rule keeps one home.
 
 ## Commit, PR title and ticket closure
 

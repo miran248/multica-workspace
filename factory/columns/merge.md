@@ -11,6 +11,8 @@ head-mismatch` on a mismatch); the route table reaches `rollout` when `deploy: y
 For an open PR, refuse and route back with `just route <this-ticket-id> invalid` before touching
 anything unless all hold: the PR title or commit subject satisfies the shared brief's commit and
 PR title convention; PR head equals the SHA `review` passed (or `verify` last passed when it ran);
+the ticket body carries exact-head check evidence at that PR head and, when `verify` ran, verify
+evidence at that head under the shared brief's guardrails and check evidence rule;
 the base is current — if `main` moved, merge `main` into the branch (never rewrite): when that
 merges cleanly, push it, re-run checks and route back with `just route <this-ticket-id>
 main-merged` because the tree changed; when it conflicts, abort the merge so the branch stays at

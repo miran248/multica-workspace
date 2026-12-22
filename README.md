@@ -55,8 +55,13 @@ flowchart TD
 ```
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
-human gates, field-to-route substitution, the factory guard and stopping and waiting — live once in
+human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
+guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
+The guardrails and check evidence rule puts deterministic mechanisms before prompting: a review
+finding that could be tooling-enforced or a mistake that recurs earns a guardrail — a type,
+deletion, refactor, test, schema or check (or a linked change when the refactor is too large) —
+and exact-head check evidence is recorded and preflighted before merge.
 Agents name outcome tokens and use `just route` and `just wake`; the route table, validated fields
 writer and wakeup reconciler live in `factory/flow.js`, and every generated wakeup instruction
 starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
@@ -78,7 +83,8 @@ require live in [factory/README.md](factory/README.md).
     `just route <ticket> <outcome>`, whose route table and live fields block own the destination.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/`, `skills/review/` — factory-local skills.
+  - `skills/change/`, `skills/review/` — factory-local skills; `review` carries the exact-head
+    check-evidence and guardrail-finding method.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
