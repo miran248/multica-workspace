@@ -14,6 +14,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
+- `skills/idea/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
   in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
@@ -136,6 +137,14 @@ What a later switch to platform-native question cards would require:
 - Every agent-handled column has its own actor (`columns[].actor`); the human columns
   (`human_triage`, `human_implement`, `human_merge`, `human_reply`) are member-handled and the
   system positions carry no handler. `tests/config.test.js` enforces one actor per agent column.
+  Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+  report findings and never edit files or move the ticket. The `debug` specialist also has no
+  column and never moves the ticket; it works read-only unless the invoking brief explicitly asks
+  for a fix in the working tree. The `quality` specialist checks each touched surface against its
+  quality bar — a named comparable reference or measurable threshold — and says explicitly when no
+  meaningful bar exists; `review` invokes every catalog specialist whose description matches a
+  domain the diff touches, including `quality` alongside `docs` and `security`, and waits for
+  their reports before deciding.
 
 The target repository's `AGENTS.md` is the current truth for the project a ticket changes: its
 rules, structure, operations and `## Vocabulary`. The change's PR keeps it current (`implement`,
@@ -258,9 +267,10 @@ live under `skills/<name>/`, and each actor's skill set is converged to the skil
 (`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
 the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
 legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
-`wayfinder`). The factory-local `change` skill is bound only to `general`, and the factory-local
-`review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
-in the review column.
+`wayfinder`). The factory-local `change` skill is bound only to `general`, the factory-local
+`idea` skill is bound only to `general` (its method lives in `factory/skills/idea/SKILL.md`), and
+the factory-local `review` skill is bound to `general` and `review`, so the review method can be
+invoked in chat or in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create`, `property update`, adding a missing
 workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with

@@ -68,6 +68,36 @@ test('skill bindings claimed in docs match factory/config.json', () => {
   }
 });
 
+test('the idea skill formalizes an informal request into a prompt and nothing else', () => {
+  const raw = read('factory/skills/idea/SKILL.md');
+  assert.match(raw, /^---\nname: idea\ndescription: "[^"]*formalize[^"]*prompt[^"]*"\n---/);
+  const text = norm(raw);
+  assert.match(text, /target repository's `AGENTS\.md`[\s\S]*`README\.md`[\s\S]*`## Vocabulary`/,
+    'idea reads the target repository AGENTS.md, README and Vocabulary');
+  assert.match(text, /technical, platform and project[\s\S]*factory vocabulary/,
+    'idea reads technical, platform and project terms plus the factory vocabulary');
+  assert.match(text, /informal phrasing into precise technical, platform and project-specific terms/i,
+    'idea translates informal phrasing into precise terminology');
+  assert.match(text, /Emit one prompt[\s\S]*\*\*Request\*\*[\s\S]*\*\*Constraints\*\*[\s\S]*\*\*Non-goals\*\*[\s\S]*\*\*Acceptance criteria and checks\*\*[\s\S]*\*\*Open decisions and ambiguities\*\*/,
+    'idea emits the prompt with request, constraints, non-goals, checks and open decisions');
+  assert.match(text, /never create or edit a ticket, arm a (?:factory )?guard, route or implement/i,
+    'idea emits only a prompt and never acts on the factory');
+  assert.match(text, /`change` remains the capture path/,
+    'change remains the ticket capture path');
+  assert.match(text, /`grilling` or `domain-modeling` remain for unresolved decisions/,
+    'grilling and domain-modeling remain for unresolved decisions');
+
+  for (const file of ['AGENTS.md', 'factory/README.md', 'README.md', 'factory/agents/general.md']) {
+    const doc = norm(read(file));
+    assert.ok(doc.includes('factory/skills/idea/SKILL.md'), `${file}: points at the idea skill`);
+    assert.doesNotMatch(doc, /Acceptance criteria and checks|Open decisions and ambiguities/,
+      `${file}: points at the idea skill instead of restating its output sections`);
+  }
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /load `idea` first[\s\S]*load `change` only once the person asks to capture it/,
+    'general brief states idea-before-change precedence');
+});
+
 test('the shared brief looks up mention IDs with a compact field projection', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /`multica issue get <key> --compact --fields id,identifier --output json`/);
@@ -336,6 +366,35 @@ test('column and actor briefs point at the shared rules and keep one home', () =
     'human_reply points at the shared waiting rule instead of restating it');
 });
 
+test('the read-only quality specialist checks named quality bars and review invokes it with docs and security', () => {
+  const quality = cfg.agents.find(a => a.name === 'quality');
+  assert.ok(quality, 'quality actor is declared');
+  assert.equal(quality.instructions, 'agents/quality.md');
+  const brief = norm(read('factory/agents/quality.md'));
+  assert.match(brief, /Read-only specialist/);
+  assert.match(brief, /named comparable reference or measurable threshold[\s\S]*UI\/website, docs\/writing, CLI UX, performance with a benchmark/);
+  assert.match(brief, /require or check that bar and report concrete gaps/);
+  assert.match(brief, /no meaningful quality bar exists[\s\S]*say so explicitly/);
+  assert.match(brief, /Do not edit files and do not move the ticket/);
+
+  const review = norm(read('factory/columns/review.md'));
+  assert.match(review, /every specialist actor in the live catalog whose description matches a domain the diff touches/);
+  assert.match(review, /including `quality` alongside `docs` and `security`/);
+  assert.match(review, /decide only after every specialist you mentioned has reported/);
+  assert.doesNotMatch(review, /when a touched surface has a named quality bar/);
+  assert.doesNotMatch(review, /`security` and\/or `docs`/);
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /`quality`/, `${file} names the quality specialist`);
+    assert.match(text, /quality bar/, `${file} names the quality bar`);
+    assert.match(text, /Read-only specialists \([^)]*\)/, `${file} names the read-only specialists`);
+    assert.doesNotMatch(text, /Read-only specialists \([^)]*`debug`/, `${file} does not classify debug as always read-only`);
+    assert.match(text, /`debug` specialist[\s\S]*works read-only unless the invoking brief explicitly asks for a fix in the working tree/, `${file} preserves debug's fix exception`);
+    assert.match(text, /waits for their reports before deciding/, `${file} waits for every specialist report`);
+  }
+});
+
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared,
@@ -397,7 +456,7 @@ test('the factory guard has one home and is armed at capture without a separate 
 
   const mdFiles = [
     'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',
-    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/review/SKILL.md',
+    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',
     ...readdirSync(join(ROOT, 'factory/agents')).map(f => `factory/agents/${f}`),
     ...readdirSync(join(ROOT, 'factory/columns')).map(f => `factory/columns/${f}`),
   ];
@@ -421,7 +480,8 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.match(section, /^\| wakeup reconciler \|[^\n]*`just wake <ticket>`[^\n]*second run/m);
   assert.match(section, /^\| field revision \|[^\n]*one-line reason/m);
   assert.match(section, /^\| human gate \|[^\n]*default routes[^\n]*overridable by a field revision[^\n]*activity on an idling gate ticket/m);
-  assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`[^\n]*`research`, `debug`, `scout`/m);
+  assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`, `quality`[^\n]*`research`, `debug`, `scout`/m);
+  assert.match(section, /^\| quality bar \|[^\n]*named comparable reference or measurable threshold[^\n]*`quality` specialist[^\n]*no meaningful bar exists/m);
   assert.doesNotMatch(section, /not to move the ticket/i);
   assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
   assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);
@@ -529,6 +589,7 @@ test('briefs name outcome tokens and just route or just wake instead of status t
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
     'factory/sweep.md',
   ];
@@ -614,6 +675,7 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
     'factory/sweep.md',
   ];
@@ -762,6 +824,7 @@ test('the commit convention has one brief home and factory docs stay anonymous a
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
   ];
   const shapeHomes = files.filter(file => /`type\(scope\): description, [A-Z]+-\d+`/.test(norm(read(file))));

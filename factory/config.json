@@ -334,6 +334,13 @@
       "max_concurrent_tasks": 50
     },
     {
+      "name": "quality",
+      "description": "Read-only specialist: check a diff's touched surfaces against named quality bars; reports concrete gaps or says no meaningful bar exists, and never moves tickets.",
+      "thinking_level": "high",
+      "instructions": "agents/quality.md",
+      "max_concurrent_tasks": 50
+    },
+    {
       "name": "debug",
       "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.",
       "thinking_level": "high",
@@ -349,6 +356,14 @@
       "name": "change",
       "description": "Use when a chat message asks for a change to a repository: build the context with the matching skills, capture it as one ticket and move it to triage.",
       "content": "skills/change/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
+      "name": "idea",
+      "description": "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt.",
+      "content": "skills/idea/SKILL.md",
       "agents": [
         "general"
       ]
