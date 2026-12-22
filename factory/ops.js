@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /** factory/ops.js — ticket comment operations on a ticket (pure Node stdlib + the multica CLI).
  *  guard <ticket-id>: the `just guard` alias for the guard row of the wakeup reconciler in
- *  `factory/flow.js` (`[factory-wakeup:guard authority=wakeup] [factory-guard] ...`); it reuses,
- *  converges or re-enables one guard and deletes duplicates.
+ *  `factory/flow.js` (`[factory-wakeup:guard authority=wakeup] [factory-guard] ...`); it keeps one
+ *  persistent continuous guard, converging or re-enabling it in place and deleting duplicates.
  *  retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]: post the
  *  canonical retry comment with an explicit mention link to the ticket's current agent assignee
  *  (default marker `[factory-guard:<status key>]`, default message "Retry this column's step after
@@ -17,8 +17,8 @@ const CLI = process.env.MULTICA_CLI_PATH || 'multica';
 const USAGE = `usage: node factory/ops.js guard <ticket-id>
        node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
 
-guard is the alias for the guard row of the wakeup reconciler: one enabled one-shot
-task.failed,task.cancelled event wakeup targeting the triage actor with the canonical
+guard is the alias for the guard row of the wakeup reconciler: one enabled persistent
+continuous task.failed,task.cancelled event wakeup targeting the triage actor with the canonical
 [factory-wakeup:guard authority=wakeup] [factory-guard] instruction.
 retry posts the canonical retry comment with an explicit mention link to the ticket's current agent
 assignee and refuses a non-agent assignee. The marker defaults to [factory-guard:<status key>]

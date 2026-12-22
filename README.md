@@ -63,6 +63,10 @@ starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
 run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
 to `human_triage` when the same failure or finding recurs without progress, with "never retry an
 identical failure in a loop" as the safety line.
+Persistent PR and relation watchers, the status-agnostic stale-safe conflict rework and closure
+routes, and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
+watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md); the hourly sweep prompt
+carries the operational fallback.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. `merge: agent` is the default, so the `merge`
 actor lands a verified change autonomously; only `merge: human` routes a merge outcome to
@@ -100,9 +104,11 @@ reports before deciding.
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
-    substitution behind `just route` (fail-closed fields block, scoped return tokens), the
-    validated fields-block writer behind `just field`, the pure desired-wakeup table behind
-    `just wake`, and the guard row behind `just guard`.
+    substitution behind `just route` (fail-closed fields block, scoped return tokens, the
+    status-agnostic stale-safe conflict and closure routes), the validated fields-block writer
+    behind `just field`, the pure desired-wakeup table behind `just wake` (the persistent
+    continuous guard, PR and relation watchers defined by the shared brief's rule), and the guard
+    row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.

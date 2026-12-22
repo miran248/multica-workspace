@@ -22,7 +22,7 @@ or merge; a priority or ownership call you cannot make routes with `just route <
 uncertain`. For a blocker, write the shared brief's `## Blocked` block with `return: triage` and
 route with `just route <this-ticket-id> blocked`.
 
-Before you route to an agent column, ensure the ticket's one-shot failure guard exists with
+Before you route to an agent column, ensure the ticket's persistent continuous failure guard exists with
 `just guard <this-ticket-id>`, the alias for the `guard` row of the wakeup reconciler: it reuses
 the guard armed at capture (creating it only when a human cut the ticket without one), converges
 it in place to the shared brief's canonical `[factory-guard]` instruction and keeps exactly one

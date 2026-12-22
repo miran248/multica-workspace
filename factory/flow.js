@@ -29,8 +29,9 @@ const USAGE = `usage: node factory/flow.js route <ticket> <outcome>
 route moves a ticket with multica issue status to the destination its outcome token resolves to
 from the live fields block, then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
-wake converges factory-owned wakeups: guard on any active ticket, the human-merge PR merged
-wakeup, the merge PR checks wakeup, blocked completion wakeups, and no stale or duplicate rules.
+wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
+pr-conflicts and pr-merged watchers for every open or draft linked PR, pr-checks only in merge or
+verify, the children-done and issue-done relation watchers, and no stale or duplicate rules.
 guard is the guard row of that table.`;
 
 const FIELD_VALUES = {
@@ -245,19 +246,14 @@ const OUTCOMES = {
   human_merge: {
     approved: 'merge',
     'send-back': 'implement',
-    'already-merged': 'done',
-    'head-mismatch': 'human_triage',
     defer: 'human_merge',
     cancel: 'cancelled',
   },
   merge: {
     merged: 'done',
-    'already-merged': 'done',
     'main-merged': 'review',
-    conflict: 'implement',
     'checks-failed': 'implement',
     invalid: 'implement',
-    'head-mismatch': 'human_triage',
   },
   rollout: {
     deployed: 'done',
@@ -275,7 +271,10 @@ const OUTCOMES = {
 };
 
 const UNIVERSAL_OUTCOMES = {
+  'already-merged': 'done',
   blocked: 'blocked',
+  conflict: 'implement',
+  'head-mismatch': 'human_triage',
   'host-request': 'host',
   'human-request': 'human_triage',
   wait: 'human_reply',
@@ -295,10 +294,11 @@ const RETURN_HEADINGS = {
   'human-request-returned': 'Human request',
 };
 const RETURN_CAPABLE = new Set(Object.values(RETURN_OUTCOME_SOURCE));
-const RETURNABLE_STATUSES = new Set([...Object.keys(OUTCOMES), 'backlog', 'todo']);
+const ACTIVE_STATUSES = new Set([...Object.keys(OUTCOMES), 'backlog', 'todo']);
+const RETURNABLE_STATUSES = ACTIVE_STATUSES;
 
 /** Outcomes whose generated wakeup may fire after the ticket already moved on; those are no-ops. */
-const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged']);
+const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged', 'conflict', 'head-mismatch']);
 const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
 const NO_SUBSTITUTE = new Set(['human_merge:approved']);
 
@@ -327,7 +327,7 @@ function normalizeFields(fields) {
 }
 
 export function outcomesFor(status) {
-  if (!OUTCOMES[status]) return null;
+  if (!OUTCOMES[status]) return ACTIVE_STATUSES.has(status) ? Object.keys(UNIVERSAL_OUTCOMES) : null;
   return [...new Set([...Object.keys(OUTCOMES[status]), ...Object.keys(UNIVERSAL_OUTCOMES)])];
 }
 
@@ -335,10 +335,10 @@ export function outcomesFor(status) {
  *  scoped return outcomes of host, human_reply, blocked and human_triage. */
 export function computeDestination(status, outcome, fields, context = {}) {
   const f = normalizeFields(fields);
+  if (!ACTIVE_STATUSES.has(status)) throw new Error(`unknown status "${status}"`);
   const table = OUTCOMES[status];
-  if (!table) throw new Error(`unknown status "${status}"`);
   let nominal;
-  if (Object.hasOwn(table, outcome)) nominal = table[outcome];
+  if (table && Object.hasOwn(table, outcome)) nominal = table[outcome];
   else if (Object.hasOwn(UNIVERSAL_OUTCOMES, outcome)) nominal = UNIVERSAL_OUTCOMES[outcome];
   else throw new Error(`outcome "${outcome}" is not valid from status "${status}"`);
 
@@ -364,7 +364,11 @@ export function computeDestination(status, outcome, fields, context = {}) {
       } else if (f.merge === 'human') {
         dest = 'human_merge';
       }
-    } else if (dest === 'done' && f.deploy === 'yes' && (status === 'merge' || status === 'human_merge')) {
+    } else if (dest === 'done' && outcome === 'already-merged' &&
+      status !== 'merge' && status !== 'human_merge') {
+      dest = 'human_triage';
+    } else if (dest === 'done' && f.deploy === 'yes' &&
+      (status === 'merge' || status === 'human_merge' || outcome === 'already-merged' || outcome === 'merged')) {
       dest = 'rollout';
     }
   }
@@ -404,18 +408,20 @@ function pullRequests(state) {
 function isOpenPr(pr) {
   if (pr.merged === true || pr.merged_at) return false;
   const st = String(pr.state ?? '').toLowerCase();
-  if (st) return st === 'open';
+  if (st) return st === 'open' || st === 'draft';
   return !pr.closed_at;
 }
 
-function prChecksPending(pr) {
-  if (!isOpenPr(pr)) return false;
-  if (Number(pr.checks_failed ?? 0) > 0 || pr.checks_conclusion != null) return false;
-  if (Number(pr.checks_running ?? 0) > 0 || Number(pr.checks_pending ?? 0) > 0) return true;
-  if (['pending', 'queued', 'in_progress', 'running'].includes(String(pr.checks_rollup ?? '').toLowerCase())) return true;
-  const total = Number(pr.checks_total ?? 0);
-  const passed = Number(pr.checks_passed ?? 0);
-  return total > 0 && passed < total;
+/** True when an open or draft PR reports a conflict; false when it reports clean; null when the
+ *  forge snapshot exposes no conflict signal (for example non-GitHub providers). */
+function prConflictState(pr) {
+  if (!isOpenPr(pr)) return null;
+  const mergeable = String(pr.mergeable ?? '').toLowerCase();
+  const stateStatus = String(pr.merge_state_status ?? '').toLowerCase();
+  const mergeableState = String(pr.mergeable_state ?? '').toLowerCase();
+  if (mergeable === 'conflicting' || stateStatus === 'dirty' || mergeableState === 'dirty') return true;
+  if (mergeable === 'mergeable' || stateStatus === 'clean' || mergeableState === 'clean') return false;
+  return null;
 }
 
 function childrenList(children) {
@@ -458,8 +464,10 @@ function ticketRef(ticket) {
 }
 
 /** Pure desired wakeup table. The ticket state is the live issue plus agents, wakeups, linked
- *  pull requests and children. Rules are factory-owned and every instruction starts with a
- *  `[factory-wakeup:<name> authority=...]` header. */
+ *  pull requests and children. Rules are factory-owned, persistent/continuous, and every
+ *  instruction starts with a `[factory-wakeup:<name> authority=...]` header. Active tickets keep
+ *  their guard, watchers for every open or draft linked PR and open child/blocker relation after firing;
+ *  the reconciler removes them only on a terminal ticket or when the PR/relation is gone. */
 export function desiredWakeups(ticketState) {
   const ticket = ticketState.ticket ?? {};
   const status = ticket.status;
@@ -472,72 +480,74 @@ export function desiredWakeups(ticketState) {
     agentId: agentId(ticketState, 'triage'),
     kind: 'event',
     eventTypes: [...GUARD_EVENTS].sort(),
-    mode: 'once',
+    mode: 'continuous',
     condition: null,
     instruction: canonicalGuardInstruction(),
   });
 
-  if (!Object.hasOwn(OUTCOMES, status)) return rules;
-  const prs = pullRequests(ticketState);
-  const openPrs = prs.filter(isOpenPr);
-
-  if (status === 'human_merge' && openPrs.length > 0) {
+  const openPrs = pullRequests(ticketState).filter(isOpenPr);
+  if (openPrs.length > 0) {
+    rules.push({
+      name: 'pr-conflicts',
+      agentName: 'implement',
+      agentId: agentId(ticketState, 'implement'),
+      kind: 'event',
+      eventTypes: [],
+      mode: 'continuous',
+      condition: { type: 'pull_request', event: 'conflicts' },
+      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}; re-read \`multica issue pull-requests ${ref} --output json\` and only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
+    });
+    if (status === 'verify' || status === 'merge') {
+      rules.push({
+        name: 'pr-checks',
+        agentName: status,
+        agentId: agentId(ticketState, status),
+        kind: 'event',
+        eventTypes: [],
+        mode: 'continuous',
+        condition: { type: 'pull_request', event: 'checks' },
+        instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}; resume the current gate's preflight or verification on ${ref}.`,
+      });
+    }
     rules.push({
       name: 'pr-merged',
       agentName: 'merge',
       agentId: agentId(ticketState, 'merge'),
       kind: 'event',
       eventTypes: [],
-      mode: 'once',
+      mode: 'continuous',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on the human merge gate; confirm the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, and run \`just route ${ref} already-merged\` (on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (which closes only from merge or human_merge and otherwise routes to human_triage for a human decision; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
-  if (status === 'merge' && openPrs.some(prChecksPending)) {
-    rules.push({
-      name: 'pr-checks',
-      agentName: 'merge',
-      agentId: agentId(ticketState, 'merge'),
-      kind: 'event',
-      eventTypes: [],
-      mode: 'once',
-      condition: { type: 'pull_request', event: 'checks' },
-      expiresIn: '2h',
-      expiresInSeconds: 7200,
-      instruction: `[factory-wakeup:pr-checks authority=column] Required checks finished on the PR head; re-run the merge column's preflight on ${ref}.`,
-    });
-  }
-
-  if (status === 'blocked') {
-    const assigneeId = ticket.assignee_type === 'agent' ? ticket.assignee_id : null;
-    const hasAssignee = assigneeId && (ticketState.agents ?? []).some(a => a.id === assigneeId);
-    if (hasAssignee) {
-      const openChildren = childrenList(ticketState.children).filter(c => !isTerminalRef(c));
-      if (openChildren.length > 0) {
-        rules.push({
-          name: 'children-done',
-          agentName: ticketState.agents.find(a => a.id === assigneeId).name,
-          agentId: assigneeId,
-          kind: 'event',
-          eventTypes: [],
-          mode: 'once',
-          condition: { type: 'children_done' },
-          instruction: `[factory-wakeup:children-done authority=wakeup] Children of ${ref} are done; run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
-        });
-      }
-      for (const blocker of blockerRefs(ticket).sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
-        rules.push({
-          name: `issue-done:${blocker.id}`,
-          agentName: ticketState.agents.find(a => a.id === assigneeId).name,
-          agentId: assigneeId,
-          kind: 'event',
-          eventTypes: [],
-          mode: 'once',
-          condition: { type: 'issue', issue_id: blocker.id, state: 'done' },
-          instruction: `[factory-wakeup:issue-done:${blocker.id} authority=wakeup] Blocker ${blocker.label} finished; run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
-        });
-      }
+  const assigneeId = ticket.assignee_type === 'agent' ? ticket.assignee_id : null;
+  const assignee = assigneeId && (ticketState.agents ?? []).find(a => a.id === assigneeId);
+  if (assignee) {
+    const openChildren = childrenList(ticketState.children).filter(c => !isTerminalRef(c));
+    if (openChildren.length > 0) {
+      rules.push({
+        name: 'children-done',
+        agentName: assignee.name,
+        agentId: assigneeId,
+        kind: 'event',
+        eventTypes: [],
+        mode: 'continuous',
+        condition: { type: 'children_done' },
+        instruction: `[factory-wakeup:children-done authority=wakeup] Children of ${ref} are done; if ${ref} sits in blocked, run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
+      });
+    }
+    for (const blocker of blockerRefs(ticket).sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+      rules.push({
+        name: `issue-done:${blocker.id}`,
+        agentName: assignee.name,
+        agentId: assigneeId,
+        kind: 'event',
+        eventTypes: [],
+        mode: 'continuous',
+        condition: { type: 'issue', issue_id: blocker.id, state: 'done' },
+        instruction: `[factory-wakeup:issue-done:${blocker.id} authority=wakeup] Blocker ${blocker.label} finished; if ${ref} sits in blocked, run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
+      });
     }
   }
   return rules;
@@ -545,7 +555,7 @@ export function desiredWakeups(ticketState) {
 
 // ---------- reconciliation ----------
 
-const KNOWN_RULE_NAMES = new Set(['guard', 'pr-merged', 'pr-checks', 'children-done']);
+const KNOWN_RULE_NAMES = new Set(['guard', 'pr-conflicts', 'pr-checks', 'pr-merged', 'children-done']);
 function knownRuleName(name) {
   return KNOWN_RULE_NAMES.has(name) || /^issue-done:.+$/.test(name);
 }
@@ -558,10 +568,15 @@ function ownedWakeupName(w) {
   return null;
 }
 
+function prEventName(event) {
+  const name = String(event ?? 'merged');
+  return name === 'checks_finished' ? 'checks' : name;
+}
+
 function conditionEqual(a, b) {
   if (!a || !b) return false;
   if ((a.type ?? '') !== (b.type ?? '')) return false;
-  if (a.type === 'pull_request') return (a.event ?? 'merged') === (b.event ?? 'merged');
+  if (a.type === 'pull_request') return prEventName(a.event) === prEventName(b.event);
   if (a.type === 'children_done') return true;
   if (a.type === 'issue' || a.type === 'issue_state') {
     const aid = a.issue_id ?? a.issueId ?? a.issue;
@@ -575,17 +590,21 @@ function conditionEqual(a, b) {
 
 function wakeupMatches(w, rule) {
   if (w.enabled === false || w.disabled_at) return false;
+  if (w.paused_reason) {
+    const breaker = w.paused_reason === 'loop' || w.paused_reason === 'rate';
+    const guardBreaker = rule.name === 'guard' && w.paused_reason === 'max_fires';
+    if (breaker || guardBreaker) return true;
+    return false;
+  }
   if (w.agent_id !== rule.agentId) return false;
   if (norm(w.instruction) !== norm(rule.instruction)) return false;
-  if ((w.mode ?? 'once') !== (rule.mode ?? 'once')) return false;
+  if ((w.mode ?? 'once') !== (rule.mode ?? 'continuous')) return false;
   if (w.kind !== 'event') return false;
   if (rule.condition) {
     const events = w.event_types ?? [];
     if (events.length > 0) return false;
     if (!conditionEqual(w.condition, rule.condition)) return false;
-    if (rule.expiresInSeconds != null) {
-      if (w.expiry_seconds == null || Number(w.expiry_seconds) !== rule.expiresInSeconds) return false;
-    }
+    if (w.expiry_seconds != null) return false;
     return true;
   }
   if (w.condition) return false;
@@ -600,14 +619,14 @@ function ruleFlags(rule) {
   if (rule.condition) {
     if (rule.condition.type === 'pull_request') {
       flags.push('--until-pr', rule.condition.event);
-      if (rule.expiresIn) flags.push('--expires-in', rule.expiresIn);
     } else if (rule.condition.type === 'children_done') {
       flags.push('--until-children-done');
     } else if (rule.condition.type === 'issue') {
       flags.push('--until-issue', rule.condition.issue_id, '--until-issue-state', rule.condition.state ?? 'done');
     }
+    flags.push('--mode', rule.mode ?? 'continuous');
   } else {
-    flags.push('--kind', rule.kind ?? 'event', '--event', rule.eventTypes.join(','), '--mode', rule.mode ?? 'once');
+    flags.push('--kind', rule.kind ?? 'event', '--event', rule.eventTypes.join(','), '--mode', rule.mode ?? 'continuous');
   }
   return flags;
 }
@@ -626,10 +645,8 @@ export function reconcileWakeups(ticketId, options = {}) {
   const agents = cli(['agent', 'list']);
   const liveWakeups = cli(['issue', 'wakeup', 'list', ticketId]);
   const ticketState = { ticket: issue, agents, wakeups: liveWakeups };
-  if (!only && (issue.status === 'human_merge' || issue.status === 'merge')) {
+  if (!only && !TERMINAL_STATUSES.includes(issue.status)) {
     ticketState.pullRequests = cli(['issue', 'pull-requests', ticketId]);
-  }
-  if (!only && issue.status === 'blocked') {
     ticketState.children = cli(['issue', 'children', ticketId]);
   }
   let desired = desiredWakeups(ticketState);
@@ -749,6 +766,21 @@ function routeCommand(ticketId, outcome) {
       reason: 'live state advanced',
     }, null, 2));
     return;
+  }
+  if (outcome === 'conflict') {
+    const prs = pullRequests(cli(['issue', 'pull-requests', ticketId]));
+    const openStates = prs.filter(isOpenPr).map(prConflictState);
+    if (openStates.length === 0 || openStates.includes(false)) {
+      console.log(JSON.stringify({
+        status: 'configured',
+        ticket: issue.identifier ?? ticketId,
+        from: issue.status,
+        outcome,
+        moved: false,
+        reason: 'conflict no longer present',
+      }, null, 2));
+      return;
+    }
   }
   const fields = parseFields(issue.description ?? '');
   const context = returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {};

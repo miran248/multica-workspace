@@ -14,10 +14,11 @@ terms, invariants or boundaries, `codebase-design` or `prototype` for a design q
 A change: create one ticket on the project whose repository is the target with
 `multica issue create ... --pr-auto-complete off` so a merged linked PR never moves the ticket.
 Title it from the intent; start the body with `## Request` as one clear paragraph. Do not set a fields block, do
-not cut a branch and do not implement. Before moving it to `triage`, arm the ticket's one-shot
-failure guard with `just guard <ticket-id>` — it writes the shared brief's canonical
-`[factory-guard]` instruction into a one-shot `task.failed,task.cancelled` event wakeup targeting
-the `triage` actor — so a failed initial `triage` run retries instead of sitting failed. Then
+not cut a branch and do not implement. Before moving it to `triage`, arm the ticket's persistent
+continuous failure guard with `just guard <ticket-id>` — it writes the shared brief's canonical
+`[factory-guard]` instruction into a continuous `task.failed,task.cancelled` event wakeup
+targeting the `triage` actor — so a failed initial `triage` run retries instead of sitting
+failed. Then
 move the ticket to `triage` — that column's actor owns the fields, the branch, the lane and the
 route from there, and ensures the guard exists and reuses it rather than adding a second one.
 Arming the guard at capture is a workflow-mandated mutation on an active ticket, authorized
