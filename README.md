@@ -9,8 +9,8 @@ declaration applies to any workspace on any Multica account.
 
 A ticket enters through chat or intake, is triaged once, then follows the lane its fields select.
 The column briefs are authoritative; this diagram draws nominal routes only, and the shared brief's
-field-to-route substitution rule maps them to `human_implement`, `human_merge` and `rollout` from
-the live fields.
+field-to-route substitution rule maps them to `verify`, `human_implement`, `human_merge` and
+`rollout` from the live fields.
 
 ```mermaid
 flowchart TD
@@ -68,10 +68,14 @@ routes, and the non-GitHub conflict fallback follow the shared brief's persisten
 watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md); the hourly sweep prompt
 carries the operational fallback.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
-`human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
-waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
-cards are scoped out of the factory briefs for now; the comparison and what a later switch would
-require live in [factory/README.md](factory/README.md).
+`human_merge`, and the waiting column `human_reply`. `merge: agent` is the default, so the `merge`
+actor lands a verified change autonomously; only `merge: human` routes a merge outcome to
+`human_merge`. Verification is the trust gate for autonomous merging: `verify` defaults to `yes`
+for any ticket with executable behaviour (docs/config-only tickets may opt out with a stated
+reason), and `risk: high` deepens verification rather than routing to the human gate. The
+human-decision flow is the shared brief's waiting rule — pause with `## Waiting` and route to
+`human_reply` — and platform agent question cards are scoped out of the factory briefs for now;
+the comparison and what a later switch would require live in [factory/README.md](factory/README.md).
 
 Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
 report findings and never edit files or move the ticket. The `debug` specialist also has no column

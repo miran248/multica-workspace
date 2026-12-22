@@ -9,7 +9,7 @@ Review the diff between the ticket branch's exact head and the current `base`: `
 before going further. Never review a stale head.
 
 Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fields (`lane`,
-`risk`, `deploy`, `verify`, `implement`, `merge_mode`), and read the repo's documented conventions
+`risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`), and read the repo's documented conventions
 (`AGENTS.md`, `README.md`, any contributor or standards files).
 
 ## Two axes, reported separately

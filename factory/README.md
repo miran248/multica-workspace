@@ -28,22 +28,22 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 - `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
-  `risk: high` → `human_merge`, `verify` when `risk: high` or `deploy: yes` or `verify: yes`,
+  `merge: human` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
   `rollout` after `merge` or `already-merged` when `deploy: yes`) behind `just route <ticket>
   <outcome>`, which moves with `multica issue status` and reconciles wakeups. The route refuses a
-  missing, incomplete or ambiguous `## Fields` block, reads return blocks fence-aware with a
-  status-scoped return token (`host-returned`, `reply-returned`, `unblocked`,
-  `human-request-returned`), and validates the return column and reapplies field substitution. The
-  validated `just field <ticket> set <key> <value> --reason <text>` writer updates the live fields
-  block with an escaped one-line reason; the pure `desiredWakeups` table behind the wakeup
-  reconciler `just wake <ticket>` creates missing factory-owned rules, updates drifted ones
-  (removing expiry drift, respecting circuit-breaker pauses and re-arming drifted watcher pauses),
-  deletes duplicates and stale rules, reads
-  back, and is a no-op on a second run; only the reconciler's known rule names are factory-owned.
-  The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every generated
-  instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
-  persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes,
-  and the non-GitHub conflict fallback are canonical in
+  missing, incomplete or ambiguous `## Fields` block and any missing required field (an absent
+  `merge` defaults to `agent`), reads return blocks fence-aware with a status-scoped return token
+  (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
+  return column and reapplies field substitution. The validated `just field <ticket> set <key>
+  <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
+  the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
+  missing factory-owned rules, updates drifted ones (removing expiry drift, respecting
+  circuit-breaker pauses and re-arming drifted watcher pauses), deletes duplicates and stale
+  rules, reads back, and is a no-op on a second run; only the reconciler's known rule names are
+  factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias).
+  Every generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]`
+  header; the persistent PR and relation watchers, the status-agnostic stale-safe conflict and
+  closure routes, and the non-GitHub conflict fallback are canonical in
   [`agents/_shared.md`](agents/_shared.md), with the operational fallback in `sweep.md`.
 - `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
   agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
@@ -63,6 +63,13 @@ the operational fallback. Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
+
+The live `merge` field defaults to `agent`: with `merge: agent` the `merge` actor lands a verified
+change autonomously; only `merge: human`, set with `just field <ticket> set merge human --reason
+<text>`, routes a merge outcome to `human_merge`. Verification is the trust gate for autonomous merging and
+is decoupled from human approval: `verify` defaults to `yes` for any ticket with executable
+behaviour (docs/config-only tickets may opt out with a stated reason), and `risk: high` deepens
+verification rather than routing to the human gate.
 
 ## Commit, PR title and ticket closure
 

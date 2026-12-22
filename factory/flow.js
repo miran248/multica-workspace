@@ -40,8 +40,10 @@ const FIELD_VALUES = {
   deploy: ['yes', 'no'],
   verify: ['yes', 'no'],
   implement: ['agent', 'human'],
+  merge: ['agent', 'human'],
   merge_mode: ['squash', 'merge', 'rebase'],
 };
+const FIELD_DEFAULTS = { merge: 'agent' };
 const TERMINAL_STATUSES = ['done', 'cancelled'];
 const GUARD_EVENTS = ['task.failed', 'task.cancelled'];
 
@@ -138,7 +140,13 @@ export function parseFields(description) {
     raw[key] = m[2].toLowerCase();
   }
   for (const key of Object.keys(FIELD_VALUES)) {
-    if (!Object.hasOwn(raw, key)) throw new Error(`## Fields block is missing ${key}`);
+    if (!Object.hasOwn(raw, key)) {
+      if (Object.hasOwn(FIELD_DEFAULTS, key)) {
+        raw[key] = FIELD_DEFAULTS[key];
+        continue;
+      }
+      throw new Error(`## Fields block is missing ${key}`);
+    }
   }
   return normalizeFields(raw);
 }
@@ -303,6 +311,10 @@ function normalizeFields(fields) {
   const out = {};
   for (const [key, allowed] of Object.entries(FIELD_VALUES)) {
     if (fields[key] === undefined || fields[key] === null || fields[key] === '') {
+      if (Object.hasOwn(FIELD_DEFAULTS, key)) {
+        out[key] = FIELD_DEFAULTS[key];
+        continue;
+      }
       throw new Error(`missing plan field "${key}"`);
     }
     const value = String(fields[key]).toLowerCase();
@@ -349,7 +361,7 @@ export function computeDestination(status, outcome, fields, context = {}) {
     } else if (dest === 'merge') {
       if (verifyRuns(f) && status !== 'verify') {
         dest = 'verify';
-      } else if (f.risk === 'high') {
+      } else if (f.merge === 'human') {
         dest = 'human_merge';
       }
     } else if (dest === 'done' && outcome === 'already-merged' &&
