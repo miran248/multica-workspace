@@ -23,9 +23,10 @@ run without moving. If required checks failed, route back with `just route <this
 checks-failed` naming the failing checks. Then squash merge through the API with the expected
 head SHA and delete the branch immediately in the same run; the repo's auto-delete is the
 backstop. If the merge API rejects, nothing landed and the branch is intact: re-check the head
-and mergeable state and retry the call once (this step's retry budget under the shared
-wait-and-retry rule); if the same rejection repeats, route with `just route <this-ticket-id>
-escalate` to `human_triage` with the exact rejection when a retry cannot fix it. Record the
+and mergeable state and judge non-convergence under the shared wait-and-retry rule; retry the
+call only while the rejection is new or progressing, and never retry an identical failure in a
+loop. When the same rejection recurs without progress, route with `just route <this-ticket-id>
+escalate` to `human_triage` with the exact rejection. Record the
 squash commit SHA and readback in the ticket body. Route with `just route <this-ticket-id>
 merged` under the shared brief's field-to-route substitution and ticket-closure rule.
 Never push to `main` directly.

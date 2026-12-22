@@ -195,7 +195,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /While `human_reply` is the factory's human-decision flow, an agent pauses for a human answer by writing the `## Waiting` block and routing with `just route <ticket> wait`; no factory run posts a platform question card with `multica issue question ask` or ends its turn in place instead of routing the ticket to `human_reply`/);
   assert.match(shared,
-    /One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes `## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates to `human_triage` with the exact error; never loop retries in one run\. The step budgets are parameters of their steps: the `\[factory-guard\]` retries once, `merge` retries a transient rejection once, and `review` runs at most 3 rounds/);
+    /One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop\. Non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress\. There are no numeric step budgets; the `\[factory-guard\]`, `merge` and `review` all judge non-convergence under this rule/);
   assert.match(shared,
     /Child and dependency wakeup rule:[\s\S]*move it with `just route <current-ticket-id> blocked` and name the child in its `## Blocked` block; `just wake <current-ticket-id>` derives the `children-done` completion wakeup[\s\S]*move it with `just route <current-ticket-id> blocked` and write its `## Blocked` block with `return:`, and run `just wake <current-ticket-id>`, which derives the `issue-done` completion wakeup/);
   assert.match(shared,
@@ -262,7 +262,9 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   const review = norm(read('factory/columns/review.md'));
   assert.match(review, /every specialist actor in the live catalog whose description matches a domain the diff touches \(`multica agent list --output json`\)/);
   assert.match(review, /shared brief's field-revision rule[\s\S]*raising or lowering `risk`/);
-  assert.match(review, /max 3 rounds/);
+  assert.match(review, /same finding recurs without progress/);
+  assert.match(review, /route with `just route <this-ticket-id> escalate`/);
+  assert.doesNotMatch(review, /max 3 rounds|at most 3|on the 4th/);
   assert.match(review, /When satisfied, route with `just route <this-ticket-id> satisfied`/);
   assert.match(review, /reconciles the human merge gate `pr-merged` wakeup/);
   assert.doesNotMatch(review, /`security` and\/or `docs`/);
@@ -275,10 +277,11 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(verify, /human_implement|## Host request/);
 
   const merge = norm(read('factory/columns/merge.md'));
-  assert.match(merge, /retry the call once \(this step's retry budget under the shared wait-and-retry rule\)/);
+  assert.match(merge, /same rejection recurs without progress/);
+  assert.match(merge, /never retry an identical failure in a loop/);
   assert.match(merge, /run `just wake <this-ticket-id>` to reconcile the one-shot `pr-checks` wakeup/);
   assert.match(merge, /Route with `just route <this-ticket-id> merged`/);
-  assert.doesNotMatch(merge, /Never loop retries in one run/);
+  assert.doesNotMatch(merge, /retry the call once|retry budget|loop retries in one run/i);
   assert.doesNotMatch(merge, /\{\{status:human_implement\}\}|\{\{status:rollout\}\}/);
   assert.match(merge, /route table reaches `rollout` when `deploy: yes`, otherwise `done`/);
   assert.match(merge, /shared brief's field-to-route substitution and ticket-closure rule/);
@@ -359,6 +362,8 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(shared, /Factory guard: every active ticket carries exactly one one-shot factory guard[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
   assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment: `just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
   assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
+  assert.match(shared, /If the same failure recurs without progress, or the ticket is not in an agent-handled column, move it to human_triage[\s\S]*never retry an identical failure in a loop/);
+  assert.doesNotMatch(shared, /If a retry comment already exists|a guard run retries the column once|retries once/);
 
   const triageConfig = cfg.agents.find(a => a.name === 'triage');
   assert.match(triageConfig.description, /ensure the failure guard/);
@@ -417,6 +422,28 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.doesNotMatch(section, /not to move the ticket/i);
   assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
   assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);
+  assert.match(section, /^\| non-convergence \|[^\n]*actor-judged stop condition[^\n]*same failure or finding recurs without progress[^\n]*never retry an identical failure in a loop/m);
+  assert.match(section, /^\| wait-and-retry rule \|[^\n]*never retry an identical failure in a loop[^\n]*same failure or finding recurs without progress/m);
+  assert.match(section, /^\| review round \|[^\n]*same finding recurs without progress/m);
+  assert.match(section, /^\| factory guard \|[^\n]*same failure recurs without progress/m);
+  assert.doesNotMatch(section, /retries at most once|retries once|at most 3|4th/);
+});
+
+test('briefs and docs replace numeric step budgets with actor-judged non-convergence', () => {
+  const files = ['README.md', 'AGENTS.md', 'factory/README.md', 'factory/agents/_shared.md',
+    'factory/columns/review.md', 'factory/columns/merge.md'];
+  for (const file of files) {
+    const text = norm(read(file));
+    assert.doesNotMatch(text,
+      /max 3 rounds|at most 3 rounds|on the 4th|retry the call once|this step's retry budget|step budgets are parameters|retries at most once|a guard run retries the column once|If a retry comment already exists/,
+      `${file}: carries no numeric step budget`);
+    assert.match(text, /non-convergence|same (?:failure|finding|rejection) recurs without progress/,
+      `${file}: states actor-judged non-convergence`);
+  }
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /never retry an identical failure in a loop/);
+  assert.match(norm(read('README.md')), /non-convergence/);
+  assert.doesNotMatch(read('README.md'), /max 3 rounds/);
 });
 
 test('docs record the current human_reply flow and compare platform question cards', () => {

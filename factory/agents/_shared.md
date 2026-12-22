@@ -156,10 +156,11 @@ flows and what a later switch to platform-native question cards would require li
 `factory/README.md`.
 
 One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes
-`## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates
-to `human_triage` with the exact error; never loop retries in one run. The step budgets are
-parameters of their steps: the `[factory-guard]` retries once, `merge` retries a transient
-rejection once, and `review` runs at most 3 rounds.
+`## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact
+error; never retry an identical failure in a loop. Non-convergence is actor-judged: escalate to
+`human_triage` when the same failure or finding recurs without progress. There are no numeric
+step budgets; the `[factory-guard]`, `merge` and `review` all judge non-convergence under this
+rule.
 
 Child and dependency wakeup rule: when you create another ticket — a split, a follow-up or a
 dependency found while working — link it to the ticket it came from so the relationship is real
@@ -187,21 +188,24 @@ and writes the canonical instruction from this one home. The guard run's retry c
 canonical `[factory-guard:<column>]` comment: `just retry <ticket-id>` posts it by default with
 marker `[factory-guard:<ticket status key>]` and message `Retry this column's step after the
 failed run.`, mentioning the ticket's current agent assignee; `--marker`, `--message` and
-`--parent <comment-id>` override the marker or message, or reply under that comment thread.
+`--parent <comment-id>` override the marker or message, or reply under that comment thread. The
+guard judges non-convergence: it posts a retry comment while the failure is new or progressing and
+escalates to `human_triage` when the same failure recurs without progress; never retry an
+identical failure in a loop.
 
 Canonical `[factory-guard]` instruction (the `just guard` recipe writes this text into the guard
 wakeup):
 `[factory-wakeup:guard authority=wakeup] [factory-guard] A run on this ticket failed or was cancelled. You are the guard run: do not act
 as the column. Read the latest run and the ticket. If another run is already active on the ticket,
 do not retry or move; re-arm this rule in place with multica issue wakeup update <ticket-id>
-<rule-id> and the same flags. If the ticket sits in an agent-handled column and no comment starting
-[factory-guard:<column>] already records a retry for that column, post one short comment starting
-[factory-guard:<column>] naming the failed run and mentioning the current agent assignee with its
-explicit mention link to retry this column's step (the just retry recipe posts this comment with
-its default marker); then re-arm the rule in place with multica
-issue wakeup update <ticket-id> <rule-id> and the same flags. If a retry comment already exists
-for that column, or the ticket is not in an agent-handled column, move it to human_triage naming
-the failing run and do not re-arm.`
+<rule-id> and the same flags. If the ticket sits in an agent-handled column and the failure is new
+or progressing rather than the same failure recurring without progress, post one short comment
+starting [factory-guard:<column>] naming the failed run and mentioning the current agent assignee
+with its explicit mention link to retry this column's step (the just retry recipe posts this
+comment with its default marker); then re-arm the rule in place with multica
+issue wakeup update <ticket-id> <rule-id> and the same flags. If the same failure recurs without
+progress, or the ticket is not in an agent-handled column, move it to human_triage naming the
+failing run and do not re-arm; never retry an identical failure in a loop.`
 
 ## Run conduct
 
@@ -309,22 +313,23 @@ through a PR — never coin a second word in a brief or comment.
 | outcome token | the token a step's brief names for its route (`satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast`, ...); `just route <ticket> <outcome>` resolves it through the route table and live fields | — |
 | run authority | the `authority=wakeup` or `authority=column` field in a generated `[factory-wakeup:<name> authority=...]` header; the shared run-authority table decides whether the wakeup instruction replaces or re-runs the column brief | — |
 | wakeup reconciler | `just wake <ticket>` and `factory/flow.js`: derive the desired factory-owned wakeups from live ticket state and converge create, update and delete to a no-op second run | — |
-| wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; a transient recoverable failure retries at most once; anything unfixable escalates to `human_triage` with the exact error; never loop retries in one run | — |
+| wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop; no numeric step budgets — non-convergence is actor-judged and escalates when the same failure or finding recurs without progress | — |
 | route | moving a ticket to a column its brief names, or to the next step its brief names on an activated idling ticket | — |
 | preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |
 | commit and PR title convention | the universal rule that a commit subject and PR title satisfy the target repository's release/commit convention and carry the bare ticket key; for Conventional Commits or release-please repositories the shape is `type(scope): description, KEY-123` | — |
 | PR auto-complete | the workspace setting that moves a linked ticket when its PR merges; every factory ticket carries it off (`--pr-auto-complete off`) and ticket status is owned only by factory actors | — |
 | ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done`; a PR merge has no other default side effect | — |
-| review round | one findings → `implement` → `review` pass; at most 3, the 4th escalates | iteration, review loop |
+| review round | one findings → `implement` → `review` pass; judge non-convergence and escalate to `human_triage` when the same finding recurs without progress | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
 | specialist | `security`, `docs` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |
 | escalation | routing a ticket to `human_triage` because the automated path stopped | — |
+| non-convergence | actor-judged stop condition: escalate to `human_triage` when the same failure or finding recurs without progress; never retry an identical failure in a loop | — |
 | host request / host evidence | `## Host request` asks for an out-of-sandbox act (`return:` names the column to resume); `## Host evidence` records the result | host handoff |
 | human request / human evidence | `## Human request` asks for a command or act only a human may take (`return:` names the column to resume); a human comment supplies `## Human evidence` | human handoff |
 | waiting block | `## Waiting` in the ticket body naming the pending item and the `return:` waiting column key; the human's reply activates the idling ticket in `human_reply` and the woken actor records the decision and routes to `return:` | — |
 | question card | the platform agent question card posted with `multica issue question ask`; scoped out of the factory briefs while `human_reply` is the factory's human-decision flow | — |
 | blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column the activated ticket routes to | blocker note |
-| factory guard | the `guard` row of the wakeup reconciler, a one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled` with a `[factory-wakeup:guard authority=wakeup]` header, armed at ticket capture and ensured by `triage`; a guard run retries the column once, then escalates | failure hook |
+| factory guard | the `guard` row of the wakeup reconciler, a one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled` with a `[factory-wakeup:guard authority=wakeup]` header, armed at ticket capture and ensured by `triage`; a guard run judges non-convergence, retrying while the failure is new or progressing and escalating to `human_triage` when the same failure recurs without progress | failure hook |
 | wakeup | a persisted Multica rule (`event`, `condition` or `at`) that starts a run later | wake-up |
 | sweep | the hourly `Factory sweep` autopilot audit of in-flight tickets | heartbeat, patrol |
 | factory sync | the daily `Factory sync` autopilot that syncs the workspace from the newest release tag, never `main` | nightly sync, catalog sync |

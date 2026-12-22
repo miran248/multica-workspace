@@ -231,9 +231,12 @@ their workspace-catalog presentation (colour and icon) in `factory/config.json`;
 reconciles it with `issue-status update`.
 
 Idling tickets are activated by activity under the shared brief's idling-status rule, so no human
-click is needed for bookkeeping; stopping and waiting, factory-guard arming and the step retry
-budgets follow the shared brief. The factory guard is armed at ticket capture — `general` through
-the `change` skill, or a human with `just guard <ticket-id>` — before the first `triage` run, and
+click is needed for bookkeeping; stopping and waiting, factory-guard arming and actor-judged
+non-convergence follow the shared brief. The shared brief sets no numeric step budgets: a step
+escalates to `human_triage` when the same failure or finding recurs without progress, and never
+retries an identical failure in a loop. The factory guard is armed at ticket capture — `general`
+through the `change` skill, or a human with `just guard <ticket-id>` — before the first `triage`
+run, and
 `triage` ensures and reuses it through the same recipe so the ticket carries exactly one guard that
 stays effective for later columns; `just retry <ticket-id>` posts the canonical
 `[factory-guard:<status key>]` retry comment (optional `--marker`, `--message` and `--parent
