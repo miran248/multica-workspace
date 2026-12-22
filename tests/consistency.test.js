@@ -550,8 +550,11 @@ test('the factory guard has one home and is armed at capture without a separate 
   const agentsDoc = norm(read('AGENTS.md'));
   assert.match(agentsDoc, /defaults to marker `\[factory-guard:<status key>\]`[\s\S]*--marker`, `--message` and `--parent <comment-id>`/);
   assert.match(agentsDoc, /tests\/config\.test\.js/);
-  assert.match(norm(read('README.md')),
-    /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, the factory guard and stopping and waiting/);
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.match(norm(read(file)),
+      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent PR and relation watchers and stopping and waiting/,
+      `${file}: carries the canonical-rules list with guardrails and exact-head check evidence`);
+  }
 
   const mdFiles = [
     'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',
@@ -825,6 +828,90 @@ test('implement, review, merge and human_merge use the commit and PR title conve
   assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
   assert.doesNotMatch(humanMerge, /never merge|must not merge/i,
     'human_merge may merge the PR directly');
+});
+
+test('the shared brief holds the guardrails and check evidence rule and the briefs point at it', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /## Guardrails and check evidence/);
+  assert.match(shared,
+    /Determinism before prompting; spend tokens on checking[\s\S]*A \*\*guardrail\*\* is mechanical enforcement in the target repository — types, compiler or lint rules, tests, property checks, schemas, codemods or deleting a legacy path — that makes a bad pattern fail loudly or become inexpressible/);
+  assert.match(shared,
+    /When a review finding could be tooling-enforced, or the same finding or mistake recurs, the PR adds the guardrail \(or a linked change when the refactor is too large\) instead of repeating the instruction/);
+  assert.match(shared, /`plan` names the repository's existing checks and any new guardrail/);
+  assert.match(shared,
+    /`implement` prefers a type, deletion or refactor over a comment, adds the check that fails without the change, and records the exact-head check evidence \(commands, outcomes and head SHA\) in the ticket body/);
+  assert.match(shared,
+    /`review` runs the checks at the exact head, treats missing or red evidence as a finding, and turns mechanically enforceable findings into guardrail findings/);
+  assert.match(shared,
+    /`verify` runs the highest-fidelity surface available — the real app, CLI, endpoint or UI path, with static, formal or property checks where appropriate/);
+  assert.match(shared,
+    /`merge` preflight refuses an open PR without exact-head check evidence, or without exact-head verify evidence when `verify` ran/);
+  assert.match(shared,
+    /Apply the same ratchet to the factory's own briefs through tests or checks when a factory mistake recurs/);
+  assert.match(shared,
+    /\| guardrail \|[\s\S]*?mechanical enforcement in the target repository[\s\S]*?instead of repeating the instruction \| — \|/);
+
+  const plan = norm(read('factory/columns/plan.md'));
+  assert.match(plan,
+    /existing checks and any new guardrail under the shared brief's guardrails and check evidence rule/);
+  const implement = norm(read('factory/columns/implement.md'));
+  assert.match(implement,
+    /Prefer a type, deletion or refactor over a comment, add the check that fails without the change, and record the exact-head check evidence in the ticket body under the shared brief's guardrails and check evidence rule/);
+  const review = norm(read('factory/columns/review.md'));
+  assert.match(review,
+    /run the relevant checks yourself at the exact head, treat missing or red evidence as a finding, turn mechanically enforceable findings into guardrail findings[\s\S]*shared brief's guardrails and check evidence rule/);
+  const verify = norm(read('factory/columns/verify.md'));
+  assert.match(verify,
+    /highest-fidelity surface available — the real app, CLI, endpoint or UI path, with static, formal or property checks where appropriate[\s\S]*shared brief's guardrails and check evidence rule/);
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge,
+    /the ticket body carries exact-head check evidence at that PR head and, when `verify` ran, verify evidence at that head under the shared brief's guardrails and check evidence rule/);
+  const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(reviewSkill,
+    /Skip anything already enforced by tooling; a finding that could be tooling-enforced but is not yet enforced becomes a guardrail finding/);
+  assert.match(reviewSkill,
+    /Missing or red exact-head check evidence is a finding, and a finding that could be tooling-enforced is a guardrail finding under the shared brief's guardrails and check evidence rule/);
+
+  for (const file of [
+    'factory/agents/plan.md',
+    'factory/agents/implement.md',
+    'factory/agents/review.md',
+    'factory/agents/verify.md',
+    'factory/agents/merge.md',
+  ]) {
+    assert.match(norm(read(file)), /shared brief's guardrails and check evidence rule/,
+      `${file}: points at the shared guardrails and check evidence rule`);
+  }
+
+  const definitionFiles = [
+    'factory/agents/_shared.md',
+    'README.md',
+    'AGENTS.md',
+    'factory/README.md',
+    'factory/sweep.md',
+    'factory/sync.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md',
+    'factory/skills/review/SKILL.md',
+  ];
+  const definitionHomes = definitionFiles.filter(file =>
+    /mechanical enforcement in the target repository|fail loudly or become inexpressible|types, compiler or lint rules|instead of repeating the instruction|earns a guardrail/.test(norm(read(file))));
+  assert.deepEqual(definitionHomes, ['factory/agents/_shared.md'],
+    'the guardrail definition lives once in the shared brief and docs point at it instead of paraphrasing');
+
+  for (const file of definitionFiles.slice(1)) {
+    const text = norm(read(file));
+    assert.doesNotMatch(text, /exact-head check and verify evidence/,
+      `${file}: scopes verify evidence to when verify ran`);
+  }
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /guardrail/i, `${file}: names guardrails`);
+    assert.match(text, /exact-head check evidence/,
+      `${file}: names exact-head check evidence`);
+  }
 });
 
 test('capture and triage keep PR auto-complete off and rollout verifies the release', () => {

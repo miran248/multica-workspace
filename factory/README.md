@@ -15,7 +15,8 @@ is bound implicitly, and every named project is preflighted before any write.
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
 - `skills/idea/SKILL.md` — factory-local skill bound to `general`.
-- `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
+- `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`, with the
+  exact-head check-evidence and guardrail-finding method.
 - `skills/epic/SKILL.md` — factory-local skill bound to `general` `triage` `spec` `plan` `implement`
   `review` `verify` `merge` and `rollout`: the integration-parent method under the normal flow,
   with no new column or actor.
@@ -61,14 +62,23 @@ is bound implicitly, and every named project is preflighted before any write.
 
 ## Active tickets and plan fields
 
-The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
-field-to-route substitution, the factory guard, persistent PR and relation watchers and stopping
-and waiting — live once in [`factory/agents/_shared.md`](agents/_shared.md); column and actor
-briefs point at the shared brief's persistent PR and relation watcher rule, and `sweep.md` owns
-the operational fallback. Briefs
+The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
+human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
+guard, persistent PR and relation watchers and stopping and waiting — live once in
+[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at the shared
+brief's persistent PR and relation watcher rule, and `sweep.md` owns the operational fallback.
+Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
+
+## Guardrails and check evidence
+
+The shared brief's guardrails and check evidence rule lives once in
+[`agents/_shared.md`](agents/_shared.md) and defines `guardrail`; it puts deterministic mechanisms
+before prompting and requires exact-head check evidence before merge. The step briefs and the
+`review` skill point at that one rule, and `tests/consistency.test.js` enforces that the canonical
+definition stays single-homed.
 
 ## Integration parents
 

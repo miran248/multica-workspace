@@ -55,8 +55,12 @@ flowchart TD
 ```
 
 The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
-human gates, field-to-route substitution, the factory guard and stopping and waiting — live once in
+human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
+guard, persistent PR and relation watchers and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
+The shared brief's guardrails and check evidence rule puts deterministic mechanisms before
+prompting and requires exact-head check evidence before merge; the step briefs and the `review`
+skill point at that one rule.
 Agents name outcome tokens and use `just route` and `just wake`; the route table, validated fields
 writer and wakeup reconciler live in `factory/flow.js`, and every generated wakeup instruction
 starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
@@ -103,10 +107,10 @@ reports before deciding.
     `## Vocabulary` table) and each actor's brief.
   - `skills/change/`, `skills/idea/`, `skills/review/`, `skills/epic/` — factory-local skills:
     `change` captures a change ticket, `idea` is the prompt-only formalization method in
-    `factory/skills/idea/SKILL.md`, and `review` performs the exact-head two-axis review. The
-    factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
-    `verify` `merge` and `rollout` and owns the integration-parent method without adding a column
-    or actor.
+    `factory/skills/idea/SKILL.md`, and `review` performs the exact-head two-axis review with the
+    check-evidence and guardrail-finding method. The factory-local `epic` skill is bound to
+    `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and `rollout` and owns
+    the integration-parent method without adding a column or actor.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor

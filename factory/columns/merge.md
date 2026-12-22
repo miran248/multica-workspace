@@ -15,6 +15,8 @@ there.
 For an open or draft PR, refuse and route back with `just route <this-ticket-id> invalid` before touching
 anything unless all hold: the PR title or commit subject satisfies the shared brief's commit and
 PR title convention; PR head equals the SHA `review` passed (or `verify` last passed when it ran);
+the ticket body carries exact-head check evidence at that PR head and, when `verify` ran, verify
+evidence at that head under the shared brief's guardrails and check evidence rule;
 the base is current — the PR's base is `main` for a root or the integration parent's single
 integration PR, and the integration parent's branch for a child (the shared brief's
 integration-parent rule and the `epic` skill). If that base moved, merge the base into the branch

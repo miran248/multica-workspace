@@ -22,7 +22,8 @@ Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fi
   the rule), including the commit subject and PR title against the shared brief's commit and PR
   title convention, and any baseline smell (name it and quote the hunk). A documented repo standard
   overrides the baseline; each smell is a labelled judgement call ("possible Feature Envy"),
-  never a hard violation. Skip anything tooling enforces.
+  never a hard violation. Skip anything already enforced by tooling; a finding that could be
+  tooling-enforced but is not yet enforced becomes a guardrail finding.
 
 Report the two axes side by side and do not rerank across them: code can follow every standard
 and implement the wrong thing, or do exactly what was asked and break a convention.
@@ -38,8 +39,11 @@ Answer all three before closing the review:
    does every new branch or validation name the input that breaks without it? A path outside the
    scope, or a branch no input breaks, is a finding. Prefer a type that removes a branch over a
    runtime check. Overengineering and unreachable branches are findings.
-3. **The receipts.** What did you run, and what did each command return? A check you did not run
-   is written as not run, never as passing; do not trust the implementer's summary.
+3. **The receipts.** What did you run at the exact head, and what did each command return? A
+   check you did not run is written as not run, never as passing; do not trust the implementer's
+   summary. Missing or red exact-head check evidence is a finding, and a finding that could be
+   tooling-enforced is a guardrail finding under the shared brief's guardrails and check evidence
+   rule.
 
 ## Smell baseline
 

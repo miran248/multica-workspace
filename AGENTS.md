@@ -57,15 +57,16 @@ name; the sync derives all of them from the live platform. Keep it that way.
   from the shared brief's vocabulary table, `tests/config.test.js` checks the declaration
   invariants, and `tests/consistency.test.js` rejects actor-description, skill-binding and
   shared-brief drift and enforces the shared-rule pointers and one-home checks.
-- The canonical factory rules — active tickets, idling status by declaration, live plan fields,
-  human gates, field-to-route substitution, the factory guard, persistent PR and relation watchers
-  and stopping and waiting — live once in [factory/agents/_shared.md](factory/agents/_shared.md);
-  column and actor briefs point at them. The live `merge` field defaults to `agent`: only
-  `merge: human`, set with `just field <ticket> set merge human --reason <text>`, routes a merge
-  outcome to `human_merge`, while `merge: agent` lets the `merge` actor land a verified change
-  autonomously; `risk: high` deepens verification rather than routing to the human gate, `verify`
-  defaults to `yes` for any ticket with executable behaviour (docs/config-only tickets may opt out
-  with a stated reason), and verification is the trust gate for autonomous merging.
+- The canonical factory rules — active tickets, idling statuses derived by declaration, live plan
+  fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the
+  factory guard, persistent PR and relation watchers and stopping and waiting — live once in
+  [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
+  The live `merge` field defaults to `agent`: only `merge: human`, set with `just field <ticket>
+  set merge human --reason <text>`, routes a merge outcome to `human_merge`, while `merge: agent`
+  lets the `merge` actor land a verified change autonomously; `risk: high` deepens verification
+  rather than routing to the human gate, `verify` defaults to `yes` for any ticket with executable
+  behaviour (docs/config-only tickets may opt out with a stated reason), and verification is the
+  trust gate for autonomous merging.
   The guard's canonical `[factory-guard]` instruction has one home there, is armed at ticket
   capture before the first `triage` run (`general` through the `change` skill, a human with
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
@@ -92,6 +93,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   covers the route table, desired-wakeup table and fake-`multica` convergence (second run no-op,
   persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard,
   the integration-parent guard and child closure).
+- Deterministic guardrails and exact-head check evidence follow the shared brief's guardrails and
+  check evidence rule, which defines `guardrail`; the step briefs and the `review` skill point at
+  that one rule, and `tests/consistency.test.js` keeps its definition single-homed.
 - An integration parent is an optional, thin epic under the normal Change flow with no new column
   or actor. The canonical contract lives in
   [factory/agents/_shared.md](factory/agents/_shared.md) and the method in the factory-local `epic`
