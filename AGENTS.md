@@ -125,6 +125,12 @@ name; the sync derives all of them from the live platform. Keep it that way.
   canonical instruction with the native `--instruction` flag instead of writing an external temp
   file, and `retry` writes its comment body to a unique temporary file inside the current working
   directory and removes it after the CLI call (also on failure).
+- Read-only specialists (`research`, `scout`, `debug`, `security`, `docs`, `quality`) have no
+  column: they report findings and never edit files or move the ticket. The `quality` specialist
+  checks each touched surface against its quality bar — a named comparable reference or measurable
+  threshold — and reports concrete gaps or says explicitly when no meaningful bar exists; `review`
+  invokes it through its find-matching-specialists step alongside `docs` and `security` and waits
+  for its report before deciding.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
