@@ -248,6 +248,7 @@ const OUTCOMES = {
     merged: 'done',
     'already-merged': 'done',
     'main-merged': 'review',
+    'base-merged': 'review',
     conflict: 'implement',
     'checks-failed': 'implement',
     invalid: 'implement',

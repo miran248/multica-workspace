@@ -75,6 +75,15 @@ waiting rule — pause with `## Waiting` and route to `human_reply` — and plat
 cards are scoped out of the factory briefs for now; the comparison and what a later switch would
 require live in [factory/README.md](factory/README.md).
 
+Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+report findings and never edit files or move the ticket. The `debug` specialist also has no column
+and never moves the ticket; it works read-only unless the invoking brief explicitly asks for a fix
+in the working tree. The `quality` specialist checks each touched surface against its quality bar —
+a named comparable reference or measurable threshold — and reports concrete gaps or says explicitly
+when no meaningful bar exists; `review` invokes every catalog specialist whose description matches
+a domain the diff touches, including `quality` alongside `docs` and `security`, and waits for their
+reports before deciding.
+
 ## Layout
 
 - `factory/` — the Change factory declaration:
@@ -196,7 +205,7 @@ credentials and read the live workspace state before writing anything.
    # or: node factory/sync.js --apply --project <name>
    ```
 
-   This creates or converges the workflow statuses and their colour/icon presentation, the 15
+   This creates or converges the workflow statuses and their colour/icon presentation, the 16
    actors (runtime, model, thinking level, concurrency cap, instructions including the
    vocabulary), the declared workspace skills (undeclared skills are deleted), skill assignments,
    the `Change` workflow handoffs, the workspace `Default` workflow (Change columns are removed

@@ -50,7 +50,7 @@ workspace that is still on the legacy `Factory` workflow.
    just plan --project <name>           # expect: status "configured", operations []
    ```
 
-   The apply converges the Change workflow columns (colours and icons), the 15 actors
+   The apply converges the Change workflow columns (colours and icons), the 16 actors
    (instructions, the shared vocabulary, model, thinking level, concurrency cap), the declared
    workspace skills and assignments (undeclared skills are deleted), the workflow handoffs, the
    project bindings passed with `--project` (none are bound implicitly, and every named project

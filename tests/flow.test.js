@@ -67,6 +67,7 @@ test('computeDestination covers every outcome × field combination with field-to
     ['merge', 'merged', 'DONE_OR_ROLLOUT'],
     ['merge', 'already-merged', 'DONE_OR_ROLLOUT'],
     ['merge', 'main-merged', 'review'],
+    ['merge', 'base-merged', 'review'],
     ['merge', 'conflict', 'IMPLEMENT'],
     ['merge', 'checks-failed', 'IMPLEMENT'],
     ['merge', 'invalid', 'IMPLEMENT'],

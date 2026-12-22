@@ -15,7 +15,7 @@ the base is current — the PR's base is `main` for a root or the integration pa
 integration PR, and the integration parent's branch for a child (the shared brief's
 integration-parent rule and the `epic` skill). If that base moved, merge the base into the branch
 (never rewrite): when that merges cleanly, push it, re-run checks and route back with `just route
-<this-ticket-id> main-merged` because the tree changed; when it conflicts, abort the merge so the
+<this-ticket-id> base-merged` because the tree changed; when it conflicts, abort the merge so the
 branch stays at the head that was passed, post one short comment naming the PR head, the current
 base SHA and the conflicted paths, and route with `just route <this-ticket-id> conflict` to
 resolve; the forge reports mergeable and clean, branch protections satisfied, all required checks

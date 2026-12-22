@@ -146,6 +146,14 @@ What a later switch to platform-native question cards would require:
 - Every agent-handled column has its own actor (`columns[].actor`); the human columns
   (`human_triage`, `human_implement`, `human_merge`, `human_reply`) are member-handled and the
   system positions carry no handler. `tests/config.test.js` enforces one actor per agent column.
+  Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
+  report findings and never edit files or move the ticket. The `debug` specialist also has no
+  column and never moves the ticket; it works read-only unless the invoking brief explicitly asks
+  for a fix in the working tree. The `quality` specialist checks each touched surface against its
+  quality bar — a named comparable reference or measurable threshold — and says explicitly when no
+  meaningful bar exists; `review` invokes every catalog specialist whose description matches a
+  domain the diff touches, including `quality` alongside `docs` and `security`, and waits for
+  their reports before deciding.
 
 The target repository's `AGENTS.md` is the current truth for the project a ticket changes: its
 rules, structure, operations and `## Vocabulary`. The change's PR keeps it current (`implement`,
@@ -237,7 +245,7 @@ sets declared in `retire.skills` and `retire.labels` (including `has-loop` and t
 by `--retire`: it is outside the factory and chat runs on `general`.
 
 Each actor also carries its concurrency cap (`max_concurrent_tasks`, 1–50): `1` where order matters
-(`triage` is the single dedupe door, `merge` lands on a shared main, `host` and `rollout`
+(`triage` is the single dedupe door, `merge` lands on its PR's base, `host` and `rollout`
 serialise host state and the deploy sequence), and `50` — the practical uncapped value — for every independent step
 (`spec`, `plan`, `implement`, `review`, `verify`, specialists and `general`). Columns declare
 their workspace-catalog presentation (colour and icon) in `factory/config.json`; sync creates or
