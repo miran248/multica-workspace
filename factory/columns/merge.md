@@ -20,7 +20,13 @@ reports mergeable and clean, branch protections satisfied, all required checks g
 exact head. If required checks are still running on that exact head, run `just wake
 <this-ticket-id>` to reconcile the one-shot `pr-checks` wakeup for this merge column and end the
 run without moving. If required checks failed, route back with `just route <this-ticket-id>
-checks-failed` naming the failing checks. Then squash merge through the API with the expected
+checks-failed` naming the failing checks. A child ticket's PR base is its integration parent's branch: squash merge it into that integration
+branch with the expected head SHA, which advances the integration target, and close the child
+there at `done` (the shared brief's integration-parent rule and ticket-closure rule; the
+integration parent carries deploy and rollout). A root ticket or the integration parent's single
+integration PR targets `main` and gates once after its children close; `flow.js` refuses the
+integration parent advancing to review/merge while any child is open. Then squash merge through
+the API with the expected
 head SHA and delete the branch immediately in the same run; the repo's auto-delete is the
 backstop. If the merge API rejects, nothing landed and the branch is intact: re-check the head
 and mergeable state and judge non-convergence under the shared wait-and-retry rule; retry the

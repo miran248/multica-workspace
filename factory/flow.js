@@ -3,7 +3,8 @@
  *
  *  Pure exports:
  *    computeDestination(status, outcome, fields, context?) — the outcome table plus field-to-route
- *    substitution from the live fields block.
+ *    substitution from the live fields block, the integration-parent open-child gate and child
+ *    merge closure.
  *    desiredWakeups(ticketState) — the factory-owned wakeup rules derived from live ticket state.
  *    parseFields(description), updateFieldsBlock(description, key, value, reason).
  *
@@ -27,7 +28,8 @@ const USAGE = `usage: node factory/flow.js route <ticket> <outcome>
        node factory/flow.js guard <ticket>
 
 route moves a ticket with multica issue status to the destination its outcome token resolves to
-from the live fields block, then reconciles its factory-owned wakeups.
+from the live fields block, refusing an integration parent advancing while any child is open,
+then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
 wake converges factory-owned wakeups: guard on any active ticket, the human-merge PR merged
 wakeup, the merge PR checks wakeup, blocked completion wakeups, and no stale or duplicate rules.
@@ -293,6 +295,22 @@ const RETURNABLE_STATUSES = new Set([...Object.keys(OUTCOMES), 'backlog', 'todo'
 const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged']);
 const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
 const NO_SUBSTITUTE = new Set(['human_merge:approved']);
+const ADVANCE_GATE_DESTINATIONS = new Set(['review', 'verify', 'human_merge', 'merge']);
+
+function openChildCount(context = {}) {
+  const raw = context.openChildren ?? context.openChildCount ?? context.hasOpenChildren ??
+    context.unfinishedChildren ?? context.open_children ?? context.children;
+  if (raw == null) return 0;
+  if (Array.isArray(raw)) return raw.filter(c => !isTerminalRef(c)).length;
+  if (typeof raw === 'boolean') return raw ? 1 : 0;
+  const count = Number(raw);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+}
+
+function isChildContext(context = {}) {
+  return Boolean(context.isChild ?? context.child ?? context.integrationChild ?? context.hasParent ??
+    context.parentIssueId ?? context.parentId);
+}
 
 function verifyRuns(fields) {
   return fields.risk === 'high' || fields.deploy === 'yes' || fields.verify === 'yes';
@@ -353,8 +371,14 @@ export function computeDestination(status, outcome, fields, context = {}) {
         dest = 'human_merge';
       }
     } else if (dest === 'done' && f.deploy === 'yes' && (status === 'merge' || status === 'human_merge')) {
-      dest = 'rollout';
+      if (!isChildContext(context)) dest = 'rollout';
     }
+  }
+  const openChildren = openChildCount(context);
+  const closesParent = (status === 'merge' || status === 'human_merge') &&
+    (dest === 'done' || dest === 'rollout');
+  if (openChildren > 0 && (ADVANCE_GATE_DESTINATIONS.has(dest) || closesParent)) {
+    throw new Error(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open`);
   }
   return dest;
 }
@@ -739,11 +763,17 @@ function routeCommand(ticketId, outcome) {
     return;
   }
   const fields = parseFields(issue.description ?? '');
-  const context = returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {};
+  const children = childrenList(cli(['issue', 'children', ticketId]));
+  const context = {
+    ...(returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {}),
+    openChildren: children.filter(c => !isTerminalRef(c)),
+    isChild: Boolean(issue.parent_issue_id ?? issue.parent_id ?? issue.parent),
+  };
   let destination;
   try {
     destination = computeDestination(issue.status, outcome, fields, context);
   } catch (err) {
+    if (/^integration parent\b/.test(err.message)) throw err;
     throw new Error(`stale wakeup or invalid outcome "${outcome}" for status "${issue.status}": ${err.message}`);
   }
   const moved = destination !== issue.status;

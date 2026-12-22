@@ -231,7 +231,8 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(triage, /never create a second guard/i);
   assert.doesNotMatch(triage, /\[factory-guard\] A run on this ticket/);
   assert.doesNotMatch(triage, /--instruction-file|multica issue wakeup create/);
-  assert.doesNotMatch(triage, /frozen/i);
+  assert.match(triage, /child ticket[\s\S]*integration parent's frozen, pushed branch[\s\S]*instead of `main`/);
+  assert.match(triage, /`epic` skill[\s\S]*integration-parent rule/);
   assert.doesNotMatch(triage, /\{\{status:human_implement\}\}/);
 
   const spec = norm(read('factory/columns/spec.md'));
@@ -331,6 +332,45 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(humanReply, /factory's human-decision flow under the shared brief's idling-status rule and waiting rule/);
   assert.doesNotMatch(humanReply, /woken actor records|routes the ticket back|human may also move|An agent never picks the direction/,
     'human_reply points at the shared waiting rule instead of restating it');
+});
+
+test('the integration-parent rule, epic skill and docs stay in sync without a new column or actor', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /Integration-parent rule: any active change ticket may spawn linked child change tickets when necessary and remain their integration parent under the normal Change flow — no new column or actor; the factory-local `epic` skill owns the method/);
+  assert.match(shared,
+    /parent's branch is the integration target \(the integration branch\): children are cut at triage from the parent's frozen, pushed base \(triage cuts from the integration target instead of `main`\), child PRs target the parent branch, child `merge` lands into the parent branch and closes the child there, and the parent's PR to `main` is the single integration PR that `review`, `verify` and `merge` gate once after its children close/);
+  assert.match(shared,
+    /parent stops moving the integration branch while children are active, parks with `## Blocked` and the `children-done` wakeup, and `flow\.js` refuses the parent advancing to review\/merge while any child is open/);
+  assert.match(shared,
+    /Conflicts inside a child branch are resolved by that child's `implement` against the integration target, with semantic incompatibility escalating/);
+  assert.match(shared,
+    /A child ticket's `merge` closes the child at `done` when its PR lands into the integration parent's branch; the integration parent carries deploy and rollout/);
+  const rawShared = read('factory/agents/_shared.md');
+  const section = rawShared.slice(rawShared.indexOf('## Vocabulary'));
+  assert.match(section, /^\| integration parent \|[^\n]*no new column or actor[^\n]*frozen, pushed base[^\n]*single PR to `main`[^\n]*once after its children close/m);
+  assert.match(section, /^\| integration branch \|[^\n]*frozen, pushed ticket branch[^\n]*stops moving it while children are active/m);
+  assert.match(section, /^\| child ticket \|[^\n]*linked with `--parent`[^\n]*integration branch/m);
+
+  const epic = norm(read('factory/skills/epic/SKILL.md'));
+  assert.match(epic, /^---\s+name: epic\s+description:/);
+  assert.match(epic, /no separate column, actor or second flow/);
+  assert.match(epic, /frozen, pushed base[\s\S]*Child PRs target the parent branch[\s\S]*lands into the parent branch and closes the child there/);
+  assert.match(epic, /single integration PR[\s\S]*once after all its children close/);
+  assert.match(epic, /semantic incompatibility/);
+
+  const implement = norm(read('factory/columns/implement.md'));
+  assert.match(implement, /integration parent[\s\S]*`epic` skill[\s\S]*frozen base before creating linked children/);
+  assert.match(implement, /child ticket[\s\S]*integration target[\s\S]*semantically incompatible[\s\S]*escalate/);
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge, /child ticket's PR base is its integration parent's branch[\s\S]*close the child there at `done`/);
+  assert.match(merge, /`flow\.js` refuses the integration parent advancing to review\/merge while any child is open/);
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text,
+      /integration parent[\s\S]*frozen, pushed base[\s\S]*child PRs target the parent branch[\s\S]*single integration PR[\s\S]*`flow\.js` refuses the parent advancing to review\/merge while any child is open/,
+      `${file} documents the integration-parent contract`);
+  }
 });
 
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {

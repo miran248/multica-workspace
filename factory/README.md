@@ -15,6 +15,9 @@ is bound implicitly, and every named project is preflighted before any write.
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
+- `skills/epic/SKILL.md` — factory-local skill bound to `general` `triage` `spec` `plan` `implement`
+  `review` `verify` `merge` and `rollout`: the integration-parent method under the normal flow,
+  with no new column or actor.
 - `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
   in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
   agent-handled columns, and `{{idling_columns}}` and `{{terminal_columns}}` render the derived
@@ -29,7 +32,9 @@ is bound implicitly, and every named project is preflighted before any write.
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
   `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
   `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
+  with `multica issue status` and reconciles wakeups. It reads live child links and refuses an
+  integration parent advancing to review/merge while any child is open; a child ticket's merge
+  closes the child at `done` there rather than substituting rollout. The route refuses a missing, incomplete or
   ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
   (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
   return column and reapplies field substitution. The validated `just field <ticket> set <key>
@@ -58,6 +63,21 @@ field-to-route substitution, the factory guard and stopping and waiting — live
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
+
+## Integration parents
+
+An integration parent is an optional, thin epic handled by the normal Change flow — no new column,
+actor or second flow. Any active change ticket may spawn linked child change tickets when
+necessary and remain their integration target so ordering and integration are guaranteed: the
+parent's branch is the integration target, `triage` cuts children from the parent's frozen, pushed
+base instead of `main`, child PRs target the parent branch, child `merge` lands into the parent
+branch and closes the child there, and the parent's PR to `main` is the single integration PR that
+`review`, `verify` and `merge` gate once after its children close. The parent stops moving the
+integration branch while children are active, parks with `## Blocked` and the `children-done`
+wakeup, and `flow.js` refuses the parent advancing to review/merge while any child is open;
+conflicts inside a child branch are resolved by that child's `implement` against the integration
+target, with semantic incompatibility escalating. The method lives once in the factory-local
+`epic` skill for the normal-flow actors that can own a parent.
 
 ## Commit, PR title and ticket closure
 
@@ -253,11 +273,13 @@ discovering it at run time. Skills are declared once for the whole factory: borr
 skills (`../skills/<name>/SKILL.md`) keep their frontmatter description, factory-local skills
 live under `skills/<name>/`, and each actor's skill set is converged to the skills that name it
 (`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
-the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
-legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
-`wayfinder`). The factory-local `change` skill is bound only to `general`, and the factory-local
-`review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
-in the review column.
+the declared catalogue: `--apply` deletes undeclared workspace skills, including the legacy set
+(`code-review`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`, `wayfinder`); the
+legacy `epic` skill name is reclaimed and converged to the declared factory-local `epic` skill.
+The factory-local `change` skill is bound only to `general`, the factory-local `review` skill is
+bound to `general` and `review`, so the review method can be invoked in chat or in the review
+column, and the factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement`
+`review` `verify` `merge` and `rollout`.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create`, `property update`, adding a missing
 workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with

@@ -102,7 +102,9 @@ back when it is wrong; other briefs point at this rule rather than restating it.
 Ticket closure and PR automation: a PR merge has no other default side effect — it does not start
 an agent run unless a `--until-pr merged` wakeup is registered. Ticket status is owned only by
 factory actors: only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment)
-moves a ticket to `done`. Every factory ticket carries PR auto-complete off: `general` sets it at
+moves a ticket to `done`. A child ticket's `merge` closes the child at `done` when its PR lands
+into the integration parent's branch; the integration parent carries deploy and rollout for the
+integrated change. Every factory ticket carries PR auto-complete off: `general` sets it at
 capture through the `change` skill and `triage` ensures it for every ticket entering triage,
 including tickets created without it. A human may merge the PR directly: `human_merge` may either
 move the ticket to `merge` or merge the PR and move it there. Whenever a ticket is routed to a
@@ -176,6 +178,21 @@ move it with `just route <current-ticket-id> blocked` and write its `## Blocked`
 `return:`, and run `just wake <current-ticket-id>`, which derives the `issue-done` completion
 wakeup from the live dependency and its state. `--blocked-by` alone holds the ticket; the wakeup
 reconciler is what starts you when the blocker finishes.
+
+Integration-parent rule: any active change ticket may spawn linked child change tickets when
+necessary and remain their integration parent under the normal Change flow — no new column or
+actor; the factory-local `epic` skill owns the method. The parent's branch is the integration
+target (the integration branch): children are cut at triage from the parent's frozen, pushed base
+(triage cuts from the integration target instead of `main`), child PRs target the parent branch,
+child `merge` lands into the parent branch and closes the child there, and the parent's PR to
+`main` is the single integration PR that `review`, `verify` and `merge` gate once after its
+children close. The parent stops moving the integration branch while children are active, parks
+with `## Blocked` and the `children-done` wakeup, and `flow.js` refuses the parent advancing to
+review/merge while any child is open. Conflicts inside a child branch are resolved by that
+child's `implement` against the integration target, with semantic incompatibility escalating.
+The `children-done` completion wakeup wakes the parent's assignee after its last child closes;
+the parent records the integration readback, clears the blocker and routes with `just route
+<parent-ticket-id> unblocked` to resume `implement`.
 
 Factory guard: every active ticket carries exactly one one-shot factory guard — the `guard` row
 of the wakeup reconciler, a `task.failed`, `task.cancelled` event wakeup targeting the `triage`
@@ -329,6 +346,9 @@ through a PR — never coin a second word in a brief or comment.
 | waiting block | `## Waiting` in the ticket body naming the pending item and the `return:` waiting column key; the human's reply activates the idling ticket in `human_reply` and the woken actor records the decision and routes to `return:` | — |
 | question card | the platform agent question card posted with `multica issue question ask`; scoped out of the factory briefs while `human_reply` is the factory's human-decision flow | — |
 | blocked block | `## Blocked` in the ticket body, naming the owner, the reason and the `return:` column the activated ticket routes to | blocker note |
+| integration parent | a normal change ticket that owns linked child tickets and remains their integration target: no new column or actor; its branch is the integration target, children are cut from its frozen, pushed base, child PRs target the parent branch and child merge lands there, and its single PR to `main` is gated by `review`, `verify` and `merge` once after its children close | epic ticket, parent flow |
+| integration branch | the integration parent's frozen, pushed ticket branch that `triage` cuts children from and child PRs merge into; the parent stops moving it while children are active | — |
+| child ticket | a change ticket linked with `--parent` to an integration parent; `triage` cuts its branch from the integration branch, its PR targets the parent branch, and its `merge` lands into the parent branch and closes the child there | — |
 | factory guard | the `guard` row of the wakeup reconciler, a one-shot `[factory-guard]` wakeup on `task.failed`/`task.cancelled` with a `[factory-wakeup:guard authority=wakeup]` header, armed at ticket capture and ensured by `triage`; a guard run judges non-convergence, retrying while the failure is new or progressing and escalating to `human_triage` when the same failure recurs without progress | failure hook |
 | wakeup | a persisted Multica rule (`event`, `condition` or `at`) that starts a run later | wake-up |
 | sweep | the hourly `Factory sweep` autopilot audit of in-flight tickets | heartbeat, patrol |

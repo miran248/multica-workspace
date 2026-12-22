@@ -425,6 +425,22 @@
         "general",
         "review"
       ]
+    },
+    {
+      "name": "epic",
+      "description": "Use when a change ticket owns linked child tickets and stays the integration target under the normal Change flow: freeze and push its integration branch, cut children from that base, keep one integration PR to main, and gate it once after the children close.",
+      "content": "skills/epic/SKILL.md",
+      "agents": [
+        "general",
+        "triage",
+        "spec",
+        "plan",
+        "implement",
+        "review",
+        "verify",
+        "merge",
+        "rollout"
+      ]
     }
   ]
 }
