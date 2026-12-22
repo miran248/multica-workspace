@@ -10,8 +10,9 @@ reconciler registered the human merge gate `pr-merged` wakeup targeting the `mer
 direct PR merge still continues the ticket even while it waits here. When facts change, revise a
 field with `just field <this-ticket-id> set <key> <value> --reason <text>` under the shared brief's
 field-revision rule; `risk` controls verification depth, not entry to this gate, and revising
-`merge` to `agent` lets the `merge` actor land the change instead. Approval is the decision: move
-the ticket to `merge` so the merge step handles the landing or its readback. Activity on this
+`merge` to `agent` and moving the ticket to `merge` lets the `merge` actor land the change instead.
+Approval is the decision: the move to `merge` hands the landing or its readback to the merge step.
+Activity on this
 idling gate follows the shared brief's idling-status rule: the woken actor routes with `just route`
 to the next step the activity implies, or records an answer back to `human_merge` with `just route
 <this-ticket-id> defer`.
