@@ -39,6 +39,7 @@ const FIELD_VALUES = {
   deploy: ['yes', 'no'],
   verify: ['yes', 'no'],
   implement: ['agent', 'human'],
+  merge: ['agent', 'human'],
   merge_mode: ['squash', 'merge', 'rebase'],
 };
 const TERMINAL_STATUSES = ['done', 'cancelled'];
@@ -349,7 +350,7 @@ export function computeDestination(status, outcome, fields, context = {}) {
     } else if (dest === 'merge') {
       if (verifyRuns(f) && status !== 'verify') {
         dest = 'verify';
-      } else if (f.risk === 'high') {
+      } else if (f.merge === 'human') {
         dest = 'human_merge';
       }
     } else if (dest === 'done' && f.deploy === 'yes' && (status === 'merge' || status === 'human_merge')) {

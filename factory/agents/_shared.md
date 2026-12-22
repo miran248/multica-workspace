@@ -68,17 +68,24 @@ A human decision can enter the ticket from capture onward: it is carried into `#
 creation, and any later activity while the ticket is active alters it.
 
 The fields block is live state, not a lock. Any column may revise it in place when facts change —
-raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode` —
-with `just field <ticket> set <key> <value> --reason <text>`, the validated writer that updates
-the fields block and records the one-line reason in the ticket body. Triage's values are starting
-defaults; apply a human override in place instead of leaving it for a human edit. The human gates
-(`human_implement` when `implement: human`, `human_merge` when `risk: high`) are the default routes
-for those field values, not locks; on a human gate the human's move is still the approval itself.
+raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement`, `merge` or
+`merge_mode` — with `just field <ticket> set <key> <value> --reason <text>`, the validated writer
+that updates the fields block and records the one-line reason in the ticket body. Triage's values
+are starting defaults; apply a human override in place instead of leaving it for a human edit. The
+human gates (`human_implement` when `implement: human`, `human_merge` when `merge: human`) are the
+default routes for those field values, not locks; on a human gate the human's move is still the
+approval itself. `merge` defaults to `agent`: the `merge` actor lands a verified change
+autonomously, and a human who wants to merge it sets `merge: human` with
+`just field <ticket> set merge human --reason <text>`, or records that decision from an existing
+activity channel the same way. `risk: high` deepens verification rather than routing to
+`human_merge`; `verify` defaults to `yes` for any ticket with executable behaviour, docs/config-only
+tickets may opt out with a stated reason, and verification is the trust gate for autonomous merging.
 
 Field-to-route substitution lives in the route table in `factory/flow.js` and `just route <ticket>
 <outcome>`: it reads the live fields block and resolves the outcome token to the destination,
-including `human_implement`, `human_merge`, `verify` and `rollout`. Column briefs name outcome
-tokens, never destinations or status keys.
+including `human_implement` for `implement: human`, `human_merge` for `merge: human`, `verify` when
+it runs, and `rollout` after `merge` for `deploy: yes`. Column briefs name outcome tokens, never
+destinations or status keys.
 
 Column ownership governs routing and moving only. In chat, `general` may edit or comment on any
 active ticket directly — refining its body and fields and posting findings — without going through
@@ -303,13 +310,15 @@ through a PR — never coin a second word in a brief or comment.
 | active ticket | a ticket that exists and has not reached a terminal column; any activity on a ticket idling in any column activates it, and the actor woken records the decision in place so the ticket changes whatever the change needs without asking a human first | — |
 | idling status | any non-terminal column with no agent `actor` — the system positions plus the member-handled human columns — derived from the workflow declaration; any activity on the ticket activates it | — |
 | terminal column | a column declared `terminal: true` in the workflow declaration: the ticket is finished and is not activated as idling | — |
-| human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `risk: high`, overridable by a field revision; the human's move is the approval, and activity on an idling gate ticket routes it to the next step the activity implies or records an answer back to that human column | approval stage |
+| human gate | `human_implement` and `human_merge`: the default routes for `implement: human` and `merge: human`, overridable by a field revision; the human's move is the approval, and activity on an idling gate ticket routes it to the next step the activity implies or records an answer back to that human column | approval stage |
 | human lane | steps only a human may take: owner/admin-reserved operations, secrets, account-level actions | human path |
 | lane | the ticket's route choice: `design` (spec + plan) or `fast` (straight to implement) | track |
-| risk | the ticket's plan field `low` or `high`; `high` routes to verification and a human merge gate by default and is revisable in place with a one-line reason | — |
-| plan fields | the ticket body's live fields block: `lane`, `risk`, `deploy`, `verify`, `implement`, `merge_mode`; any column may revise it in place with `just field <ticket> set <key> <value> --reason <text>` and a one-line reason (the plan's `rollback` block stays separate) | — |
+| risk | the ticket's plan field `low` or `high`; `high` deepens verification and is revisable in place with a one-line reason | — |
+| plan fields | the ticket body's live fields block: `lane`, `risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`; any column may revise it in place with `just field <ticket> set <key> <value> --reason <text>` and a one-line reason (the plan's `rollback` block stays separate) | — |
+| merge | the ticket's plan field `agent` or `human` (default `agent`): `human` is the only value that routes a merge outcome to the human merge gate `human_merge`; `agent` lets the `merge` actor land a verified change autonomously | — |
+| verify | the ticket's plan field `yes` or `no`: `yes` is the default for any ticket with executable behaviour (docs/config-only tickets may opt out with a stated reason), `risk: high` or `deploy: yes` also runs the `verify` column, and verification is the trust gate for autonomous merging with `risk: high` deepening it | — |
 | field revision | an in-place change to the fields block by any column or human override, stating a one-line reason in the ticket body through `just field` | — |
-| field-to-route substitution | the route table in `factory/flow.js` behind `just route <ticket> <outcome>`: it reads the live fields block and maps an outcome token to `human_implement` for `implement: human`, `human_merge` for `risk: high`, `verify` when it runs, and `rollout` after `merge` for `deploy: yes` | — |
+| field-to-route substitution | the route table in `factory/flow.js` behind `just route <ticket> <outcome>`: it reads the live fields block and maps an outcome token to `human_implement` for `implement: human`, `human_merge` for `merge: human` (never from `risk: high`), `verify` when it runs, and `rollout` after `merge` for `deploy: yes` | — |
 | outcome token | the token a step's brief names for its route (`satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast`, ...); `just route <ticket> <outcome>` resolves it through the route table and live fields | — |
 | run authority | the `authority=wakeup` or `authority=column` field in a generated `[factory-wakeup:<name> authority=...]` header; the shared run-authority table decides whether the wakeup instruction replaces or re-runs the column brief | — |
 | wakeup reconciler | `just wake <ticket>` and `factory/flow.js`: derive the desired factory-owned wakeups from live ticket state and converge create, update and delete to a no-op second run | — |

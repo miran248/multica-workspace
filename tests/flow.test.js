@@ -18,11 +18,13 @@ const norm = s => (s ?? '').replace(/\s+/g, ' ').trim();
 
 const FIELDS = (over = {}) => {
   const f = {
-    lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash',
+    lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge: 'agent',
+    merge_mode: 'squash',
     ...over,
   };
   return `## Fields\n\n- lane: ${f.lane}\n- risk: ${f.risk}\n- deploy: ${f.deploy}\n` +
-    `- verify: ${f.verify}\n- implement: ${f.implement}\n- merge_mode: ${f.merge_mode}\n\n` +
+    `- verify: ${f.verify}\n- implement: ${f.implement}\n- merge: ${f.merge}\n` +
+    `- merge_mode: ${f.merge_mode}\n\n` +
     `## Request\n\nDo the change.\n`;
 };
 
@@ -91,15 +93,20 @@ test('computeDestination covers every outcome × field combination with field-to
     ['deploy', ['no', 'yes']],
     ['verify', ['no', 'yes']],
     ['implement', ['agent', 'human']],
+    ['merge', ['agent', 'human']],
   ];
   const combos = values.reduce((rows, [key, vals]) =>
     rows.flatMap(row => vals.map(v => ({ ...row, [key]: v }))), [{ merge_mode: 'squash' }]);
   for (const fields of combos) {
     const verifyRuns = fields.risk === 'high' || fields.deploy === 'yes' || fields.verify === 'yes';
+    const mergeDestination = () => {
+      if (verifyRuns) return 'verify';
+      return fields.merge === 'human' ? 'human_merge' : 'merge';
+    };
     const expected = nominal => {
       if (nominal === 'IMPLEMENT') return fields.implement === 'human' ? 'human_implement' : 'implement';
-      if (nominal === 'REVIEW_SATISFIED') return verifyRuns ? 'verify' : 'merge';
-      if (nominal === 'VERIFY_PASS') return fields.risk === 'high' ? 'human_merge' : 'merge';
+      if (nominal === 'REVIEW_SATISFIED') return mergeDestination();
+      if (nominal === 'VERIFY_PASS') return fields.merge === 'human' ? 'human_merge' : 'merge';
       if (nominal === 'DONE_OR_ROLLOUT') return fields.deploy === 'yes' ? 'rollout' : 'done';
       return nominal;
     };
@@ -114,7 +121,10 @@ test('computeDestination covers every outcome × field combination with field-to
 });
 
 test('computeDestination handles scoped return outcomes, field validation and invalid input', () => {
-  const fields = { lane: 'fast', risk: 'high', deploy: 'no', verify: 'yes', implement: 'human', merge_mode: 'squash' };
+  const fields = {
+    lane: 'fast', risk: 'high', deploy: 'no', verify: 'yes', implement: 'human', merge: 'agent',
+    merge_mode: 'squash',
+  };
   assert.equal(computeDestination('host', 'host-returned', fields, { returnTo: 'implement' }), 'human_implement',
     'returned columns reapply field-to-route substitution');
   assert.equal(computeDestination('human_reply', 'reply-returned', fields, { returnTo: 'review' }), 'review');
@@ -123,8 +133,14 @@ test('computeDestination handles scoped return outcomes, field validation and in
     'blocked falls back to triage when no return: is recorded');
   assert.equal(computeDestination('human_merge', 'approved', fields), 'merge',
     'approval at the human gate moves to merge instead of substituting back to human_merge');
-  assert.equal(computeDestination('verify', 'pass', { ...fields, risk: 'high' }), 'human_merge',
-    'verify pass goes to human_merge for high risk, never back to verify');
+  assert.equal(computeDestination('verify', 'pass', { ...fields, risk: 'high' }), 'merge',
+    'high risk deepens verification but never routes the merge to the human gate');
+  assert.equal(computeDestination('verify', 'pass', { ...fields, risk: 'high', merge: 'human' }), 'human_merge',
+    'merge: human is the only field that routes a merge outcome to the human merge gate');
+  assert.equal(computeDestination('verify', 'pass', { ...fields, risk: 'low', verify: 'no', deploy: 'no' }), 'merge',
+    'merge: agent lands a verified change autonomously');
+  assert.equal(computeDestination('review', 'satisfied', { ...fields, risk: 'low', verify: 'no', deploy: 'no', merge: 'human' }), 'human_merge',
+    'review satisfied reaches the human gate when merge: human');
   assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'done' }),
     /not a returnable non-terminal column/);
   assert.throws(() => computeDestination('blocked', 'unblocked', fields, { returnTo: 'cancelled' }),
@@ -137,12 +153,14 @@ test('computeDestination handles scoped return outcomes, field validation and in
 });
 
 test('parseFields requires a complete, unambiguous live fields block', () => {
-  assert.deepEqual(parseFields(FIELDS({ lane: 'design', risk: 'high', deploy: 'yes', implement: 'human' })), {
-    lane: 'design', risk: 'high', deploy: 'yes', verify: 'no', implement: 'human', merge_mode: 'squash',
+  assert.deepEqual(parseFields(FIELDS({ lane: 'design', risk: 'high', deploy: 'yes', implement: 'human', merge: 'human' })), {
+    lane: 'design', risk: 'high', deploy: 'yes', verify: 'no', implement: 'human', merge: 'human', merge_mode: 'squash',
   });
   assert.throws(() => parseFields('## Request\n\nno fields block'), /no ## Fields block/);
   assert.throws(() => parseFields('## Fields\n\n- lane: fast\n- risk: low\n'), /missing deploy/);
+  assert.throws(() => parseFields(FIELDS().replace('- merge: agent\n', '')), /missing merge/);
   assert.throws(() => parseFields(FIELDS({ risk: 'maybe' })), /invalid risk/);
+  assert.throws(() => parseFields(FIELDS({ merge: 'maybe' })), /invalid merge/);
   assert.throws(() => parseFields(`${FIELDS()}\n## Fields\n\n- lane: fast\n`), /ambiguous "## Fields"/);
   assert.equal(parseFields(`${FIELDS()}
 \`\`\`
@@ -553,13 +571,24 @@ test('route moves with multica issue status and reconciles wakeups for the new s
   const result = f.run(['route', 't-1', 'pass']);
   assert.equal(result.status, 'applied');
   assert.equal(result.from, 'verify');
-  assert.equal(result.to, 'human_merge');
+  assert.equal(result.to, 'merge');
   const s = f.state();
-  assert.equal(s.issue.status, 'human_merge');
-  assert.ok(s.calls.some(c => /issue status t-1 human_merge/.test(c)), 'moves through multica issue status');
-  const names = s.wakeups.map(w => w.instruction.match(/^\[factory-wakeup:([^\s\]]+)/)?.[1]).sort();
-  assert.deepEqual(names, ['guard', 'pr-merged']);
+  assert.equal(s.issue.status, 'merge');
+  assert.ok(s.calls.some(c => /issue status t-1 merge/.test(c)), 'moves through multica issue status');
+  assert.deepEqual(s.wakeups.map(w => w.instruction.match(/^\[factory-wakeup:([^\s\]]+)/)?.[1]), ['guard']);
   for (const w of s.wakeups) assert.match(w.instruction, HEADER);
+
+  const gated = fixture(stateWith({
+    issue: { status: 'verify', description: FIELDS({ risk: 'high', verify: 'yes', merge: 'human' }) },
+    pull_requests: { pull_requests: [{ state: 'open' }] },
+  }));
+  const gateResult = gated.run(['route', 't-1', 'pass']);
+  assert.equal(gateResult.to, 'human_merge');
+  const gateState = gated.state();
+  assert.equal(gateState.issue.status, 'human_merge');
+  const gateNames = gateState.wakeups.map(w => w.instruction.match(/^\[factory-wakeup:([^\s\]]+)/)?.[1]).sort();
+  assert.deepEqual(gateNames, ['guard', 'pr-merged']);
+  for (const w of gateState.wakeups) assert.match(w.instruction, HEADER);
 
   const merged = fixture(stateWith({
     issue: { status: 'merge', description: FIELDS({ deploy: 'yes' }) },
@@ -762,12 +791,21 @@ test('field validates and writes the fields block plus a one-line reason, cleani
 
   const noop = f.run(['field', 't-1', 'set', 'risk', 'high', '--reason', 'same value']);
   assert.equal(noop.status, 'configured');
+
+  const merge = f.run(['field', 't-1', 'set', 'merge', 'human', '--reason', 'human will merge this change']);
+  assert.equal(merge.status, 'applied');
+  assert.equal(merge.from, 'agent');
+  assert.equal(merge.to, 'human');
+  assert.equal(parseFields(f.state().issue.description).merge, 'human');
+  assert.match(f.state().issue.description, /- merge agent -> human: human will merge this change/);
 });
 
 test('field rejects unknown keys, invalid values and a missing reason before writing', () => {
   const f = fixture();
   assert.throws(() => f.run(['field', 't-1', 'set', 'risk', 'maybe', '--reason', 'x']),
     err => /invalid risk value/.test(String(err.stderr || err.message)));
+  assert.throws(() => f.run(['field', 't-1', 'set', 'merge', 'maybe', '--reason', 'x']),
+    err => /invalid merge value/.test(String(err.stderr || err.message)));
   assert.throws(() => f.run(['field', 't-1', 'set', 'bogus', 'yes', '--reason', 'x']),
     err => /unknown field/.test(String(err.stderr || err.message)));
   assert.throws(() => f.run(['field', 't-1', 'set', 'risk', 'high']),

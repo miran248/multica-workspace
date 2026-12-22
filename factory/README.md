@@ -27,7 +27,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 - `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
-  `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
+  `merge: human` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
   `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
   with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
   ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
@@ -58,6 +58,13 @@ field-to-route substitution, the factory guard and stopping and waiting — live
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
+
+The live `merge` field defaults to `agent`: with `merge: agent` the `merge` actor lands a verified
+change autonomously; only `merge: human`, set with `just field <ticket> set merge human --reason
+<text>`, routes a merge outcome to `human_merge`. Verification is the trust gate for autonomous merging and
+is decoupled from human approval: `verify` defaults to `yes` for any ticket with executable
+behaviour (docs/config-only tickets may opt out with a stated reason), and `risk: high` deepens
+verification rather than routing to the human gate.
 
 ## Commit, PR title and ticket closure
 
