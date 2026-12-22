@@ -197,7 +197,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop\. Non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress\. There are no numeric step budgets; the `\[factory-guard\]`, `merge` and `review` all judge non-convergence under this rule/);
   assert.match(shared,
-    /Child and dependency wakeup rule:[\s\S]*move it with `just route <current-ticket-id> blocked` and name the child in its `## Blocked` block; `just wake <current-ticket-id>` derives the `children-done` completion wakeup[\s\S]*move it with `just route <current-ticket-id> blocked` and write its `## Blocked` block with `return:`, and run `just wake <current-ticket-id>`, which derives the `issue-done` completion wakeup/);
+    /Child and dependency wakeup rule:[\s\S]*move it with `just route <current-ticket-id> blocked` and name the child in its `## Blocked` block; `just wake <current-ticket-id>` derives the persistent continuous `children-done` watcher[\s\S]*kept alive until the ticket reaches a terminal column or the relation is gone[\s\S]*move it with `just route <current-ticket-id> blocked` and write its `## Blocked` block with `return:`, and run `just wake <current-ticket-id>`, which derives the persistent continuous `issue-done` watcher[\s\S]*kept alive until the ticket reaches a terminal column or the relation is gone/);
   assert.match(shared,
     /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
   assert.match(shared,
@@ -210,7 +210,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
 test('column and actor briefs point at the shared rules and keep one home', () => {
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /use the `change` skill rather than editing in chat/);
-  assert.match(general, /it owns capture[\s\S]*creating the ticket, arming its one-shot failure guard with `just guard <ticket-id>` from the shared brief's canonical `\[factory-guard\]` instruction before the first `triage` run[\s\S]*moving the new ticket to `triage`, where the `triage` actor owns the fields, the branch, the lane and the route from there/);
+  assert.match(general, /it owns capture[\s\S]*creating the ticket, arming its persistent continuous failure guard with `just guard <ticket-id>` from the shared brief's canonical `\[factory-guard\]` instruction before the first `triage` run[\s\S]*moving the new ticket to `triage`, where the `triage` actor owns the fields, the branch, the lane and the route from there/);
   assert.match(general, /shared brief's active-ticket and idling-status rules[\s\S]*edit or comment directly[\s\S]*without going through its column actor/);
   assert.match(general, /record a human's chat decision on any active ticket directly, applying the workflow move it implies directly instead of asking for another confirmation and leaving a human gate's approval move to the human/);
   assert.match(general, /active-ticket rule authorizes workflow-mandated mutations[\s\S]*arming the factory guard, recording a decision and retrying a failed column[\s\S]*without a separate confirmation/);
@@ -226,7 +226,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage, /starting defaults; the shared brief's field-revision rule governs later revisions and human overrides/);
   assert.match(triage, /shared brief's `## Blocked` block with `return: triage` and route with `just route <this-ticket-id> blocked`/);
-  assert.match(triage, /Before you route to an agent column, ensure the ticket's one-shot failure guard exists with `just guard <this-ticket-id>`/);
+  assert.match(triage, /Before you route to an agent column, ensure the ticket's persistent continuous failure guard exists with `just guard <this-ticket-id>`/);
   assert.match(triage, /reuses the guard armed at capture[\s\S]*converges it in place to the shared brief's canonical `\[factory-guard\]` instruction[\s\S]*keeps exactly one guard on the ticket so it stays effective for later columns/);
   assert.match(triage, /never create a second guard/i);
   assert.doesNotMatch(triage, /\[factory-guard\] A run on this ticket/);
@@ -266,20 +266,20 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(review, /route with `just route <this-ticket-id> escalate`/);
   assert.doesNotMatch(review, /max 3 rounds|at most 3|on the 4th/);
   assert.match(review, /When satisfied, route with `just route <this-ticket-id> satisfied`/);
-  assert.match(review, /reconciles the human merge gate `pr-merged` wakeup/);
+  assert.match(review, /reconciles the human merge gate `pr-merged` watcher/);
   assert.doesNotMatch(review, /`security` and\/or `docs`/);
   assert.doesNotMatch(review, /\{\{status:human_implement\}\}|when `risk: high`/);
   assert.doesNotMatch(review, /## Host request/);
 
   const verify = norm(read('factory/columns/verify.md'));
   assert.match(verify, /On pass, route with `just route <this-ticket-id> pass`/);
-  assert.match(verify, /reconciles the human merge gate `pr-merged` wakeup/);
+  assert.match(verify, /reconciles the persistent `pr-merged` watcher/);
   assert.doesNotMatch(verify, /human_implement|## Host request/);
 
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge, /same rejection recurs without progress/);
   assert.match(merge, /never retry an identical failure in a loop/);
-  assert.match(merge, /run `just wake <this-ticket-id>` to reconcile the one-shot `pr-checks` wakeup/);
+  assert.match(merge, /run `just wake <this-ticket-id>` to reconcile the persistent `pr-checks` watcher/);
   assert.match(merge, /Route with `just route <this-ticket-id> merged`/);
   assert.doesNotMatch(merge, /retry the call once|retry budget|loop retries in one run/i);
   assert.doesNotMatch(merge, /\{\{status:human_implement\}\}|\{\{status:rollout\}\}/);
@@ -359,7 +359,7 @@ test('the shared brief scopes platform question cards out of the human-decision 
 test('the factory guard has one home and is armed at capture without a separate confirmation', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /Workflow-mandated mutations on an active ticket[\s\S]*arming the factory guard, recording a decision and retrying a failed column[\s\S]*authorized without a separate confirmation/);
-  assert.match(shared, /Factory guard: every active ticket carries exactly one one-shot factory guard[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
+  assert.match(shared, /Factory guard: every active ticket carries exactly one persistent continuous factory guard[\s\S]*kept alive and re-armed after firing until the ticket reaches a terminal column[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
   assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment: `just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
   assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
   assert.match(shared, /If the same failure recurs without progress, or the ticket is not in an agent-handled column, move it to human_triage[\s\S]*never retry an identical failure in a loop/);
@@ -370,8 +370,8 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.doesNotMatch(triageConfig.description, /\barm(?:s|ing)? the failure guard\b/);
 
   const change = norm(read('factory/skills/change/SKILL.md'));
-  assert.match(change, /Before moving it to `triage`, arm the ticket's one-shot failure guard with `just guard <ticket-id>`/);
-  assert.match(change, /shared brief's canonical `\[factory-guard\]` instruction into a one-shot `task\.failed,task\.cancelled` event wakeup targeting the `triage` actor/);
+  assert.match(change, /Before moving it to `triage`, arm the ticket's persistent continuous failure guard with `just guard <ticket-id>`/);
+  assert.match(change, /shared brief's canonical `\[factory-guard\]` instruction into a continuous `task\.failed,task\.cancelled` event wakeup targeting the `triage` actor/);
   assert.match(change, /workflow-mandated mutation on an active ticket, authorized without a separate confirmation/);
   assert.doesNotMatch(change, /\[factory-guard\] A run on this ticket/);
   assert.doesNotMatch(change, /--instruction-file/);
@@ -569,7 +569,7 @@ test('routing to a human merge gate registers the merged-PR wakeup and the alrea
   assert.doesNotMatch(shared, /routing with an open linked PR/,
     'the field-to-route bullet points at the wakeup rule instead of restating its trigger');
   assert.match(shared,
-    /Whenever a ticket is routed to a human merge gate \(`human_merge`\) with an open linked PR — including when a route naming `merge` substitutes there — `just route` and `just wake <ticket>` reconcile the one-shot `pr-merged` wakeup \(`--until-pr merged`\) targeting the `merge` actor with its `\[factory-wakeup:pr-merged authority=wakeup\]` instruction/);
+    /Whenever a ticket is routed to a human merge gate \(`human_merge`\) with an open linked PR — including when a route naming `merge` substitutes there — `just route` and `just wake <ticket>` reconcile the persistent `pr-merged` watcher \(`--until-pr merged`\) targeting the `merge` actor with its `\[factory-wakeup:pr-merged authority=wakeup\]` instruction/);
   assert.doesNotMatch(shared, /merged SHA is the approved head/,
     'the already-merged check compares the PR merged head, not the squash commit SHA');
 
@@ -589,13 +589,13 @@ test('routing to a human merge gate registers the merged-PR wakeup and the alrea
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
   assert.match(humanMerge,
-    /shared brief's ticket-closure and PR-automation rule registered the human merge gate `pr-merged` wakeup targeting the `merge` actor|wakeup reconciler registered the human merge gate `pr-merged` wakeup targeting the `merge` actor/);
+    /wakeup reconciler keeps the persistent `pr-merged` watcher targeting the `merge` actor/);
 
   const factoryReadme = norm(read('factory/README.md'));
   assert.match(factoryReadme,
     /accepts an open PR or an already-merged linked PR at the approved head under the shared brief's already-merged check and readback/);
   assert.match(factoryReadme,
-    /routing to `human_merge` registers the shared brief's human merge gate wakeup/);
+    /the persistent `pr-merged` watcher continues the ticket on a direct human merge/);
 
   const agents = norm(read('AGENTS.md'));
   assert.match(agents,
@@ -674,6 +674,56 @@ test('capture and triage keep PR auto-complete off and rollout verifies the rele
   assert.match(rollout, /do not attempt a rollback because nothing was deployed/);
   assert.match(rollout, /On any failure after the switch or deploy, execute the rollback command first/);
   assert.match(rollout, /shared brief's ticket-closure rule/);
+});
+
+test('persistent PR and relation watchers, the status-agnostic conflict route and the non-GitHub fallback are documented', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /Every factory-owned rule is persistent and continuous: `just wake` keeps it alive and re-armed after firing until the ticket reaches a terminal column, removing it only then or — for a PR or relation watcher — when its PR or relation is gone/);
+  assert.match(shared,
+    /Persistent PR and relation watchers: every open linked pull request is watched from any active column, not only in `merge` or `human_merge`/);
+  assert.match(shared,
+    /`pr-conflicts` \(`--until-pr conflicts`, continuous\) wakes the ticket's `implement` actor to run `just route <ticket> conflict`, a status-agnostic and stale-safe rework route valid from any active column/);
+  assert.match(shared,
+    /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) resumes the current gate's preflight or verification/);
+  assert.match(shared,
+    /`pr-merged` \(`--until-pr merged`, continuous\) wakes the `merge` actor for ticket closure or integration handoff/);
+  assert.match(shared,
+    /`children-done` and `issue-done` stay continuous while an open child or non-terminal blocker exists/);
+  assert.match(shared,
+    /On forges where `--until-pr conflicts` is unsupported \(it is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts\), the fallback is the hourly Factory sweep[\s\S]*just route <ticket> conflict[\s\S]*`multica issue pull-requests <ticket>` mergeability check/);
+  assert.doesNotMatch(shared, /one-shot[^ ]* factory guard|one-shot `pr-merged`|one-shot `pr-checks`/,
+    'factory-owned wakeups are no longer one-shot');
+
+  const readme = norm(read('README.md'));
+  assert.match(readme, /Every factory-owned wakeup is persistent and continuous until the ticket reaches a terminal column or its PR\/relation is gone/);
+  assert.match(readme, /`pr-conflicts`[\s\S]*status-agnostic, stale-safe `conflict`[\s\S]*`pr-checks`[\s\S]*`pr-merged`/);
+  assert.match(readme, /`--until-pr conflicts` is unsupported \(it is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts\)[\s\S]*hourly sweep[\s\S]*multica issue pull-requests <ticket>/);
+
+  const agents = norm(read('AGENTS.md'));
+  assert.match(agents, /Every factory-owned rule is persistent and continuous[\s\S]*terminal column[\s\S]*`pr-conflicts`, `pr-checks` and `pr-merged` PR watchers cover every open linked PR for the whole active life of its ticket/);
+  assert.match(agents, /status-agnostic, stale-safe `conflict` rework route[\s\S]*`--until-pr conflicts` is unsupported[\s\S]*GitHub-only[\s\S]*Forgejo, Gitea and GitLab[\s\S]*hourly sweep/);
+
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /## Persistent PR and relation watchers[\s\S]*whole active life of its ticket, not only while the ticket sits in `merge` or `human_merge`/);
+  assert.match(factoryReadme, /persistent continuous factory-owned PR rules for `--until-pr conflicts`, `--until-pr checks` and `--until-pr merged`[\s\S]*status-agnostic, stale-safe `conflict` route[\s\S]*stays alive and re-armed after firing until the ticket reaches a terminal column, removing it only then or when the relation\/PR is gone/);
+  assert.match(factoryReadme, /`--until-pr conflicts` is GitHub-only; Forgejo, Gitea and GitLab PR snapshots do not report conflicts[\s\S]*fallback is the hourly `Factory sweep`[\s\S]*mergeable_state` `dirty`[\s\S]*just route <ticket> conflict/);
+
+  const sweep = norm(read('factory/sweep.md'));
+  assert.match(sweep, /`--until-pr conflicts` is unsupported \(Forgejo, Gitea or GitLab; the conflict condition is GitHub-only\)[\s\S]*mergeable_state` `dirty`[\s\S]*just route <ticket> conflict/);
+  assert.match(sweep, /On GitHub the persistent `pr-conflicts` watcher already handles this/);
+
+  const implement = norm(read('factory/columns/implement.md'));
+  assert.match(implement, /persistent `pr-conflicts` watcher[\s\S]*conflicts with its base[\s\S]*`conflict` outcome is status-agnostic and stale-safe/);
+  const verify = norm(read('factory/columns/verify.md'));
+  assert.match(verify, /persistent `pr-checks` watcher resumes this column/);
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge, /persistent `pr-checks` watcher[\s\S]*`pr-checks` and `pr-merged` watchers still apply[\s\S]*mergeable_state/);
+
+  const vocab = read('factory/agents/_shared.md').slice(read('factory/agents/_shared.md').indexOf('## Vocabulary'));
+  assert.match(vocab, /^\| PR watcher \|/m);
+  assert.match(vocab, /^\| conflict\/rework route \|/m);
+  assert.match(vocab, /^\| factory guard \|[^\n]*persistent continuous[^\n]*terminal column/m);
 });
 
 test('the commit convention has one brief home and factory docs stay anonymous and current', () => {

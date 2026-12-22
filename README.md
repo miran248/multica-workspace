@@ -63,6 +63,15 @@ starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
 run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
 to `human_triage` when the same failure or finding recurs without progress, with "never retry an
 identical failure in a loop" as the safety line.
+Every factory-owned wakeup is persistent and continuous until the ticket reaches a terminal
+column or its PR/relation is gone: every open linked PR is watched for the whole active life of
+its ticket by `pr-conflicts` (waking `implement` for the status-agnostic, stale-safe `conflict`
+rework route), `pr-checks` (resuming the current gate's preflight or verification) and
+`pr-merged` (waking `merge` for closure or integration handoff), while `children-done` and
+`issue-done` stay alive while an open child or non-terminal blocker exists. On forges where
+`--until-pr conflicts` is unsupported (it is GitHub-only; Forgejo, Gitea and GitLab do not detect
+PR conflicts), the fallback is the hourly sweep's linked-PR mergeability check routing `conflict`
+plus a direct `multica issue pull-requests <ticket>` check by the actors touching the PR.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
 waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
@@ -85,9 +94,12 @@ require live in [factory/README.md](factory/README.md).
     across all visible workspaces or selected workspace names/IDs.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
-    substitution behind `just route` (fail-closed fields block, scoped return tokens), the
-    validated fields-block writer behind `just field`, the pure desired-wakeup table behind
-    `just wake`, and the guard row behind `just guard`.
+    substitution behind `just route` (fail-closed fields block, scoped return tokens, the
+    status-agnostic and stale-safe universal `conflict` route), the validated fields-block writer
+    behind `just field`, the pure desired-wakeup table behind `just wake` (persistent continuous
+    `guard`, PR watchers for every open linked PR, and `children-done`/`issue-done` relation
+    watchers kept alive until terminal or relation/PR gone), and the guard row behind `just
+    guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.

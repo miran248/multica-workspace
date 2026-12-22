@@ -147,7 +147,7 @@ function fixture(t, initialState = stateWith()) {
   return { run, state, saveState, workdir };
 }
 
-test('guard creates the one-shot failure guard from the shared brief canonical instruction', t => {
+test('guard creates the persistent continuous failure guard from the shared brief canonical instruction', t => {
   const f = fixture(t);
   const result = f.run(['guard', 't-1']);
   assert.equal(result.status, 'applied');
@@ -157,7 +157,7 @@ test('guard creates the one-shot failure guard from the shared brief canonical i
   const [w] = s.wakeups;
   assert.equal(w.kind, 'event');
   assert.deepEqual([...w.event_types].sort(), ['task.cancelled', 'task.failed']);
-  assert.equal(w.mode, 'once');
+  assert.equal(w.mode, 'continuous');
   assert.equal(w.agent_id, 'ag-triage', 'guard targets the triage actor resolved from live agents');
   assert.equal(w.enabled, true);
   assert.equal(norm(w.instruction), canonicalFromShared());
@@ -169,7 +169,7 @@ test('guard reuses one canonical guard in place, re-enables or converges it, and
   const canonical = canonicalFromShared();
   const guard = extra => ({
     id: 'w-keep', issue_id: 't-1', kind: 'event',
-    event_types: ['task.failed', 'task.cancelled'], mode: 'once',
+    event_types: ['task.failed', 'task.cancelled'], mode: 'continuous',
     agent_id: 'ag-triage', instruction: canonical, enabled: true, disabled_at: null,
     created_at: '2026-01-01T00:00:00Z', ...extra,
   });
@@ -207,7 +207,7 @@ test('guard reuses one canonical guard in place, re-enables or converges it, and
   assert.equal(after.length, 1);
   assert.equal(after[0].id, 'w-keep');
   assert.equal(after[0].agent_id, 'ag-triage');
-  assert.equal(after[0].mode, 'once');
+  assert.equal(after[0].mode, 'continuous');
   assert.deepEqual([...after[0].event_types].sort(), ['task.cancelled', 'task.failed']);
   assert.equal(after[0].instruction, canonical);
   assert.equal(after[0].enabled, true);

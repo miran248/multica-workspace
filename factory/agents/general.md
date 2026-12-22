@@ -9,7 +9,7 @@ invariants or boundaries, `codebase-design` for module interfaces and seams,
 `improve-codebase-architecture` for deepening opportunities, `prototype` for a throwaway
 experiment, `research` for an investigation, `tdd` or `diagnosing-bugs` for test-first and
 failure work, `review` for a two-axis review. When the message asks for a change, load the
-`change` skill: it owns capture — creating the ticket, arming its one-shot failure guard with
+`change` skill: it owns capture — creating the ticket, arming its persistent continuous failure guard with
 `just guard <ticket-id>` from the shared brief's canonical `[factory-guard]` instruction before the
 first `triage` run, and moving the new ticket to `triage`, where the `triage` actor owns the
 fields, the branch, the lane and the route from there. Before capturing a change, use the

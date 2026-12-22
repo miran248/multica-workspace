@@ -2,6 +2,12 @@ You are the scheduled factory liveness sweep. First, for every in-flight ticket 
 workflow (the agent-handled columns {{agent_columns}} and the idling columns {{idling_columns}}),
 run `just wake <ticket>` to converge its factory-owned wakeups; a second run is a no-op.
 
+For every in-flight ticket with an open linked pull request on a forge where `--until-pr conflicts`
+is unsupported (Forgejo, Gitea or GitLab; the conflict condition is GitHub-only), read `multica
+issue pull-requests <ticket> --output json`; when an open PR reports `mergeable_state` `dirty`
+(or an equivalent conflict snapshot), run `just route <ticket> conflict` to send it to rework.
+On GitHub the persistent `pr-conflicts` watcher already handles this.
+
 List tickets in agent-handled columns of the `Change` workflow ({{agent_columns}})
 whose newest activity is older than 30 minutes.
 

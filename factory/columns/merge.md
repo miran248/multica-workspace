@@ -18,8 +18,10 @@ the head that was passed, post one short comment naming the PR head, the current
 the conflicted paths, and route with `just route <this-ticket-id> conflict` to resolve; the forge
 reports mergeable and clean, branch protections satisfied, all required checks green on that
 exact head. If required checks are still running on that exact head, run `just wake
-<this-ticket-id>` to reconcile the one-shot `pr-checks` wakeup for this merge column and end the
-run without moving. If required checks failed, route back with `just route <this-ticket-id>
+<this-ticket-id>` to reconcile the persistent `pr-checks` watcher for this merge column and end
+the run without moving. On forges where `--until-pr conflicts` is unsupported, the persistent
+`pr-checks` and `pr-merged` watchers still apply; re-check `mergeable_state` from `multica issue
+pull-requests <this-ticket-id>` before preflight under the shared brief's PR watcher fallback. If required checks failed, route back with `just route <this-ticket-id>
 checks-failed` naming the failing checks. Then squash merge through the API with the expected
 head SHA and delete the branch immediately in the same run; the repo's auto-delete is the
 backstop. If the merge API rejects, nothing landed and the branch is intact: re-check the head

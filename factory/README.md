@@ -38,10 +38,14 @@ is bound implicitly, and every named project is preflighted before any write.
   missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
   duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
   known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
-  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
-  rows are the guard on any active ticket, `pr-merged` for `human_merge` with an open linked PR,
-  `pr-checks` for `merge` while checks are pending, `children-done`/`issue-done` for `blocked`
-  with a child or dependency, and guard-only for the other columns and human gates.
+  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header;
+  every factory-owned rule is persistent and continuous, kept alive and re-armed after firing
+  until the ticket reaches a terminal column, and removed only then or when its PR/relation is
+  gone. The rows are the `guard` on any active ticket, the `pr-conflicts`, `pr-checks` and
+  `pr-merged` watchers for every open linked PR on any active ticket (conflicts wake `implement`
+  for the status-agnostic, stale-safe `conflict` rework route, checks finish/fail resume the
+  current gate's preflight or verification, merge wakes `merge` for closure or integration
+  handoff), and `children-done`/`issue-done` while an open child or non-terminal blocker exists.
 - `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
   agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
   `Retry this column's step after the failed run.`, with optional `--marker`, `--message` and
@@ -49,6 +53,22 @@ is bound implicitly, and every named project is preflighted before any write.
   `guard` delegates to the guard row of the wakeup reconciler. It stays inside Multica CLI 0.17.0's
   workdir-only file rule: `retry` writes its comment body to a unique temporary file under the
   current working directory that is removed afterward.
+
+## Persistent PR and relation watchers
+
+Every open linked pull request is watched for the whole active life of its ticket, not only while
+the ticket sits in `merge` or `human_merge`. The wakeup reconciler derives persistent continuous
+factory-owned PR rules for `--until-pr conflicts`, `--until-pr checks` and `--until-pr merged`:
+conflicts wake the owning ticket's `implement` actor to run the status-agnostic, stale-safe
+`conflict` route to rework from any active column; checks completion or failure resumes the
+current gate's preflight or verification; merge wakes `merge` for ticket closure or integration
+handoff. Every factory-owned wakeup — `guard`, the PR watchers, `children-done` and `issue-done` —
+stays alive and re-armed after firing until the ticket reaches a terminal column, removing it only
+then or when the relation/PR is gone. `--until-pr conflicts` is GitHub-only; Forgejo, Gitea and
+GitLab PR snapshots do not report conflicts, so the documented fallback is the hourly `Factory
+sweep` re-reading each in-flight ticket's linked PRs and routing a `mergeable_state` `dirty` PR
+with `just route <ticket> conflict`, plus a direct `multica issue pull-requests <ticket>`
+mergeability check by the actors touching the PR.
 
 ## Active tickets and plan fields
 
@@ -66,9 +86,9 @@ The commit and PR title convention and the ticket-closure and PR-automation rule
 implements those rules: `implement` titles the PR under the convention, `review` checks it under
 Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
 approved head under the shared brief's already-merged check and readback, capture and `triage`
-keep PR auto-complete off, routing to `human_merge` registers the shared brief's human merge gate
-wakeup so a direct human merge still continues the ticket, `human_merge` may merge the PR
-directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
+keep PR auto-complete off, the persistent `pr-merged` watcher continues the ticket on a direct
+human merge, `human_merge` may merge the PR directly, and only the declared ticket-closure actors
+move a ticket to `done`. For `deploy: yes`,
 `rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
 and that production serves it; a missing release is a rollout failure routed to `human_triage`
 for fix-forward.

@@ -9,6 +9,7 @@ import {
   canonicalGuardInstruction,
   computeDestination,
   desiredWakeups,
+  outcomesFor,
   parseFields,
 } from '../factory/flow.js';
 
@@ -131,9 +132,27 @@ test('computeDestination handles scoped return outcomes, field validation and in
     /not a returnable non-terminal column/);
   assert.throws(() => computeDestination('review', 'nope', fields), /not valid/);
   assert.throws(() => computeDestination('nope', 'satisfied', fields), /unknown status/);
+  assert.throws(() => computeDestination('done', 'conflict', fields), /unknown status/);
+  assert.throws(() => computeDestination('nope', 'conflict', fields), /unknown status/);
   assert.throws(() => computeDestination('host', 'host-returned', fields), /return: column key/);
   assert.throws(() => computeDestination('implement', 'green', { ...fields, risk: 'maybe' }), /invalid risk/);
   assert.throws(() => computeDestination('review', 'satisfied', { ...fields, merge_mode: undefined }), /missing plan field "merge_mode"/);
+});
+
+test('the conflict rework outcome is status-agnostic and substitutes implement', () => {
+  const fields = { lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash' };
+  const active = ['backlog', 'todo', 'triage', 'spec', 'plan', 'implement', 'review', 'verify',
+    'host', 'merge', 'rollout', 'human_triage', 'human_implement', 'human_reply', 'blocked', 'human_merge'];
+  for (const status of active) {
+    assert.equal(computeDestination(status, 'conflict', fields), 'implement', `${status} conflict rework`);
+  }
+  assert.equal(computeDestination('review', 'conflict', { ...fields, implement: 'human' }), 'human_implement',
+    'conflict rework substitutes human_implement when implement: human');
+  assert.equal(computeDestination('human_merge', 'conflict', fields), 'implement',
+    'conflict rework is not blocked by the human merge gate');
+  assert.ok(outcomesFor('backlog').includes('conflict'), 'backlog exposes the universal conflict outcome');
+  assert.ok(outcomesFor('todo').includes('conflict'), 'todo exposes the universal conflict outcome');
+  assert.equal(outcomesFor('done'), null, 'terminal statuses expose no outcomes');
 });
 
 test('parseFields requires a complete, unambiguous live fields block', () => {
@@ -161,6 +180,8 @@ const AGENTS = [
   { id: 'ag-triage', name: 'triage' },
   { id: 'ag-merge', name: 'merge' },
   { id: 'ag-implement', name: 'implement' },
+  { id: 'ag-review', name: 'review' },
+  { id: 'ag-verify', name: 'verify' },
 ];
 
 function ticketState(over = {}) {
@@ -181,7 +202,7 @@ function names(rules) {
   return rules.map(r => r.name).sort();
 }
 
-test('desiredWakeups keeps exactly the guard on active tickets and no rules on terminal tickets', () => {
+test('desiredWakeups keeps a persistent continuous guard on active tickets and no rules on terminal tickets', () => {
   const active = ['backlog', 'todo', 'triage', 'spec', 'plan', 'implement', 'review', 'verify',
     'host', 'merge', 'rollout', 'human_triage', 'human_implement', 'human_reply', 'human_merge'];
   for (const status of active) {
@@ -189,7 +210,7 @@ test('desiredWakeups keeps exactly the guard on active tickets and no rules on t
     assert.deepEqual(names(rules), ['guard'], `${status}: guard only without a matching condition`);
     assert.equal(rules[0].agentId, 'ag-triage');
     assert.deepEqual(rules[0].eventTypes, ['task.cancelled', 'task.failed']);
-    assert.equal(rules[0].mode, 'once');
+    assert.equal(rules[0].mode, 'continuous', `${status}: guard stays alive after firing`);
     assert.equal(rules[0].instruction, canonicalGuardInstruction());
     assert.match(rules[0].instruction, /^\[factory-wakeup:guard authority=wakeup\] \[factory-guard\]/);
   }
@@ -198,53 +219,63 @@ test('desiredWakeups keeps exactly the guard on active tickets and no rules on t
   }
 });
 
-test('desiredWakeups adds the human merge gate pr-merged row only for human_merge with an open PR', () => {
+test('desiredWakeups derives persistent PR watchers for every open linked PR across active columns', () => {
+  const active = ['backlog', 'todo', 'triage', 'spec', 'plan', 'implement', 'review', 'verify',
+    'host', 'merge', 'rollout', 'human_triage', 'human_implement', 'human_reply', 'human_merge'];
   const open = [{ state: 'open', checks_running: 0, checks_failed: 0, checks_passed: 0, checks_total: 0 }];
-  const base = ticketState();
-  const atGate = desiredWakeups(ticketState({
-    ticket: { ...base.ticket, status: 'human_merge' }, pullRequests: { pull_requests: open },
+  for (const status of active) {
+    const rules = desiredWakeups(ticketState({
+      ticket: { ...ticketState().ticket, status },
+      pullRequests: { pull_requests: open },
+    }));
+    assert.deepEqual(names(rules), ['guard', 'pr-checks', 'pr-conflicts', 'pr-merged'], status);
+    for (const rule of rules) {
+      assert.equal(rule.mode, 'continuous', `${status}/${rule.name}: persistent after firing`);
+      assert.equal(rule.expiresIn, undefined, `${status}/${rule.name}: no expiry`);
+      assert.equal(rule.expiresInSeconds, undefined, `${status}/${rule.name}: no expiry`);
+    }
+    const conflicts = rules.find(r => r.name === 'pr-conflicts');
+    assert.equal(conflicts.agentId, 'ag-implement');
+    assert.deepEqual(conflicts.condition, { type: 'pull_request', event: 'conflicts' });
+    assert.match(conflicts.instruction, /^\[factory-wakeup:pr-conflicts authority=wakeup\]/);
+    assert.match(conflicts.instruction, /just route MIR-1 conflict/);
+    const checks = rules.find(r => r.name === 'pr-checks');
+    assert.deepEqual(checks.condition, { type: 'pull_request', event: 'checks' });
+    assert.match(checks.instruction, /^\[factory-wakeup:pr-checks authority=column\]/);
+    assert.match(checks.instruction, /preflight|verification/);
+    const merged = rules.find(r => r.name === 'pr-merged');
+    assert.equal(merged.agentId, 'ag-merge');
+    assert.deepEqual(merged.condition, { type: 'pull_request', event: 'merged' });
+    assert.match(merged.instruction, /^\[factory-wakeup:pr-merged authority=wakeup\]/);
+    assert.match(merged.instruction, /already-merged/);
+  }
+  const verify = desiredWakeups(ticketState({
+    ticket: { ...ticketState().ticket, status: 'verify' },
+    pullRequests: { pull_requests: open },
   }));
-  assert.deepEqual(names(atGate), ['guard', 'pr-merged']);
-  const rule = atGate.find(r => r.name === 'pr-merged');
-  assert.equal(rule.agentId, 'ag-merge');
-  assert.deepEqual(rule.condition, { type: 'pull_request', event: 'merged' });
-  assert.match(rule.instruction, /^\[factory-wakeup:pr-merged authority=wakeup\]/);
+  assert.equal(verify.find(r => r.name === 'pr-checks').agentId, 'ag-verify',
+    'checks during verify resume the verify column');
+  const merge = desiredWakeups(ticketState({
+    ticket: { ...ticketState().ticket, status: 'merge' },
+    pullRequests: { pull_requests: open },
+  }));
+  assert.equal(merge.find(r => r.name === 'pr-checks').agentId, 'ag-merge',
+    'checks during merge resume the merge preflight');
 
-  const merged = desiredWakeups(ticketState({
-    ticket: { ...base.ticket, status: 'human_merge' },
+  const closed = desiredWakeups(ticketState({
+    ticket: { ...ticketState().ticket, status: 'implement' },
+    pullRequests: [{ state: 'closed' }],
+  }));
+  assert.deepEqual(names(closed), ['guard'], 'a closed PR removes its watchers');
+  const mergedPr = desiredWakeups(ticketState({
+    ticket: { ...ticketState().ticket, status: 'human_merge' },
     pullRequests: [{ state: 'merged', merged_at: '2026-01-01T00:00:00Z' }],
   }));
-  assert.deepEqual(names(merged), ['guard']);
-  const agentColumn = desiredWakeups(ticketState({
-    ticket: { ...base.ticket, status: 'review' }, pullRequests: open,
-  }));
-  assert.deepEqual(names(agentColumn), ['guard'], 'agent columns are guard-only even with an open PR');
+  assert.deepEqual(names(mergedPr), ['guard'], 'a merged PR removes its open-PR watchers');
 });
 
-test('desiredWakeups adds the merge pr-checks row only while checks are pending', () => {
-  const base = ticketState();
-  const merge = desiredWakeups(ticketState({
-    ticket: { ...base.ticket, status: 'merge' },
-    pullRequests: [{ state: 'open', checks_running: 1, checks_total: 2 }],
-  }));
-  assert.deepEqual(names(merge), ['guard', 'pr-checks']);
-  const rule = merge.find(r => r.name === 'pr-checks');
-  assert.equal(rule.agentId, 'ag-merge');
-  assert.deepEqual(rule.condition, { type: 'pull_request', event: 'checks' });
-  assert.equal(rule.expiresIn, '2h');
-  assert.match(rule.instruction, /^\[factory-wakeup:pr-checks authority=column\]/);
-
-  const settled = desiredWakeups(ticketState({
-    ticket: { ...base.ticket, status: 'merge' },
-    pullRequests: [{ state: 'open', checks_running: 0, checks_pending: 0, checks_failed: 1, checks_total: 2 }],
-  }));
-  assert.deepEqual(names(settled), ['guard']);
-});
-
-test('desiredWakeups adds blocked completion rows for an unfinished child or dependency', () => {
-  const base = ticketState({
-    ticket: { ...ticketState().ticket, status: 'blocked' },
-  });
+test('desiredWakeups keeps children-done and issue-done continuous while a relation is open in any column', () => {
+  const base = ticketState({ ticket: { ...ticketState().ticket, status: 'implement' } });
   const withChild = desiredWakeups(ticketState({
     ...base,
     children: { stages: [], unstaged: [{ id: 'c-1', identifier: 'MIR-2', status: 'in_progress' }], total: 1 },
@@ -252,32 +283,54 @@ test('desiredWakeups adds blocked completion rows for an unfinished child or dep
   assert.deepEqual(names(withChild), ['children-done', 'guard']);
   const childRule = withChild.find(r => r.name === 'children-done');
   assert.equal(childRule.agentId, 'ag-implement');
+  assert.equal(childRule.mode, 'continuous');
   assert.deepEqual(childRule.condition, { type: 'children_done' });
   assert.match(childRule.instruction, /^\[factory-wakeup:children-done authority=wakeup\]/);
-  assert.match(childRule.instruction, /just route MIR-1 unblocked/);
+  assert.match(childRule.instruction, /if MIR-1 sits in blocked, run `just route MIR-1 unblocked`/);
 
   const doneChild = desiredWakeups(ticketState({
     ...base,
     children: { stages: [], unstaged: [{ id: 'c-1', status: 'done', status_category: 'done' }], total: 1 },
   }));
-  assert.deepEqual(names(doneChild), ['guard']);
+  assert.deepEqual(names(doneChild), ['guard'], 'the child watcher is removed when the relation is gone');
 
   const withBlocker = desiredWakeups(ticketState({
     ticket: {
       ...base.ticket,
+      status: 'blocked',
       blocked_by: [{ id: 'i-2', identifier: 'MIR-3', via: 'manual' }],
     },
   }));
   assert.deepEqual(names(withBlocker), ['guard', 'issue-done:i-2']);
   const blockerRule = withBlocker.find(r => r.name === 'issue-done:i-2');
+  assert.equal(blockerRule.mode, 'continuous');
   assert.deepEqual(blockerRule.condition, { type: 'issue', issue_id: 'i-2', state: 'done' });
   assert.match(blockerRule.instruction, /^\[factory-wakeup:issue-done:i-2 authority=wakeup\]/);
-  assert.match(blockerRule.instruction, /just route MIR-1 unblocked/);
+  assert.match(blockerRule.instruction, /if MIR-1 sits in blocked, run `just route MIR-1 unblocked`/);
+
+  const openBlockerInReview = desiredWakeups(ticketState({
+    ticket: {
+      ...base.ticket,
+      status: 'review',
+      blocked_by: [{ id: 'i-2', identifier: 'MIR-3', via: 'manual' }],
+    },
+  }));
+  assert.deepEqual(names(openBlockerInReview), ['guard', 'issue-done:i-2'],
+    'the blocker watcher stays alive outside blocked while the relation is open');
+  const finishedBlocker = desiredWakeups(ticketState({
+    ticket: {
+      ...base.ticket,
+      status: 'review',
+      blocked_by: [{ id: 'i-2', identifier: 'MIR-3', via: 'manual', status: 'done', status_category: 'done' }],
+    },
+  }));
+  assert.deepEqual(names(finishedBlocker), ['guard'], 'the blocker watcher is removed when the relation is gone');
 });
 
 test('every desired wakeup instruction starts with a factory-wakeup authority header', () => {
   const states = [
     ticketState(),
+    ticketState({ ticket: { ...ticketState().ticket, status: 'implement' }, pullRequests: [{ state: 'open' }] }),
     ticketState({ ticket: { ...ticketState().ticket, status: 'human_merge' }, pullRequests: [{ state: 'open' }] }),
     ticketState({ ticket: { ...ticketState().ticket, status: 'merge' }, pullRequests: [{ state: 'open', checks_pending: 1, checks_total: 1 }] }),
     ticketState({
@@ -357,8 +410,9 @@ else if (cmd === 'issue status') {
   out(s.issue);
 } else if (cmd === 'issue wakeup list') out(s.wakeups);
 else if (cmd === 'issue wakeup create') {
-  const id = 'w-' + (s.nextWakeup ?? s.wakeups.length + 1);
-  s.nextWakeup = (s.nextWakeup ?? s.wakeups.length) + 1;
+  const next = s.nextWakeup ?? s.wakeups.length + 1;
+  const id = 'w-' + next;
+  s.nextWakeup = next + 1;
   const wakeup = {
     id,
     issue_id: pos[3],
@@ -444,6 +498,7 @@ test('wake creates the desired rules, converges on a second run and headers ever
   assert.equal(norm(s.wakeups[0].instruction), canonicalGuardInstruction());
   assert.match(s.wakeups[0].instruction, HEADER);
   assert.equal(s.wakeups[0].agent_id, 'ag-triage');
+  assert.equal(s.wakeups[0].mode, 'continuous');
 
   s.calls = [];
   f.saveState(s);
@@ -460,11 +515,18 @@ test('wake creates the desired rules, converges on a second run and headers ever
   const gate = f.run(['wake', 't-1']);
   assert.equal(gate.status, 'applied');
   s = f.state();
-  assert.deepEqual(s.wakeups.map(w => w.id).length, 2);
+  assert.equal(s.wakeups.length, 4);
+  assert.deepEqual(s.wakeups.map(w => w.instruction.match(/^\[factory-wakeup:([^\s\]]+)/)?.[1]).sort(),
+    ['guard', 'pr-checks', 'pr-conflicts', 'pr-merged']);
   const merged = s.wakeups.find(w => w.instruction.startsWith('[factory-wakeup:pr-merged'));
-  assert.ok(merged, 'pr-merged row is created for human_merge with an open PR');
+  assert.ok(merged, 'pr-merged watcher is created for an open PR');
   assert.equal(merged.condition.event, 'merged');
   assert.equal(merged.agent_id, 'ag-merge');
+  assert.equal(merged.mode, 'continuous');
+  const conflicts = s.wakeups.find(w => w.instruction.startsWith('[factory-wakeup:pr-conflicts'));
+  assert.equal(conflicts.condition.event, 'conflicts');
+  assert.equal(conflicts.agent_id, 'ag-implement');
+  assert.equal(conflicts.mode, 'continuous');
   for (const w of s.wakeups) assert.match(w.instruction, HEADER);
 
   s.calls = [];
@@ -476,7 +538,7 @@ test('wake removes duplicates and stale factory-owned rules while leaving unrela
   const canonical = canonicalGuardInstruction();
   const guard = extra => ({
     id: 'w-keep', issue_id: 't-1', kind: 'event', event_types: ['task.failed', 'task.cancelled'],
-    mode: 'once', agent_id: 'ag-triage', instruction: canonical, condition: null,
+    mode: 'continuous', agent_id: 'ag-triage', instruction: canonical, condition: null,
     enabled: true, disabled_at: null, created_at: '2026-01-01T00:00:00Z', ...extra,
   });
   const f = fixture(stateWith({
@@ -537,11 +599,16 @@ test('wake adopts a legacy guard in place and updates drifted condition rules wi
   assert.equal(result.status, 'applied');
   assert.ok(result.operations.includes('update guard w-legacy'));
   assert.ok(result.operations.includes('update pr-merged w-pr'));
+  assert.ok(result.operations.some(op => /^create pr-checks /.test(op)));
+  assert.ok(result.operations.some(op => /^create pr-conflicts /.test(op)));
   const s = f.state();
-  assert.equal(s.wakeups.length, 2);
-  assert.equal(s.wakeups.find(w => w.id === 'w-legacy').instruction, canonicalGuardInstruction());
+  assert.equal(s.wakeups.length, 4);
+  const guard = s.wakeups.find(w => w.id === 'w-legacy');
+  assert.equal(guard.instruction, canonicalGuardInstruction());
+  assert.equal(guard.mode, 'continuous');
   const pr = s.wakeups.find(w => w.id === 'w-pr');
   assert.equal(pr.agent_id, 'ag-merge');
+  assert.equal(pr.mode, 'continuous');
   assert.match(pr.instruction, /^\[factory-wakeup:pr-merged authority=wakeup\]/);
 });
 
@@ -558,7 +625,7 @@ test('route moves with multica issue status and reconciles wakeups for the new s
   assert.equal(s.issue.status, 'human_merge');
   assert.ok(s.calls.some(c => /issue status t-1 human_merge/.test(c)), 'moves through multica issue status');
   const names = s.wakeups.map(w => w.instruction.match(/^\[factory-wakeup:([^\s\]]+)/)?.[1]).sort();
-  assert.deepEqual(names, ['guard', 'pr-merged']);
+  assert.deepEqual(names, ['guard', 'pr-checks', 'pr-conflicts', 'pr-merged']);
   for (const w of s.wakeups) assert.match(w.instruction, HEADER);
 
   const merged = fixture(stateWith({
@@ -629,6 +696,31 @@ test('route scoped return tokens resume only their own return block and reapply 
     },
   }));
   assert.equal(triage.run(['route', 't-1', 'human-request-returned']).to, 'review');
+});
+
+test('route conflict reworks from any active column and no-ops a stale advanced ticket', () => {
+  for (const status of ['backlog', 'review', 'verify', 'blocked', 'human_merge', 'merge']) {
+    const f = fixture(stateWith({ issue: { status, description: FIELDS() } }));
+    const result = f.run(['route', 't-1', 'conflict']);
+    assert.equal(result.from, status);
+    assert.equal(result.to, 'implement', `${status} conflict routes to implement`);
+    assert.equal(f.state().issue.status, 'implement');
+  }
+  const human = fixture(stateWith({
+    issue: { status: 'review', description: FIELDS({ implement: 'human' }) },
+  }));
+  assert.equal(human.run(['route', 't-1', 'conflict']).to, 'human_implement');
+
+  const alreadyReworking = fixture(stateWith({ issue: { status: 'implement' } }));
+  const same = alreadyReworking.run(['route', 't-1', 'conflict']);
+  assert.equal(same.moved, false);
+  assert.equal(alreadyReworking.state().issue.status, 'implement');
+
+  const staleDone = fixture(stateWith({ issue: { status: 'done' } }));
+  const stale = staleDone.run(['route', 't-1', 'conflict']);
+  assert.equal(stale.moved, false);
+  assert.equal(stale.reason, 'live state advanced');
+  assert.ok(!staleDone.state().calls.some(c => /issue status/.test(c)), 'a stale conflict wakeup no-ops');
 });
 
 test('route refuses terminal return columns and stale completion wakeups from other columns', () => {
@@ -722,14 +814,14 @@ test('wake converges a drifted pr-checks expiry and leaves unknown factory-like 
   const guard = rules.find(r => r.name === 'guard');
   const checks = rules.find(r => r.name === 'pr-checks');
   const seed = id => ({
-    id, issue_id: 't-1', kind: 'event', mode: 'once', agent_id: 'ag-merge',
+    id, issue_id: 't-1', kind: 'event', mode: 'continuous', agent_id: 'ag-merge',
     event_types: [], condition: { type: 'pull_request', event: 'checks' },
-    instruction: checks.instruction, expiry_seconds: null, enabled: true, disabled_at: null,
+    instruction: checks.instruction, expiry_seconds: 7200, enabled: true, disabled_at: null,
     created_at: '2026-01-01T00:00:00Z',
   });
   state.wakeups = [
     {
-      id: 'w-guard', issue_id: 't-1', kind: 'event', mode: 'once', agent_id: 'ag-triage',
+      id: 'w-guard', issue_id: 't-1', kind: 'event', mode: 'continuous', agent_id: 'ag-triage',
       event_types: ['task.failed', 'task.cancelled'], condition: null,
       instruction: guard.instruction, enabled: true, disabled_at: null,
       created_at: '2026-01-01T00:00:00Z',
@@ -740,8 +832,37 @@ test('wake converges a drifted pr-checks expiry and leaves unknown factory-like 
   const result = f.run(['wake', 't-1']);
   assert.equal(result.status, 'applied');
   assert.ok(result.operations.includes('update pr-checks w-checks'));
-  assert.equal(f.state().wakeups.find(w => w.id === 'w-checks').expiry_seconds, 7200);
+  const checksAfter = f.state().wakeups.find(w => w.id === 'w-checks');
+  assert.equal(checksAfter.expiry_seconds, null, 'persistent watchers carry no expiry');
+  assert.equal(checksAfter.mode, 'continuous');
   assert.deepEqual(f.run(['wake', 't-1']).operations, []);
+});
+
+test('wake re-arms consumed persistent watchers in place and removes them only on a terminal ticket', () => {
+  const f = fixture(stateWith({
+    issue: { status: 'review' },
+    pull_requests: { pull_requests: [{ state: 'open' }] },
+  }));
+  f.run(['wake', 't-1']);
+  let s = f.state();
+  assert.equal(s.wakeups.length, 4);
+  for (const w of s.wakeups) { w.enabled = false; w.disabled_at = '2026-01-02T00:00:00Z'; }
+  s.calls = [];
+  f.saveState(s);
+  const rearmed = f.run(['wake', 't-1']);
+  assert.equal(rearmed.status, 'applied');
+  assert.ok(!rearmed.operations.some(op => /^create /.test(op)),
+    'existing watchers are re-armed in place instead of duplicated');
+  const after = f.state();
+  assert.equal(after.wakeups.length, 4);
+  assert.ok(after.wakeups.every(w => w.enabled === true && w.disabled_at === null && w.mode === 'continuous'),
+    'every factory-owned watcher stays alive and continuous');
+
+  after.issue.status = 'done';
+  f.saveState(after);
+  const cleared = f.run(['wake', 't-1']);
+  assert.equal(cleared.status, 'applied');
+  assert.deepEqual(f.state().wakeups, [], 'terminal tickets carry no factory-owned wakeups');
 });
 
 test('field validates and writes the fields block plus a one-line reason, cleaning temp files', () => {
