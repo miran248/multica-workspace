@@ -22,7 +22,8 @@ Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fi
   the rule), including the commit subject and PR title against the shared brief's commit and PR
   title convention, and any baseline smell (name it and quote the hunk). A documented repo standard
   overrides the baseline; each smell is a labelled judgement call ("possible Feature Envy"),
-  never a hard violation. Skip anything tooling enforces.
+  never a hard violation. Skip anything already enforced by tooling; a finding that could be
+  tooling-enforced but is not yet enforced becomes a guardrail finding.
 
 Report the two axes side by side and do not rerank across them: code can follow every standard
 and implement the wrong thing, or do exactly what was asked and break a convention.

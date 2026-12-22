@@ -58,10 +58,9 @@ The canonical rules — active tickets, idling statuses derived by declaration, 
 human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
 guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](factory/agents/_shared.md); column and actor briefs point at them.
-The guardrails and check evidence rule puts deterministic mechanisms before prompting: a review
-finding that could be tooling-enforced or a mistake that recurs earns a guardrail — a type,
-deletion, refactor, test, schema or check (or a linked change when the refactor is too large) —
-and exact-head check evidence is recorded and preflighted before merge.
+The shared brief's guardrails and check evidence rule puts deterministic mechanisms before
+prompting and requires exact-head check evidence before merge; the step briefs and the `review`
+skill point at that one rule.
 Agents name outcome tokens and use `just route` and `just wake`; the route table, validated fields
 writer and wakeup reconciler live in `factory/flow.js`, and every generated wakeup instruction
 starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's

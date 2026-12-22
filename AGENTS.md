@@ -57,9 +57,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   from the shared brief's vocabulary table, `tests/config.test.js` checks the declaration
   invariants, and `tests/consistency.test.js` rejects actor-description, skill-binding and
   shared-brief drift and enforces the shared-rule pointers and one-home checks.
-- The canonical factory rules — active tickets, idling status by declaration, live plan fields,
-  human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
-  guard and stopping and waiting — live once in
+- The canonical factory rules — active tickets, idling statuses derived by declaration, live plan
+  fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the
+  factory guard and stopping and waiting — live once in
   [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
   The guard's canonical `[factory-guard]` instruction has one home there, is armed at ticket
   capture before the first `triage` run (`general` through the `change` skill, a human with
@@ -81,17 +81,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `just wake` converges drifted expiry and ignores unknown rule names. `tests/flow.test.js` covers
   the route table, desired-wakeup table and fake-`multica` convergence (second run no-op, duplicate
   and stale cleanup, stale wakeup refusal, one guard).
-- Deterministic guardrails come before prompting and checking spends the tokens: the shared brief's
-  guardrails and check evidence rule defines `guardrail` and the ratchet — a mechanically
-  enforceable or recurring finding is fixed by adding a type, deletion, refactor, test or check (or
-  a linked change when the refactor is too large) instead of repeating the instruction. `plan`
-  names the repository's existing checks and new guardrails; `implement` prefers a type, deletion
-  or refactor over a comment, adds the check that fails without the change and records exact-head
-  check evidence; `review` runs checks at the exact head, treats missing or red evidence as a
-  finding and turns mechanically enforceable findings into guardrail findings; `verify` uses the
-  highest-fidelity surface available; `merge` preflight refuses an open PR without exact-head check
-  and verify evidence; and the same ratchet applies to the factory's own briefs through tests or
-  checks when a factory mistake recurs.
+- Deterministic guardrails and exact-head check evidence follow the shared brief's guardrails and
+  check evidence rule, which defines `guardrail`; the step briefs and the `review` skill point at
+  that one rule, and `tests/consistency.test.js` keeps its definition single-homed.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The

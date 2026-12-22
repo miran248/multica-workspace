@@ -102,7 +102,8 @@ outcomes and head SHA) in the ticket body; `review` runs the checks at the exact
 missing or red evidence as a finding, and turns mechanically enforceable findings into guardrail
 findings; `verify` runs the highest-fidelity surface available — the real app, CLI, endpoint or UI
 path, with static, formal or property checks where appropriate; and `merge` preflight refuses an
-open PR without exact-head check and verify evidence. Apply the same ratchet to the factory's own
+open PR without exact-head check evidence, or without exact-head verify evidence when `verify`
+ran. Apply the same ratchet to the factory's own
 briefs through tests or checks when a factory mistake recurs.
 
 ## Commit, PR and ticket-closure rules

@@ -53,8 +53,9 @@ is bound implicitly, and every named project is preflighted before any write.
 
 ## Active tickets and plan fields
 
-The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
-field-to-route substitution, the factory guard and stopping and waiting — live once in
+The canonical rules — active tickets, idling statuses derived by declaration, live plan fields,
+human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory
+guard and stopping and waiting — live once in
 [`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them. Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
@@ -62,20 +63,11 @@ run-authority table says whether a generated wakeup replaces or re-runs the colu
 
 ## Guardrails and check evidence
 
-Determinism before prompting and spend tokens on checking: the shared brief's guardrails and check
-evidence rule defines `guardrail` — mechanical enforcement in the target repository (types,
-compiler or lint rules, tests, property checks, schemas, codemods or deleting a legacy path) that
-makes a bad pattern fail loudly or become inexpressible — and says that a review finding that
-could be tooling-enforced or a mistake that recurs is fixed by adding the guardrail (or a linked
-change when the refactor is too large) instead of repeating the instruction. The step briefs point
-at that one rule: `plan` names the repository's existing checks and any new guardrail; `implement`
-prefers a type, deletion or refactor over a comment, adds the check that fails without the change
-and records exact-head check evidence (commands, outcomes and head SHA) in the ticket body;
-`review` runs the checks at the exact head, treats missing or red evidence as a finding and turns
-mechanically enforceable findings into guardrail findings; `verify` runs the highest-fidelity
-surface available; `merge` preflight refuses an open PR without exact-head check and verify
-evidence. The same ratchet applies to the factory's own briefs through tests or checks when a
-factory mistake recurs, and `tests/consistency.test.js` enforces that the rule keeps one home.
+The shared brief's guardrails and check evidence rule lives once in
+[`agents/_shared.md`](agents/_shared.md) and defines `guardrail`; it puts deterministic mechanisms
+before prompting and requires exact-head check evidence before merge. The step briefs and the
+`review` skill point at that one rule, and `tests/consistency.test.js` enforces that the canonical
+definition stays single-homed.
 
 ## Commit, PR title and ticket closure
 
