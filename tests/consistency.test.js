@@ -346,15 +346,19 @@ test('the read-only quality specialist checks named quality bars and review invo
 
   const review = norm(read('factory/columns/review.md'));
   assert.match(review, /every specialist actor in the live catalog whose description matches a domain the diff touches/);
-  assert.match(review, /`quality` specialist[\s\S]*named quality bar[\s\S]*`docs` and `security`/);
+  assert.match(review, /including `quality` alongside `docs` and `security`/);
   assert.match(review, /decide only after every specialist you mentioned has reported/);
+  assert.doesNotMatch(review, /when a touched surface has a named quality bar/);
   assert.doesNotMatch(review, /`security` and\/or `docs`/);
 
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     const text = norm(read(file));
     assert.match(text, /`quality`/, `${file} names the quality specialist`);
     assert.match(text, /quality bar/, `${file} names the quality bar`);
-    assert.match(text, /read-only specialists|Read-only specialists/i, `${file} names the read-only specialists`);
+    assert.match(text, /Read-only specialists \([^)]*\)/, `${file} names the read-only specialists`);
+    assert.doesNotMatch(text, /Read-only specialists \([^)]*`debug`/, `${file} does not classify debug as always read-only`);
+    assert.match(text, /`debug` specialist[\s\S]*works read-only unless the invoking brief explicitly asks for a fix in the working tree/, `${file} preserves debug's fix exception`);
+    assert.match(text, /waits for their reports before deciding/, `${file} waits for every specialist report`);
   }
 });
 
