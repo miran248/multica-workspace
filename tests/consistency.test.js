@@ -69,11 +69,6 @@ test('skill bindings claimed in docs match factory/config.json', () => {
 });
 
 test('the idea skill formalizes an informal request into a prompt and nothing else', () => {
-  const idea = cfg.skills.find(s => s.name === 'idea');
-  assert.ok(idea, 'the idea skill is declared in factory/config.json');
-  assert.equal(idea.content, 'skills/idea/SKILL.md');
-  assert.deepEqual(idea.agents, ['general'], 'the idea skill binds only to general');
-
   const raw = read('factory/skills/idea/SKILL.md');
   assert.match(raw, /^---\nname: idea\ndescription: "[^"]*formalize[^"]*prompt[^"]*"\n---/);
   const text = norm(raw);
@@ -92,11 +87,15 @@ test('the idea skill formalizes an informal request into a prompt and nothing el
   assert.match(text, /`grilling` or `domain-modeling` remain for unresolved decisions/,
     'grilling and domain-modeling remain for unresolved decisions');
 
-  for (const file of ['factory/README.md', 'README.md', 'AGENTS.md', 'factory/agents/general.md']) {
-    assert.match(norm(read(file)), /`idea`/, `${file}: names the idea skill`);
+  for (const file of ['AGENTS.md', 'factory/README.md', 'README.md', 'factory/agents/general.md']) {
+    const doc = norm(read(file));
+    assert.ok(doc.includes('factory/skills/idea/SKILL.md'), `${file}: points at the idea skill`);
+    assert.doesNotMatch(doc, /Acceptance criteria and checks|Open decisions and ambiguities/,
+      `${file}: points at the idea skill instead of restating its output sections`);
   }
-  assert.match(norm(read('factory/agents/general.md')), /`idea`[\s\S]*formal prompt/,
-    'general brief names idea for turning an informal request into a formal prompt');
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /load `idea` first[\s\S]*load `change` only once the person asks to capture it/,
+    'general brief states idea-before-change precedence');
 });
 
 test('the shared brief looks up mention IDs with a compact field projection', () => {
