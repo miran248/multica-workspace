@@ -353,6 +353,35 @@ test('column and actor briefs point at the shared rules and keep one home', () =
     'human_reply points at the shared waiting rule instead of restating it');
 });
 
+test('the read-only quality specialist checks named quality bars and review invokes it with docs and security', () => {
+  const quality = cfg.agents.find(a => a.name === 'quality');
+  assert.ok(quality, 'quality actor is declared');
+  assert.equal(quality.instructions, 'agents/quality.md');
+  const brief = norm(read('factory/agents/quality.md'));
+  assert.match(brief, /Read-only specialist/);
+  assert.match(brief, /named comparable reference or measurable threshold[\s\S]*UI\/website, docs\/writing, CLI UX, performance with a benchmark/);
+  assert.match(brief, /require or check that bar and report concrete gaps/);
+  assert.match(brief, /no meaningful quality bar exists[\s\S]*say so explicitly/);
+  assert.match(brief, /Do not edit files and do not move the ticket/);
+
+  const review = norm(read('factory/columns/review.md'));
+  assert.match(review, /every specialist actor in the live catalog whose description matches a domain the diff touches/);
+  assert.match(review, /including `quality` alongside `docs` and `security`/);
+  assert.match(review, /decide only after every specialist you mentioned has reported/);
+  assert.doesNotMatch(review, /when a touched surface has a named quality bar/);
+  assert.doesNotMatch(review, /`security` and\/or `docs`/);
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /`quality`/, `${file} names the quality specialist`);
+    assert.match(text, /quality bar/, `${file} names the quality bar`);
+    assert.match(text, /Read-only specialists \([^)]*\)/, `${file} names the read-only specialists`);
+    assert.doesNotMatch(text, /Read-only specialists \([^)]*`debug`/, `${file} does not classify debug as always read-only`);
+    assert.match(text, /`debug` specialist[\s\S]*works read-only unless the invoking brief explicitly asks for a fix in the working tree/, `${file} preserves debug's fix exception`);
+    assert.match(text, /waits for their reports before deciding/, `${file} waits for every specialist report`);
+  }
+});
+
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared,
@@ -438,7 +467,8 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.match(section, /^\| wakeup reconciler \|[^\n]*`just wake <ticket>`[^\n]*second run/m);
   assert.match(section, /^\| field revision \|[^\n]*one-line reason/m);
   assert.match(section, /^\| human gate \|[^\n]*default routes for `implement: human` and `merge: human`[^\n]*overridable by a field revision[^\n]*activity on an idling gate ticket/m);
-  assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`[^\n]*`research`, `debug`, `scout`/m);
+  assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`, `quality`[^\n]*`research`, `debug`, `scout`/m);
+  assert.match(section, /^\| quality bar \|[^\n]*named comparable reference or measurable threshold[^\n]*`quality` specialist[^\n]*no meaningful bar exists/m);
   assert.doesNotMatch(section, /not to move the ticket/i);
   assert.match(section, /^\| risk \|[^\n]*`high` deepens verification[^\n]*revisable in place/m);
   assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*`implement`, `merge`, `merge_mode`[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);

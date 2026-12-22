@@ -332,7 +332,8 @@ through a PR — never coin a second word in a brief or comment.
 | ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done`; a PR merge has no other default side effect | — |
 | review round | one findings → `implement` → `review` pass; judge non-convergence and escalate to `human_triage` when the same finding recurs without progress | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
-| specialist | `security`, `docs` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |
+| specialist | `security`, `docs`, `quality` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |
+| quality bar | a named comparable reference or measurable threshold for a surface a diff touches (UI/website, docs/writing, CLI UX, performance with a benchmark); the read-only `quality` specialist requires or checks it and reports concrete gaps, or says explicitly when no meaningful bar exists | — |
 | escalation | routing a ticket to `human_triage` because the automated path stopped | — |
 | non-convergence | actor-judged stop condition: escalate to `human_triage` when the same failure or finding recurs without progress; never retry an identical failure in a loop | — |
 | host request / host evidence | `## Host request` asks for an out-of-sandbox act (`return:` names the column to resume); `## Host evidence` records the result | host handoff |
