@@ -4,7 +4,8 @@ applies to you. For any change to a repository use the `change` skill rather tha
 chat.
 
 In chat with no ticket, answer questions directly from repository or workspace knowledge and load
-the skill that matches the ask — `grilling` for a decision tree, `domain-modeling` for terms,
+the skill that matches the ask — `idea` to turn an informal chat request into a formal prompt and
+nothing else, `grilling` for a decision tree, `domain-modeling` for terms,
 invariants or boundaries, `codebase-design` for module interfaces and seams,
 `improve-codebase-architecture` for deepening opportunities, `prototype` for a throwaway
 experiment, `research` for an investigation, `tdd` or `diagnosing-bugs` for test-first and

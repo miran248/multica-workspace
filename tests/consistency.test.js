@@ -68,6 +68,37 @@ test('skill bindings claimed in docs match factory/config.json', () => {
   }
 });
 
+test('the idea skill formalizes an informal request into a prompt and nothing else', () => {
+  const idea = cfg.skills.find(s => s.name === 'idea');
+  assert.ok(idea, 'the idea skill is declared in factory/config.json');
+  assert.equal(idea.content, 'skills/idea/SKILL.md');
+  assert.deepEqual(idea.agents, ['general'], 'the idea skill binds only to general');
+
+  const raw = read('factory/skills/idea/SKILL.md');
+  assert.match(raw, /^---\nname: idea\ndescription: "[^"]*formalize[^"]*prompt[^"]*"\n---/);
+  const text = norm(raw);
+  assert.match(text, /target repository's `AGENTS\.md`[\s\S]*`README\.md`[\s\S]*`## Vocabulary`/,
+    'idea reads the target repository AGENTS.md, README and Vocabulary');
+  assert.match(text, /technical, platform and project[\s\S]*factory vocabulary/,
+    'idea reads technical, platform and project terms plus the factory vocabulary');
+  assert.match(text, /informal phrasing into precise technical, platform and project-specific terms/i,
+    'idea translates informal phrasing into precise terminology');
+  assert.match(text, /Emit one prompt[\s\S]*\*\*Request\*\*[\s\S]*\*\*Constraints\*\*[\s\S]*\*\*Non-goals\*\*[\s\S]*\*\*Acceptance criteria and checks\*\*[\s\S]*\*\*Open decisions and ambiguities\*\*/,
+    'idea emits the prompt with request, constraints, non-goals, checks and open decisions');
+  assert.match(text, /never create or edit a ticket, arm a (?:factory )?guard, route or implement/i,
+    'idea emits only a prompt and never acts on the factory');
+  assert.match(text, /`change` remains the capture path/,
+    'change remains the ticket capture path');
+  assert.match(text, /`grilling` or `domain-modeling` remain for unresolved decisions/,
+    'grilling and domain-modeling remain for unresolved decisions');
+
+  for (const file of ['factory/README.md', 'README.md', 'AGENTS.md', 'factory/agents/general.md']) {
+    assert.match(norm(read(file)), /`idea`/, `${file}: names the idea skill`);
+  }
+  assert.match(norm(read('factory/agents/general.md')), /`idea`[\s\S]*formal prompt/,
+    'general brief names idea for turning an informal request into a formal prompt');
+});
+
 test('the shared brief looks up mention IDs with a compact field projection', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /`multica issue get <key> --compact --fields id,identifier --output json`/);
@@ -394,7 +425,7 @@ test('the factory guard has one home and is armed at capture without a separate 
 
   const mdFiles = [
     'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',
-    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/review/SKILL.md',
+    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',
     ...readdirSync(join(ROOT, 'factory/agents')).map(f => `factory/agents/${f}`),
     ...readdirSync(join(ROOT, 'factory/columns')).map(f => `factory/columns/${f}`),
   ];
@@ -526,6 +557,7 @@ test('briefs name outcome tokens and just route or just wake instead of status t
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
     'factory/sweep.md',
   ];
@@ -608,6 +640,7 @@ test('routing to a human merge gate registers the merged-PR wakeup and the alrea
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
     'factory/sweep.md',
   ];
@@ -684,6 +717,7 @@ test('the commit convention has one brief home and factory docs stay anonymous a
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md',
+    'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
   ];
   const shapeHomes = files.filter(file => /`type\(scope\): description, [A-Z]+-\d+`/.test(norm(read(file))));

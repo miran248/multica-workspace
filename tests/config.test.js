@@ -73,3 +73,10 @@ test('the retirement declaration covers the complete legacy skill and label set'
     assert.ok(cfg.retire.labels.includes(name), `retire.labels is missing ${name}`);
   }
 });
+
+test('the factory-local idea skill is declared only for general', () => {
+  const idea = cfg.skills.find(s => s.name === 'idea');
+  assert.ok(idea, 'the idea skill is declared');
+  assert.equal(idea.content, 'skills/idea/SKILL.md');
+  assert.deepEqual(idea.agents, ['general'], 'the idea skill binds only to general');
+});

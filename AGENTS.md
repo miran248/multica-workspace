@@ -128,7 +128,16 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - Skills bind only through `factory/config.json` (`skills[].agents`); unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need
   it and to `general`, so the same method can be invoked in chat before a ticket exists and called
-  by a column brief instead of restated. Universal rules (including the host boundary) live in
+  by a column brief instead of restated. The factory-local `change` skill is bound only to
+  `general`; the factory-local `idea` skill is bound only to `general`; and the factory-local
+  `review` skill is bound to `general` and `review`. The `idea` skill turns an informal chat
+  request into a formal prompt: it reads the target repository's `AGENTS.md`, README and
+  `## Vocabulary` plus relevant technical, platform and project terms and the factory vocabulary,
+  translates informal phrasing into precise technical, platform and project-specific terms, and
+  emits only one prompt containing the request, constraints, non-goals, acceptance criteria/checks
+  and open decisions or ambiguities. It never creates or edits a ticket, arms a factory guard,
+  routes or implements; `change` remains the capture path and `grilling`/`domain-modeling` remain
+  for unresolved decisions. Universal rules (including the host boundary) live in
   `factory/agents/_shared.md`, the actor's identity/boundaries in `factory/agents/<actor>.md`, and
   the step's procedure and routes in `factory/columns/<key>.md`; a rule keeps one home and other
   briefs point at it rather than restating it.

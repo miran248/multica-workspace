@@ -78,7 +78,9 @@ require live in [factory/README.md](factory/README.md).
     `just route <ticket> <outcome>`, whose route table and live fields block own the destination.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/`, `skills/review/` — factory-local skills.
+  - `skills/change/`, `skills/idea/`, `skills/review/` — factory-local skills: `change` captures a
+    change ticket, `idea` turns an informal chat request into a formal prompt and nothing else,
+    and `review` performs the exact-head two-axis review.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
