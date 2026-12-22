@@ -361,6 +361,14 @@
       ]
     },
     {
+      "name": "idea",
+      "description": "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt.",
+      "content": "skills/idea/SKILL.md",
+      "agents": [
+        "general"
+      ]
+    },
+    {
       "name": "grilling",
       "content": "../skills/grilling/SKILL.md",
       "agents": [

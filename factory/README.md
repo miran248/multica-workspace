@@ -14,6 +14,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
+- `skills/idea/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
 - `sweep.md` — the scheduled liveness sweep prompt; it runs `just wake <ticket>` for every
   in-flight ticket to converge factory-owned wakeups, `{{agent_columns}}` renders the declared
@@ -263,9 +264,10 @@ live under `skills/<name>/`, and each actor's skill set is converged to the skil
 (`agent skills set`), so a removed binding does not linger. The workspace skill set converges to
 the declared catalogue: `--apply` deletes undeclared workspace skills, including the complete
 legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`,
-`wayfinder`). The factory-local `change` skill is bound only to `general`, and the factory-local
-`review` skill is bound to `general` and `review`, so the review method can be invoked in chat or
-in the review column.
+`wayfinder`). The factory-local `change` skill is bound only to `general`, the factory-local
+`idea` skill is bound only to `general` (its method lives in `factory/skills/idea/SKILL.md`), and
+the factory-local `review` skill is bound to `general` and `review`, so the review method can be
+invoked in chat or in the review column.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create`, `property update`, adding a missing
 workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with
