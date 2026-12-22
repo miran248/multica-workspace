@@ -196,11 +196,13 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /human gates remain approval gates for `merge`[\s\S]*activity that implies another step \(such as back to `implement`\) routes there, and an answer that leaves the pending decision with the human is recorded in the body and routed back to that human column with its `defer` outcome token rather than parking silently/);
   assert.match(shared,
-    /fields block is live state, not a lock[\s\S]*Any column may revise it in place[\s\S]*raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement` or `merge_mode`[\s\S]*one-line reason/);
+    /fields block is live state, not a lock[\s\S]*Any column may revise it in place[\s\S]*raising or lowering `risk`, or changing `lane`, `verify`, `deploy`, `implement`, `merge` or `merge_mode`[\s\S]*one-line reason/);
   assert.match(shared,
     /Triage's values are starting defaults; apply a human override in place instead of leaving it for a human edit/);
   assert.match(shared,
-    /human gates \(`human_implement` when `implement: human`, `human_merge` when `risk: high`\) are the default routes for those field values, not locks; on a human gate the human's move is still the approval itself/);
+    /human gates \(`human_implement` when `implement: human`, `human_merge` when `merge: human`\) are the default routes for those field values, not locks; on a human gate the human's move is still the approval itself/);
+  assert.match(shared,
+    /`merge` defaults to `agent`: the `merge` actor lands a verified change autonomously[\s\S]*`merge: human` with `just field <ticket> set merge human --reason <text>`[\s\S]*`risk: high` deepens verification rather than routing to `human_merge`[\s\S]*`verify` defaults to `yes` for any ticket with executable behaviour, docs\/config-only tickets may opt out with a stated reason, and verification is the trust gate for autonomous merging/);
   assert.match(shared,
     /Field-to-route substitution lives in the route table in `factory\/flow\.js` and `just route <ticket> <outcome>`[\s\S]*Column briefs name outcome tokens, never destinations or status keys/);
   assert.match(shared,
@@ -232,6 +234,8 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
     /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
   assert.match(shared,
     /## Host boundary[\s\S]*never read, mint, write or rotate secrets, credentials or account-level settings[\s\S]*The `host` and `rollout` seats never push or commit code, never widen scope, and never touch production without a plan entry and, for `risk: high`, recorded human approval/);
+  assert.match(shared,
+    /never touch production without a plan entry and, for `risk: high`, recorded human approval — a human approval comment on the ticket \(or the decision recorded in the ticket body\), or approval recorded at the `human_merge` gate when `merge: human`/);
   assert.doesNotMatch(shared, /mechanical resume|mechanical move/i);
   assert.doesNotMatch(shared, /wakes an agent to answer|wakes you to answer|not to move the ticket/i);
   assert.doesNotMatch(shared, /ticket sits in `human_triage` and a human comment/);
@@ -255,6 +259,8 @@ test('column and actor briefs point at the shared rules and keep one home', () =
 
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage, /starting defaults; the shared brief's field-revision rule governs later revisions and human overrides/);
+  assert.match(triage, /`verify: yes` for any ticket with executable behaviour[\s\S]*`verify: no` only for docs\/config-only tickets and the reason stated in the ticket body[\s\S]*`risk: high` still deepens verification/);
+  assert.match(triage, /`implement: agent` unless the human said they will implement it; `merge: agent` unless the human said they will merge it themselves/);
   assert.match(triage, /shared brief's `## Blocked` block with `return: triage` and route with `just route <this-ticket-id> blocked`/);
   assert.match(triage, /Before you route to an agent column, ensure the ticket's one-shot failure guard exists with `just guard <this-ticket-id>`/);
   assert.match(triage, /reuses the guard armed at capture[\s\S]*converges it in place to the shared brief's canonical `\[factory-guard\]` instruction[\s\S]*keeps exactly one guard on the ticket so it stays effective for later columns/);
@@ -271,6 +277,8 @@ test('column and actor briefs point at the shared rules and keep one home', () =
 
   const plan = norm(read('factory/columns/plan.md'));
   assert.match(plan, /fields block is live state under the shared brief's field-revision rule/);
+  assert.match(plan, /`lane`, `risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`/);
+  assert.match(plan, /for `risk: high`, add at least one check aimed at the risky surface or failure mode beyond the standard suite/);
   assert.match(plan, /shared brief's waiting rule[\s\S]*child and dependency wakeup rule/);
   assert.match(plan, /When the plan is complete, route with `just route <this-ticket-id> complete`/);
   assert.doesNotMatch(plan, /--until-children-done|--until-issue/);
@@ -302,11 +310,20 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(review, /## Host request/);
 
   const verify = norm(read('factory/columns/verify.md'));
+  assert.match(verify, /Verification is the trust gate for autonomous merging and is decoupled from human approval/);
+  assert.match(verify, /on `risk: high`, also run the additional risky-surface or failure-mode checks the plan names and record them in the evidence/);
   assert.match(verify, /On pass, route with `just route <this-ticket-id> pass`/);
+  assert.match(verify, /sending `merge: human` to `human_merge` and `merge: agent` to `merge`/);
   assert.match(verify, /reconciles the human merge gate `pr-merged` wakeup/);
   assert.doesNotMatch(verify, /human_implement|## Host request/);
 
+  const verifyActor = norm(read('factory/agents/verify.md'));
+  assert.match(verifyActor, /trust gate for autonomous merging, decoupled from human approval; follow the `verify` column brief for the `risk: high` deepening checks/);
+  assert.doesNotMatch(verifyActor, /risky-surface|isolated candidate environment/,
+    'verify actor brief points at the column brief instead of restating the deepening rule');
+
   const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge, /autonomous merge path for the default `merge: agent`; `merge: human` routes a merge outcome through `human_merge` first/);
   assert.match(merge, /same rejection recurs without progress/);
   assert.match(merge, /never retry an identical failure in a loop/);
   assert.match(merge, /run `just wake <this-ticket-id>` to reconcile the one-shot `pr-checks` wakeup/);
@@ -317,6 +334,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(merge, /shared brief's field-to-route substitution and ticket-closure rule/);
 
   const mergeActor = norm(read('factory/agents/merge.md'));
+  assert.match(mergeActor, /with `merge: agent` \(the default\) you land a change the trust gate has verified autonomously — `merge: human` routes to the human merge gate before you/);
   assert.doesNotMatch(mergeActor, /human_implement/);
 
   const rollout = norm(read('factory/columns/rollout.md'));
@@ -340,9 +358,11 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(rolloutActor, /never widen scope|never push or commit code|never touch production/);
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
+  assert.match(humanMerge, /Human merge gate, entered from a merge outcome only when the live fields block carries `merge: human`/);
   assert.match(humanMerge, /approve by moving the ticket to `merge`/);
   assert.match(humanMerge, /merge the PR directly and move the ticket to `merge`/);
-  assert.match(humanMerge, /lowers the risk, revise `risk`[\s\S]*shared brief's field-revision rule/);
+  assert.match(humanMerge, /`risk` controls verification depth, not entry to this gate, and revising `merge` to `agent` and moving the ticket to `merge` lets the `merge` actor land the change instead/);
+  assert.doesNotMatch(humanMerge, /lowers the risk|still move it to `merge`; approval is the decision/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
   assert.match(humanMerge, /`approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the human, `cancel` when the human cancels/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
@@ -471,17 +491,19 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.match(section, /^\| human column \|[^\n]*member-handled column[^\n]*escalation column, a human gate or the waiting column/m);
   assert.match(section, /^\| waiting block \|[^\n]*`## Waiting`[^\n]*`return:` waiting column key[^\n]*`human_reply`/m);
   assert.match(section, /^\| question card \|[^\n]*`multica issue question ask`[^\n]*scoped out[^\n]*`human_reply`/m);
-  assert.match(section, /^\| field-to-route substitution \|[^\n]*`factory\/flow\.js`[^\n]*`human_implement`[^\n]*`human_merge`/m);
+  assert.match(section, /^\| field-to-route substitution \|[^\n]*`factory\/flow\.js`[^\n]*`human_implement` for `implement: human`[^\n]*`human_merge` for `merge: human` \(never from `risk: high`\)[^\n]*`verify` when it runs/m);
   assert.match(section, /^\| outcome token \|[^\n]*`satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast`[^\n]*`just route <ticket> <outcome>`/m);
   assert.match(section, /^\| run authority \|[^\n]*`authority=wakeup`[^\n]*`authority=column`/m);
   assert.match(section, /^\| wakeup reconciler \|[^\n]*`just wake <ticket>`[^\n]*second run/m);
   assert.match(section, /^\| field revision \|[^\n]*one-line reason/m);
-  assert.match(section, /^\| human gate \|[^\n]*default routes[^\n]*overridable by a field revision[^\n]*activity on an idling gate ticket/m);
+  assert.match(section, /^\| human gate \|[^\n]*default routes for `implement: human` and `merge: human`[^\n]*overridable by a field revision[^\n]*activity on an idling gate ticket/m);
   assert.match(section, /^\| specialist \|[^\n]*`security`, `docs`, `quality`[^\n]*`research`, `debug`, `scout`/m);
   assert.match(section, /^\| quality bar \|[^\n]*named comparable reference or measurable threshold[^\n]*`quality` specialist[^\n]*no meaningful bar exists/m);
   assert.doesNotMatch(section, /not to move the ticket/i);
-  assert.match(section, /^\| risk \|[^\n]*revisable in place/m);
-  assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);
+  assert.match(section, /^\| risk \|[^\n]*`high` deepens verification[^\n]*revisable in place/m);
+  assert.match(section, /^\| plan fields \|[^\n]*live fields block[^\n]*`implement`, `merge`, `merge_mode`[^\n]*any column may revise it in place[^\n]*rollback` block stays separate/m);
+  assert.match(section, /^\| merge \|[^\n]*plan field `agent` or `human` \(default `agent`\)[^\n]*`human` is the only value that routes a merge outcome to the human merge gate `human_merge`[^\n]*`agent` lets the `merge` actor land a verified change autonomously/m);
+  assert.match(section, /^\| verify \|[^\n]*plan field `yes` or `no`[^\n]*default for any ticket with executable behaviour[^\n]*trust gate for autonomous merging[^\n]*`risk: high` deepening it/m);
   assert.match(section, /^\| non-convergence \|[^\n]*actor-judged stop condition[^\n]*same failure or finding recurs without progress[^\n]*never retry an identical failure in a loop/m);
   assert.match(section, /^\| wait-and-retry rule \|[^\n]*never retry an identical failure in a loop[^\n]*same failure or finding recurs without progress/m);
   assert.match(section, /^\| review round \|[^\n]*same finding recurs without progress/m);
@@ -769,4 +791,30 @@ test('the commit convention has one brief home and factory docs stay anonymous a
   assert.match(agents, /shared brief's commit and PR title convention[\s\S]*factory\/agents\/_shared\.md/);
   assert.match(agents, /shared brief's ticket-closure and PR-automation rule/);
   assert.doesNotMatch(agents, /`type\(scope\): description, [A-Z]+-\d+`/);
+});
+
+test('docs, config and the review skill record merge autonomy and verification as the trust gate', () => {
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /merge: agent/, `${file}: names the default merge: agent field`);
+    assert.match(text, /merge: human/, `${file}: names the merge: human override field`);
+    assert.match(text, /risk: high` deepens verification/, `${file}: states risk: high deepens verification`);
+    assert.match(text, /verify` defaults to `yes` for any ticket with executable behaviour/, `${file}: states the verify default`);
+    assert.match(text, /docs\/config-only tickets may opt out with a stated reason/, `${file}: allows the docs/config-only opt-out`);
+    assert.match(text, /verification is the trust gate for autonomous merging/i, `${file}: names verification as the trust gate`);
+    assert.match(text, /only `merge: human`[^.]*routes a merge outcome to `human_merge`/,
+      `${file}: states the human gate trigger`);
+  }
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /`merge: human` → `human_merge`/);
+  assert.match(factoryReadme, /`verify` when `risk: high`, `deploy: yes` or `verify: yes`/);
+  assert.match(factoryReadme, /an absent `merge` defaults to `agent`/);
+
+  const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(reviewSkill, /`lane`, `risk`, `deploy`, `verify`, `implement`, `merge`, `merge_mode`/);
+
+  const cfgVerify = cfg.agents.find(a => a.name === 'verify');
+  const cfgMerge = cfg.agents.find(a => a.name === 'merge');
+  assert.match(cfgVerify.description, /trust gate for autonomous merging/);
+  assert.match(cfgMerge.description, /merge: agent/);
 });

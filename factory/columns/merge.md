@@ -1,3 +1,6 @@
+This column is the autonomous merge path for the default `merge: agent`; `merge: human` routes a
+merge outcome through `human_merge` first.
+
 Preflight first. The step accepts either an open PR at the approved head or an already-merged
 linked PR at that approved head.
 

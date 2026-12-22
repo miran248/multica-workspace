@@ -60,6 +60,12 @@ name; the sync derives all of them from the live platform. Keep it that way.
 - The canonical factory rules — active tickets, idling status by declaration, live plan fields,
   human gates, field-to-route substitution, the factory guard and stopping and waiting — live once
   in [factory/agents/_shared.md](factory/agents/_shared.md); column and actor briefs point at them.
+  The live `merge` field defaults to `agent`: only `merge: human`, set with `just field <ticket>
+  set merge human --reason <text>`, routes a merge outcome to `human_merge`, while `merge: agent`
+  lets the `merge` actor land a verified change autonomously; `risk: high` deepens verification
+  rather than routing to the human gate, `verify` defaults to `yes` for any ticket with executable
+  behaviour (docs/config-only tickets may opt out with a stated reason), and verification is the
+  trust gate for autonomous merging.
   The guard's canonical `[factory-guard]` instruction has one home there, is armed at ticket
   capture before the first `triage` run (`general` through the `change` skill, a human with
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the

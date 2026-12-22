@@ -4,11 +4,14 @@ gets a comment linking the original and routes with `just route <this-ticket-id>
 uncertain case routes with `just route <this-ticket-id> uncertain`. (2) Normalize — write
 `## Request` as one clear paragraph and a fields block with deterministic defaults: `lane: design`
 when the intent is contested or scope is unclear, else `fast`; `risk: high` for production, infra,
-secrets, auth, destructive or broad-blast-radius work, or when in doubt, else `low`; `deploy` and
-`verify` from that risk and whether the change ships; `implement: agent` unless the human said they
-will implement it; `merge_mode: squash`. Write the fields block as starting defaults; the shared
-brief's field-revision rule governs later revisions and human overrides through `just field
-<this-ticket-id> set <key> <value> --reason <text>`. (3) Cut the branch named exactly the ticket
+secrets, auth, destructive or broad-blast-radius work, or when in doubt, else `low`; `deploy` from
+whether the change ships; `verify: yes` for any ticket with executable behaviour, with `verify: no`
+only for docs/config-only tickets and the reason stated in the ticket body (`risk: high` still
+deepens verification); `implement: agent` unless the human said they will implement it;
+`merge: agent` unless the human said they will merge it themselves; and `merge_mode: squash`. Write
+the fields block as starting defaults; the shared brief's field-revision rule governs later
+revisions and human overrides through `just field <this-ticket-id> set <key> <value> --reason
+<text>`. (3) Cut the branch named exactly the ticket
 key from current `main` (no commits). (4) Ensure PR automation is off with `multica issue update
 <this-ticket-id> --pr-auto-complete off` — including tickets created without
 `--pr-auto-complete off` — so merging a linked PR never moves the ticket. (5) Route: design lane
