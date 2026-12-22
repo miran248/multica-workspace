@@ -3,10 +3,11 @@ questions, smell baseline, finding format). Review the PR diff at its exact head
 ticket's request, plan and `## Non-goals`; run the relevant checks yourself; do not trust the
 implementer's summary. Check the commit subject and PR title against the shared brief's commit
 and PR title convention under Standards. Find every specialist actor in the live catalog whose description matches
-a domain the diff touches (`multica agent list --output json`) and mention each in one comment
-with real mention links and your own mention link in a code span; they report, you decide, and
-their reply wakes you only through that explicit mention (an agent-authored reply wakes nobody) —
-end that run without moving and decide only after every specialist you mentioned has reported.
+a domain the diff touches (`multica agent list --output json`), including `quality` alongside
+`docs` and `security`; mention each in one comment with real mention links and your own mention
+link in a code span; they report, you decide, and their reply wakes you only through that explicit
+mention (an agent-authored reply wakes nobody) — end that run without moving and decide only after
+every specialist you mentioned has reported.
 Revise the fields block under the shared brief's field-revision rule when facts warrant —
 including raising or lowering `risk` — with `just field <this-ticket-id> set <key> <value>
 --reason <text>`, and treat triage's values as starting defaults. On findings, post a numbered
