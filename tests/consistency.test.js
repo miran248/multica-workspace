@@ -616,12 +616,12 @@ test('the shared brief carries the commit, PR title and ticket-closure rules', (
   assert.match(shared,
     /only `merge` \(`deploy: no`\) or `rollout` \(`deploy: yes` after verified deployment\) moves a ticket to `done`/);
   assert.match(shared,
-    /a PR merge has no other default side effect — it does not start an agent run unless a `--until-pr merged` wakeup is registered/);
+    /a PR merge has no other default side effect; the factory's persistent `pr-merged` watcher is what starts the `merge` actor run while an open or draft linked PR exists/);
   assert.match(shared, /Every factory ticket carries PR auto-complete off/);
   assert.match(shared,
     /A human may merge the PR directly: `human_merge` may either move the ticket to `merge` or merge the PR and move it there/);
   assert.match(shared,
-    /`merge` accepts either an open or draft PR at the approved head or an already-merged linked PR at the approved head[\s\S]*PR's merged head \(`headRefOid` at merge\) equals the approved head — the squash commit SHA on `main` is not the approved head[\s\S]*records the squash commit SHA on `main`, the merged head and readback[\s\S]*runs `just route <ticket> already-merged`, the status-agnostic stale-safe closure route that reaches `rollout` when `deploy: yes`, otherwise `done`/);
+    /`merge` accepts either an open or draft PR at the approved head or an already-merged linked PR at the approved head[\s\S]*PR's merged head \(`headRefOid` at merge\) equals the approved head — the squash commit SHA on `main` is not the approved head[\s\S]*records the squash commit SHA on `main`, the merged head and readback[\s\S]*runs `just route <ticket> already-merged`, the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision/);
   assert.match(shared,
     /never merge a pull request as a factory actor outside the `merge` step — a human may merge the PR directly through `human_merge`/);
   assert.match(shared,
@@ -634,7 +634,7 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
     'the field-to-route bullet points at the wakeup rule instead of restating its trigger');
   assert.match(shared,
     /While any open or draft linked PR exists, the persistent `pr-merged` watcher \(`--until-pr merged`\) targets the `merge` actor with its `\[factory-wakeup:pr-merged authority=wakeup\]` instruction, so a direct human merge still continues the ticket from any active column/);
-  assert.match(shared, /the status-agnostic stale-safe closure route that reaches `rollout` when `deploy: yes`, otherwise `done`/);
+  assert.match(shared, /the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision/);
   assert.doesNotMatch(shared, /merged SHA is the approved head/,
     'the already-merged check compares the PR merged head, not the squash commit SHA');
   assert.doesNotMatch(shared, /integration target|integration handoff/,
@@ -666,7 +666,7 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
 
   const agents = norm(read('AGENTS.md'));
   assert.match(agents,
-    /shared brief's ticket-closure and PR-automation rule, which also covers the human merge gate wakeup and the squash-aware already-merged check and readback/);
+    /shared brief's ticket-closure and PR-automation rule, which also covers the persistent `pr-merged` watcher and the squash-aware already-merged check and readback/);
 
   const files = [
     'AGENTS.md',
@@ -747,19 +747,21 @@ test('capture and triage keep PR auto-complete off and rollout verifies the rele
 test('persistent PR and relation watcher rules have one home and docs point at them', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared,
-    /Every factory-owned rule is persistent and continuous: `just wake` keeps it alive and re-armed after firing \(including a paused rule\) until the ticket reaches a terminal column, removing it only then or — for a PR or relation watcher — when its PR or relation is gone/);
+    /Every factory-owned rule is persistent and continuous: `just wake` keeps it alive and re-armed after firing until the ticket reaches a terminal column, removing it only then or — for a PR or relation watcher — when its PR or relation is gone\. Platform circuit-breaker pauses are respected: a `loop` or `rate` pause and a guard paused at `max_fires` are left paused rather than re-armed, while other paused watcher drift is re-armed/);
+  assert.match(shared,
+    /`pr-conflicts` and `pr-merged` watch every open or draft linked PR for the whole active life of its ticket, `pr-checks` is derived only in `merge` or `verify`/);
   assert.match(shared,
     /Persistent PR and relation watchers: every open or draft linked pull request is watched for the whole active life of its ticket, not only in `merge` or `human_merge`/);
   assert.match(shared,
-    /`pr-conflicts` \(`--until-pr conflicts`, continuous\) wakes `implement` to run `just route <ticket> conflict`, a status-agnostic, stale-safe rework route valid from any active column \(a wakeup on a terminal or advanced ticket no-ops\)/);
+    /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement` to re-read the live linked PRs and, only if the ticket is still in the column the watcher was derived for and an open or draft PR still conflicts on its current head, run `just route <ticket> conflict` — a status-agnostic rework route valid from any active column \(a resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops\)/);
   assert.match(shared,
-    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge` to perform the ticket-closure already-merged check and readback and run `just route <ticket> already-merged` \(status-agnostic and stale-safe across active columns; `head-mismatch` reaches `human_triage`\)/);
+    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge` to perform the ticket-closure already-merged check and readback and run `just route <ticket> already-merged`: only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\); any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`/);
   assert.match(shared,
     /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) is derived only while the ticket sits in `merge` or `verify` with an open or draft PR, targeting that column's actor to resume the merge preflight or verify verification/);
   assert.match(shared,
     /`children-done` and `issue-done` stay continuous while an open child or non-terminal blocker exists/);
   assert.match(shared,
-    /On forges where `--until-pr conflicts` is unsupported \(it is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts\), the operational fallback lives in the hourly `Factory sweep` prompt/);
+    /On forges where `--until-pr conflicts` is unsupported \(it is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts\), the operational fallback lives in the hourly `Factory sweep` prompt: it checks non-GitHub open or draft PRs on agent-handled tickets only and routes a confirmed conflict with `just route <ticket> conflict`\. A conflict that appears while a ticket idles in a human column \(`human_merge`, `human_triage`, `human_reply` or `blocked`\) is not auto-detected by the sweep, so the actor that next touches the PR checks the forge's merge result with the `git fetch` \+ `git merge-tree` recipe in that prompt and routes `conflict` when it rejects the base/);
   assert.doesNotMatch(shared, /one-shot[^ ]* factory guard|one-shot `pr-merged`|one-shot `pr-checks`/,
     'factory-owned wakeups are no longer one-shot');
   assert.doesNotMatch(shared, /integration target|integration handoff/,
@@ -771,7 +773,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
     const text = norm(read(file));
     assert.match(text, /shared brief's persistent PR and relation watcher rule/,
       `${file} points at the shared watcher rule`);
-    assert.doesNotMatch(text, /`pr-(?:conflicts|checks|merged)`|--until-pr conflicts|mergeable_state/,
+    assert.doesNotMatch(text, /`pr-(?:conflicts|checks)`|--until-pr conflicts|mergeable_state/,
       `${file} points at the shared rule instead of restating watcher names or fallback detail`);
   }
 
@@ -784,9 +786,11 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(sweep,
     /For tickets in agent-handled columns \(\{\{agent_columns\}\}\) only — never idling or terminal columns — with an open or draft linked pull request on a forge where `--until-pr conflicts` is unsupported \(`provider` is `forgejo`, `gitea` or `gitlab`; the conflict condition is GitHub-only\)/);
   assert.match(sweep,
-    /`mergeable_state` `dirty`, or `mergeable` false with a conflicting `merge_state_status`[\s\S]*just route <ticket> conflict/);
+    /`mergeable` `conflicting`, `merge_state_status` `dirty`, or `mergeable_state` `dirty`\)[\s\S]*just route <ticket> conflict/);
   assert.match(sweep,
-    /If those forge snapshots expose no conflict field, do not guess or route: the actor that next touches the PR checks the forge's merge result directly and routes `conflict` when it rejects the base/);
+    /the actor that next touches the PR fetches the base and head \(`git fetch origin <base> <head>`\) and runs `git merge-tree --write-tree <base> <head>`; a non-zero exit confirms conflicts, so run `just route <ticket> conflict`/);
+  assert.match(sweep,
+    /Conflicts on idling columns are not auto-routed by this sweep; the human or next actor touching the PR runs that check/);
   assert.match(sweep, /On GitHub the persistent `pr-conflicts` watcher already covers this/);
   assert.doesNotMatch(sweep, /For every in-flight ticket with an open linked pull request/,
     'the fallback is scoped to agent-handled columns only');
@@ -811,8 +815,10 @@ test('persistent PR and relation watcher rules have one home and docs point at t
 
   const vocab = read('factory/agents/_shared.md').slice(read('factory/agents/_shared.md').indexOf('## Vocabulary'));
   assert.match(vocab, /^\| PR watcher \|/m);
-  assert.match(vocab, /^\| conflict\/rework route \|/m);
-  assert.match(vocab, /^\| closure route \|/m);
+  assert.match(vocab, /^\| PR watcher \|[^\n]*`pr-conflicts` and `pr-merged` cover the whole active life[^\n]*`pr-checks` is derived only in `merge` or `verify`/m);
+  assert.match(vocab, /^\| conflict\/rework route \|[^\n]*no-oping when the live PR no longer conflicts/m);
+  assert.match(vocab, /^\| closure route \|[^\n]*only from `merge` or `human_merge`[^\n]*reaches `human_triage` from any other active column/m);
+  assert.match(vocab, /^\| field-to-route substitution \|[^\n]*`rollout` after `merge` or `already-merged` for `deploy: yes`[^\n]*`already-merged` closes only from `merge` or `human_merge`/m);
   assert.match(vocab, /^\| factory guard \|[^\n]*persistent continuous[^\n]*terminal column/m);
 });
 

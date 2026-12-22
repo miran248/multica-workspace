@@ -23,7 +23,7 @@ name; the sync derives all of them from the live platform. Keep it that way.
   convention plus the bare ticket key, as one squash commit whose subject is the PR title.
   Preserve history.
 - Factory ticket status is owned by factory actors under the shared brief's ticket-closure and
-  PR-automation rule, which also covers the human merge gate wakeup and the squash-aware
+  PR-automation rule, which also covers the persistent `pr-merged` watcher and the squash-aware
   already-merged check and readback: PR auto-complete is off on every ticket, and a merged linked
   PR has no other default side effect.
 - Keep the repository anonymous in code, tests and docs: no live UUIDs, no personal email or user
@@ -81,8 +81,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   table; column and actor briefs name outcome tokens instead of status keys or raw wakeup
   commands. `just route` fails closed on a missing or ambiguous fields block, scopes return tokens
   to their return-capable column, validates return columns and reapplies substitution, and no-ops
-  a stale rework or closure wakeup on a terminal or advanced ticket; `just wake` re-arms paused
-  and drifted rules, removes expiry drift, and ignores unknown rule names. `tests/flow.test.js`
+  a stale rework or closure wakeup on a terminal or advanced ticket; `just wake` respects
+  circuit-breaker pauses, re-arms drifted watcher pauses, removes expiry drift, and ignores unknown
+  rule names. `tests/flow.test.js`
   covers the route table, desired-wakeup table and fake-`multica` convergence (second run no-op,
   persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard).
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`

@@ -155,9 +155,10 @@ test('the conflict rework outcome is status-agnostic and substitutes implement',
   assert.ok(outcomesFor('backlog').includes('already-merged'), 'backlog exposes the closure outcome');
   assert.equal(outcomesFor('done'), null, 'terminal statuses expose no outcomes');
   for (const status of active) {
-    assert.equal(computeDestination(status, 'already-merged', fields) === 'done' ||
-      computeDestination(status, 'already-merged', fields) === 'rollout', true, `${status} closure`);
     assert.equal(computeDestination(status, 'head-mismatch', fields), 'human_triage', `${status} mismatch`);
+    const expected = status === 'merge' || status === 'human_merge' ? 'done' : 'human_triage';
+    assert.equal(computeDestination(status, 'already-merged', fields), expected,
+      `${status} already-merged closes only at the approved gates`);
   }
 });
 
@@ -248,6 +249,9 @@ test('desiredWakeups derives persistent PR watchers for open or draft linked PRs
     assert.deepEqual(conflicts.condition, { type: 'pull_request', event: 'conflicts' });
     assert.match(conflicts.instruction, /^\[factory-wakeup:pr-conflicts authority=wakeup\]/);
     assert.match(conflicts.instruction, /just route MIR-1 conflict/);
+    assert.ok(conflicts.instruction.includes(`still in ${status}`),
+      `${status}: the conflict wakeup re-checks the observed column`);
+    assert.match(conflicts.instruction, /multica issue pull-requests MIR-1 --output json/);
     const merged = rules.find(r => r.name === 'pr-merged');
     assert.equal(merged.agentId, 'ag-merge');
     assert.deepEqual(merged.condition, { type: 'pull_request', event: 'merged' });
@@ -719,9 +723,13 @@ test('route scoped return tokens resume only their own return block and reapply 
   assert.equal(triage.run(['route', 't-1', 'human-request-returned']).to, 'review');
 });
 
-test('route conflict reworks from any active column and no-ops a stale advanced ticket', () => {
+test('route conflict reworks only while the live PR still conflicts and from any active column', () => {
+  const conflicting = [{ state: 'open', mergeable: 'conflicting', merge_state_status: 'dirty' }];
   for (const status of ['backlog', 'review', 'verify', 'blocked', 'human_merge', 'merge']) {
-    const f = fixture(stateWith({ issue: { status, description: FIELDS() } }));
+    const f = fixture(stateWith({
+      issue: { status, description: FIELDS() },
+      pull_requests: { pull_requests: conflicting },
+    }));
     const result = f.run(['route', 't-1', 'conflict']);
     assert.equal(result.from, status);
     assert.equal(result.to, 'implement', `${status} conflict routes to implement`);
@@ -729,10 +737,14 @@ test('route conflict reworks from any active column and no-ops a stale advanced 
   }
   const human = fixture(stateWith({
     issue: { status: 'review', description: FIELDS({ implement: 'human' }) },
+    pull_requests: { pull_requests: conflicting },
   }));
   assert.equal(human.run(['route', 't-1', 'conflict']).to, 'human_implement');
 
-  const alreadyReworking = fixture(stateWith({ issue: { status: 'implement' } }));
+  const alreadyReworking = fixture(stateWith({
+    issue: { status: 'implement' },
+    pull_requests: { pull_requests: conflicting },
+  }));
   const same = alreadyReworking.run(['route', 't-1', 'conflict']);
   assert.equal(same.moved, false);
   assert.equal(alreadyReworking.state().issue.status, 'implement');
@@ -744,8 +756,41 @@ test('route conflict reworks from any active column and no-ops a stale advanced 
   assert.ok(!staleDone.state().calls.some(c => /issue status/.test(c)), 'a stale conflict wakeup no-ops');
 });
 
-test('route already-merged and head-mismatch are status-agnostic and stale-safe ticket closure', () => {
-  for (const status of ['backlog', 'review', 'verify', 'blocked', 'human_merge', 'merge']) {
+test('route conflict no-ops when the PR is resolved or gone and accepts forge snapshot shapes', () => {
+  const resolved = fixture(stateWith({
+    issue: { status: 'review' },
+    pull_requests: { pull_requests: [{ state: 'open', mergeable: 'mergeable', merge_state_status: 'clean' }] },
+  }));
+  const resolvedResult = resolved.run(['route', 't-1', 'conflict']);
+  assert.equal(resolvedResult.moved, false);
+  assert.equal(resolvedResult.reason, 'conflict no longer present');
+  assert.equal(resolved.state().issue.status, 'review');
+  assert.ok(!resolved.state().calls.some(c => /issue status/.test(c)));
+
+  const gone = fixture(stateWith({
+    issue: { status: 'review' },
+    pull_requests: { pull_requests: [{ state: 'closed' }] },
+  }));
+  assert.equal(gone.run(['route', 't-1', 'conflict']).reason, 'conflict no longer present');
+
+  const snapshotShapes = [
+    { provider: 'forgejo', state: 'open', mergeable_state: 'dirty' },
+    { provider: 'gitea', state: 'draft', merge_state_status: 'dirty' },
+    { provider: 'gitlab', state: 'open', mergeable: 'conflicting' },
+    { provider: 'forgejo', state: 'open' },
+  ];
+  for (const pr of snapshotShapes) {
+    const f = fixture(stateWith({
+      issue: { status: 'review' },
+      pull_requests: { pull_requests: [pr] },
+    }));
+    assert.equal(f.run(['route', 't-1', 'conflict']).to, 'implement',
+      `confirmed conflict routes for ${JSON.stringify(pr)}`);
+  }
+});
+
+test('route already-merged closes only from approved gates and routes pre-gate columns to human triage', () => {
+  for (const status of ['merge', 'human_merge']) {
     const f = fixture(stateWith({ issue: { status, description: FIELDS() } }));
     const result = f.run(['route', 't-1', 'already-merged']);
     assert.equal(result.from, status);
@@ -753,9 +798,19 @@ test('route already-merged and head-mismatch are status-agnostic and stale-safe 
     assert.equal(f.state().issue.status, 'done');
   }
   const deploy = fixture(stateWith({
-    issue: { status: 'review', description: FIELDS({ deploy: 'yes' }) },
+    issue: { status: 'merge', description: FIELDS({ deploy: 'yes' }) },
   }));
   assert.equal(deploy.run(['route', 't-1', 'already-merged']).to, 'rollout');
+
+  for (const status of ['backlog', 'todo', 'triage', 'spec', 'plan', 'implement', 'review',
+    'verify', 'human_implement', 'host', 'blocked', 'human_triage', 'human_reply']) {
+    const f = fixture(stateWith({ issue: { status, description: FIELDS({ deploy: 'yes' }) } }));
+    const result = f.run(['route', 't-1', 'already-merged']);
+    assert.equal(result.from, status);
+    assert.equal(result.to, 'human_triage',
+      `${status} cannot close a merged PR without the approved gates`);
+    assert.equal(f.state().issue.status, 'human_triage');
+  }
   const mismatch = fixture(stateWith({ issue: { status: 'review', description: FIELDS() } }));
   assert.equal(mismatch.run(['route', 't-1', 'head-mismatch']).to, 'human_triage');
 
@@ -901,17 +956,26 @@ test('wake re-arms consumed persistent watchers in place and removes them only o
   assert.ok(after.wakeups.every(w => w.enabled === true && w.disabled_at === null && w.mode === 'continuous'),
     'every factory-owned watcher stays alive and continuous');
 
-  after.wakeups[0].paused_reason = 'max_fires';
+  const conflictWakeup = after.wakeups.find(w => w.instruction.startsWith('[factory-wakeup:pr-conflicts'));
+  conflictWakeup.paused_reason = 'max_fires';
+  const guardWakeup = after.wakeups.find(w => w.instruction.startsWith('[factory-wakeup:guard'));
+  guardWakeup.paused_reason = 'max_fires';
   f.saveState(after);
   const resumed = f.run(['wake', 't-1']);
   assert.equal(resumed.status, 'applied');
-  assert.ok(resumed.operations.includes('update guard w-3') || resumed.operations.some(op => /^update /.test(op)),
-    'a paused continuous watcher is re-armed');
+  assert.ok(resumed.operations.some(op => op.startsWith('update pr-conflicts ')),
+    'a paused watcher is re-armed');
+  assert.ok(!resumed.operations.some(op => op.startsWith('update guard ')),
+    'a guard paused at the circuit breaker is left paused');
   const resumedState = f.state();
-  assert.ok(resumedState.wakeups.every(w => !w.paused_reason), 're-armed rules are not paused');
+  assert.equal(resumedState.wakeups.find(w => w.id === conflictWakeup.id).paused_reason, null);
+  assert.equal(resumedState.wakeups.find(w => w.id === guardWakeup.id).paused_reason, 'max_fires');
 
-  resumedState.issue.status = 'done';
-  f.saveState(resumedState);
+  guardWakeup.paused_reason = null;
+  const cleanResumed = f.state();
+  cleanResumed.wakeups.find(w => w.id === guardWakeup.id).paused_reason = null;
+  cleanResumed.issue.status = 'done';
+  f.saveState(cleanResumed);
   const cleared = f.run(['wake', 't-1']);
   assert.equal(cleared.status, 'applied');
   assert.deepEqual(f.state().wakeups, [], 'terminal tickets carry no factory-owned wakeups');

@@ -30,8 +30,8 @@ route moves a ticket with multica issue status to the destination its outcome to
 from the live fields block, then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
 wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
-pr-conflicts, pr-checks and pr-merged watchers for every open or draft linked PR, the children-done and
-issue-done relation watchers, and no stale or duplicate rules.
+pr-conflicts and pr-merged watchers for every open or draft linked PR, pr-checks only in merge or
+verify, the children-done and issue-done relation watchers, and no stale or duplicate rules.
 guard is the guard row of that table.`;
 
 const FIELD_VALUES = {
@@ -352,6 +352,9 @@ export function computeDestination(status, outcome, fields, context = {}) {
       } else if (f.risk === 'high') {
         dest = 'human_merge';
       }
+    } else if (dest === 'done' && outcome === 'already-merged' &&
+      status !== 'merge' && status !== 'human_merge') {
+      dest = 'human_triage';
     } else if (dest === 'done' && f.deploy === 'yes' &&
       (status === 'merge' || status === 'human_merge' || outcome === 'already-merged' || outcome === 'merged')) {
       dest = 'rollout';
@@ -395,6 +398,18 @@ function isOpenPr(pr) {
   const st = String(pr.state ?? '').toLowerCase();
   if (st) return st === 'open' || st === 'draft';
   return !pr.closed_at;
+}
+
+/** True when an open or draft PR reports a conflict; false when it reports clean; null when the
+ *  forge snapshot exposes no conflict signal (for example non-GitHub providers). */
+function prConflictState(pr) {
+  if (!isOpenPr(pr)) return null;
+  const mergeable = String(pr.mergeable ?? '').toLowerCase();
+  const stateStatus = String(pr.merge_state_status ?? '').toLowerCase();
+  const mergeableState = String(pr.mergeable_state ?? '').toLowerCase();
+  if (mergeable === 'conflicting' || stateStatus === 'dirty' || mergeableState === 'dirty') return true;
+  if (mergeable === 'mergeable' || stateStatus === 'clean' || mergeableState === 'clean') return false;
+  return null;
 }
 
 function childrenList(children) {
@@ -468,7 +483,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'conflicts' },
-      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}; run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
+      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}; re-read \`multica issue pull-requests ${ref} --output json\` and only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
     });
     if (status === 'verify' || status === 'merge') {
       rules.push({
@@ -490,7 +505,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (which closes only from merge or human_merge and otherwise routes to human_triage for a human decision; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
@@ -562,7 +577,13 @@ function conditionEqual(a, b) {
 }
 
 function wakeupMatches(w, rule) {
-  if (w.enabled === false || w.disabled_at || w.paused_reason) return false;
+  if (w.enabled === false || w.disabled_at) return false;
+  if (w.paused_reason) {
+    const breaker = w.paused_reason === 'loop' || w.paused_reason === 'rate';
+    const guardBreaker = rule.name === 'guard' && w.paused_reason === 'max_fires';
+    if (breaker || guardBreaker) return true;
+    return false;
+  }
   if (w.agent_id !== rule.agentId) return false;
   if (norm(w.instruction) !== norm(rule.instruction)) return false;
   if ((w.mode ?? 'once') !== (rule.mode ?? 'continuous')) return false;
@@ -733,6 +754,21 @@ function routeCommand(ticketId, outcome) {
       reason: 'live state advanced',
     }, null, 2));
     return;
+  }
+  if (outcome === 'conflict') {
+    const prs = pullRequests(cli(['issue', 'pull-requests', ticketId]));
+    const openStates = prs.filter(isOpenPr).map(prConflictState);
+    if (openStates.length === 0 || openStates.includes(false)) {
+      console.log(JSON.stringify({
+        status: 'configured',
+        ticket: issue.identifier ?? ticketId,
+        from: issue.status,
+        outcome,
+        moved: false,
+        reason: 'conflict no longer present',
+      }, null, 2));
+      return;
+    }
   }
   const fields = parseFields(issue.description ?? '');
   const context = returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {};

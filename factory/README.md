@@ -37,7 +37,8 @@ is bound implicitly, and every named project is preflighted before any write.
   validated `just field <ticket> set <key> <value> --reason <text>` writer updates the live fields
   block with an escaped one-line reason; the pure `desiredWakeups` table behind the wakeup
   reconciler `just wake <ticket>` creates missing factory-owned rules, updates drifted ones
-  (removing expiry drift and re-arming paused rules), deletes duplicates and stale rules, reads
+  (removing expiry drift, respecting circuit-breaker pauses and re-arming drifted watcher pauses),
+  deletes duplicates and stale rules, reads
   back, and is a no-op on a second run; only the reconciler's known rule names are factory-owned.
   The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every generated
   instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
