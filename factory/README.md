@@ -27,25 +27,22 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 - `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
-  `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
-  `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups. The route refuses a missing, incomplete or
-  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
-  (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
-  return column and reapplies field substitution. The validated `just field <ticket> set <key>
-  <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
-  the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
-  missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
-  duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
-  known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
-  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header;
-  every factory-owned rule is persistent and continuous, kept alive and re-armed after firing
-  until the ticket reaches a terminal column, and removed only then or when its PR/relation is
-  gone. The rows are the `guard` on any active ticket, the `pr-conflicts`, `pr-checks` and
-  `pr-merged` watchers for every open linked PR on any active ticket (conflicts wake `implement`
-  for the status-agnostic, stale-safe `conflict` rework route, checks finish/fail resume the
-  current gate's preflight or verification, merge wakes `merge` for closure or integration
-  handoff), and `children-done`/`issue-done` while an open child or non-terminal blocker exists.
+  `risk: high` → `human_merge`, `verify` when `risk: high` or `deploy: yes` or `verify: yes`,
+  `rollout` after `merge` or `already-merged` when `deploy: yes`) behind `just route <ticket>
+  <outcome>`, which moves with `multica issue status` and reconciles wakeups. The route refuses a
+  missing, incomplete or ambiguous `## Fields` block, reads return blocks fence-aware with a
+  status-scoped return token (`host-returned`, `reply-returned`, `unblocked`,
+  `human-request-returned`), and validates the return column and reapplies field substitution. The
+  validated `just field <ticket> set <key> <value> --reason <text>` writer updates the live fields
+  block with an escaped one-line reason; the pure `desiredWakeups` table behind the wakeup
+  reconciler `just wake <ticket>` creates missing factory-owned rules, updates drifted ones
+  (removing expiry drift and re-arming paused rules), deletes duplicates and stale rules, reads
+  back, and is a no-op on a second run; only the reconciler's known rule names are factory-owned.
+  The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every generated
+  instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
+  persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes,
+  and the non-GitHub conflict fallback are canonical in
+  [`agents/_shared.md`](agents/_shared.md), with the operational fallback in `sweep.md`.
 - `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
   agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
   `Retry this column's step after the failed run.`, with optional `--marker`, `--message` and
@@ -54,27 +51,13 @@ is bound implicitly, and every named project is preflighted before any write.
   workdir-only file rule: `retry` writes its comment body to a unique temporary file under the
   current working directory that is removed afterward.
 
-## Persistent PR and relation watchers
-
-Every open linked pull request is watched for the whole active life of its ticket, not only while
-the ticket sits in `merge` or `human_merge`. The wakeup reconciler derives persistent continuous
-factory-owned PR rules for `--until-pr conflicts`, `--until-pr checks` and `--until-pr merged`:
-conflicts wake the owning ticket's `implement` actor to run the status-agnostic, stale-safe
-`conflict` route to rework from any active column; checks completion or failure resumes the
-current gate's preflight or verification; merge wakes `merge` for ticket closure or integration
-handoff. Every factory-owned wakeup — `guard`, the PR watchers, `children-done` and `issue-done` —
-stays alive and re-armed after firing until the ticket reaches a terminal column, removing it only
-then or when the relation/PR is gone. `--until-pr conflicts` is GitHub-only; Forgejo, Gitea and
-GitLab PR snapshots do not report conflicts, so the documented fallback is the hourly `Factory
-sweep` re-reading each in-flight ticket's linked PRs and routing a `mergeable_state` `dirty` PR
-with `just route <ticket> conflict`, plus a direct `multica issue pull-requests <ticket>`
-mergeability check by the actors touching the PR.
-
 ## Active tickets and plan fields
 
 The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
-field-to-route substitution, the factory guard and stopping and waiting — live once in
-[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them. Briefs
+field-to-route substitution, the factory guard, persistent PR and relation watchers and stopping
+and waiting — live once in [`factory/agents/_shared.md`](agents/_shared.md); column and actor
+briefs point at the shared brief's persistent PR and relation watcher rule, and `sweep.md` owns
+the operational fallback. Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
@@ -84,11 +67,11 @@ run-authority table says whether a generated wakeup replaces or re-runs the colu
 The commit and PR title convention and the ticket-closure and PR-automation rules live once in
 [`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
 implements those rules: `implement` titles the PR under the convention, `review` checks it under
-Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
+Standards, `merge` preflights it and accepts an open or draft PR or an already-merged linked PR at the
 approved head under the shared brief's already-merged check and readback, capture and `triage`
-keep PR auto-complete off, the persistent `pr-merged` watcher continues the ticket on a direct
-human merge, `human_merge` may merge the PR directly, and only the declared ticket-closure actors
-move a ticket to `done`. For `deploy: yes`,
+keep PR auto-complete off, the shared brief's ticket-closure and PR-automation rule continues the
+ticket on a direct human merge, `human_merge` may merge the PR directly, and only the declared
+ticket-closure actors move a ticket to `done`. For `deploy: yes`,
 `rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
 and that production serves it; a missing release is a rollout failure routed to `human_triage`
 for fix-forward.

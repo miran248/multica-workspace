@@ -4,10 +4,10 @@ already-merged readback — or merge the PR directly and move the ticket to `mer
 back to `implement` or cancel it. A woken actor on activity here records the decision and routes
 with `just route <this-ticket-id> <outcome>`: `approved` to approve, `send-back` to return it,
 `defer` to leave the pending decision with the human, `cancel` when the human cancels, or
-`head-mismatch` on an already-merged head mismatch. While the ticket has an open linked PR, the
-wakeup reconciler keeps the persistent `pr-merged` watcher targeting the `merge` actor until the
-ticket reaches a terminal column or the PR is gone, so a direct PR merge still continues the
-ticket even while it waits here. If your
+`head-mismatch` on an already-merged head mismatch. The shared brief's persistent PR and relation
+watcher rule applies while the ticket waits here: `pr-conflicts` can route the ticket back to
+implement for rework, and `pr-merged` continues the ticket on a direct PR merge even while it
+waits here. If your
 read of the change lowers the risk, revise `risk` in the fields block with `just field
 <this-ticket-id> set risk <value> --reason <text>` under the shared brief's field-revision rule
 and still move it to `merge`; approval is the decision, the merge step handles the landing or its

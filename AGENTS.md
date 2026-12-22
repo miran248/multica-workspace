@@ -73,25 +73,18 @@ name; the sync derives all of them from the live platform. Keep it that way.
   (`just field <ticket> set <key> <value> --reason <text>`), and the pure desired-wakeup table
   behind the wakeup reconciler (`just wake <ticket>`, also called by `just route` after every move
   and by the hourly sweep for in-flight tickets). The failure guard is the `guard` row
-  (`just guard <ticket-id>` remains its alias). Every factory-owned rule is persistent and
-  continuous, kept alive and re-armed after firing until the ticket reaches a terminal column,
-  and removed only then or when its PR/relation is gone: the `pr-conflicts`, `pr-checks` and
-  `pr-merged` PR watchers cover every open linked PR for the whole active life of its ticket
-  (conflicts wake `implement` for the status-agnostic, stale-safe `conflict` rework route, checks
-  finish/fail resume the current gate's preflight or verification, merge wakes `merge` for
-  closure or integration handoff), and `children-done`/`issue-done` watch open children and
-  non-terminal blockers. On forges where `--until-pr conflicts` is unsupported — it is
-  GitHub-only, so Forgejo, Gitea and GitLab do not detect PR conflicts — the hourly sweep's
-  linked-PR mergeability check and a direct `multica issue pull-requests <ticket>` check are the
-  documented fallback. Every generated wakeup instruction starts with a
+  (`just guard <ticket-id>` remains its alias), and the persistent PR and relation watchers, the
+  status-agnostic stale-safe rework and closure routes, and the non-GitHub conflict fallback
+  follow the shared brief's persistent PR and relation watcher rule; the hourly sweep prompt owns
+  the operational fallback. Every generated wakeup instruction starts with a
   `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's run-authority
   table; column and actor briefs name outcome tokens instead of status keys or raw wakeup
   commands. `just route` fails closed on a missing or ambiguous fields block, scopes return tokens
   to their return-capable column, validates return columns and reapplies substitution, and no-ops
-  a stale `conflict` wakeup on a terminal or advanced ticket; `just wake` converges drifted expiry
-  and mode and ignores unknown rule names. `tests/flow.test.js` covers the route table,
-  desired-wakeup table and fake-`multica` convergence (second run no-op, persistent PR/relation
-  watchers, duplicate and stale cleanup, stale wakeup refusal, one guard).
+  a stale rework or closure wakeup on a terminal or advanced ticket; `just wake` re-arms paused
+  and drifted rules, removes expiry drift, and ignores unknown rule names. `tests/flow.test.js`
+  covers the route table, desired-wakeup table and fake-`multica` convergence (second run no-op,
+  persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard).
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The

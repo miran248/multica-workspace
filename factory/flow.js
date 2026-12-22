@@ -30,7 +30,7 @@ route moves a ticket with multica issue status to the destination its outcome to
 from the live fields block, then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
 wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
-pr-conflicts, pr-checks and pr-merged watchers for every open linked PR, the children-done and
+pr-conflicts, pr-checks and pr-merged watchers for every open or draft linked PR, the children-done and
 issue-done relation watchers, and no stale or duplicate rules.
 guard is the guard row of that table.`;
 
@@ -238,18 +238,14 @@ const OUTCOMES = {
   human_merge: {
     approved: 'merge',
     'send-back': 'implement',
-    'already-merged': 'done',
-    'head-mismatch': 'human_triage',
     defer: 'human_merge',
     cancel: 'cancelled',
   },
   merge: {
     merged: 'done',
-    'already-merged': 'done',
     'main-merged': 'review',
     'checks-failed': 'implement',
     invalid: 'implement',
-    'head-mismatch': 'human_triage',
   },
   rollout: {
     deployed: 'done',
@@ -267,8 +263,10 @@ const OUTCOMES = {
 };
 
 const UNIVERSAL_OUTCOMES = {
+  'already-merged': 'done',
   blocked: 'blocked',
   conflict: 'implement',
+  'head-mismatch': 'human_triage',
   'host-request': 'host',
   'human-request': 'human_triage',
   wait: 'human_reply',
@@ -292,7 +290,7 @@ const ACTIVE_STATUSES = new Set([...Object.keys(OUTCOMES), 'backlog', 'todo']);
 const RETURNABLE_STATUSES = ACTIVE_STATUSES;
 
 /** Outcomes whose generated wakeup may fire after the ticket already moved on; those are no-ops. */
-const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged', 'conflict']);
+const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged', 'conflict', 'head-mismatch']);
 const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
 const NO_SUBSTITUTE = new Set(['human_merge:approved']);
 
@@ -354,7 +352,8 @@ export function computeDestination(status, outcome, fields, context = {}) {
       } else if (f.risk === 'high') {
         dest = 'human_merge';
       }
-    } else if (dest === 'done' && f.deploy === 'yes' && (status === 'merge' || status === 'human_merge')) {
+    } else if (dest === 'done' && f.deploy === 'yes' &&
+      (status === 'merge' || status === 'human_merge' || outcome === 'already-merged' || outcome === 'merged')) {
       dest = 'rollout';
     }
   }
@@ -394,7 +393,7 @@ function pullRequests(state) {
 function isOpenPr(pr) {
   if (pr.merged === true || pr.merged_at) return false;
   const st = String(pr.state ?? '').toLowerCase();
-  if (st) return st === 'open';
+  if (st) return st === 'open' || st === 'draft';
   return !pr.closed_at;
 }
 
@@ -437,17 +436,10 @@ function ticketRef(ticket) {
   return ticket.identifier ?? ticket.id ?? '<ticket>';
 }
 
-function statusActorName(ticketState, status, fallback = 'merge') {
-  const agents = ticketState.agents ?? [];
-  if (status && agents.some(a => a.name === status)) return status;
-  if (agents.some(a => a.name === fallback)) return fallback;
-  throw new Error(`live workspace has no ${status ?? fallback} agent; check \`multica agent list\``);
-}
-
 /** Pure desired wakeup table. The ticket state is the live issue plus agents, wakeups, linked
  *  pull requests and children. Rules are factory-owned, persistent/continuous, and every
  *  instruction starts with a `[factory-wakeup:<name> authority=...]` header. Active tickets keep
- *  their guard, watchers for every open linked PR and open child/blocker relation after firing;
+ *  their guard, watchers for every open or draft linked PR and open child/blocker relation after firing;
  *  the reconciler removes them only on a terminal ticket or when the PR/relation is gone. */
 export function desiredWakeups(ticketState) {
   const ticket = ticketState.ticket ?? {};
@@ -478,17 +470,18 @@ export function desiredWakeups(ticketState) {
       condition: { type: 'pull_request', event: 'conflicts' },
       instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}; run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
     });
-    const checksAgent = statusActorName(ticketState, status);
-    rules.push({
-      name: 'pr-checks',
-      agentName: checksAgent,
-      agentId: agentId(ticketState, checksAgent),
-      kind: 'event',
-      eventTypes: [],
-      mode: 'continuous',
-      condition: { type: 'pull_request', event: 'checks' },
-      instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}; resume the current gate's preflight or verification on ${ref}.`,
-    });
+    if (status === 'verify' || status === 'merge') {
+      rules.push({
+        name: 'pr-checks',
+        agentName: status,
+        agentId: agentId(ticketState, status),
+        kind: 'event',
+        eventTypes: [],
+        mode: 'continuous',
+        condition: { type: 'pull_request', event: 'checks' },
+        instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}; resume the current gate's preflight or verification on ${ref}.`,
+      });
+    }
     rules.push({
       name: 'pr-merged',
       agentName: 'merge',
@@ -497,7 +490,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; close the ticket or hand it to its integration target under the shared ticket-closure rule: at merge or human_merge verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, and run \`just route ${ref} already-merged\` (on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
@@ -569,7 +562,7 @@ function conditionEqual(a, b) {
 }
 
 function wakeupMatches(w, rule) {
-  if (w.enabled === false || w.disabled_at) return false;
+  if (w.enabled === false || w.disabled_at || w.paused_reason) return false;
   if (w.agent_id !== rule.agentId) return false;
   if (norm(w.instruction) !== norm(rule.instruction)) return false;
   if ((w.mode ?? 'once') !== (rule.mode ?? 'continuous')) return false;
