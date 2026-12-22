@@ -90,7 +90,13 @@ name; the sync derives all of them from the live platform. Keep it that way.
   circuit-breaker pauses, re-arms drifted watcher pauses, removes expiry drift, and ignores unknown
   rule names. `tests/flow.test.js`
   covers the route table, desired-wakeup table and fake-`multica` convergence (second run no-op,
-  persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard).
+  persistent PR/relation watchers, duplicate and stale cleanup, stale wakeup refusal, one guard,
+  the integration-parent guard and child closure).
+- An integration parent is an optional, thin epic under the normal Change flow with no new column
+  or actor. The canonical contract lives in
+  [factory/agents/_shared.md](factory/agents/_shared.md) and the method in the factory-local `epic`
+  skill bound to `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and
+  `rollout`.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The

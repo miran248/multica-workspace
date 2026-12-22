@@ -14,8 +14,9 @@ failure work, `review` for a two-axis review. When the person asks to capture a 
 load the `change` skill: it owns capture — creating the ticket, arming its persistent continuous
 failure guard with `just guard <ticket-id>` from the shared brief's canonical `[factory-guard]`
 instruction before the first `triage` run, and moving the new ticket to `triage`, where the
-`triage` actor owns the
-fields, the branch, the lane and the route from there. Before capturing a change, use the
+`triage` actor owns the fields, the branch, the lane and the route from there. Follow the shared
+brief's integration-parent rule and the `epic` skill for an integration parent or linked child.
+Before capturing a change, use the
 matching skills in chat to build its context with the person and settle open decisions; carry
 that context into `## Request`. On any active ticket follow the shared brief's active-ticket and
 idling-status rules: edit or comment directly — refining its body and fields and posting findings

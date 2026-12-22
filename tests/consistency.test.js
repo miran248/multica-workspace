@@ -267,7 +267,9 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(triage, /never create a second guard/i);
   assert.doesNotMatch(triage, /\[factory-guard\] A run on this ticket/);
   assert.doesNotMatch(triage, /--instruction-file|multica issue wakeup create/);
-  assert.doesNotMatch(triage, /frozen/i);
+  assert.match(triage, /child ticket[\s\S]*integration parent's frozen, pushed branch[\s\S]*instead of `main`/);
+  assert.match(triage, /integration-parent rule and the `epic` skill/);
+  assert.match(triage, /never park the child in `blocked`[\s\S]*uncertain` to\s*`human_triage`/);
   assert.doesNotMatch(triage, /\{\{status:human_implement\}\}/);
 
   const spec = norm(read('factory/columns/spec.md'));
@@ -386,6 +388,65 @@ test('column and actor briefs point at the shared rules and keep one home', () =
     'human_reply points at the shared waiting rule instead of restating it');
 });
 
+test('the integration-parent rule has one canonical home, the epic skill is the method and docs point at them', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /Integration-parent rule: any active change ticket may spawn linked child change tickets when necessary and remain their integration parent under the normal Change flow — no new column or actor; the factory-local `epic` skill owns the method/);
+  assert.match(shared,
+    /`triage` cuts and pushes the ticket branch from its base, and a child at triage is cut from the parent's frozen, pushed base \(triage cuts from the integration target instead of `main`\)/);
+  assert.match(shared,
+    /A child is created only after the parent's integration branch exists and is pushed; the parent's `implement` pushes any frozen base before children are cut from it/);
+  assert.match(shared,
+    /Child PRs target the parent branch, child `merge` lands into the parent branch and closes the child there, and the parent's PR to `main` is the single integration PR that `review`, `verify` and `merge` gate once after its children close/);
+  assert.match(shared,
+    /parent stops moving the integration branch while children are active/);
+  assert.match(shared,
+    /parks with `## Blocked` \(`return: implement`\) and the persistent `children-done` watcher while children are active, and `flow\.js` refuses the parent advancing to review\/merge while any child is open/);
+  assert.match(shared,
+    /A child whose parent branch is not pushed is never parked in `blocked`; its `triage` routes it with the `uncertain` outcome to `human_triage`/);
+  assert.match(shared,
+    /Conflicts inside a child branch are resolved by that child's `implement` against the integration target, with semantic incompatibility escalating/);
+  assert.match(shared,
+    /A child ticket's `merge` closes the child at `done` when its PR lands into the integration parent's branch; the integration parent carries deploy and rollout/);
+  const rawShared = read('factory/agents/_shared.md');
+  const section = rawShared.slice(rawShared.indexOf('## Vocabulary'));
+  assert.match(section, /^\| integration parent \|[^\n]*no new column or actor[^\n]*frozen, pushed base[^\n]*single PR to `main`[^\n]*once after its children close/m);
+  assert.match(section, /^\| integration branch \|[^\n]*frozen, pushed ticket branch[^\n]*stops moving it while children are active/m);
+  assert.match(section, /^\| child ticket \|[^\n]*linked with `--parent`[^\n]*integration branch/m);
+  assert.match(section, /^\| field-to-route substitution \|[^\n]*child ticket's merge closes the child at `done` rather than `rollout`/m);
+  assert.match(section, /^\| ticket closure \|[^\n]*child ticket closes at `done` when its `merge` lands in the integration branch/m);
+
+  const epic = norm(read('factory/skills/epic/SKILL.md'));
+  assert.match(epic, /^---\s+name: epic\s+description:/);
+  assert.match(epic, /shared brief's integration-parent rule/);
+  assert.match(epic, /contract[\s\S]*lives only in `factory\/agents\/_shared\.md`/);
+  assert.match(epic, /Confirm the shared rule's pushed-parent-branch precondition before creating any child/);
+  assert.match(epic, /mention form for visibility only; the `--parent` relation drives the `children-done` watcher/);
+  assert.match(epic, /never assume `main` for a child/);
+  assert.match(epic, /`return: implement`/);
+  assert.match(epic, /`just route <this-ticket-id> uncertain`/);
+  assert.match(epic, /semantically override another[\s\S]*`just route <this-ticket-id> escalate`/);
+  assert.doesNotMatch(epic,
+    /Child PRs target the parent branch|single integration PR|frozen, pushed base|closes the child there at `done`/,
+    'epic points at the contract instead of restating its topology clauses');
+
+  const implement = norm(read('factory/columns/implement.md'));
+  assert.match(implement, /integration-parent rule and the `epic` skill[\s\S]*root ticket, an integration parent after its children close, or a child ticket/);
+  assert.match(implement, /integration target[\s\S]*semantically incompatible[\s\S]*escalate/);
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge, /integration parent's branch for a child[\s\S]*child PR lands in the integration parent's branch and closes the child at `done` there/);
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /integration parent[\s\S]*(?:under|inside|by) the normal Change flow[\s\S]*no new column or actor/,
+      `${file} names integration parents and the no-new-column/actor rule`);
+    assert.match(text, /factory\/agents\/_shared\.md|`agents\/_shared\.md`/,
+      `${file} points at the canonical shared brief`);
+    assert.match(text, /`epic` skill/, `${file} points at the epic skill`);
+    assert.doesNotMatch(text, /children are cut at triage from the parent's frozen, pushed base/,
+      `${file} does not restate the canonical integration-parent rule`);
+  }
+});
+
 test('the read-only quality specialist checks named quality bars and review invokes it with docs and security', () => {
   const quality = cfg.agents.find(a => a.name === 'quality');
   assert.ok(quality, 'quality actor is declared');
@@ -413,6 +474,24 @@ test('the read-only quality specialist checks named quality bars and review invo
     assert.match(text, /`debug` specialist[\s\S]*works read-only unless the invoking brief explicitly asks for a fix in the working tree/, `${file} preserves debug's fix exception`);
     assert.match(text, /waits for their reports before deciding/, `${file} waits for every specialist report`);
   }
+});
+
+test('declared skill descriptions match their skill frontmatter', () => {
+  for (const s of cfg.skills) {
+    const text = read(`factory/${s.content}`);
+    const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(text);
+    assert.ok(m, `${s.name}: skill frontmatter carries a description`);
+    const front = m[1].trim().replace(/^["']|["']$/g, '');
+    if (s.description !== undefined) {
+      assert.equal(s.description, front, `${s.name}: config description matches skill frontmatter`);
+    }
+  }
+  const epic = cfg.skills.find(s => s.name === 'epic');
+  assert.ok(epic.description, 'epic config description is explicit');
+  assert.match(epic.description, /follow the shared integration-parent rule/);
+  assert.doesNotMatch(epic.description,
+    /freeze and push its integration branch|cut children from that base|single integration PR|gate it once after the children close/,
+    'the epic description does not restate the removed topology contract');
 });
 
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {
@@ -643,7 +722,7 @@ test('the shared brief carries the commit, PR title and ticket-closure rules', (
   assert.match(shared,
     /A human may merge the PR directly: `human_merge` may either move the ticket to `merge` or merge the PR and move it there/);
   assert.match(shared,
-    /`merge` accepts either an open or draft PR at the approved head or an already-merged linked PR at the approved head[\s\S]*PR's merged head \(`headRefOid` at merge\) equals the approved head — the squash commit SHA on `main` is not the approved head[\s\S]*records the squash commit SHA on `main`, the merged head and readback[\s\S]*runs `just route <ticket> already-merged`, the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision/);
+    /`merge` accepts either an open or draft PR at the approved head or an already-merged linked PR at the approved head[\s\S]*PR's merged head \(`headRefOid` at merge\) equals the approved head — the squash commit SHA on the PR's base \(`main` for a root or integration parent's integration PR, the integration parent's branch for a child\) is not the approved head[\s\S]*records the squash commit SHA on that base branch, the merged head and readback[\s\S]*runs `just route <ticket> already-merged`, the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision\. A child ticket closes at `done` there even when `deploy: yes`/);
   assert.match(shared,
     /never merge a pull request as a factory actor outside the `merge` step — a human may merge the PR directly through `human_merge`/);
   assert.match(shared,
@@ -656,11 +735,11 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
     'the field-to-route bullet points at the wakeup rule instead of restating its trigger');
   assert.match(shared,
     /While any open or draft linked PR exists, the persistent `pr-merged` watcher \(`--until-pr merged`\) targets the `merge` actor with its `\[factory-wakeup:pr-merged authority=wakeup\]` instruction, so a direct human merge still continues the ticket from any active column/);
-  assert.match(shared, /the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision/);
+  assert.match(shared, /the status-agnostic stale-safe closure route: it reaches `done` \(or `rollout` when `deploy: yes`\) only from `merge` or `human_merge`, and routes any other active column to `human_triage` for a human decision\. A child ticket closes at `done` there even when `deploy: yes`/);
   assert.doesNotMatch(shared, /merged SHA is the approved head/,
     'the already-merged check compares the PR merged head, not the squash commit SHA');
-  assert.doesNotMatch(shared, /integration target|integration handoff/,
-    'the integration parent is not defined in this change');
+  assert.doesNotMatch(shared, /integration handoff/,
+    'no undefined integration handoff is claimed');
 
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge,
@@ -777,7 +856,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(shared,
     /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement` to re-read the live linked PRs and, only if the ticket is still in the column the watcher was derived for and an open or draft PR still conflicts on its current head, run `just route <ticket> conflict` — a status-agnostic rework route valid from any active column \(a resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops\)/);
   assert.match(shared,
-    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge` to perform the ticket-closure already-merged check and readback and run `just route <ticket> already-merged`: only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\); any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`/);
+    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge` to perform the ticket-closure already-merged check and readback and run `just route <ticket> already-merged`: only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\); any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`\. A child ticket closes at `done` there even when `deploy: yes`/);
   assert.match(shared,
     /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) is derived only while the ticket sits in `merge` or `verify` with an open or draft PR, targeting that column's actor to resume the merge preflight or verify verification/);
   assert.match(shared,
@@ -786,8 +865,8 @@ test('persistent PR and relation watcher rules have one home and docs point at t
     /On forges where `--until-pr conflicts` is unsupported \(it is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts\), the operational fallback lives in the hourly `Factory sweep` prompt: it checks non-GitHub open or draft PRs on agent-handled tickets only and routes a confirmed conflict with `just route <ticket> conflict`\. A conflict that appears while a ticket idles in a human column \(`human_merge`, `human_triage`, `human_reply` or `blocked`\) is not auto-detected by the sweep, so the actor that next touches the PR checks the forge's merge result with the `git fetch` \+ `git merge-tree` recipe in that prompt and routes `conflict` when it rejects the base/);
   assert.doesNotMatch(shared, /one-shot[^ ]* factory guard|one-shot `pr-merged`|one-shot `pr-checks`/,
     'factory-owned wakeups are no longer one-shot');
-  assert.doesNotMatch(shared, /integration target|integration handoff/,
-    'no undefined integration handoff is claimed before MIR-953');
+  assert.doesNotMatch(shared, /integration handoff/,
+    'no undefined integration handoff is claimed');
   assert.doesNotMatch(shared, /mergeable_state/,
     'operational fallback detail lives in the sweep prompt');
 
@@ -839,7 +918,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(vocab, /^\| PR watcher \|/m);
   assert.match(vocab, /^\| PR watcher \|[^\n]*`pr-conflicts` and `pr-merged` cover the whole active life[^\n]*`pr-checks` is derived only in `merge` or `verify`/m);
   assert.match(vocab, /^\| conflict\/rework route \|[^\n]*no-oping when the live PR no longer conflicts/m);
-  assert.match(vocab, /^\| closure route \|[^\n]*only from `merge` or `human_merge`[^\n]*reaches `human_triage` from any other active column/m);
+  assert.match(vocab, /^\| closure route \|[^\n]*only from `merge` or `human_merge`[^\n]*child ticket closes at `done` there even when `deploy: yes`[^\n]*reaches `human_triage` from any other active column/m);
   assert.match(vocab, /^\| field-to-route substitution \|[^\n]*`rollout` after `merge` or `already-merged` for `deploy: yes`[^\n]*`already-merged` closes only from `merge` or `human_merge`/m);
   assert.match(vocab, /^\| factory guard \|[^\n]*persistent continuous[^\n]*terminal column/m);
 });

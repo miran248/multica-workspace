@@ -14,6 +14,7 @@ const DECLARED_SKILLS = CFG.skills.map(s => s.name).sort();
 const CHANGE_KEYS = CFG.columns.filter(c => !c.system).map(c => c.key);
 const ALL_COLUMN_KEYS = CFG.columns.map(c => c.key);
 const LEGACY_SKILLS = ['code-review', 'epic', 'pr', 'retro', 'setup-multica-project', 'to-spec', 'to-tickets', 'wayfinder'];
+const LEGACY_ONLY_SKILLS = LEGACY_SKILLS.filter(name => !DECLARED_SKILLS.includes(name));
 const LEGACY_LABELS = ['bug', 'enhancement', 'has-human-implementer', 'has-human-release', 'has-human-spec',
   'has-loop', 'wayfinder:map', 'wayfinder:research', 'wayfinder:prototype', 'wayfinder:grilling', 'wayfinder:task',
   'human-assigned', 'manual-merge', 'ready-for-agent', 'ready-for-human', 'needs-triage', 'needs-info', 'wontfix'];
@@ -335,15 +336,15 @@ test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => 
   f.run(['--apply']);
   f.mcpAssign();
   const s = f.state();
-  const triage = s.agents.find(a => a.name === 'triage');
+  const host = s.agents.find(a => a.name === 'host');
   const change = s.skills.find(k => k.name === 'change');
-  triage.skills = [{ id: change.id, name: change.name, description: change.description, enabled: true }];
+  host.skills = [{ id: change.id, name: change.name, description: change.description, enabled: true }];
   writeFileSync(f.statePath, JSON.stringify(s, null, 2));
 
   const plan = f.run([]);
-  assert.ok(plan.operations.includes('skill set triage: change -> (none)'));
+  assert.ok(plan.operations.includes('skill set host: change -> (none)'));
   f.run(['--apply']);
-  assert.deepEqual(f.state().agents.find(a => a.name === 'triage').skills, []);
+  assert.deepEqual(f.state().agents.find(a => a.name === 'host').skills, []);
   assert.deepEqual(f.run([]).operations, []);
 });
 
@@ -447,21 +448,25 @@ test('factory sync refuses before any write when a declared MCP assignment is mi
 test('factory sync converges workspace skills to the declared catalogue', t => {
   const f = fixture(t);
   const plan = f.run([]);
-  for (const name of LEGACY_SKILLS) assert.ok(plan.operations.includes(`skill delete ${name}`), name);
+  for (const name of LEGACY_ONLY_SKILLS) assert.ok(plan.operations.includes(`skill delete ${name}`), name);
+  assert.ok(plan.operations.includes('skill update epic'), 'the reclaimed legacy epic skill converges to the declared skill');
 
   const applied = f.run(['--apply']);
   assert.equal(applied.status, 'applied');
   f.mcpAssign();
   const s = f.state();
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
-  for (const name of LEGACY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  for (const name of LEGACY_ONLY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  assert.ok(s.skills.some(k => k.name === 'epic'), 'the declared epic skill remains');
   assert.deepEqual(f.run([]).operations, []);
 });
 
 test('factory sync --retire removes the complete legacy skill and label set', t => {
   const f = fixture(t);
   const planned = f.run(['--retire']);
-  for (const name of LEGACY_SKILLS) assert.ok(planned.operations.includes(`retire skill delete ${name}`), name);
+  for (const name of LEGACY_ONLY_SKILLS) assert.ok(planned.operations.includes(`retire skill delete ${name}`), name);
+  assert.ok(!planned.operations.includes('retire skill delete epic'),
+    'retire keeps the declared factory-local epic skill');
   for (const name of LEGACY_LABELS) assert.ok(planned.operations.includes(`retire label delete ${name}`), name);
 
   f.run(['--apply', '--retire']);
@@ -469,7 +474,7 @@ test('factory sync --retire removes the complete legacy skill and label set', t 
   const s = f.state();
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
   assert.deepEqual(s.labels, []);
-  for (const name of LEGACY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  for (const name of LEGACY_ONLY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
   for (const name of LEGACY_LABELS) assert.ok(!s.labels.some(l => l.name === name), `${name} is removed`);
   assert.deepEqual(f.run(['--retire']).operations, []);
 });

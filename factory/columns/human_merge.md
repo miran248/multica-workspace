@@ -1,8 +1,9 @@
 Human merge gate, entered from a merge outcome only when the live fields block carries `merge:
-human`. Read the request, plan, exact-head diff and verification evidence; then approve by moving
-the ticket to `merge` — the `merge` actor performs the merge or records the already-merged
-readback — or merge the PR directly and move the ticket to `merge`, or send it back to `implement`
-or cancel it. A woken actor on activity here records the decision and routes with `just route
+human`. Read the request, plan, exact-head diff and verification evidence; follow the shared
+brief's integration-parent rule and the `epic` skill for the PR's base; then approve by moving the
+ticket to `merge` — the `merge` actor performs the merge or records the already-merged readback —
+or merge the PR directly and move the ticket to `merge`, or send it back to `implement` or cancel
+it. A woken actor on activity here records the decision and routes with `just route
 <this-ticket-id> <outcome>`: `approved` to approve, `send-back` to return it, `defer` to leave the
 pending decision with the human, `cancel` when the human cancels, or `head-mismatch` on an
 already-merged head mismatch. The shared brief's persistent PR and relation watcher rule applies

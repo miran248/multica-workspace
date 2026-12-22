@@ -3,7 +3,8 @@
  *
  *  Pure exports:
  *    computeDestination(status, outcome, fields, context?) — the outcome table plus field-to-route
- *    substitution from the live fields block.
+ *    substitution from the live fields block, the integration-parent open-child gate and child
+ *    merge closure.
  *    desiredWakeups(ticketState) — the factory-owned wakeup rules derived from live ticket state.
  *    parseFields(description), updateFieldsBlock(description, key, value, reason).
  *
@@ -27,7 +28,8 @@ const USAGE = `usage: node factory/flow.js route <ticket> <outcome>
        node factory/flow.js guard <ticket>
 
 route moves a ticket with multica issue status to the destination its outcome token resolves to
-from the live fields block, then reconciles its factory-owned wakeups.
+from the live fields block, refusing an integration parent advancing while any child is open,
+then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
 wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
 pr-conflicts and pr-merged watchers for every open or draft linked PR, pr-checks only in merge or
@@ -252,6 +254,7 @@ const OUTCOMES = {
   merge: {
     merged: 'done',
     'main-merged': 'review',
+    'base-merged': 'review',
     'checks-failed': 'implement',
     invalid: 'implement',
   },
@@ -301,6 +304,22 @@ const RETURNABLE_STATUSES = ACTIVE_STATUSES;
 const ADVANCEABLE_OUTCOMES = new Set(['already-merged', 'merged', 'conflict', 'head-mismatch']);
 const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
 const NO_SUBSTITUTE = new Set(['human_merge:approved']);
+const ADVANCE_GATE_DESTINATIONS = new Set(['review', 'verify', 'human_merge', 'merge']);
+
+export class OpenChildrenError extends Error {}
+
+function openChildCount(context = {}) {
+  const count = Number(context.openChildren ?? 0);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+}
+
+function isChildContext(context = {}) {
+  return Boolean(context.isChild);
+}
+
+function isChildTicket(ticket) {
+  return Boolean(ticket?.parent_issue_id ?? ticket?.parent_id ?? ticket?.parent);
+}
 
 function verifyRuns(fields) {
   return fields.risk === 'high' || fields.deploy === 'yes' || fields.verify === 'yes';
@@ -369,8 +388,14 @@ export function computeDestination(status, outcome, fields, context = {}) {
       dest = 'human_triage';
     } else if (dest === 'done' && f.deploy === 'yes' &&
       (status === 'merge' || status === 'human_merge' || outcome === 'already-merged' || outcome === 'merged')) {
-      dest = 'rollout';
+      if (!isChildContext(context)) dest = 'rollout';
     }
+  }
+  const openChildren = openChildCount(context);
+  const closesParent = (status === 'merge' || status === 'human_merge') &&
+    (dest === 'done' || dest === 'rollout');
+  if (openChildren > 0 && (ADVANCE_GATE_DESTINATIONS.has(dest) || closesParent)) {
+    throw new OpenChildrenError(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open`);
   }
   return dest;
 }
@@ -509,6 +534,10 @@ export function desiredWakeups(ticketState) {
         instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}; resume the current gate's preflight or verification on ${ref}.`,
       });
     }
+    const base = isChildTicket(ticket) ? 'the integration parent\'s branch' : '`main`';
+    const closure = isChildTicket(ticket)
+      ? 'this child ticket closes at `done` there only from merge or human_merge, and otherwise routes to human_triage for a human decision'
+      : 'a root or integration parent reaches `rollout` when `deploy: yes`, otherwise `done`, only from merge or human_merge, and otherwise routes to human_triage for a human decision';
     rules.push({
       name: 'pr-merged',
       agentName: 'merge',
@@ -517,7 +546,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (which closes only from merge or human_merge and otherwise routes to human_triage for a human decision; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on ${base}, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (${closure}; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
@@ -783,11 +812,17 @@ function routeCommand(ticketId, outcome) {
     }
   }
   const fields = parseFields(issue.description ?? '');
-  const context = returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {};
+  const children = childrenList(cli(['issue', 'children', ticketId]));
+  const context = {
+    ...(returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {}),
+    openChildren: children.filter(c => !isTerminalRef(c)).length,
+    isChild: isChildTicket(issue),
+  };
   let destination;
   try {
     destination = computeDestination(issue.status, outcome, fields, context);
   } catch (err) {
+    if (err instanceof OpenChildrenError) throw err;
     throw new Error(`stale wakeup or invalid outcome "${outcome}" for status "${issue.status}": ${err.message}`);
   }
   const moved = destination !== issue.status;

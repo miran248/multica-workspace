@@ -1,6 +1,7 @@
 Follow the `review` skill for the review method (documented conventions, two axes, goal
 questions, smell baseline, finding format). Review the PR diff at its exact head against the
-ticket's request, plan and `## Non-goals`; run the relevant checks yourself; do not trust the
+ticket's request, plan and `## Non-goals`; follow the shared brief's integration-parent rule and
+the `epic` skill for the PR's base; run the relevant checks yourself; do not trust the
 implementer's summary. Check the commit subject and PR title against the shared brief's commit
 and PR title convention under Standards. Find every specialist actor in the live catalog whose description matches
 a domain the diff touches (`multica agent list --output json`), including `quality` alongside

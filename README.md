@@ -63,6 +63,12 @@ starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
 run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
 to `human_triage` when the same failure or finding recurs without progress, with "never retry an
 identical failure in a loop" as the safety line.
+An **integration parent** is an optional, thin epic handled inside the normal Change flow with no
+new column or actor: any active change ticket may spawn linked child tickets and remain their
+integration target. The canonical contract lives in
+[`factory/agents/_shared.md`](factory/agents/_shared.md) and the method lives once in the
+factory-local `epic` skill.
+
 Persistent PR and relation watchers, the status-agnostic stale-safe conflict rework and closure
 routes, and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
 watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md); the hourly sweep prompt
@@ -95,9 +101,12 @@ reports before deciding.
     `just route <ticket> <outcome>`, whose route table and live fields block own the destination.
   - `agents/_shared.md` + `agents/*.md` — the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
-  - `skills/change/`, `skills/idea/`, `skills/review/` — factory-local skills: `change` captures a
-    change ticket, `idea` is the prompt-only formalization method in
-    `factory/skills/idea/SKILL.md`, and `review` performs the exact-head two-axis review.
+  - `skills/change/`, `skills/idea/`, `skills/review/`, `skills/epic/` — factory-local skills:
+    `change` captures a change ticket, `idea` is the prompt-only formalization method in
+    `factory/skills/idea/SKILL.md`, and `review` performs the exact-head two-axis review. The
+    factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
+    `verify` `merge` and `rollout` and owns the integration-parent method without adding a column
+    or actor.
   - `sweep.md`, `sync.md` — the scheduled liveness sweep and factory sync prompts.
   - `sync.js` — idempotent, autonomous provisioner (pure Node stdlib + the `multica` CLI).
   - `mcp-assign.js` — human-lane recipe that assigns declared workspace MCP servers to every actor
@@ -105,10 +114,12 @@ reports before deciding.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
     substitution behind `just route` (fail-closed fields block, scoped return tokens, the
-    status-agnostic stale-safe conflict and closure routes), the validated fields-block writer
-    behind `just field`, the pure desired-wakeup table behind `just wake` (the persistent
-    continuous guard, PR and relation watchers defined by the shared brief's rule), and the guard
-    row behind `just guard`.
+    integration-parent refusal to advance to review or merge while any child is open, a child
+    merge closing the child at `done` instead of rollout, and the status-agnostic stale-safe
+    conflict and closure routes), the validated fields-block writer behind `just field`, the pure
+    desired-wakeup table behind `just wake` (the persistent continuous guard, PR and relation
+    watchers, including the parent's `children-done` watcher, defined by the shared brief's rule),
+    and the guard row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.

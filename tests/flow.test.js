@@ -70,6 +70,7 @@ test('computeDestination covers every outcome × field combination with field-to
     ['merge', 'merged', 'DONE_OR_ROLLOUT'],
     ['merge', 'already-merged', 'DONE_OR_ROLLOUT'],
     ['merge', 'main-merged', 'review'],
+    ['merge', 'base-merged', 'review'],
     ['merge', 'conflict', 'IMPLEMENT'],
     ['merge', 'checks-failed', 'IMPLEMENT'],
     ['merge', 'invalid', 'IMPLEMENT'],
@@ -160,6 +161,33 @@ test('computeDestination handles scoped return outcomes, field validation and in
   assert.throws(() => computeDestination('host', 'host-returned', fields), /return: column key/);
   assert.throws(() => computeDestination('implement', 'green', { ...fields, risk: 'maybe' }), /invalid risk/);
   assert.throws(() => computeDestination('review', 'satisfied', { ...fields, merge_mode: undefined }), /missing plan field "merge_mode"/);
+});
+
+test('computeDestination refuses an integration parent advancing to review or merge while any child is open', () => {
+  const fields = { lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash' };
+  for (const [status, outcome] of [
+    ['implement', 'green'],
+    ['review', 'satisfied'],
+    ['verify', 'pass'],
+    ['human_triage', 'continue-review'],
+    ['merge', 'merged'],
+  ]) {
+    assert.throws(() => computeDestination(status, outcome, fields, { openChildren: 1 }),
+      /integration parent has 1 open child ticket\(s\) and cannot advance/,
+      `${status}/${outcome} is refused while a child is open`);
+  }
+  assert.equal(computeDestination('implement', 'green', fields, { openChildren: 0 }), 'review',
+    'zero terminal children do not block the parent advance');
+  assert.equal(computeDestination('implement', 'blocked', fields, { openChildren: 2 }), 'blocked',
+    'a parent may still park itself while children are open');
+});
+
+test('computeDestination closes a child ticket at done when its merge lands in the integration branch', () => {
+  const fields = { lane: 'fast', risk: 'low', deploy: 'yes', verify: 'yes', implement: 'agent', merge_mode: 'squash' };
+  assert.equal(computeDestination('merge', 'merged', fields, { isChild: true }), 'done');
+  assert.equal(computeDestination('merge', 'already-merged', fields, { isChild: true }), 'done');
+  assert.equal(computeDestination('merge', 'merged', fields), 'rollout',
+    'the integration parent still carries rollout for its merged integration PR');
 });
 
 test('the conflict rework outcome is status-agnostic and substitutes implement', () => {
@@ -302,6 +330,22 @@ test('desiredWakeups derives persistent PR watchers for open or draft linked PRs
   }));
   assert.equal(merge.find(r => r.name === 'pr-checks').agentId, 'ag-merge',
     'checks during merge resume the merge preflight');
+
+  const rootMerged = verify.find(r => r.name === 'pr-merged');
+  assert.equal(rootMerged.agentId, 'ag-merge');
+  assert.deepEqual(rootMerged.condition, { type: 'pull_request', event: 'merged' });
+  assert.match(rootMerged.instruction, /^\[factory-wakeup:pr-merged authority=wakeup\]/);
+  assert.match(rootMerged.instruction, /record the squash commit SHA on `main`/);
+  assert.match(rootMerged.instruction, /reaches `rollout` when `deploy: yes`, otherwise `done`/);
+
+  const childAtGate = desiredWakeups(ticketState({
+    ticket: { ...ticketState().ticket, status: 'human_merge', parent_issue_id: 'p-1' },
+    pullRequests: { pull_requests: open },
+  }));
+  const childRule = childAtGate.find(r => r.name === 'pr-merged');
+  assert.match(childRule.instruction, /record the squash commit SHA on the integration parent's branch/);
+  assert.match(childRule.instruction, /child ticket closes at `done`/);
+  assert.doesNotMatch(childRule.instruction, /squash commit SHA on `main`/);
 
   const draft = desiredWakeups(ticketState({
     ticket: { ...ticketState().ticket, status: 'review' },
@@ -708,6 +752,35 @@ test('route moves with multica issue status and reconciles wakeups for the new s
   }));
   assert.equal(legacy.run(['route', 't-1', 'pass']).to, 'merge',
     'pre-existing tickets without merge still route as merge: agent');
+});
+
+test('route refuses an integration parent advancing while a linked child is still open', () => {
+  const f = fixture(stateWith({
+    issue: { status: 'implement' },
+    children: { stages: [], unstaged: [{ id: 'c-1', identifier: 'MIR-2', status: 'in_progress' }], total: 1 },
+  }));
+  assert.throws(() => f.run(['route', 't-1', 'green']),
+    err => /integration parent has 1 open child ticket\(s\) and cannot advance to "review"/.test(String(err.stderr || err.message)));
+  const s = f.state();
+  assert.equal(s.issue.status, 'implement');
+  assert.ok(!s.calls.some(c => /issue status/.test(c)), 'a refused parent advance does not move the ticket');
+
+  const doneChild = fixture(stateWith({
+    issue: { status: 'implement' },
+    children: { stages: [], unstaged: [{ id: 'c-1', status: 'done', status_category: 'done' }], total: 1 },
+  }));
+  assert.equal(doneChild.run(['route', 't-1', 'green']).to, 'review',
+    'the parent advances once every child is terminal');
+});
+
+test('route closes a child ticket at done when its PR merges into the integration parent branch', () => {
+  const f = fixture(stateWith({
+    issue: { status: 'merge', description: FIELDS({ deploy: 'yes', verify: 'yes' }), parent_issue_id: 'p-1' },
+  }));
+  const routed = f.run(['route', 't-1', 'merged']);
+  assert.equal(routed.to, 'done');
+  assert.equal(f.state().issue.status, 'done');
+  assert.deepEqual(f.state().wakeups, []);
 });
 
 test('route clears wakeups when a terminal move completes and no-ops an advanced wakeup', () => {
