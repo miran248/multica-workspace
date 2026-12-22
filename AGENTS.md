@@ -64,7 +64,9 @@ name; the sync derives all of them from the live platform. Keep it that way.
   capture before the first `triage` run (`general` through the `change` skill, a human with
   `just guard <ticket-id>`) and is ensured and reused by `triage` through the same recipe; the
   workflow-mandated mutation authorization (arming the factory guard, recording a decision and
-  retrying a failed column without a separate confirmation) lives there too.
+  retrying a failed column without a separate confirmation) lives there too. The shared brief sets
+  no numeric step budgets: non-convergence is actor-judged and escalates to `human_triage` when the
+  same failure or finding recurs without progress; never retry an identical failure in a loop.
 - Factory routes and wakeups are deterministic: `factory/flow.js` owns the pure route table and
   field-to-route substitution (`just route <ticket> <outcome>`), the validated fields-block writer
   (`just field <ticket> set <key> <value> --reason <text>`), and the pure desired-wakeup table

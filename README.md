@@ -31,7 +31,8 @@ flowchart TD
   plan -->|"plan complete"| implement
 
   implement -->|"checks green"| review
-  review -->|"findings (max 3 rounds)"| implement
+  review -->|"findings"| implement
+  review -.->|"non-convergence"| human_triage
   review -->|"satisfied"| verify
   verify -->|"fail"| implement
   verify -->|"pass"| merge
@@ -59,7 +60,9 @@ human gates, field-to-route substitution, the factory guard and stopping and wai
 Agents name outcome tokens and use `just route` and `just wake`; the route table, validated fields
 writer and wakeup reconciler live in `factory/flow.js`, and every generated wakeup instruction
 starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
-run-authority table.
+run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
+to `human_triage` when the same failure or finding recurs without progress, with "never retry an
+identical failure in a loop" as the safety line.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
 waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question

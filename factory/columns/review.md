@@ -10,8 +10,9 @@ end that run without moving and decide only after every specialist you mentioned
 Revise the fields block under the shared brief's field-revision rule when facts warrant —
 including raising or lowering `risk` — with `just field <this-ticket-id> set <key> <value>
 --reason <text>`, and treat triage's values as starting defaults. On findings, post a numbered
-list and route back with `just route <this-ticket-id> findings`; max 3 rounds — record the round
-in the ticket body and on the 4th route with `just route <this-ticket-id> escalate`. When
+list and route back with `just route <this-ticket-id> findings`, recording each review round in
+the ticket body. Judge non-convergence under the shared brief's wait-and-retry rule: when the
+same finding recurs without progress, route with `just route <this-ticket-id> escalate`. When
 satisfied, route with `just route <this-ticket-id> satisfied` — the route table applies
 field-to-route substitution and reconciles the human merge gate `pr-merged` wakeup when the
 destination is `human_merge`.
