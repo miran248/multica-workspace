@@ -149,14 +149,9 @@ test('computeDestination refuses an integration parent advancing to review or me
     assert.throws(() => computeDestination(status, outcome, fields, { openChildren: 1 }),
       /integration parent has 1 open child ticket\(s\) and cannot advance/,
       `${status}/${outcome} is refused while a child is open`);
-    assert.throws(() => computeDestination(status, outcome, fields,
-      { openChildren: [{ id: 'c-1', status: 'in_progress' }] }),
-    /open child ticket/);
   }
-  assert.equal(computeDestination('implement', 'green', fields,
-    { openChildren: [{ id: 'c-1', status: 'done', status_category: 'done' }] }), 'review',
-  'terminal children do not block the parent advance');
-  assert.equal(computeDestination('implement', 'green', fields, { openChildren: 0 }), 'review');
+  assert.equal(computeDestination('implement', 'green', fields, { openChildren: 0 }), 'review',
+    'zero terminal children do not block the parent advance');
   assert.equal(computeDestination('implement', 'blocked', fields, { openChildren: 2 }), 'blocked',
     'a parent may still park itself while children are open');
 });

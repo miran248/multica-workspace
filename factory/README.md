@@ -14,6 +14,7 @@ is bound implicitly, and every named project is preflighted before any write.
 - `agents/_shared.md` + `agents/*.md` — the agent-level instructions (the shared contract
   including the canonical `## Vocabulary` table, and the actor's own brief).
 - `skills/change/SKILL.md` — factory-local skill bound to `general`.
+- `skills/idea/SKILL.md` — factory-local skill bound to `general`.
 - `skills/review/SKILL.md` — factory-local skill bound to `general` and `review`.
 - `skills/epic/SKILL.md` — factory-local skill bound to `general` `triage` `spec` `plan` `implement`
   `review` `verify` `merge` and `rollout`: the integration-parent method under the normal flow,
@@ -277,10 +278,12 @@ live under `skills/<name>/`, and each actor's skill set is converged to the skil
 the declared catalogue: `--apply` deletes undeclared workspace skills, including the legacy set
 (`code-review`, `pr`, `retro`, `setup-multica-project`, `to-spec`, `to-tickets`, `wayfinder`); the
 legacy `epic` skill name is reclaimed and converged to the declared factory-local `epic` skill.
-The factory-local `change` skill is bound only to `general`, the factory-local `review` skill is
-bound to `general` and `review`, so the review method can be invoked in chat or in the review
-column, and the factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement`
-`review` `verify` `merge` and `rollout`.
+The factory-local `change` skill is bound only to `general`, the factory-local `idea` skill is
+bound only to `general` (its method lives in `factory/skills/idea/SKILL.md`), and the
+factory-local `review` skill is bound to `general` and `review`, so the review method can be
+invoked in chat or in the review column. The factory-local `epic` skill is bound to `general`
+`triage` `spec` `plan` `implement` `review` `verify` `merge` and `rollout`, owning the
+integration-parent method with no new column or actor.
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat. Owner/admin-
 reserved workspace operations — measured on `property create`, `property update`, adding a missing
 workspace MCP library entry and `agent mcp add`/`enable`, answered to every agent runtime with

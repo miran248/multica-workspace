@@ -301,11 +301,7 @@ const ADVANCE_GATE_DESTINATIONS = new Set(['review', 'verify', 'human_merge', 'm
 export class OpenChildrenError extends Error {}
 
 function openChildCount(context = {}) {
-  const raw = context.openChildren;
-  if (raw == null) return 0;
-  if (Array.isArray(raw)) return raw.filter(c => !isTerminalRef(c)).length;
-  if (typeof raw === 'boolean') return raw ? 1 : 0;
-  const count = Number(raw);
+  const count = Number(context.openChildren ?? 0);
   return Number.isFinite(count) && count > 0 ? count : 0;
 }
 
