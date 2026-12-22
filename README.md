@@ -63,17 +63,11 @@ starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
 run-authority table. Non-convergence is actor-judged: steps carry no numeric budgets and escalate
 to `human_triage` when the same failure or finding recurs without progress, with "never retry an
 identical failure in a loop" as the safety line.
-An **integration parent** is an optional, thin epic handled entirely by the normal flow: any
-active change ticket may spawn linked child tickets and remain their integration target — its
-branch is the integration target, children are cut at triage from the parent's frozen, pushed base
-instead of `main`, child PRs target the parent branch, child `merge` lands into the parent branch
-and closes the child there, and the parent's PR to `main` is the single integration PR that
-`review`, `verify` and `merge` gate once after its children close. The parent stops moving the
-integration branch while children are active, parks with `## Blocked` and the `children-done`
-wakeup, and `flow.js` refuses the parent advancing to review/merge while any child is open;
-conflicts inside a child branch are resolved by that child's `implement` against the integration
-target, with semantic incompatibility escalating. There is no new column or actor: the
-factory-local `epic` skill owns the method for the normal-flow actors.
+An **integration parent** is an optional, thin epic handled inside the normal Change flow with no
+new column or actor: any active change ticket may spawn linked child tickets and remain their
+integration target. The canonical contract lives in
+[`factory/agents/_shared.md`](factory/agents/_shared.md) and the method lives once in the
+factory-local `epic` skill.
 
 The human columns are the escalation `human_triage`, the gates `human_implement` and
 `human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's

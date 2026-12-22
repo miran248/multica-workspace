@@ -1,7 +1,5 @@
-High-risk approval gate. Read the request, plan, exact-head diff and verification evidence — `main`
-for a root ticket or an integration parent's single integration PR after its children close, the
-integration parent's branch for a child ticket (the shared brief's integration-parent rule and the
-`epic` skill); then
+High-risk approval gate. Read the request, plan, exact-head diff and verification evidence;
+follow the shared brief's integration-parent rule and the `epic` skill for the PR's base; then
 approve by moving the ticket to `merge` — the `merge` actor performs the merge or records the
 already-merged readback — or merge the PR directly and move the ticket to `merge`, or send it
 back to `implement` or cancel it. A woken actor on activity here records the decision and routes

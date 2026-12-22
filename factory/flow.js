@@ -297,9 +297,10 @@ const ADVANCED_STATUSES = ['rollout', 'done', 'cancelled'];
 const NO_SUBSTITUTE = new Set(['human_merge:approved']);
 const ADVANCE_GATE_DESTINATIONS = new Set(['review', 'verify', 'human_merge', 'merge']);
 
+export class OpenChildrenError extends Error {}
+
 function openChildCount(context = {}) {
-  const raw = context.openChildren ?? context.openChildCount ?? context.hasOpenChildren ??
-    context.unfinishedChildren ?? context.open_children ?? context.children;
+  const raw = context.openChildren;
   if (raw == null) return 0;
   if (Array.isArray(raw)) return raw.filter(c => !isTerminalRef(c)).length;
   if (typeof raw === 'boolean') return raw ? 1 : 0;
@@ -308,8 +309,11 @@ function openChildCount(context = {}) {
 }
 
 function isChildContext(context = {}) {
-  return Boolean(context.isChild ?? context.child ?? context.integrationChild ?? context.hasParent ??
-    context.parentIssueId ?? context.parentId);
+  return Boolean(context.isChild);
+}
+
+function isChildTicket(ticket) {
+  return Boolean(ticket?.parent_issue_id ?? ticket?.parent_id ?? ticket?.parent);
 }
 
 function verifyRuns(fields) {
@@ -378,7 +382,7 @@ export function computeDestination(status, outcome, fields, context = {}) {
   const closesParent = (status === 'merge' || status === 'human_merge') &&
     (dest === 'done' || dest === 'rollout');
   if (openChildren > 0 && (ADVANCE_GATE_DESTINATIONS.has(dest) || closesParent)) {
-    throw new Error(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open`);
+    throw new OpenChildrenError(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open`);
   }
   return dest;
 }
@@ -494,6 +498,10 @@ export function desiredWakeups(ticketState) {
   const openPrs = prs.filter(isOpenPr);
 
   if (status === 'human_merge' && openPrs.length > 0) {
+    const base = isChildTicket(ticket) ? 'the integration parent\'s branch' : '`main`';
+    const closure = isChildTicket(ticket)
+      ? 'this child ticket closes at `done` there'
+      : 'a root or integration parent reaches `rollout` when `deploy: yes`, otherwise `done`';
     rules.push({
       name: 'pr-merged',
       agentName: 'merge',
@@ -502,7 +510,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'once',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on the human merge gate; confirm the PR's merged head equals the approved head, record the squash commit SHA on main, the merged head and the readback in the ticket body, and run \`just route ${ref} already-merged\` (on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on the human merge gate; confirm the PR's merged head equals the approved head, record the squash commit SHA on ${base}, the merged head and the readback in the ticket body, and run \`just route ${ref} already-merged\` (${closure}; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
@@ -766,14 +774,14 @@ function routeCommand(ticketId, outcome) {
   const children = childrenList(cli(['issue', 'children', ticketId]));
   const context = {
     ...(returnSource ? { returnTo: returnKeyFor(issue, outcome) } : {}),
-    openChildren: children.filter(c => !isTerminalRef(c)),
-    isChild: Boolean(issue.parent_issue_id ?? issue.parent_id ?? issue.parent),
+    openChildren: children.filter(c => !isTerminalRef(c)).length,
+    isChild: isChildTicket(issue),
   };
   let destination;
   try {
     destination = computeDestination(issue.status, outcome, fields, context);
   } catch (err) {
-    if (/^integration parent\b/.test(err.message)) throw err;
+    if (err instanceof OpenChildrenError) throw err;
     throw new Error(`stale wakeup or invalid outcome "${outcome}" for status "${issue.status}": ${err.message}`);
   }
   const moved = destination !== issue.status;

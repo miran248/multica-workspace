@@ -8,13 +8,14 @@ secrets, auth, destructive or broad-blast-radius work, or when in doubt, else `l
 `verify` from that risk and whether the change ships; `implement: agent` unless the human said they
 will implement it; `merge_mode: squash`. Write the fields block as starting defaults; the shared
 brief's field-revision rule governs later revisions and human overrides through `just field
-<this-ticket-id> set <key> <value> --reason <text>`. (3) Cut the branch named exactly the ticket
-key (no commits) from its base: for a root ticket cut from current `main`; for a child ticket
-(`parent_issue_id` is set) cut from the integration parent's frozen, pushed branch named its ticket
-key instead of `main`, following the `epic` skill and the shared brief's integration-parent rule.
-If a child's integration parent branch is not pushed yet, write the shared brief's `## Blocked`
-block with `return: triage` and route with `just route <this-ticket-id> blocked` rather than
-cutting from `main`. (4) Ensure PR automation is off with `multica issue update
+<this-ticket-id> set <key> <value> --reason <text>`. (3) Cut and push the branch named exactly the
+ticket key (no commits) from its base: for a root or integration parent ticket cut and push from
+current `main`; for a child ticket (`parent_issue_id` is set) cut and push from the integration
+parent's frozen, pushed branch named its ticket key instead of `main`, following the shared
+brief's integration-parent rule and the `epic` skill. If a child's integration parent branch is
+not pushed yet, never park the child in `blocked` and never cut from `main`: post a comment
+naming the missing parent branch and route with `just route <this-ticket-id> uncertain` to
+`human_triage`. (4) Ensure PR automation is off with `multica issue update
 <this-ticket-id> --pr-auto-complete off` — including tickets created without
 `--pr-auto-complete off` — so merging a linked PR never moves the ticket. (5) Route: design lane
 → `just route <this-ticket-id> triaged-design`; fast lane → `just route <this-ticket-id>

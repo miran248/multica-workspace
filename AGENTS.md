@@ -80,19 +80,11 @@ name; the sync derives all of them from the live platform. Keep it that way.
   `just wake` converges drifted expiry and ignores unknown rule names. `tests/flow.test.js` covers
   the route table, desired-wakeup table and fake-`multica` convergence (second run no-op, duplicate
   and stale cleanup, stale wakeup refusal, one guard).
-- An integration parent is an optional, thin epic under the normal Change flow: any active change
-  ticket may spawn linked child change tickets and remain their integration target — no new column
-  or actor. The parent's branch is the integration target; `triage` cuts children from the
-  parent's frozen, pushed base instead of `main`, child PRs target the parent branch, child
-  `merge` lands into the parent branch and closes the child there, and the parent's PR to `main`
-  is the single integration PR that `review`, `verify` and `merge` gate once after its children
-  close. The parent stops moving the integration branch while children are active, parks with
-  `## Blocked` and the `children-done` wakeup, and `flow.js` refuses the parent advancing to
-  review/merge while any child is open; conflicts inside a child branch are resolved by that
-  child's `implement` against the integration target, with semantic incompatibility escalating.
-  The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
-  `verify` `merge` and `rollout` and owns the method; `tests/flow.test.js` covers the parent guard
-  and child closure.
+- An integration parent is an optional, thin epic under the normal Change flow with no new column
+  or actor. The canonical contract lives in
+  [factory/agents/_shared.md](factory/agents/_shared.md) and the method in the factory-local `epic`
+  skill bound to `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and
+  `rollout`; `tests/flow.test.js` covers the parent guard and child closure.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block (`return:` names the waiting column) and route the ticket to `human_reply`; platform agent
   question cards (`multica issue question ask`) are scoped out of the factory briefs for now. The

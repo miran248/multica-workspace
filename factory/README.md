@@ -66,18 +66,11 @@ run-authority table says whether a generated wakeup replaces or re-runs the colu
 
 ## Integration parents
 
-An integration parent is an optional, thin epic handled by the normal Change flow — no new column,
-actor or second flow. Any active change ticket may spawn linked child change tickets when
-necessary and remain their integration target so ordering and integration are guaranteed: the
-parent's branch is the integration target, `triage` cuts children from the parent's frozen, pushed
-base instead of `main`, child PRs target the parent branch, child `merge` lands into the parent
-branch and closes the child there, and the parent's PR to `main` is the single integration PR that
-`review`, `verify` and `merge` gate once after its children close. The parent stops moving the
-integration branch while children are active, parks with `## Blocked` and the `children-done`
-wakeup, and `flow.js` refuses the parent advancing to review/merge while any child is open;
-conflicts inside a child branch are resolved by that child's `implement` against the integration
-target, with semantic incompatibility escalating. The method lives once in the factory-local
-`epic` skill for the normal-flow actors that can own a parent.
+An integration parent is an optional, thin epic handled by the normal Change flow with no new
+column or actor and no second flow. The canonical contract lives once in
+[`agents/_shared.md`](agents/_shared.md); the method lives once in the factory-local `epic` skill
+for the normal-flow actors that can own a parent. Column and actor briefs point at both rather
+than restating them.
 
 ## Commit, PR title and ticket closure
 

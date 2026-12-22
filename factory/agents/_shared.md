@@ -114,11 +114,13 @@ wakeup (`--until-pr merged`) targeting the `merge` actor with its
 `[factory-wakeup:pr-merged authority=wakeup]` instruction, so a direct human merge still continues
 the ticket. `merge` accepts either an open PR at the approved head or an already-merged linked PR
 at the approved head: for the already-merged PR it verifies the PR's merged head (`headRefOid` at
-merge) equals the approved head — the squash commit SHA on `main` is not the approved head — and
-when it does not, runs `just route <ticket> head-mismatch` to reach `human_triage` with the
-evidence; it records the squash commit SHA on `main`, the merged head and readback in the ticket
-body, and runs `just route <ticket> already-merged`, which reaches `rollout` when `deploy: yes`,
-otherwise `done`.
+merge) equals the approved head — the squash commit SHA on the PR's base (`main` for a root or
+integration parent's integration PR, the integration parent's branch for a child) is not the
+approved head — and when it does not, runs `just route <ticket> head-mismatch` to reach
+`human_triage` with the evidence; it records the squash commit SHA on that base branch, the
+merged head and readback in the ticket body, and runs `just route <ticket> already-merged`, which
+closes a child at `done` and reaches `rollout` when `deploy: yes`, otherwise `done`, for a root or
+integration parent.
 
 ## Stopping and waiting
 
@@ -182,17 +184,21 @@ reconciler is what starts you when the blocker finishes.
 Integration-parent rule: any active change ticket may spawn linked child change tickets when
 necessary and remain their integration parent under the normal Change flow — no new column or
 actor; the factory-local `epic` skill owns the method. The parent's branch is the integration
-target (the integration branch): children are cut at triage from the parent's frozen, pushed base
-(triage cuts from the integration target instead of `main`), child PRs target the parent branch,
-child `merge` lands into the parent branch and closes the child there, and the parent's PR to
-`main` is the single integration PR that `review`, `verify` and `merge` gate once after its
-children close. The parent stops moving the integration branch while children are active, parks
-with `## Blocked` and the `children-done` wakeup, and `flow.js` refuses the parent advancing to
-review/merge while any child is open. Conflicts inside a child branch are resolved by that
-child's `implement` against the integration target, with semantic incompatibility escalating.
-The `children-done` completion wakeup wakes the parent's assignee after its last child closes;
-the parent records the integration readback, clears the blocker and routes with `just route
-<parent-ticket-id> unblocked` to resume `implement`.
+target (the integration branch): `triage` cuts and pushes the ticket branch from its base, and a
+child at triage is cut from the parent's frozen, pushed base (triage cuts from the integration
+target instead of `main`). A child is created only after the parent's integration branch exists
+and is pushed; the parent's `implement` pushes any frozen base before children are cut from it,
+and the parent stops moving the integration branch while children are active. Child PRs target
+the parent branch, child `merge` lands into the parent branch and closes the child there, and
+the parent's PR to `main` is the single integration PR that `review`, `verify` and `merge` gate
+once after its children close. The parent parks with `## Blocked` (`return: implement`) and the
+`children-done` wakeup while children are active, and `flow.js` refuses the parent advancing to
+review/merge while any child is open. A child whose parent branch is not pushed is never parked
+in `blocked`; its `triage` routes it with the `uncertain` outcome to `human_triage`. Conflicts inside a child branch are
+resolved by that child's `implement` against the integration target, with semantic incompatibility
+escalating. The `children-done` completion wakeup wakes the parent's assignee after its last child
+closes; the parent records the integration readback, clears the blocker and routes with `just
+route <parent-ticket-id> unblocked` to resume `implement`.
 
 Factory guard: every active ticket carries exactly one one-shot factory guard — the `guard` row
 of the wakeup reconciler, a `task.failed`, `task.cancelled` event wakeup targeting the `triage`
@@ -326,7 +332,7 @@ through a PR — never coin a second word in a brief or comment.
 | risk | the ticket's plan field `low` or `high`; `high` routes to verification and a human merge gate by default and is revisable in place with a one-line reason | — |
 | plan fields | the ticket body's live fields block: `lane`, `risk`, `deploy`, `verify`, `implement`, `merge_mode`; any column may revise it in place with `just field <ticket> set <key> <value> --reason <text>` and a one-line reason (the plan's `rollback` block stays separate) | — |
 | field revision | an in-place change to the fields block by any column or human override, stating a one-line reason in the ticket body through `just field` | — |
-| field-to-route substitution | the route table in `factory/flow.js` behind `just route <ticket> <outcome>`: it reads the live fields block and maps an outcome token to `human_implement` for `implement: human`, `human_merge` for `risk: high`, `verify` when it runs, and `rollout` after `merge` for `deploy: yes` | — |
+| field-to-route substitution | the route table in `factory/flow.js` behind `just route <ticket> <outcome>`: it reads the live fields block and maps an outcome token to `human_implement` for `implement: human`, `human_merge` for `risk: high`, `verify` when it runs, and `rollout` after `merge` for `deploy: yes`; a child ticket's merge closes the child at `done` rather than `rollout`, since the integration parent carries deploy and rollout | — |
 | outcome token | the token a step's brief names for its route (`satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast`, ...); `just route <ticket> <outcome>` resolves it through the route table and live fields | — |
 | run authority | the `authority=wakeup` or `authority=column` field in a generated `[factory-wakeup:<name> authority=...]` header; the shared run-authority table decides whether the wakeup instruction replaces or re-runs the column brief | — |
 | wakeup reconciler | `just wake <ticket>` and `factory/flow.js`: derive the desired factory-owned wakeups from live ticket state and converge create, update and delete to a no-op second run | — |
@@ -335,7 +341,7 @@ through a PR — never coin a second word in a brief or comment.
 | preflight | the `merge` column's checks before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |
 | commit and PR title convention | the universal rule that a commit subject and PR title satisfy the target repository's release/commit convention and carry the bare ticket key; for Conventional Commits or release-please repositories the shape is `type(scope): description, KEY-123` | — |
 | PR auto-complete | the workspace setting that moves a linked ticket when its PR merges; every factory ticket carries it off (`--pr-auto-complete off`) and ticket status is owned only by factory actors | — |
-| ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done`; a PR merge has no other default side effect | — |
+| ticket closure | the rule that only `merge` (`deploy: no`) or `rollout` (`deploy: yes` after verified deployment) moves a ticket to `done` — a child ticket closes at `done` when its `merge` lands in the integration branch — and a PR merge has no other default side effect | — |
 | review round | one findings → `implement` → `review` pass; judge non-convergence and escalate to `human_triage` when the same finding recurs without progress | iteration, review loop |
 | finding | a numbered review item to fix, each naming the input or trigger that breaks without it | nit |
 | specialist | `security`, `docs` (and the `research`, `debug`, `scout` actors): mentioned by an actor, reports back, never moves the ticket | subagent, helper |

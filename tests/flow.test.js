@@ -241,6 +241,17 @@ test('desiredWakeups adds the human merge gate pr-merged row only for human_merg
   assert.equal(rule.agentId, 'ag-merge');
   assert.deepEqual(rule.condition, { type: 'pull_request', event: 'merged' });
   assert.match(rule.instruction, /^\[factory-wakeup:pr-merged authority=wakeup\]/);
+  assert.match(rule.instruction, /record the squash commit SHA on `main`/);
+  assert.match(rule.instruction, /reaches `rollout` when `deploy: yes`, otherwise `done`/);
+
+  const childAtGate = desiredWakeups(ticketState({
+    ticket: { ...base.ticket, status: 'human_merge', parent_issue_id: 'p-1' },
+    pullRequests: { pull_requests: open },
+  }));
+  const childRule = childAtGate.find(r => r.name === 'pr-merged');
+  assert.match(childRule.instruction, /record the squash commit SHA on the integration parent's branch/);
+  assert.match(childRule.instruction, /child ticket closes at `done`/);
+  assert.doesNotMatch(childRule.instruction, /squash commit SHA on `main`/);
 
   const merged = desiredWakeups(ticketState({
     ticket: { ...base.ticket, status: 'human_merge' },
