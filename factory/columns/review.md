@@ -16,5 +16,5 @@ list and route back with `just route <this-ticket-id> findings`, recording each 
 the ticket body. Judge non-convergence under the shared brief's wait-and-retry rule: when the
 same finding recurs without progress, route with `just route <this-ticket-id> escalate`. When
 satisfied, route with `just route <this-ticket-id> satisfied` — the route table applies
-field-to-route substitution and reconciles the human merge gate `pr-merged` wakeup when the
-destination is `human_merge`.
+field-to-route substitution and reconciles the wakeups under the shared brief's persistent PR
+watcher rule.

@@ -31,23 +31,26 @@ is bound implicitly, and every named project is preflighted before any write.
 - `mcp.js` — shared workspace MCP assignment entry matching used by `sync.js` and `mcp-assign.js`.
 - `flow.js` — deterministic factory operations: the pure `computeDestination(status, outcome,
   fields)` route table with field-to-route substitution (`implement: human` → `human_implement`,
-  `risk: high` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
-  `rollout` after `merge` when `deploy: yes`) behind `just route <ticket> <outcome>`, which moves
-  with `multica issue status` and reconciles wakeups. It reads live child links and refuses an
-  integration parent advancing to review/merge while any child is open; a child ticket's merge
-  closes the child at `done` there rather than substituting rollout. The route refuses a missing, incomplete or
-  ambiguous `## Fields` block, reads return blocks fence-aware with a status-scoped return token
+  `merge: human` → `human_merge`, `verify` when `risk: high`, `deploy: yes` or `verify: yes`,
+  `rollout` after `merge` or `already-merged` when `deploy: yes`) behind `just route <ticket>
+  <outcome>`, which moves with `multica issue status` and reconciles wakeups. It reads live child
+  links and refuses an integration parent advancing to review/merge while any child is open; a
+  child ticket's merge closes the child at `done` there rather than substituting rollout. The
+  route refuses a missing, incomplete or ambiguous `## Fields` block and any missing required
+  field (an absent `merge` defaults to `agent`), reads return blocks fence-aware with a
+  status-scoped return token
   (`host-returned`, `reply-returned`, `unblocked`, `human-request-returned`), and validates the
   return column and reapplies field substitution. The validated `just field <ticket> set <key>
   <value> --reason <text>` writer updates the live fields block with an escaped one-line reason;
   the pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates
-  missing factory-owned rules, updates drifted ones (including a missing expiry), deletes
-  duplicates and stale rules, reads back, and is a no-op on a second run; only the reconciler's
-  known rule names are factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias). Every
-  generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header; the
-  rows are the guard on any active ticket, `pr-merged` for `human_merge` with an open linked PR,
-  `pr-checks` for `merge` while checks are pending, `children-done`/`issue-done` for `blocked`
-  with a child or dependency, and guard-only for the other columns and human gates.
+  missing factory-owned rules, updates drifted ones (removing expiry drift, respecting
+  circuit-breaker pauses and re-arming drifted watcher pauses), deletes duplicates and stale
+  rules, reads back, and is a no-op on a second run; only the reconciler's known rule names are
+  factory-owned. The failure guard is the `guard` row (`just guard <ticket-id>` stays its alias).
+  Every generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]`
+  header; the persistent PR and relation watchers, the status-agnostic stale-safe conflict and
+  closure routes, and the non-GitHub conflict fallback are canonical in
+  [`agents/_shared.md`](agents/_shared.md), with the operational fallback in `sweep.md`.
 - `ops.js` — the canonical retry comment operation behind `just retry`, mentioning the current
   agent assignee, defaulting to marker `[factory-guard:<status key>]` and message
   `Retry this column's step after the failed run.`, with optional `--marker`, `--message` and
@@ -59,8 +62,10 @@ is bound implicitly, and every named project is preflighted before any write.
 ## Active tickets and plan fields
 
 The canonical rules — active tickets, idling status by declaration, live plan fields, human gates,
-field-to-route substitution, the factory guard and stopping and waiting — live once in
-[`factory/agents/_shared.md`](agents/_shared.md); column and actor briefs point at them. Briefs
+field-to-route substitution, the factory guard, persistent PR and relation watchers and stopping
+and waiting — live once in [`factory/agents/_shared.md`](agents/_shared.md); column and actor
+briefs point at the shared brief's persistent PR and relation watcher rule, and `sweep.md` owns
+the operational fallback. Briefs
 name outcome tokens and use `just route`/`just field`/`just wake` instead of typing status keys or
 raw wakeup commands; `flow.js` owns the route table and wakeup reconciler, and the shared brief's
 run-authority table says whether a generated wakeup replaces or re-runs the column brief.
@@ -73,16 +78,23 @@ column or actor and no second flow. The canonical contract lives once in
 for the normal-flow actors that can own a parent. Column and actor briefs point at both rather
 than restating them.
 
+The live `merge` field defaults to `agent`: with `merge: agent` the `merge` actor lands a verified
+change autonomously; only `merge: human`, set with `just field <ticket> set merge human --reason
+<text>`, routes a merge outcome to `human_merge`. Verification is the trust gate for autonomous merging and
+is decoupled from human approval: `verify` defaults to `yes` for any ticket with executable
+behaviour (docs/config-only tickets may opt out with a stated reason), and `risk: high` deepens
+verification rather than routing to the human gate.
+
 ## Commit, PR title and ticket closure
 
 The commit and PR title convention and the ticket-closure and PR-automation rules live once in
 [`agents/_shared.md`](agents/_shared.md); the briefs and columns point at them. This column set
 implements those rules: `implement` titles the PR under the convention, `review` checks it under
-Standards, `merge` preflights it and accepts an open PR or an already-merged linked PR at the
+Standards, `merge` preflights it and accepts an open or draft PR or an already-merged linked PR at the
 approved head under the shared brief's already-merged check and readback, capture and `triage`
-keep PR auto-complete off, routing to `human_merge` registers the shared brief's human merge gate
-wakeup so a direct human merge still continues the ticket, `human_merge` may merge the PR
-directly, and only the declared ticket-closure actors move a ticket to `done`. For `deploy: yes`,
+keep PR auto-complete off, the shared brief's ticket-closure and PR-automation rule continues the
+ticket on a direct human merge, `human_merge` may merge the PR directly, and only the declared
+ticket-closure actors move a ticket to `done`. For `deploy: yes`,
 `rollout` verifies that the release tag, image or deploy artifact for the merged commit exists
 and that production serves it; a missing release is a rollout failure routed to `human_triage`
 for fix-forward.

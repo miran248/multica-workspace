@@ -9,8 +9,8 @@ declaration applies to any workspace on any Multica account.
 
 A ticket enters through chat or intake, is triaged once, then follows the lane its fields select.
 The column briefs are authoritative; this diagram draws nominal routes only, and the shared brief's
-field-to-route substitution rule maps them to `human_implement`, `human_merge` and `rollout` from
-the live fields.
+field-to-route substitution rule maps them to `verify`, `human_implement`, `human_merge` and
+`rollout` from the live fields.
 
 ```mermaid
 flowchart TD
@@ -69,11 +69,19 @@ integration target. The canonical contract lives in
 [`factory/agents/_shared.md`](factory/agents/_shared.md) and the method lives once in the
 factory-local `epic` skill.
 
+Persistent PR and relation watchers, the status-agnostic stale-safe conflict rework and closure
+routes, and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
+watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md); the hourly sweep prompt
+carries the operational fallback.
 The human columns are the escalation `human_triage`, the gates `human_implement` and
-`human_merge`, and the waiting column `human_reply`. The human-decision flow is the shared brief's
-waiting rule — pause with `## Waiting` and route to `human_reply` — and platform agent question
-cards are scoped out of the factory briefs for now; the comparison and what a later switch would
-require live in [factory/README.md](factory/README.md).
+`human_merge`, and the waiting column `human_reply`. `merge: agent` is the default, so the `merge`
+actor lands a verified change autonomously; only `merge: human` routes a merge outcome to
+`human_merge`. Verification is the trust gate for autonomous merging: `verify` defaults to `yes`
+for any ticket with executable behaviour (docs/config-only tickets may opt out with a stated
+reason), and `risk: high` deepens verification rather than routing to the human gate. The
+human-decision flow is the shared brief's waiting rule — pause with `## Waiting` and route to
+`human_reply` — and platform agent question cards are scoped out of the factory briefs for now;
+the comparison and what a later switch would require live in [factory/README.md](factory/README.md).
 
 Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column: they
 report findings and never edit files or move the ticket. The `debug` specialist also has no column
@@ -106,10 +114,12 @@ reports before deciding.
   - `mcp.js` — shared workspace MCP assignment entry matching for `sync.js` and `mcp-assign.js`.
   - `flow.js` — deterministic factory operations: the pure route table and field-to-route
     substitution behind `just route` (fail-closed fields block, scoped return tokens, the
-    integration-parent refusal to advance to review or merge while any child is open, and a child
-    merge closing the child at `done` instead of rollout), the validated fields-block writer
-    behind `just field`, the pure desired-wakeup table behind `just wake` (including the parent's
-    `children-done` wakeup), and the guard row behind `just guard`.
+    integration-parent refusal to advance to review or merge while any child is open, a child
+    merge closing the child at `done` instead of rollout, and the status-agnostic stale-safe
+    conflict and closure routes), the validated fields-block writer behind `just field`, the pure
+    desired-wakeup table behind `just wake` (the persistent continuous guard, PR and relation
+    watchers, including the parent's `children-done` wakeup, defined by the shared brief's rule),
+    and the guard row behind `just guard`.
   - `ops.js` — the canonical retry comment operation behind `just retry` (mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory); `guard`
     is the alias for the guard row of `flow.js`.
