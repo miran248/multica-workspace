@@ -17,7 +17,20 @@ check. On GitHub the persistent `pr-conflicts` watcher already covers this.
 List tickets in agent-handled columns of the `Change` workflow ({{agent_columns}})
 whose newest activity is older than 30 minutes.
 
-For each stalled ticket:
+Before evaluating a candidate as stalled, evaluate both skip conditions fresh on this sweep and skip
+the candidate if either holds; a skipped ticket gets no `[factory-sweep]` comment, no mention and no
+status move, even when it already carries a prior `[factory-sweep]` comment, and prior
+`[factory-sweep]` comments are kept, not deleted:
+- Work in flight: run `multica issue runs <ticket> --active --output json`; skip the ticket if any
+  in-flight run (`queued`, `dispatched`, `running`, `waiting_local_directory`) is returned.
+- Unfinished blocker: skip the ticket if it has any unfinished blocker — a `blocked_by` entry with
+  `closed: false`, whether `via: manual` or `via: stage` (the same waiting set as
+  `multica issue list --blocked --output json`).
+
+These skip conditions apply only to the stalled-ticket pass; the non-GitHub conflict fallback above
+stays independent.
+
+For each stalled ticket that passes both skip conditions:
 - If it has no comment containing the marker `[factory-sweep]` from a previous sweep, post one
   short comment with `[factory-sweep]` and an explicit mention link to the current assignee
   (`[@name](mention://agent/<id>)`, id from `multica agent list --output json`) asking them to
