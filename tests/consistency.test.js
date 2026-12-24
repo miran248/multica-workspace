@@ -689,6 +689,7 @@ test('README, factory README and AGENTS.md point at the shared brief and drop du
   assert.match(sweep, /skip the ticket if it has any unfinished blocker — a `blocked_by` entry with `closed: false`, whether `via: manual` or `via: stage`/);
   assert.match(sweep, /evaluate both skip conditions fresh on this sweep[\s\S]*For each stalled ticket that passes both skip conditions/);
   assert.match(sweep, /skipped ticket gets no `\[factory-sweep\]` comment, no mention and no status move, even when it already carries a prior `\[factory-sweep\]` comment/);
+  assert.match(sweep, /prior `\[factory-sweep\]` comments are kept, not deleted/);
   assert.match(sweep, /skip conditions apply only to the stalled-ticket pass[\s\S]*non-GitHub conflict fallback[\s\S]*independent/);
   assert.doesNotMatch(sweep, /`backlog`|`todo`|`blocked`|`human_implement`|`human_merge`/);
 });
