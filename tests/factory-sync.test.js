@@ -291,6 +291,10 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.ok(auditText.includes(`terminal columns (${terminal.join(', ')})`),
     'the rendered sweep prompt names the derived terminal columns');
   assert.ok(!audit.description.includes('{{'), 'no template token survives rendering');
+  assert.ok(auditText.includes('multica issue runs <ticket> --active --output json'),
+    'the rendered sweep prompt includes the active-run skip condition');
+  assert.ok(auditText.includes('unfinished blocker'),
+    'the rendered sweep prompt includes the unfinished-blocker skip condition');
   assert.equal(audit.triggers.length, 1);
   const change = s.workflows.find(w => w.name === 'Change');
   const replyStep = change.steps.find(st => st.status_key === 'human_reply');
