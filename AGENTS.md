@@ -111,7 +111,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/config.test.js` checks the declaration invariants.
   `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
-  `tests/plain-language.test.js` enforces the plain-language caps, templates and rulebook pointers.
+  `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
+  in longer files, the rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
   field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent

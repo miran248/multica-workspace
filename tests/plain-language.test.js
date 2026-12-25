@@ -39,7 +39,7 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
   assert.match(text, /ISO\/IEC\/IEEE 26514:2022/);
   assert.match(text, /WCAG 2\.2/);
   assert.match(text, /derived from ISO 24495-1/);
-  assert.doesNotMatch(text, /at most \d+ words|word-count|counting method|word cap/i,
+  assert.doesNotMatch(text, /at most \d+ words|\b\d+\s+words?\b|word-count|counting method|word cap/i,
     'the rulebook caps no sentence or paragraph length and describes no word-count method');
   assert.match(text, /no reading-level index gate/);
   assert.match(text, /fresh-reader spot check/);
@@ -51,11 +51,15 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     const doc = norm(read(file));
     assert.match(doc, /## Plain language/, `${file} points at the AGENTS.md rulebook`);
     assert.match(doc, /AGENTS\.md/, `${file} names the rulebook home`);
-    assert.doesNotMatch(doc, /at most \d+ words|\b\d+-word\b|word-count|counting method|ISO\/IEC\/IEEE 26514|WCAG 2\.2/,
+    assert.doesNotMatch(doc, /at most \d+ words|\b\d+\s+words?\b|\b\d+-word\b|word-count|counting method|ISO\/IEC\/IEEE 26514|WCAG 2\.2/,
       `${file} points at the rulebook instead of restating it`);
   }
   const full = norm(agents);
   assert.match(full, /tests\/plain-language\.test\.js/);
+  assert.doesNotMatch(full, /plain-language caps/i,
+    'AGENTS.md makes no stale claim that plain-language caps are enforced');
+  assert.doesNotMatch(full, /at most \d+ words|\b\d+\s+words?\b|\b\d+-word\b|word-count|counting method|word cap/i,
+    'AGENTS.md states no word cap or word-count method outside the rulebook');
 });
 
 test('markdown surfaces include nested factory skills', () => {

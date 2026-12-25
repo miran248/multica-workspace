@@ -11,7 +11,8 @@ No project is bound implicitly, and every named project is preflighted before an
 All factory prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
 That rulebook is derived from ISO 24495-1:2023.
 The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket-body shapes.
-`tests/plain-language.test.js` enforces it.
+`tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
+semantic headings in longer files, the rulebook's single home and the no-certification rule.
 
 ## Layout
 
