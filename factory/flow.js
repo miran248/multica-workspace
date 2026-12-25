@@ -520,7 +520,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'conflicts' },
-      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}. Re-read \`multica issue pull-requests ${ref} --output json\`. Only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
+      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}. Re-read \`multica issue pull-requests ${ref} --output json\`. Only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket back to implement against its base.`,
     });
     if (status === 'verify' || status === 'merge') {
       rules.push({

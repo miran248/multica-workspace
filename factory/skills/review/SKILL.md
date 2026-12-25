@@ -63,6 +63,7 @@ Answer all three before closing the review:
 - **Divergent Change**: one module edited for several unrelated reasons -> split by reason.
 - **Speculative Generality**: abstraction or hooks added for needs the request doesn't have ->
   delete.
+- **Layering**: behaviour placed in or reaching past the wrong layer -> move it to the owning layer.
 - **Message Chains**: long `a.b().c().d()` navigation -> hide the walk behind one method.
 - **Middle Man**: a class or function that mostly delegates -> cut it, call the real target.
 - **Refused Bequest**: an implementer ignoring most of what it inherits -> use composition.
@@ -70,6 +71,10 @@ Answer all three before closing the review:
 ## Findings
 
 Number every finding, name the axis, and cite file and line or the quoted ticket line.
+Report duplication, speculative generality, layering and reachable illegal states as numbered
+findings.
+Point at the `rework` skill and ask for replacement rather than patching.
+The review column routes them with `just route <ticket> findings`.
 Separate blocking findings from non-blocking observations.
 A review that found nothing says so explicitly and names the commands it ran.
 Never push, merge or move the ticket yourself; the column brief owns the route.

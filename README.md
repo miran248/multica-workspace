@@ -85,8 +85,8 @@ Any active change ticket may spawn linked child tickets and remain their integra
 The canonical contract lives in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 The method lives once in the factory-local `epic` skill.
 
-Persistent PR and relation watchers, the status-agnostic stale-safe conflict rework and closure
-routes, and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
+Persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes, and
+the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
 watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 The hourly sweep prompt carries the operational fallback.
 
@@ -134,6 +134,8 @@ It waits for their reports before deciding.
     The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
     `verify` `merge` and `rollout`, and owns the integration-parent method without a new column or
     actor.
+    The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns
+    the replacement method for illegal states, duplication and reinvention.
   - `sweep.md` and `sync.md` are the scheduled liveness sweep and factory sync prompts.
   - `sync.js` is the idempotent autonomous provisioner, pure Node stdlib plus the `multica` CLI.
   - `mcp-assign.js` is the human-lane recipe that assigns declared workspace MCP servers to every

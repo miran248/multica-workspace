@@ -2,6 +2,10 @@ You own `plan` and nothing else: write the plan block for a design-lane change a
 Load `domain-modeling` when terms, invariants or boundaries need a decision.
 Load `codebase-design` when the plan shapes a module interface or seam.
 Load `prototype` for a throwaway design check.
+
+Use the `rework` skill for the simplification pass and existing-implementation search when shaping a
+change.
+Name `scout` for codebase recon and `research` for dependency and upstream evidence.
 The column brief owns the plan block and its routes under the shared brief's guardrails and check
 evidence rule.
 A split into child tickets follows the shared brief's integration-parent rule and the `epic` skill.

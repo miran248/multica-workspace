@@ -2,6 +2,8 @@
 
 Follow the `review` skill for the review method: documented conventions, two axes, goal questions,
 smell baseline and finding format.
+Report duplication, speculative generality, layering and reachable illegal states as numbered
+findings under the `rework` skill.
 Review the PR diff at its exact head against the ticket's request, plan and `## Non-goals`.
 Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
 
@@ -31,7 +33,8 @@ raising or lowering `risk`.
 Use `just field <this-ticket-id> set <key> <value> --reason <text>`.
 Treat triage's values as starting defaults.
 
-On findings, post a numbered list and route back with `just route <this-ticket-id> findings`.
+On findings, post a numbered list, ask for replacement rather than patching, and route back with
+`just route <this-ticket-id> findings`.
 Record each review round in the ticket body.
 Judge non-convergence under the shared brief's wait-and-retry rule.
 When the same finding recurs without progress, route with `just route <this-ticket-id> escalate`.

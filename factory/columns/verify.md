@@ -13,7 +13,7 @@ Record them in the evidence.
 If verification fails, post what failed and route back with `just route <this-ticket-id> fail`.
 The shared brief's persistent PR watcher rule applies.
 `pr-checks` resumes this column when checks finish.
-`pr-conflicts` may route the ticket back to implement for rework.
+`pr-conflicts` may route the ticket back to implement with the conflict route.
 
 On pass, route with `just route <this-ticket-id> pass`.
 The route table applies field-to-route substitution, sending `merge: human` to `human_merge` and

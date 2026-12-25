@@ -6,6 +6,9 @@ non-goals.
 
 ## Write the change
 
+Use the `rework` skill when code shows illegal state combinations, duplication or reinvention.
+Search the codebase with CodeGraph and the declared dependencies before writing new code.
+
 Write the change, the tests that prove it, and update `AGENTS.md` in the same PR when behaviour,
 structure, rules or vocabulary change.
 Prefer a type, deletion or refactor over a comment.

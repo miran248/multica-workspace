@@ -21,7 +21,7 @@ unsupported: `provider` is `forgejo`, `gitea` or `gitlab`.
 Read `multica issue pull-requests <ticket> --output json`.
 A snapshot exposes a conflict when `mergeable` is `conflicting`, `merge_state_status` is `dirty`, or
 `mergeable_state` is `dirty`.
-If the snapshot exposes a conflict, run `just route <ticket> conflict` to send it to rework.
+If the snapshot exposes a conflict, run `just route <ticket> conflict` to send the ticket back to implement.
 If those forge snapshots expose no conflict field, do not guess or route.
 
 The sweep stops there; it never runs the git check itself.

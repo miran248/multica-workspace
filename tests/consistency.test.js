@@ -98,6 +98,90 @@ test('the idea skill formalizes an informal request into a prompt and nothing el
     'general brief states idea-before-change precedence');
 });
 
+test('the rework skill is declared for its four actors and its method has one home', () => {
+  const rework = cfg.skills.find(s => s.name === 'rework');
+  assert.ok(rework, 'the factory-local rework skill is declared');
+  assert.equal(rework.content, 'skills/rework/SKILL.md');
+  assert.deepEqual([...(rework.agents ?? [])].sort(),
+    ['general', 'implement', 'plan', 'review'], 'rework binds general, plan, implement and review');
+  assert.match(rework.description, /implicit state machine/i);
+  assert.match(rework.description, /duplicated or patched-over design/i);
+  assert.match(rework.description, /reinvention/i);
+  assert.match(rework.description, /replace the old design instead of patching/i);
+
+  const raw = read('factory/skills/rework/SKILL.md');
+  assert.match(raw, /^---\nname: rework\ndescription: "[^"]+"\n---/);
+  const skill = norm(raw);
+  assert.match(skill, /one shared loop/i);
+  assert.match(skill,
+    /implicit state machines[\s\S]*legal and forbidden states[\s\S]*prove it is reachable with an executable check[\s\S]*one explicit state type[\s\S]*do not type-check[\s\S]*guardrail test/i);
+  assert.match(skill,
+    /duplication or patched-over design[\s\S]*first working implementation as a prototype[\s\S]*elegant solution[\s\S]*CodeGraph[\s\S]*declared dependencies before writing new code/i);
+  assert.match(skill,
+    /reinvention[\s\S]*existing implementation and its call sites[\s\S]*delete the custom copy, or record why it stays/i);
+  assert.match(skill, /every trigger establishes (?:its )?evidence/i);
+  assert.match(skill,
+    /failing executable check[\s\S]*checks green before and after[\s\S]*existing implementation and its call sites/i);
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.match(norm(read(file)),
+      /`rework` skill is bound to `general` `plan` `implement` and `review`/,
+      `${file}: states the rework bindings`);
+  }
+
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /`rework` skill[\s\S]*before capture/i,
+    'general points at rework in chat before capture');
+  for (const file of ['factory/agents/plan.md', 'factory/columns/plan.md']) {
+    const text = norm(read(file));
+    assert.match(text, /`rework` skill[\s\S]*simplification pass and existing-implementation search when shaping a change/i,
+      `${file}: requires the rework simplification pass and existing-implementation search`);
+    assert.match(text, /`scout`[\s\S]*codebase recon[\s\S]*`research`[\s\S]*dependency and upstream evidence/i,
+      `${file}: names scout and research for the plan evidence`);
+  }
+  for (const file of ['factory/agents/implement.md', 'factory/columns/implement.md']) {
+    const text = norm(read(file));
+    assert.match(text, /`rework` skill[\s\S]*illegal state[\s\S]*duplication[\s\S]*reinvention/i,
+      `${file}: points implement at the rework skill`);
+    assert.match(text, /search the codebase with CodeGraph and the declared dependencies before writing new code/i,
+      `${file}: requires a search before new code`);
+  }
+  for (const file of ['factory/agents/review.md', 'factory/columns/review.md', 'factory/skills/review/SKILL.md']) {
+    const text = norm(read(file));
+    assert.match(text,
+      /duplication, speculative generality, layering and reachable illegal states as numbered findings/i,
+      `${file}: reports rework findings as numbered findings`);
+    assert.match(text, /replacement rather than patching/i,
+      `${file}: asks for replacement rather than patching`);
+    assert.match(text, /`rework` skill/i, `${file}: points at the rework skill`);
+  }
+  assert.match(norm(read('factory/agents/review.md')), /just route <this-ticket-id> findings/);
+  assert.match(norm(read('factory/columns/review.md')), /just route <this-ticket-id> findings/);
+  assert.match(norm(read('factory/skills/review/SKILL.md')), /just route <ticket> findings/);
+
+  for (const file of ['factory/agents/general.md', 'factory/agents/plan.md', 'factory/columns/plan.md',
+    'factory/agents/implement.md', 'factory/columns/implement.md', 'factory/agents/review.md',
+    'factory/columns/review.md']) {
+    assert.doesNotMatch(norm(read(file)), /collapse the flags|one explicit state type|first working implementation as a prototype/i,
+      `${file}: points at the rework skill instead of restating its method`);
+  }
+});
+
+test('the conflict route term is renamed and reworded without changing machine strings', () => {
+  for (const file of ['factory/agents/_shared.md', 'AGENTS.md', 'README.md', 'factory/sweep.md',
+    'factory/flow.js', 'factory/columns/verify.md', 'factory/columns/human_merge.md']) {
+    const text = norm(read(file));
+    assert.doesNotMatch(text, /conflict\/rework|conflict rework|\brework route\b|for rework/i,
+      `${file}: uses the conflict route term`);
+  }
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /That status-agnostic conflict route is valid from any active column/);
+  assert.match(norm(read('factory/sweep.md')),
+    /run `just route <ticket> conflict` to send the ticket back to implement/);
+  assert.match(norm(read('factory/flow.js')),
+    /to send the ticket back to implement against its base/);
+});
+
 test('the shared brief looks up mention IDs with a compact field projection', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /`multica issue get <key> --compact --fields id,identifier --output json`/);
@@ -315,7 +399,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(verify, /Verification is the trust gate for autonomous merging and is decoupled from human approval/);
   assert.match(verify, /On `risk: high`, also run the additional risky-surface or failure-mode checks the plan names[\s\S]*Record them in the evidence/i);
   assert.match(verify, /On pass, route with `just route <this-ticket-id> pass`/);
-  assert.match(verify, /shared brief's persistent PR watcher rule applies[\s\S]*`pr-checks` resumes this column when checks finish[\s\S]*`pr-conflicts` may route the ticket back to implement for rework/);
+  assert.match(verify, /shared brief's persistent PR watcher rule applies[\s\S]*`pr-checks` resumes this column when checks finish[\s\S]*`pr-conflicts` may route the ticket back to implement with the conflict route/);
   assert.match(verify, /sending `merge: human` to `human_merge` and `merge: agent` to `merge`/);
   assert.doesNotMatch(verify, /human_implement|## Host request|mergeable_state/);
 
@@ -369,7 +453,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(humanMerge, /lowers the risk|still move it to `merge`; approval is the decision/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
   assert.match(humanMerge, /`approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the human, `cancel` when the human cancels/);
-  assert.match(humanMerge, /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement for rework[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
+  assert.match(humanMerge, /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
   assert.doesNotMatch(humanMerge, /not to move/i);
 
@@ -771,7 +855,7 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
   assert.match(humanMerge,
-    /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement for rework[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
+    /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
 
   const factoryReadme = norm(read('factory/README.md'));
   assert.match(factoryReadme,
@@ -950,7 +1034,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(shared,
     /Persistent PR and relation watchers: every open or draft linked pull request is watched for the whole active life of its ticket, not only in `merge` or `human_merge`/);
   assert.match(shared,
-    /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement`[\s\S]*still in the column the watcher was derived for[\s\S]*conflicts on its current head, run `just route <ticket> conflict`[\s\S]*status-agnostic rework route is valid from any active column[\s\S]*resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops/);
+    /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement`[\s\S]*still in the column the watcher was derived for[\s\S]*conflicts on its current head, run `just route <ticket> conflict`[\s\S]*status-agnostic conflict route is valid from any active column[\s\S]*resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops/);
   assert.match(shared,
     /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge`[\s\S]*performs the ticket-closure already-merged check and readback and runs `just route <ticket> already-merged`[\s\S]*Only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\)[\s\S]*Any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`[\s\S]*The closure route closes a child ticket at `done` there under the ticket-closure rule/);
   assert.match(shared,
@@ -975,9 +1059,9 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   }
 
   const readme = norm(read('README.md'));
-  assert.match(readme, /status-agnostic stale-safe conflict rework and closure routes[\s\S]*hourly sweep prompt carries the operational fallback/);
+  assert.match(readme, /status-agnostic stale-safe conflict and closure routes[\s\S]*hourly sweep prompt carries the operational fallback/);
   const agents = norm(read('AGENTS.md'));
-  assert.match(agents, /status-agnostic stale-safe rework and closure routes[\s\S]*hourly sweep prompt owns the operational fallback/);
+  assert.match(agents, /status-agnostic stale-safe conflict and closure routes[\s\S]*hourly sweep prompt owns the operational fallback/);
 
   const sweep = norm(read('factory/sweep.md'));
   assert.match(sweep,
@@ -1013,7 +1097,9 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   const vocab = read('factory/agents/_shared.md').slice(read('factory/agents/_shared.md').indexOf('## Vocabulary'));
   assert.match(vocab, /^\| PR watcher \|/m);
   assert.match(vocab, /^\| PR watcher \|[^\n]*`pr-conflicts` and `pr-merged` cover the whole active life[^\n]*`pr-checks` is derived only in `merge` or `verify`/m);
-  assert.match(vocab, /^\| conflict\/rework route \|[^\n]*a no-op when the live PR no longer conflicts, or on a stale wakeup after a terminal or advanced ticket/m);
+  assert.match(vocab, /^\| conflict route \|[^\n]*a no-op when the live PR no longer conflicts, or on a stale wakeup after a terminal or advanced ticket/m);
+  assert.doesNotMatch(vocab, /conflict\/rework route/);
+  assert.match(vocab, /^\| PR watcher \|[^\n]*`pr-conflicts` wakes `implement` for the confirmed-conflict `conflict` route/m);
   assert.match(vocab, /^\| closure route \|[^\n]*only from `merge` or `human_merge`[^\n]*child ticket closes at `done` there even when `deploy: yes`[^\n]*reaches `human_triage` from any other active column/m);
   assert.match(vocab, /^\| field-to-route substitution \|[^\n]*`rollout` after `merge` or `already-merged` for `deploy: yes`[^\n]*`already-merged` closes only from `merge` or `human_merge`/m);
   assert.match(vocab, /^\| factory guard \|[^\n]*persistent continuous[^\n]*terminal column/m);
