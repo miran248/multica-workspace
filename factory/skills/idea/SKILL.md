@@ -39,7 +39,17 @@ Cite the paths, symbols, contracts, commands and invariants the change touches.
 When a needed term does not exist in the project's vocabulary, propose the precise term.
 Record it as an open decision instead of silently inventing a domain concept.
 
+## Extreme targets
 
+When the request names an extreme target, use the `rework-target` skill to formalize it.
+Keep the five prompt sections in order and keep the prompt-only contract.
+An extreme target still creates no ticket, no guard and no route.
+
+The **Acceptance criteria and checks** section must carry a measurable target and a baseline
+measurement command or workload.
+The **Constraints** and **Non-goals** sections must not silently shrink the target.
+Name a constraint that conflicts with the target as an open decision.
+State the target, baseline and check without promising results.
 
 ## Emit one prompt
 

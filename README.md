@@ -9,8 +9,9 @@ any Multica account.
 ## Plain language
 
 All repository prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
-That rulebook is derived from ISO 24495-1:2023 and defines the caps and counting method.
-`tests/plain-language.test.js` enforces it.
+That rulebook is derived from ISO 24495-1:2023.
+`tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
+semantic headings in longer files, the rulebook's single home and the no-certification rule.
 
 ## The Change workflow
 
@@ -136,6 +137,8 @@ It waits for their reports before deciding.
     actor.
     The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns
     the replacement method for illegal states, duplication and reinvention.
+    The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
+    `verify`, and owns the method for imposed extreme targets.
   - `sweep.md` and `sync.md` are the scheduled liveness sweep and factory sync prompts.
   - `sync.js` is the idempotent autonomous provisioner, pure Node stdlib plus the `multica` CLI.
   - `mcp-assign.js` is the human-lane recipe that assigns declared workspace MCP servers to every
@@ -179,7 +182,8 @@ It waits for their reports before deciding.
   files.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings and
   shared-rule pointers with one-home checks.
-  `tests/plain-language.test.js` covers the plain-language caps, templates and rulebook pointers.
+  `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
+  pointers and no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database
   stay machine-local.
 - `CHANGELOG.md` holds release notes.

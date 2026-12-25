@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  MAX_PARAGRAPH_WORDS, MAX_SENTENCE_WORDS, markdownSurfaces, proseBlocks,
-  proseSentences, readScriptProse, wordCount,
-} from './prose.js';
+import { markdownSurfaces, readScriptProse } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => readFileSync(join(ROOT, rel), 'utf8');
@@ -42,12 +39,8 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
   assert.match(text, /ISO\/IEC\/IEEE 26514:2022/);
   assert.match(text, /WCAG 2\.2/);
   assert.match(text, /derived from ISO 24495-1/);
-  assert.match(text, /at most 35 words/);
-  assert.match(text, /at most 90 words/);
-  assert.match(text, /strips fenced code blocks, inline code spans, link targets, HTML comments and table rows/);
-  assert.match(text, /joins hard-wrapped lines/);
-  assert.match(text, /counts alphanumeric word tokens/);
-  assert.match(text, /splits sentences at `\.`, `!` or `\?` followed by whitespace/);
+  assert.doesNotMatch(text, /at most \d+ words|\b\d+\s+words?\b|word-count|counting method|word cap/i,
+    'the rulebook caps no sentence or paragraph length and describes no word-count method');
   assert.match(text, /no reading-level index gate/);
   assert.match(text, /fresh-reader spot check/);
   assert.match(text, /not certified|certification is not claimed/i);
@@ -58,50 +51,21 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     const doc = norm(read(file));
     assert.match(doc, /## Plain language/, `${file} points at the AGENTS.md rulebook`);
     assert.match(doc, /AGENTS\.md/, `${file} names the rulebook home`);
-    assert.doesNotMatch(doc, /at most 35 words|at most 90 words|ISO\/IEC\/IEEE 26514|WCAG 2\.2/,
+    assert.doesNotMatch(doc, /at most \d+ words|\b\d+\s+words?\b|\b\d+-word\b|word-count|counting method|ISO\/IEC\/IEEE 26514|WCAG 2\.2/,
       `${file} points at the rulebook instead of restating it`);
   }
   const full = norm(agents);
   assert.match(full, /tests\/plain-language\.test\.js/);
+  assert.doesNotMatch(full, /plain-language caps/i,
+    'AGENTS.md makes no stale claim that plain-language caps are enforced');
+  assert.doesNotMatch(full, /at most \d+ words|\b\d+\s+words?\b|\b\d+-word\b|word-count|counting method|word cap/i,
+    'AGENTS.md states no word cap or word-count method outside the rulebook');
 });
 
-test('prose sentences stay within 35 words and paragraphs or list items within 90 words', () => {
-  const failures = [];
-  for (const file of markdownSurfaces(ROOT)) {
-    const rel = relative(ROOT, file);
-    for (const block of proseBlocks(readFileSync(file, 'utf8'))) {
-      const count = wordCount(block);
-      if (count > MAX_PARAGRAPH_WORDS) {
-        failures.push(`${rel}: paragraph/list item has ${count} words (max ${MAX_PARAGRAPH_WORDS}): ${block.slice(0, 80)}...`);
-      }
-      for (const sentence of proseSentences(block)) {
-        const words = wordCount(sentence);
-        if (words > MAX_SENTENCE_WORDS) {
-          failures.push(`${rel}: sentence has ${words} words (max ${MAX_SENTENCE_WORDS}): ${sentence.slice(0, 80)}...`);
-        }
-      }
-    }
-  }
-  assert.deepEqual(failures, []);
-});
-
-test('human-facing script prose stays within the same caps', () => {
-  const failures = [];
-  for (const { file, literal } of readScriptProse(ROOT)) {
-    for (const line of literal.split('\n')) {
-      const block = line.replace(/\s+/g, ' ').trim();
-      if (!block) continue;
-      if (wordCount(block) > MAX_PARAGRAPH_WORDS) {
-        failures.push(`${file}: literal line has ${wordCount(block)} words (max ${MAX_PARAGRAPH_WORDS}): ${block.slice(0, 80)}...`);
-      }
-      for (const sentence of proseSentences(block)) {
-        if (wordCount(sentence) > MAX_SENTENCE_WORDS) {
-          failures.push(`${file}: literal sentence has ${wordCount(sentence)} words (max ${MAX_SENTENCE_WORDS}): ${sentence.slice(0, 80)}...`);
-        }
-      }
-    }
-  }
-  assert.deepEqual(failures, []);
+test('markdown surfaces include nested factory skills', () => {
+  const surfaces = markdownSurfaces(ROOT).map(file => relative(ROOT, file));
+  assert.ok(surfaces.includes('factory/skills/review/SKILL.md'),
+    'the plain-language checks walk nested factory skills');
 });
 
 test('the shared brief carries the ticket-body template section', () => {

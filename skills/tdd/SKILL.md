@@ -12,6 +12,7 @@ Choose a relevant existing seam within approved scope.
 A material design change is a scope decision; a routine test choice is not a new approval gate.
 Derive expected results from independently specified behavior, not from the implementation under
 test.
+For property-based tests, follow the shared brief's guardrails and check evidence rule.
 
 ## Run red and green cycles
 

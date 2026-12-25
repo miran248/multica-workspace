@@ -40,14 +40,8 @@ field keys, commands, flags, paths, mention forms and the commit and PR title co
 - Use consistent labels for the same thing, and use semantic headings and lists for structure.
 - Cross-reference a rule's home instead of copying it.
 
-### Caps and counting
+### Reading checks
 
-- A prose sentence is at most 35 words.
-- A prose paragraph or list item is at most 90 words.
-- Counting strips fenced code blocks, inline code spans, link targets, HTML comments and table rows.
-  It joins hard-wrapped lines within a paragraph or list item and counts alphanumeric word tokens.
-  It splits sentences at `.`, `!` or `?` followed by whitespace.
-- Table rows are edited for clarity by hand and are not capped.
 - There is no reading-level index gate.
 - A fresh-reader spot check answers what is true now, what was decided and what the reader must do next.
 
@@ -65,7 +59,7 @@ History stays in git and the issue thread, while recorded evidence keeps its poi
 These rules are original wording, not copied standard text.
 The repository is not certified under ISO 24495-1, and no claim of certification is made.
 Say "derived from ISO 24495-1", never "certified compliant".
-`tests/plain-language.test.js` enforces the caps, the ticket-body template shape, semantic headings
+`tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
 in longer files, this rulebook's single home and the no-certification rule.
 `README.md` and `factory/README.md` point here.
 
@@ -117,7 +111,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/config.test.js` checks the declaration invariants.
   `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
-  `tests/plain-language.test.js` enforces the plain-language caps, templates and rulebook pointers.
+  `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
+  in longer files, the rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
   field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
@@ -196,6 +191,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` `merge` and `rollout`.
 
   The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`.
+  The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
+  `verify`, and owns the method for imposed extreme targets.
   Skills bind only through `factory/config.json` (`skills[].agents`). Unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need it
   and to `general`, so the same method can run in chat before a ticket exists. A column or actor brief

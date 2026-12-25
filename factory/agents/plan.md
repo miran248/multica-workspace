@@ -5,6 +5,8 @@ Load `prototype` for a throwaway design check.
 
 Use the `rework` skill for the simplification pass and existing-implementation search when shaping a
 change.
+Use the `rework-target` skill when a request imposes an extreme target, and decide verification depth
+in the plan.
 Name `scout` for codebase recon and `research` for dependency and upstream evidence.
 The column brief owns the plan block and its routes under the shared brief's guardrails and check
 evidence rule.

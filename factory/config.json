@@ -467,6 +467,18 @@
         "implement",
         "review"
       ]
+    },
+    {
+      "name": "rework-target",
+      "description": "Use for an extreme target such as 'make this 100x faster', 'delete half the codebase' or 'turn every fixed bug into a property test': formalize a measurable target and baseline measurement, then design at the level the target needs. The rework skill tidies code already being touched from evidence; rework-target starts from an imposed extreme target.",
+      "content": "skills/rework-target/SKILL.md",
+      "agents": [
+        "general",
+        "spec",
+        "plan",
+        "implement",
+        "verify"
+      ]
     }
   ]
 }

@@ -76,7 +76,8 @@ illegal states, duplication and reinvention.
 Point at the `rework` skill for a rework trigger, or the smell-baseline entry for speculative
 generality or layering.
 Ask for replacement rather than patching.
-The review column routes them with `just route <ticket> findings`.
+
+The review column routes findings with `just route <ticket> findings`.
 Separate blocking findings from non-blocking observations.
 A review that found nothing says so explicitly and names the commands it ran.
 Never push, merge or move the ticket yourself; the column brief owns the route.
