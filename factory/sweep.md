@@ -61,9 +61,9 @@ For each stalled ticket that passes both skip conditions:
   Ask them to continue from the ticket's current column.
   Record nothing else in the comment.
   The mention is required: an agent-authored comment without one wakes nobody.
-- If it already has a `[factory-sweep]` comment and the ticket is still in the same column, move it
-  to `human_triage` with `just route <ticket> escalate` and a one-line reason: what stalled and how
-  long.
+- If it already has a `[factory-sweep]` comment and the ticket is still in the same column, post one
+  short comment with the one-line reason: what stalled and how long.
+  Then move it to `human_triage` with `just route <ticket> escalate`.
 
 Never touch tickets in idling columns ({{idling_columns}}) or terminal columns
 ({{terminal_columns}}).

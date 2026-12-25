@@ -6,7 +6,7 @@ Unreleased commits must not be applied until a release tag exists.
 
 ## 1. Select the release tag
 
-Check out the repository and select the newest release tag.
+The release tag pins the exact tree to synchronize.
 
 Run `multica repo checkout https://github.com/miran248/multica-workspace` and run
 `git fetch --tags`.
@@ -17,7 +17,7 @@ If no release tag exists, report that and stop.
 
 ## 2. Run the dry run
 
-Run the dry run and stop when configured.
+The dry run is the default mode and writes nothing.
 
 Run `node factory/sync.js` from the tagged tree.
 Pass `--project <name>` for every project named in the run's instruction.
