@@ -12,8 +12,7 @@ Choose a relevant existing seam within approved scope.
 A material design change is a scope decision; a routine test choice is not a new approval gate.
 Derive expected results from independently specified behavior, not from the implementation under
 test.
-Use property-based tests on a recurring invariant or fixed-bug class under the shared brief's
-guardrails and check evidence rule.
+For property-based tests, follow the shared brief's guardrails and check evidence rule.
 
 ## Run red and green cycles
 

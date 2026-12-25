@@ -1191,24 +1191,26 @@ test('docs, config and the review skill record merge autonomy and verification a
   assert.match(cfgMerge.description, /merge: agent/);
 });
 
-test('the idea skill has a stretch-request branch that keeps the prompt contract', () => {
+test('the idea skill has an extreme-target branch that keeps the prompt contract', () => {
   const raw = read('factory/skills/idea/SKILL.md');
-  assert.match(raw, /^## Stretch requests$/m, 'idea has a stretch-request heading');
+  assert.match(raw, /^## Extreme targets$/m, 'idea has an extreme-target heading');
   const text = norm(raw);
-  assert.match(text, /stretch ask[\s\S]*`rework-target` skill/,
-    'idea points a stretch ask at rework-target');
+  assert.match(text, /extreme target[\s\S]*`rework-target` skill/,
+    'idea points an extreme target at rework-target');
   assert.match(text,
     /Acceptance criteria and checks[\s\S]*measurable target and a baseline measurement command or workload/,
-    'the stretch branch carries a measurable target and baseline in acceptance criteria');
+    'the extreme-target branch carries a measurable target and baseline in acceptance criteria');
   assert.match(text,
     /Constraints[\s\S]*Non-goals[\s\S]*must not silently shrink the target/,
     'constraints and non-goals do not silently shrink the target');
-  assert.match(text, /stretch ask still creates no ticket, no guard and no route/,
-    'the stretch branch keeps the prompt-only contract');
+  assert.match(text, /An extreme target still creates no ticket, no guard and no route/,
+    'the extreme-target branch keeps the prompt-only contract');
   assert.match(text, /raise the standard of precision, not its scope/,
     'idea keeps its precision principle');
   assert.match(text, /State the target, baseline and check without promising results/,
     'idea states the target, baseline and check without promising results');
+  assert.doesNotMatch(text, /stretch ask|stretch request/i,
+    'idea uses the canonical extreme-target term');
 });
 
 test('the rework-target skill is declared for its five actors and its method has one home', () => {
@@ -1234,10 +1236,33 @@ test('the rework-target skill is declared for its five actors and its method has
   assert.match(text,
     /shared brief's waiting rule[\s\S]*just route <ticket> wait[\s\S]*human_reply[\s\S]*human_triage/,
     'unreachable targets use the waiting rule or escalate');
+  assert.match(text, /In chat with no ticket[\s\S]*state the gap and the decision needed[\s\S]*without routing/,
+    'unreachable targets have a chat path for general with no ticket');
   assert.match(text, /Never lower the target/i);
   assert.match(text, /### Speed multiple[\s\S]*100x/);
+  assert.match(text, /### Speed multiple[\s\S]*4-core Linux CI runner with Node 22[\s\S]*under 2 ms against the 200 ms baseline/,
+    'the speed example names the machine, conditions and measurable threshold');
   assert.match(text, /### Removal percentage[\s\S]*50 percent[\s\S]*checks are green after deletion/);
+  assert.match(text, /### Removal percentage[\s\S]*tracked line count with `git ls-files -z \| xargs -0 wc -l`/,
+    'the removal example uses a working tracked line count command');
+  assert.doesNotMatch(text, /wc -l \./, 'the removal example does not run wc on a directory');
   assert.match(text, /### Fixed-bug class[\s\S]*property test[\s\S]*property-based tests for the invariant class/);
+  assert.match(text, /### Fixed-bug class[\s\S]*map every listed bug to a test that fails on the pre-fix code or name it in the gap report/,
+    'the fixed-bug example proves every listed bug maps to a property test or the gap report');
+  assert.match(text, /## Method[\s\S]*The method moves from baseline measurement to proof in five ordered steps\./,
+    'the method opens with its topic');
+  const vocab = norm(read('factory/agents/_shared.md'));
+  assert.match(vocab, /\| extreme target \|[^\n]*measurable target[^\n]*\| stretch ask, stretch request \|/,
+    'the extreme-target term has one vocabulary row with stretch ask as a banned synonym');
+  for (const file of ['factory/skills/rework-target/SKILL.md', 'factory/skills/idea/SKILL.md',
+    'factory/agents/general.md', 'factory/agents/spec.md', 'factory/agents/plan.md',
+    'factory/agents/implement.md', 'factory/agents/verify.md', 'factory/agents/quality.md']) {
+    assert.doesNotMatch(norm(read(file)), /stretch ask|stretch request/i,
+      `${file}: uses the canonical extreme-target term`);
+  }
+  const method = text.slice(text.indexOf('## Method'), text.indexOf('## Unreachable targets'));
+  assert.ok(method.indexOf('property-testing library') < method.indexOf('4. Prove the target'),
+    'the library constraint sits before the step it restricts');
 
   for (const file of ['factory/agents/general.md', 'factory/agents/spec.md', 'factory/agents/plan.md',
     'factory/agents/implement.md', 'factory/agents/verify.md']) {
@@ -1282,6 +1307,12 @@ test('property-based tests have one canonical sentence and tdd and verify point 
   assert.match(verify, /property-based tests[\s\S]*shared brief's guardrails and check evidence rule/i,
     'verify points at the shared property-test rule');
   assert.ok(!verify.includes(sentence), 'verify does not restate the canonical sentence');
+  assert.equal((verify.match(/shared brief's guardrails and check evidence rule/g) ?? []).length, 1,
+    'verify names the shared rule home once');
+  const triggerHomes = [...new Set(files)].filter(file => file !== 'factory/agents/_shared.md'
+    && read(file).includes('recurring invariant or fixed-bug class'));
+  assert.deepEqual(triggerHomes, [],
+    'only the shared brief names the property-test trigger condition');
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.doesNotMatch(norm(read(file)), /Property-based tests are the guardrail/,
       `${file}: points at the shared property-test sentence instead of restating it`);

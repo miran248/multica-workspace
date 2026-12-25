@@ -39,12 +39,11 @@ Cite the paths, symbols, contracts, commands and invariants the change touches.
 When a needed term does not exist in the project's vocabulary, propose the precise term.
 Record it as an open decision instead of silently inventing a domain concept.
 
-## Stretch requests
+## Extreme targets
 
-When the request names an extreme target, treat it as a stretch ask.
-Use the `rework-target` skill to formalize the imposed target.
+When the request names an extreme target, use the `rework-target` skill to formalize it.
 Keep the five prompt sections in order and keep the prompt-only contract.
-A stretch ask still creates no ticket, no guard and no route.
+An extreme target still creates no ticket, no guard and no route.
 
 The **Acceptance criteria and checks** section must carry a measurable target and a baseline
 measurement command or workload.
