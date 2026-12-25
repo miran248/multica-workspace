@@ -312,6 +312,7 @@ another instruction.
 A **guardrail** is mechanical enforcement in the target repository: types, compiler or lint rules,
 tests, property checks, schemas, codemods or deleting a legacy path.
 It makes a bad pattern fail loudly or become inexpressible.
+Property-based tests are the guardrail for a recurring invariant or fixed-bug class.
 When a review finding could be tooling-enforced, or the same finding or mistake recurs, the PR adds
 the guardrail instead of repeating the instruction.
 A linked change carries the guardrail when the refactor is too large.

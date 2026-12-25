@@ -1190,3 +1190,100 @@ test('docs, config and the review skill record merge autonomy and verification a
   assert.match(cfgVerify.description, /trust gate for autonomous merging/);
   assert.match(cfgMerge.description, /merge: agent/);
 });
+
+test('the idea skill has a stretch-request branch that keeps the prompt contract', () => {
+  const raw = read('factory/skills/idea/SKILL.md');
+  assert.match(raw, /^## Stretch requests$/m, 'idea has a stretch-request heading');
+  const text = norm(raw);
+  assert.match(text, /stretch ask[\s\S]*`rework-target` skill/,
+    'idea points a stretch ask at rework-target');
+  assert.match(text,
+    /Acceptance criteria and checks[\s\S]*measurable target and a baseline measurement command or workload/,
+    'the stretch branch carries a measurable target and baseline in acceptance criteria');
+  assert.match(text,
+    /Constraints[\s\S]*Non-goals[\s\S]*must not silently shrink the target/,
+    'constraints and non-goals do not silently shrink the target');
+  assert.match(text, /stretch ask still creates no ticket, no guard and no route/,
+    'the stretch branch keeps the prompt-only contract');
+  assert.match(text, /raise the standard of precision, not its scope/,
+    'idea keeps its precision principle');
+  assert.match(text, /State the target, baseline and check without promising results/,
+    'idea states the target, baseline and check without promising results');
+});
+
+test('the rework-target skill is declared for its five actors and its method has one home', () => {
+  const skill = cfg.skills.find(s => s.name === 'rework-target');
+  assert.ok(skill, 'the factory-local rework-target skill is declared');
+  assert.equal(skill.content, 'skills/rework-target/SKILL.md');
+  assert.deepEqual([...(skill.agents ?? [])].sort(),
+    ['general', 'implement', 'plan', 'spec', 'verify'],
+    'rework-target binds general, spec, plan, implement and verify');
+  assert.match(skill.description, /make this 100x faster/i);
+  assert.match(skill.description, /delete half the codebase/i);
+  assert.match(skill.description, /turn every fixed bug into a property test/i);
+  assert.match(skill.description,
+    /rework skill tidies code already being touched from evidence; rework-target starts from an imposed extreme target/i);
+
+  const raw = read('factory/skills/rework-target/SKILL.md');
+  assert.match(raw, /^---\nname: rework-target\ndescription: "[^"]+"\n---/);
+  const text = norm(raw);
+  assert.match(text,
+    /measure the baseline first with a reproducible workload, command and conditions[\s\S]*constraints and assumptions[\s\S]*which ones can be dropped[\s\S]*algorithm, architecture, data model, dependency change or deletion-first rework, not incremental optimization[\s\S]*benchmark threshold under a named `quality bar`, all repository checks green after deletion, or property-based tests for an invariant class[\s\S]*report the gap, the evidence and the human decision needed instead of lowering the target/i,
+    'the method runs baseline first and designs and proves at the target level');
+  assert.match(text, /target decides the scope[\s\S]*prefer deletion-first or architecture-level design/i);
+  assert.match(text,
+    /shared brief's waiting rule[\s\S]*just route <ticket> wait[\s\S]*human_reply[\s\S]*human_triage/,
+    'unreachable targets use the waiting rule or escalate');
+  assert.match(text, /Never lower the target/i);
+  assert.match(text, /### Speed multiple[\s\S]*100x/);
+  assert.match(text, /### Removal percentage[\s\S]*50 percent[\s\S]*checks are green after deletion/);
+  assert.match(text, /### Fixed-bug class[\s\S]*property test[\s\S]*property-based tests for the invariant class/);
+
+  for (const file of ['factory/agents/general.md', 'factory/agents/spec.md', 'factory/agents/plan.md',
+    'factory/agents/implement.md', 'factory/agents/verify.md']) {
+    assert.match(norm(read(file)), /`rework-target` skill/,
+      `${file}: points at rework-target where the actor sets, plans, implements or verifies a target`);
+  }
+  const quality = norm(read('factory/agents/quality.md'));
+  assert.match(quality, /`rework-target` skill[\s\S]*shared brief's guardrails and check evidence rule/);
+  assert.match(quality, /Do not edit files and do not move the ticket/);
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.match(norm(read(file)),
+      /`rework-target` skill is bound to `general` `spec` `plan` `implement` and `verify`/,
+      `${file}: states the rework-target bindings`);
+  }
+});
+
+test('property-based tests have one canonical sentence and tdd and verify point at it', () => {
+  const sentence = 'Property-based tests are the guardrail for a recurring invariant or fixed-bug class.';
+  const shared = norm(read('factory/agents/_shared.md'));
+  const guardrails = shared.slice(shared.indexOf('## Guardrails and check evidence'),
+    shared.indexOf('## Commit, PR and ticket-closure rules'));
+  assert.ok(guardrails.includes(sentence),
+    'the shared brief guardrails rule carries the canonical property-test sentence');
+  const files = [
+    'factory/agents/_shared.md', 'README.md', 'AGENTS.md', 'factory/README.md', 'factory/sweep.md',
+    'factory/sync.md', ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',
+    'factory/skills/rework/SKILL.md', 'factory/skills/rework-target/SKILL.md',
+    'skills/tdd/SKILL.md',
+  ];
+  const homes = [...new Set(files)].filter(file => read(file).includes(sentence));
+  assert.deepEqual(homes, ['factory/agents/_shared.md'],
+    'the property-test sentence has one home in the shared brief');
+
+  const tdd = norm(read('skills/tdd/SKILL.md'));
+  assert.match(tdd, /property-based tests[\s\S]*shared brief's guardrails and check evidence rule/i,
+    'tdd points at the shared property-test rule');
+  assert.ok(!tdd.includes(sentence), 'tdd does not restate the canonical sentence');
+  const verify = norm(read('factory/columns/verify.md'));
+  assert.match(verify, /property-based tests[\s\S]*shared brief's guardrails and check evidence rule/i,
+    'verify points at the shared property-test rule');
+  assert.ok(!verify.includes(sentence), 'verify does not restate the canonical sentence');
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.doesNotMatch(norm(read(file)), /Property-based tests are the guardrail/,
+      `${file}: points at the shared property-test sentence instead of restating it`);
+  }
+});

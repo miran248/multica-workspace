@@ -6,6 +6,8 @@ Follow the shared brief's integration-parent rule and the `epic` skill for the P
 Run every check the plan names on the highest-fidelity surface available.
 That is the real app, CLI, endpoint or UI path, with static, formal or property checks where
 appropriate under the shared brief's guardrails and check evidence rule.
+For property-based tests on a recurring invariant or fixed-bug class, follow the shared brief's
+guardrails and check evidence rule.
 Record the exact-head evidence in the ticket body: commands, outcomes and head SHA.
 On `risk: high`, also run the additional risky-surface or failure-mode checks the plan names.
 Record them in the evidence.

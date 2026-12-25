@@ -136,6 +136,8 @@ It waits for their reports before deciding.
     actor.
     The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns
     the replacement method for illegal states, duplication and reinvention.
+    The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
+    `verify`, and owns the method for imposed extreme targets.
   - `sweep.md` and `sync.md` are the scheduled liveness sweep and factory sync prompts.
   - `sync.js` is the idempotent autonomous provisioner, pure Node stdlib plus the `multica` CLI.
   - `mcp-assign.js` is the human-lane recipe that assigns declared workspace MCP servers to every

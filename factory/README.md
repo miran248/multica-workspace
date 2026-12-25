@@ -35,6 +35,9 @@ The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket
 - `skills/rework/SKILL.md`: the factory-local `rework` skill is bound to `general` `plan` `implement`
   and `review`.
   It owns the replacement method for illegal states, duplication and reinvention.
+- `skills/rework-target/SKILL.md`: the factory-local `rework-target` skill is bound to `general`
+  `spec` `plan` `implement` and `verify`.
+  It owns the method for imposed extreme targets and measurable baselines.
 - `sweep.md` is the scheduled liveness sweep prompt.
   It runs `just wake <ticket>` for every in-flight ticket to converge factory-owned wakeups.
   `{{agent_columns}}` renders the declared agent-handled columns.
@@ -409,6 +412,8 @@ The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `imp
 
 The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns the
 replacement method for illegal states, duplication and reinvention.
+The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and `verify`,
+and owns the method for imposed extreme targets.
 
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat.
 Owner/admin-reserved workspace operations are the human's.
