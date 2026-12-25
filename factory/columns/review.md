@@ -2,8 +2,8 @@
 
 Follow the `review` skill for the review method: documented conventions, two axes, goal questions,
 smell baseline and finding format.
-Report duplication, speculative generality, layering and reachable illegal states as numbered
-findings, and report reinvention too.
+Report duplication, speculative generality, layering, reachable illegal states and reinvention as
+numbered findings.
 The smell baseline covers speculative generality and layering; the `rework` skill covers reachable
 illegal states, duplication and reinvention.
 Review the PR diff at its exact head against the ticket's request, plan and `## Non-goals`.

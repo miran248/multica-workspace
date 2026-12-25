@@ -15,7 +15,8 @@ Use one loop for every trigger:
 1. Establish the evidence first.
 2. Make the trigger's change: collapse the flags, replace the old design, or delete the custom copy
    or record why it stays in the ticket body or PR body.
-3. Run the checks before and after the change, and keep the proof as a guardrail.
+3. Run the checks before and after the change, and keep the proof as a guardrail where the trigger
+   names one.
 
 ## Triggers
 
@@ -32,7 +33,6 @@ Keep the proof as a guardrail test.
 Search the codebase with CodeGraph and the declared dependencies before writing new code.
 Treat the first working implementation as a prototype.
 Replace it with the elegant solution using what the prototype taught you.
-Run the checks green before and after the simplification.
 
 ### Reinvention
 

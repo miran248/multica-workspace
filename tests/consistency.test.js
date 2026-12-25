@@ -122,6 +122,13 @@ test('the rework skill is declared for its four actors and its method has one ho
     /duplication or patched-over design[\s\S]*CodeGraph[\s\S]*declared dependencies before writing new code[\s\S]*first working implementation as a prototype[\s\S]*elegant solution/i,
     'the search constraint precedes the replacement step it restricts');
   assert.match(skill,
+    /run the checks before and after the change, and keep the proof as a guardrail where the trigger names one/i,
+    'the shared loop scopes the guardrail proof to triggers that name one');
+  const duplication = skill.slice(skill.indexOf('### duplication or patched-over design'),
+    skill.indexOf('### reinvention'));
+  assert.doesNotMatch(duplication, /before and after/,
+    'the duplication trigger does not restate the shared loop check rule');
+  assert.match(skill,
     /reinvention[\s\S]*existing implementation and its call sites[\s\S]*delete the custom copy, or record why it stays in the ticket body or PR body/i,
     'a kept custom copy names where its reason is recorded');
   assert.match(skill, /every trigger establishes (?:its )?evidence/i);
@@ -154,9 +161,9 @@ test('the rework skill is declared for its four actors and its method has one ho
   for (const file of ['factory/agents/review.md', 'factory/columns/review.md', 'factory/skills/review/SKILL.md']) {
     const text = norm(read(file));
     assert.match(text,
-      /duplication, speculative generality, layering and reachable illegal states as numbered findings/i,
+      /duplication, speculative generality, layering, reachable illegal states and reinvention as numbered findings/i,
       `${file}: reports rework findings as numbered findings`);
-    assert.match(text, /reinvention/i, `${file}: reports reinvention as a numbered finding`);
+    assert.match(text, /reinvention as numbered findings/i, `${file}: reports reinvention as a numbered finding`);
     assert.match(text,
       /the smell baseline covers speculative generality and layering; the `rework` skill covers reachable illegal states, duplication and reinvention/i,
       `${file}: attributes each category to its owning skill`);
@@ -172,6 +179,12 @@ test('the rework skill is declared for its four actors and its method has one ho
     'the actor brief attributes the findings route to the column brief without contradiction');
   assert.match(norm(read('factory/columns/review.md')), /just route <this-ticket-id> findings/);
   assert.match(norm(read('factory/skills/review/SKILL.md')), /just route <ticket> findings/);
+  const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
+  assert.doesNotMatch(reviewSkill, /\*\*Duplicated Code\*\*/,
+    'duplication has one owner, the rework skill');
+  assert.match(reviewSkill,
+    /point at the `rework` skill for a rework trigger, or the smell-baseline entry for speculative generality or layering/i,
+    'names the exact pointer for each review category');
 
   for (const file of ['factory/agents/general.md', 'factory/agents/plan.md', 'factory/columns/plan.md',
     'factory/agents/implement.md', 'factory/columns/implement.md', 'factory/agents/review.md',

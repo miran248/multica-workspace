@@ -52,8 +52,6 @@ Answer all three before closing the review:
 ## Smell baseline
 
 - **Mysterious Name**: a name that doesn't reveal what it does or holds -> rename it.
-- **Duplicated Code**: the same logic shape in more than one hunk or file -> extract the shared
-  shape.
 - **Feature Envy**: a method reaching into another object's data more than its own -> move it.
 - **Data Clumps**: the same fields or params travelling together -> bundle them into one type.
 - **Primitive Obsession**: a primitive standing in for a domain concept -> give it a small type.
@@ -71,11 +69,13 @@ Answer all three before closing the review:
 ## Findings
 
 Number every finding, name the axis, and cite file and line or the quoted ticket line.
-Report duplication, speculative generality, layering and reachable illegal states as numbered
-findings, and report reinvention too.
+Report duplication, speculative generality, layering, reachable illegal states and reinvention as
+numbered findings.
 The smell baseline covers speculative generality and layering; the `rework` skill covers reachable
 illegal states, duplication and reinvention.
-Point at the owning skill and ask for replacement rather than patching.
+Point at the `rework` skill for a rework trigger, or the smell-baseline entry for speculative
+generality or layering.
+Ask for replacement rather than patching.
 The review column routes them with `just route <ticket> findings`.
 Separate blocking findings from non-blocking observations.
 A review that found nothing says so explicitly and names the commands it ran.
