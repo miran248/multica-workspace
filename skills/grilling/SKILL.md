@@ -3,6 +3,8 @@ name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
+## Design tree and rounds
+
 Interview the user relentlessly until you reach a shared understanding.
 Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
@@ -34,6 +36,8 @@ Recompute the frontier and ask the next round.
 A question whose answer depends on another question still open in this round belongs to a later
 round, not this one.
 
+## Finding facts
+
 Finding facts is your job, never the user's.
 When a frontier question needs a fact from the environment, dispatch a specialist such as `scout`
 or `research` to find it.
@@ -43,6 +47,8 @@ Only the questions downstream of it wait for the specialist to report; ask the r
 now.
 The decisions are the user's: put each to them and wait.
 
+## Decision ledger
+
 Keep a **decision ledger** across rounds.
 For each question, record its prerequisites, the accepted answer or the evidence that settled it,
 and the remaining consequential uncertainty.
@@ -50,6 +56,8 @@ Never reopen a settled decision without cited new evidence, a changed constraint
 request to reconsider.
 Recompute the frontier from the ledger instead.
 When existing decisions already settle the change, skip the interview and say so.
+
+## Completion
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing
 left silently assumed.
@@ -64,6 +72,8 @@ No ticket, spec or label is a side effect of the conversation; knowing the track
 method.
 Capturing a change from chat is the `change` skill's job, and routing a ticket belongs to the
 column brief.
+
+## Approval and related skills
 
 A completed interview is not approval.
 The decisions are settled, and the change still waits for the explicit `go` that the `spec` column's

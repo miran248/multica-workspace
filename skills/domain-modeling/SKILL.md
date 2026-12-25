@@ -5,6 +5,8 @@ metadata:
   version: 0.1.0-pilot.1
 ---
 
+## Gather context
+
 Read the target repository's `AGENTS.md`, including its `## Vocabulary` section and its rules.
 Read any context map or notes the project keeps.
 The change factory's own vocabulary is not the target project's domain model.
@@ -12,6 +14,8 @@ It is the `## Vocabulary` table in the shared brief, the base of every actor's i
 Do not treat factory terms as project terms and do not rename them from a ticket.
 Compare proposed terms and relationships with actual behavior and accepted decisions.
 Use concrete edge cases to reveal ambiguous ownership, identity, lifecycle or invariants.
+
+## Record the model
 
 Propose precise canonical terms and interface responsibilities.
 Explain meaningful alternatives with evidence, and ask only unresolved consequential choices.

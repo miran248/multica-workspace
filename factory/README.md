@@ -9,8 +9,8 @@ No project is bound implicitly, and every named project is preflighted before an
 ## Plain language
 
 All factory prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
-That rulebook is derived from ISO 24495-1:2023 and defines the caps, counting method and
-ticket-body shapes.
+That rulebook is derived from ISO 24495-1:2023 and defines the caps and counting method.
+The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket-body shapes.
 `tests/plain-language.test.js` enforces it.
 
 ## Layout
@@ -20,7 +20,8 @@ ticket-body shapes.
   Actors carry their model and `thinking_level`.
 - `columns/*.md` holds each column's instructions, which scope a run in that column.
   Routes name outcome tokens passed to `just route <ticket> <outcome>`.
-  The route table in `flow.js` reads the live fields block and applies field-to-route substitution.
+  The route table in `flow.js` reads the live fields block and applies field-to-route substitution
+  for `route_by_instructions` steps.
 - `agents/_shared.md` and `agents/*.md` hold the agent-level instructions.
   That is the shared contract, including the canonical `## Vocabulary` table, and the actor's own
   brief.
@@ -337,7 +338,6 @@ It reads back every write and reports per workspace and actor, so a repeat run i
 
 The `--retire` step is explicit because the old factory has to survive the drill first.
 See [MIGRATION.md](../MIGRATION.md) for the full runbook.
-
 
 It rebinds every project still on the old workflow, archived projects included, and maps its old
 statuses.

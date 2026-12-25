@@ -1,6 +1,10 @@
+## Write the plan
+
 Read the ticket's `## Request` and `## Decisions`.
 Write `## Plan` in the ticket body.
 It covers the scope, non-goals, the ordered steps, the checks to run and the fields block.
+
+## Checks and fields
 
 Name the repository's existing checks and any new guardrail under the shared brief's guardrails and
 check evidence rule.
@@ -12,6 +16,8 @@ The fields block lists `lane`, `risk`, `deploy`, `verify`, `implement`, `merge` 
 The fields block is live state under the shared brief's field-revision rule.
 Revise it with `just field <this-ticket-id> set <key> <value> --reason <text>`.
 Add a `rollback` block with a command and trigger when `deploy: yes`.
+
+## Splits and completion
 
 Keep the plan small enough for one review round.
 Split into a separate linked child change only when the human agrees.

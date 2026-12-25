@@ -685,7 +685,7 @@ test('README, factory README and AGENTS.md point at the shared brief and drop du
   assert.match(sweep, /\{\{idling_columns\}\}/);
   assert.match(sweep, /\{\{terminal_columns\}\}/);
   assert.match(sweep, /every in-flight ticket[\s\S]*run `just wake <ticket>` to converge its factory-owned wakeups/);
-  assert.match(sweep, /Never re-decide a ticket that moved since the previous sweep/);
+  assert.match(sweep, /Do not post on or move a ticket whose column changed since the previous sweep/);
   assert.match(sweep, /multica issue runs <ticket> --active --output json/);
   assert.match(sweep, /Skip the ticket if any in-flight run is returned[\s\S]*`queued`, `dispatched`, `running` and `waiting_local_directory`/);
   assert.match(sweep, /skip the ticket if it has any unfinished blocker[\s\S]*`blocked_by` entry with `closed: false`, whether `via: manual` or `via: stage`/i);
@@ -952,7 +952,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(shared,
     /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement`[\s\S]*still in the column the watcher was derived for[\s\S]*conflicts on its current head, run `just route <ticket> conflict`[\s\S]*status-agnostic rework route is valid from any active column[\s\S]*resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops/);
   assert.match(shared,
-    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge`[\s\S]*performs the ticket-closure already-merged check and readback and runs `just route <ticket> already-merged`[\s\S]*Only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\)[\s\S]*Any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`[\s\S]*A child ticket closes at `done` there even when `deploy: yes`/);
+    /`pr-merged` \(`--until-pr merged`, continuous\) wakes `merge`[\s\S]*performs the ticket-closure already-merged check and readback and runs `just route <ticket> already-merged`[\s\S]*Only `merge` and `human_merge` close to `done` \(or `rollout` for `deploy: yes`\)[\s\S]*Any other active column routes to `human_triage` for a human decision, and `head-mismatch` reaches `human_triage`[\s\S]*A child ticket's merge closes the child at `done` there under the ticket-closure rule/);
   assert.match(shared,
     /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) is derived only while the ticket sits in `merge` or `verify` with an open or draft PR[\s\S]*It targets that column's actor to resume the merge preflight or verify verification/);
   assert.match(shared,
@@ -981,7 +981,7 @@ test('persistent PR and relation watcher rules have one home and docs point at t
 
   const sweep = norm(read('factory/sweep.md'));
   assert.match(sweep,
-    /This pass covers tickets in agent-handled columns \(\{\{agent_columns\}\}\) only, never idling or terminal columns[\s\S]*open or draft linked pull request on a forge where `--until-pr conflicts` is unsupported[\s\S]*`provider` is `forgejo`, `gitea` or `gitlab`[\s\S]*conflict condition is GitHub-only/);
+    /This pass covers tickets in agent-handled columns \(\{\{agent_columns\}\}\) only, never idling or terminal columns[\s\S]*open or draft linked pull request on a forge where `--until-pr conflicts` is unsupported[\s\S]*`provider` is `forgejo`, `gitea` or `gitlab`[\s\S]*`--until-pr conflicts` detection is GitHub-only/);
   assert.match(sweep,
     /`mergeable` is `conflicting`, `merge_state_status` is `dirty`, or[\s\S]*`mergeable_state` is `dirty`[\s\S]*just route <ticket> conflict/);
   assert.match(sweep,

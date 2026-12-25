@@ -111,7 +111,6 @@ They report findings and never edit files or move the ticket.
 The `debug` specialist also has no column and never moves the ticket.
 It works read-only unless the invoking brief explicitly asks for a fix in the working tree.
 
-
 The `quality` specialist checks each touched surface against its quality bar.
 A quality bar is a named comparable reference or measurable threshold.
 It reports concrete gaps or says explicitly when no meaningful bar exists.
@@ -205,7 +204,6 @@ ticket.
   `README.md`.
   That knowledge includes `GLOSSARY.md`, stale `docs/` trees, indexes and duplicated docs.
 
-  
   Inline the latest point-in-time record conclusions into `AGENTS.md` as current rules.
   Delete the record files and other obsolete constructs rather than keeping linked archives.
   Git history preserves them, and a conclusion that once held true must not be silently trusted.

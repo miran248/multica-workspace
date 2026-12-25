@@ -5,11 +5,15 @@ metadata:
   version: 0.1.0-pilot.1
 ---
 
+## Choose the test seam
+
 Read the approved behavior and existing public test surfaces.
 Choose a relevant existing seam within approved scope.
 A material design change is a scope decision; a routine test choice is not a new approval gate.
 Derive expected results from independently specified behavior, not from the implementation under
 test.
+
+## Run red and green cycles
 
 Work one behavior at a time.
 Write its test, execute it and confirm it fails for the intended missing behavior.
@@ -18,6 +22,8 @@ Repeat with the next meaningful case.
 Avoid tests of private implementation details, tautological expected values and bulk speculative
 test scaffolding.
 Use real internal collaborators and substitute external boundaries when appropriate.
+
+## Refactor and report
 
 Refactor within approved scope only.
 Protect every refactor with behavior checks.

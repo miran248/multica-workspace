@@ -112,7 +112,9 @@ test('the shared brief carries the ticket-body template section', () => {
   assert.match(text, /what is true now/i);
   assert.match(text, /what was decided/i);
   assert.match(text, /what you must do next/i);
-  assert.match(text, /required action or human gate first/i);
+  assert.match(text, /`## Runtime output` rule/);
+  assert.match(text, /`AGENTS\.md` `## Plain language` rulebook/);
+  assert.match(text, /four action blocks/);
   for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence']) {
     assert.ok(section.includes(`## ${heading}`), `template section names ## ${heading}`);
   }
@@ -122,8 +124,35 @@ test('the shared brief carries the ticket-body template section', () => {
     assert.match(body, /return:/, `${block} template carries the return: line`);
     assert.match(body, /^Action:/, `${block} template leads with the exact action`);
   }
-  assert.match(section, /## Fields[\s\S]*- lane:[\s\S]*- risk:[\s\S]*- deploy:[\s\S]*- verify:[\s\S]*- implement:[\s\S]*- merge:[\s\S]*- merge_mode:/);
+  const fields = section.match(/### `## Fields`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.deepEqual(
+    fields.split('\n').map(line => line.trim()).filter(Boolean),
+    ['## Fields', '- lane: design', '- risk: low', '- deploy: no', '- verify: yes',
+      '- implement: agent', '- merge: agent', '- merge_mode: squash'],
+    'the ## Fields fenced shape carries only field bullets',
+  );
+  for (const [block, token] of [['Host evidence', 'host-returned'], ['Human evidence', 'human-request-returned']]) {
+    const body = section.match(new RegExp('^## ' + block + '$\\n([\\s\\S]*?)\\n```', 'm'))?.[1] ?? '';
+    assert.ok(body.includes(`just route <ticket> ${token}`),
+      `${block} template names the just route <ticket> ${token} form`);
+  }
   assert.match(shared, /the canonical `\[factory-guard\]` instruction|Canonical `\[factory-guard\]` instruction/);
+});
+
+test('the general brief points at the shared runtime output rule', () => {
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /shared brief's `## Runtime output` rule/);
+});
+
+test('longer markdown surfaces carry semantic headings', () => {
+  const missing = [];
+  for (const file of markdownSurfaces(ROOT)) {
+    const text = readFileSync(file, 'utf8');
+    if (text.split('\n').length <= 25) continue;
+    const withoutFences = text.replace(/```[\s\S]*?```/g, '');
+    if (!/^#{1,6} /m.test(withoutFences)) missing.push(relative(ROOT, file));
+  }
+  assert.deepEqual(missing, []);
 });
 
 test('the project language does not claim certification', () => {

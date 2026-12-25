@@ -55,7 +55,8 @@ field keys, commands, flags, paths, mention forms and the commit and PR title co
 
 Every block starts with what is true now, what was decided and what you must do next.
 Put any required action or human gate first.
-For a request block, lead with the exact action and the `return:` line.
+For the four action blocks (`## Waiting`, `## Blocked`, `## Host request` and `## Human request`),
+lead with the exact action and the `return:` line.
 Keep the ticket body as current truth, and supersede old text in place.
 History stays in git and the issue thread, while recorded evidence keeps its point-in-time fact.
 
@@ -64,8 +65,9 @@ History stays in git and the issue thread, while recorded evidence keeps its poi
 These rules are original wording, not copied standard text.
 The repository is not certified under ISO 24495-1, and no claim of certification is made.
 Say "derived from ISO 24495-1", never "certified compliant".
-`tests/plain-language.test.js` enforces the caps, the ticket-body template shape, this rulebook's single home
-and the no-certification rule. `README.md` and `factory/README.md` point here.
+`tests/plain-language.test.js` enforces the caps, the ticket-body template shape, semantic headings
+in longer files, this rulebook's single home and the no-certification rule.
+`README.md` and `factory/README.md` point here.
 
 ## Conventions
 
