@@ -13,12 +13,12 @@ Leave verification depth to `plan`; an extreme target does not change `risk`, `v
 
 The method moves from baseline measurement to proof in five ordered steps.
 When the target repository needs a property-testing library, the plan names it as a target-repo change with a justification.
-Do not add a property-testing library to this repository.
+Do not add a property-testing library to the factory repository.
 
 1. Measure the baseline first with a reproducible workload, command and conditions.
 2. State the constraints and assumptions that keep the current approach local, and name which ones can be dropped.
 3. Design at the level the target demands: algorithm, architecture, data model, dependency change or deletion-first rework, not incremental optimization.
-4. Prove the target with the highest-fidelity check available. Use a benchmark threshold under a named `quality bar`, all repository checks green after deletion, or property-based tests for an invariant class.
+4. Prove the target with the highest-fidelity check available. Prove it with a benchmark threshold under a named `quality bar`, all repository checks green after deletion, or property-based tests for an invariant class.
 5. When the target cannot be reached, report the gap, the evidence and the human decision needed instead of lowering the target.
 
 ## Unreachable targets
@@ -27,7 +27,7 @@ Report the gap, the evidence and the human decision needed in the ticket body.
 Never lower the target on your own.
 Use the shared brief's waiting rule with `just route <ticket> wait` to reach `human_reply` when the run pauses for that decision.
 Escalate to `human_triage` when the run cannot continue.
-In chat with no ticket, state the gap and the decision needed and emit the prompt without routing.
+In chat with no ticket, state the gap and the decision needed without routing, and use the `idea` skill when a prompt is wanted.
 
 ## Worked examples
 
@@ -55,5 +55,5 @@ Target: turn every fixed bug in the date parser into a property test.
 Baseline: list the fixed bug reports and run the current parser tests to record the starting suite.
 Constraints: keep the public parser API unchanged; name a target-repo property-testing library in the plan when needed.
 Design: extract the parser invariants, then replace scattered example-only cases at the chosen seam.
-Check: add property-based tests for the invariant class, and map every listed bug to a test that fails on the pre-fix code or name it in the gap report.
+Check: add property-based tests for the invariant class, and map every listed bug to a property test that fails on the pre-fix code or name the bug in the gap report.
 Gap: when some bugs do not fit one invariant, report them and the human decision needed.

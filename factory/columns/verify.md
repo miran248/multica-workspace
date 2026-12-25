@@ -4,9 +4,8 @@ Verification is the trust gate for autonomous merging and is decoupled from huma
 Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
 
 Run every check the plan names on the highest-fidelity surface available.
-That is the real app, CLI, endpoint or UI path, with static, formal or property checks where
-appropriate, including property-based tests, under the shared brief's guardrails and check evidence
-rule.
+That is the real app, CLI, endpoint or UI path, with static, formal or property-based tests where
+appropriate under the shared brief's guardrails and check evidence rule.
 Record the exact-head evidence in the ticket body: commands, outcomes and head SHA.
 On `risk: high`, also run the additional risky-surface or failure-mode checks the plan names.
 Record them in the evidence.

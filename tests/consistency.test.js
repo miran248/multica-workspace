@@ -982,7 +982,7 @@ test('the shared brief holds the guardrails and check evidence rule and the brie
     /Run the relevant checks yourself at the exact head[\s\S]*Treat missing or red evidence as a finding and turn mechanically enforceable findings into guardrail findings[\s\S]*shared brief's guardrails and check evidence rule/i);
   const verify = norm(read('factory/columns/verify.md'));
   assert.match(verify,
-    /highest-fidelity surface available[\s\S]*real app, CLI, endpoint or UI path[\s\S]*static, formal or property checks where appropriate[\s\S]*shared brief's guardrails and check evidence rule/);
+    /highest-fidelity surface available[\s\S]*real app, CLI, endpoint or UI path[\s\S]*static, formal or property-based tests where appropriate[\s\S]*shared brief's guardrails and check evidence rule/);
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge,
     /the ticket body carries exact-head check evidence at that PR head and, when `verify` ran, verify evidence at that head under the shared brief's guardrails and check evidence rule/i);
@@ -1247,7 +1247,7 @@ test('the rework-target skill is declared for its five actors and its method has
     'the removal example uses a working tracked line count command');
   assert.doesNotMatch(text, /wc -l \./, 'the removal example does not run wc on a directory');
   assert.match(text, /### Fixed-bug class[\s\S]*property test[\s\S]*property-based tests for the invariant class/);
-  assert.match(text, /### Fixed-bug class[\s\S]*map every listed bug to a test that fails on the pre-fix code or name it in the gap report/,
+  assert.match(text, /### Fixed-bug class[\s\S]*map every listed bug to a property test that fails on the pre-fix code or name the bug in the gap report/,
     'the fixed-bug example proves every listed bug maps to a property test or the gap report');
   assert.match(text, /## Method[\s\S]*The method moves from baseline measurement to proof in five ordered steps\./,
     'the method opens with its topic');
