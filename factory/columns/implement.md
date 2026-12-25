@@ -7,6 +7,8 @@ non-goals.
 ## Write the change
 
 Use the `rework` skill when code shows illegal state combinations, duplication or reinvention.
+Use the `audit-context` skill when the change audits agent-facing text or replaces mechanically
+enforceable prose with checks.
 Search the codebase with CodeGraph and the declared dependencies before writing new code.
 
 Write the change, the tests that prove it, and update `AGENTS.md` in the same PR when behaviour,

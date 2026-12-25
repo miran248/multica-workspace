@@ -25,6 +25,7 @@ handles test-first and failure work.
 Use the `rework` skill in chat before capture for illegal state combinations, duplicated design and
 reinvention.
 Use the `rework-target` skill in chat for an extreme target.
+Use the `audit-context` skill when a request audits agent-facing text or replaces mechanically enforceable prose with checks.
 
 Before capturing a change, use the matching skills in chat to build its context with the person and
 settle open decisions.

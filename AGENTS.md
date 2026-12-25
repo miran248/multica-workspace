@@ -193,6 +193,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`.
   The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
   `verify`, and owns the method for imposed extreme targets.
+  The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and
+  `docs`, and owns the method for replacing mechanically enforceable agent-facing rules with checks.
   Skills bind only through `factory/config.json` (`skills[].agents`). Unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need it
   and to `general`, so the same method can run in chat before a ticket exists. A column or actor brief
