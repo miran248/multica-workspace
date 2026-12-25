@@ -144,7 +144,7 @@ in longer files, this rulebook's single home and the no-certification rule.
   `just route` calls that reconciler after every move, and the hourly sweep calls it for in-flight
   tickets. The failure guard is the `guard` row, and `just guard <ticket-id>` remains its alias.
 
-  The persistent PR and relation watchers, the status-agnostic stale-safe rework and closure routes,
+  The persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes,
   and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation watcher
   rule. The hourly sweep prompt owns the operational fallback. Every generated wakeup instruction
   starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
@@ -153,7 +153,7 @@ in longer files, this rulebook's single home and the no-certification rule.
 
 - `just route` fails closed on a missing or ambiguous fields block. It scopes return tokens to their
   return-capable column, validates return columns and reapplies substitution. It no-ops a stale
-  rework or closure wakeup on a terminal or advanced ticket. `just wake` respects circuit-breaker
+  conflict or closure wakeup on a terminal or advanced ticket. `just wake` respects circuit-breaker
   pauses, re-arms drifted watcher pauses, removes expiry drift and ignores unknown rule names.
   `tests/flow.test.js` covers the route table, desired-wakeup table and fake-`multica` convergence.
   It covers a second-run no-op, persistent PR and relation watchers, duplicate and stale cleanup,
@@ -194,6 +194,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   The factory-local `review` skill is bound to `general` and `review`.
   The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
   `verify` `merge` and `rollout`.
+
+  The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`.
   Skills bind only through `factory/config.json` (`skills[].agents`). Unbound catalogue skills are
   deleted rather than kept. A skill is an explicit, invocable method bound to the actors that need it
   and to `general`, so the same method can run in chat before a ticket exists. A column or actor brief

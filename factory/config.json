@@ -456,6 +456,17 @@
         "merge",
         "rollout"
       ]
+    },
+    {
+      "name": "rework",
+      "description": "Use for an illegal state combination from an implicit state machine, a duplicated or patched-over design, or a reinvention of code in the codebase or a dependency. Prove the problem first, then replace the old design instead of patching it.",
+      "content": "skills/rework/SKILL.md",
+      "agents": [
+        "general",
+        "plan",
+        "implement",
+        "review"
+      ]
     }
   ]
 }

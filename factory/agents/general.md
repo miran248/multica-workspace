@@ -22,6 +22,8 @@ deepening opportunities.
 `prototype` makes a throwaway experiment, `research` investigates and `tdd` or `diagnosing-bugs`
 handles test-first and failure work.
 `review` performs a two-axis review.
+Use the `rework` skill in chat before capture for illegal state combinations, duplicated design and
+reinvention.
 
 Before capturing a change, use the matching skills in chat to build its context with the person and
 settle open decisions.

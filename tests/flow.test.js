@@ -190,7 +190,7 @@ test('computeDestination closes a child ticket at done when its merge lands in t
     'the integration parent still carries rollout for its merged integration PR');
 });
 
-test('the conflict rework outcome is status-agnostic and substitutes implement', () => {
+test('the conflict route outcome is status-agnostic and substitutes implement', () => {
   const fields = {
     lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge: 'agent',
     merge_mode: 'squash',
@@ -198,12 +198,12 @@ test('the conflict rework outcome is status-agnostic and substitutes implement',
   const active = ['backlog', 'todo', 'triage', 'spec', 'plan', 'implement', 'review', 'verify',
     'host', 'merge', 'rollout', 'human_triage', 'human_implement', 'human_reply', 'blocked', 'human_merge'];
   for (const status of active) {
-    assert.equal(computeDestination(status, 'conflict', fields), 'implement', `${status} conflict rework`);
+    assert.equal(computeDestination(status, 'conflict', fields), 'implement', `${status} conflict route`);
   }
   assert.equal(computeDestination('review', 'conflict', { ...fields, implement: 'human' }), 'human_implement',
-    'conflict rework substitutes human_implement when implement: human');
+    'conflict route substitutes human_implement when implement: human');
   assert.equal(computeDestination('human_merge', 'conflict', fields), 'implement',
-    'conflict rework is not blocked by the human merge gate');
+    'conflict route is not blocked by the human merge gate');
   assert.ok(outcomesFor('backlog').includes('conflict'), 'backlog exposes the universal conflict outcome');
   assert.ok(outcomesFor('todo').includes('conflict'), 'todo exposes the universal conflict outcome');
   assert.ok(outcomesFor('backlog').includes('already-merged'), 'backlog exposes the closure outcome');
@@ -844,7 +844,7 @@ test('route scoped return tokens resume only their own return block and reapply 
   assert.equal(triage.run(['route', 't-1', 'human-request-returned']).to, 'review');
 });
 
-test('route conflict reworks only while the live PR still conflicts and from any active column', () => {
+test('route conflict routes only while the live PR still conflicts and from any active column', () => {
   const conflicting = [{ state: 'open', mergeable: 'conflicting', merge_state_status: 'dirty' }];
   for (const status of ['backlog', 'review', 'verify', 'blocked', 'human_merge', 'merge']) {
     const f = fixture(stateWith({
