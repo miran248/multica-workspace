@@ -1269,7 +1269,10 @@ test('the rework-target skill is declared for its five actors and its method has
     assert.match(norm(read(file)), /`rework-target` skill/,
       `${file}: points at rework-target where the actor sets, plans, implements or verifies a target`);
   }
-  const quality = norm(read('factory/agents/quality.md'));
+  const rawQuality = read('factory/agents/quality.md');
+  assert.doesNotMatch(rawQuality, /\n\s*\n/,
+    'the quality brief stays one contiguous paragraph with no blank line before the rework-target pointer');
+  const quality = norm(rawQuality);
   assert.match(quality, /`rework-target` skill[\s\S]*shared brief's guardrails and check evidence rule/);
   assert.match(quality, /Do not edit files and do not move the ticket/);
 
