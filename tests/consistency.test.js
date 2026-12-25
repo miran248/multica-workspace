@@ -1273,10 +1273,12 @@ test('the rework-target skill is declared for its five actors and its method has
   assert.doesNotMatch(rawQuality, /\n\s*\n/,
     'the quality brief stays one contiguous paragraph with no blank line before the rework-target pointer');
   const quality = norm(rawQuality);
-  assert.match(quality, /A surface has a named comparable reference or measurable threshold[^.]*UI or website, docs or writing, CLI UX, or performance with a benchmark\./,
-    'the quality brief keeps the base requirement that such a surface must have a named bar in the same sentence');
-  assert.match(quality, /Require or check that bar and report concrete gaps[^.]*and the bar they miss\./,
-    'the quality brief requires reporting the missed bar alongside each gap');
+  assert.match(quality, /A surface has a named comparable reference or measurable threshold when it is UI or website, docs or writing, CLI UX, or performance with a benchmark\./,
+    'the quality brief keeps the base surface condition and requirement that such a surface must have a named bar in the same sentence');
+  assert.match(quality, /Require or check that bar and report concrete gaps with file and line references and the bar they miss\./,
+    'the quality brief requires reporting the missed bar alongside each gap with unhyphenated file and line references');
+  assert.doesNotMatch(quality, /file-and-line/,
+    'the quality brief keeps the shared file and line reporting label unhyphenated');
   assert.match(quality, /`rework-target` skill[^.]*the shared brief's guardrails and check evidence rule\./,
     'the quality brief keeps the shared rule home pointer in the same sentence');
   assert.match(quality, /Do not edit files and do not move the ticket/);
