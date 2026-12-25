@@ -40,14 +40,8 @@ field keys, commands, flags, paths, mention forms and the commit and PR title co
 - Use consistent labels for the same thing, and use semantic headings and lists for structure.
 - Cross-reference a rule's home instead of copying it.
 
-### Caps and counting
+### Reading checks
 
-- A prose sentence is at most 35 words.
-- A prose paragraph or list item is at most 90 words.
-- Counting strips fenced code blocks, inline code spans, link targets, HTML comments and table rows.
-  It joins hard-wrapped lines within a paragraph or list item and counts alphanumeric word tokens.
-  It splits sentences at `.`, `!` or `?` followed by whitespace.
-- Table rows are edited for clarity by hand and are not capped.
 - There is no reading-level index gate.
 - A fresh-reader spot check answers what is true now, what was decided and what the reader must do next.
 
@@ -65,7 +59,7 @@ History stays in git and the issue thread, while recorded evidence keeps its poi
 These rules are original wording, not copied standard text.
 The repository is not certified under ISO 24495-1, and no claim of certification is made.
 Say "derived from ISO 24495-1", never "certified compliant".
-`tests/plain-language.test.js` enforces the caps, the ticket-body template shape, semantic headings
+`tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
 in longer files, this rulebook's single home and the no-certification rule.
 `README.md` and `factory/README.md` point here.
 

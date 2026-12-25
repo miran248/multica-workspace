@@ -9,7 +9,7 @@ any Multica account.
 ## Plain language
 
 All repository prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
-That rulebook is derived from ISO 24495-1:2023 and defines the caps and counting method.
+That rulebook is derived from ISO 24495-1:2023.
 `tests/plain-language.test.js` enforces it.
 
 ## The Change workflow
@@ -181,7 +181,8 @@ It waits for their reports before deciding.
   files.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings and
   shared-rule pointers with one-home checks.
-  `tests/plain-language.test.js` covers the plain-language caps, templates and rulebook pointers.
+  `tests/plain-language.test.js` covers the plain-language templates, rulebook pointers and
+  no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database
   stay machine-local.
 - `CHANGELOG.md` holds release notes.

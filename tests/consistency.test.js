@@ -1273,6 +1273,10 @@ test('the rework-target skill is declared for its five actors and its method has
   assert.doesNotMatch(rawQuality, /\n\s*\n/,
     'the quality brief stays one contiguous paragraph with no blank line before the rework-target pointer');
   const quality = norm(rawQuality);
+  assert.match(quality, /Check the quality bar for every surface the diff touches\./,
+    'the quality brief keeps the base check sentence and names the diff');
+  assert.match(quality, /When no meaningful quality bar exists for a surface, say so explicitly instead of inventing one\./,
+    'the quality brief keeps the base sentence for a missing bar and the no-invention requirement');
   assert.match(quality, /A surface has a named comparable reference or measurable threshold when it is UI or website, docs or writing, CLI UX, or performance with a benchmark\./,
     'the quality brief keeps the base surface condition and requirement that such a surface must have a named bar in the same sentence');
   assert.match(quality, /Require or check that bar and report concrete gaps with file and line references and the bar they miss\./,

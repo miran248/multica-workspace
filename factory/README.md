@@ -9,7 +9,7 @@ No project is bound implicitly, and every named project is preflighted before an
 ## Plain language
 
 All factory prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
-That rulebook is derived from ISO 24495-1:2023 and defines the caps and counting method.
+That rulebook is derived from ISO 24495-1:2023.
 The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket-body shapes.
 `tests/plain-language.test.js` enforces it.
 
