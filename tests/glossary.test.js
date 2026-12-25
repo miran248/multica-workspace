@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readScriptProse } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED = join(ROOT, 'factory/agents/_shared.md');
@@ -64,7 +65,7 @@ test('the shared brief defines unique canonical terms and banned synonyms', () =
   }
 });
 
-test('banned synonyms do not appear in the README, AGENTS.md or factory briefs', () => {
+test('banned synonyms do not appear in docs, briefs, catalogue skills or script prose', () => {
   const rows = parseGlossary();
   const aliases = new Map();
   for (const row of rows) {
@@ -79,27 +80,43 @@ test('banned synonyms do not appear in the README, AGENTS.md or factory briefs',
   const files = [
     join(ROOT, 'README.md'),
     join(ROOT, 'AGENTS.md'),
+    join(ROOT, 'MIGRATION.md'),
     ...markdownFiles(join(ROOT, 'factory')),
+    ...markdownFiles(join(ROOT, 'skills')),
+  ];
+  // Short, commented list of genuine skill-domain compounds, never a factory concept.
+  const domainAllow = [
+    { file: /^skills\/improve-codebase-architecture\/(SKILL|HTML-REPORT)\.md$/, pattern: /\bcard\b/gi, reason: 'UI report card' },
+    { file: /^skills\/prototype\/(SKILL|UI)\.md$/, pattern: /\bcard\b/gi, reason: 'UI card in a prototype page' },
+    { file: /^skills\/prototype\/SKILL\.md$/, pattern: /\btask runner\b/gi, reason: "the project's task runner" },
   ];
   const failures = [];
-  for (const file of files) {
-    const raw = readFileSync(file, 'utf8');
-    // The vocabulary table itself lists the banned synonyms.
-    const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
-    let text = stripCode(prose);
-    // A canonical multi-word term may contain a word banned on its own (for example
-    // "question card" contains "card"); keep the term and scan the rest for aliases.
+  const scan = (rel, text) => {
     for (const term of canonicalTerms) {
       const pattern = new RegExp(`\\b${term.split(/\s+/).map(escape).join('\\s+')}\\b`, 'gi');
       text = text.replace(pattern, m => m.replace(/[^\n]/g, ' '));
     }
+    for (const allowed of domainAllow) {
+      if (allowed.file.test(rel)) text = text.replace(allowed.pattern, m => m.replace(/[^\n]/g, ' '));
+    }
     for (const [alias, term] of aliases) {
       const pattern = new RegExp(`\\b${alias.split(/\s+/).map(escape).join('\\s+')}\\b`, 'gi');
       for (const m of text.matchAll(pattern)) {
-        const rel = file.slice(ROOT.length + 1);
         failures.push(`${rel}:${lineAt(text, m.index)} uses "${m[0]}" instead of "${term}"`);
       }
     }
+  };
+  for (const file of files) {
+    const raw = readFileSync(file, 'utf8');
+    // The vocabulary table itself lists the banned synonyms.
+    const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
+    const rel = file.slice(ROOT.length + 1);
+    scan(rel, stripCode(prose));
+  }
+  for (const { file, literal } of readScriptProse(ROOT)) {
+    // Machine event-type tokens are not prose; mask them before the word check.
+    const text = literal.replace(/\btask\.(?:failed|cancelled)\b/g, ' ');
+    scan(file, text);
   }
   assert.deepEqual(failures, []);
 });

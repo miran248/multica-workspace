@@ -1,7 +1,7 @@
 {
   "workflow": {
     "name": "Change",
-    "description": "One-ticket change factory: intake -> triage -> spec -> plan -> implement -> review -> verify -> merge -> rollout, with a general host column for out-of-sandbox assistance and human columns for human input and escalation."
+    "description": "One-ticket change factory: intake, triage, spec, plan, implement, review, verify, merge and rollout. It also has a general host column for out-of-sandbox help and human columns for input and escalation."
   },
   "runtime_provider": "pi",
   "defaults": {
@@ -234,7 +234,7 @@
   "agents": [
     {
       "name": "general",
-      "description": "Workspace chat assistant: answer questions, use the matching general skill, and capture change requests as tickets through the change skill.",
+      "description": "Workspace chat assistant: answer questions, load the matching skill, and capture a change as a ticket through the change skill.",
       "thinking_level": "high",
       "instructions": "agents/general.md",
       "provider": "dsh",
@@ -284,14 +284,14 @@
     },
     {
       "name": "merge",
-      "description": "Preflight, squash-merge at the expected head, delete the branch, readback; the autonomous merge path for merge: agent.",
+      "description": "Preflight, squash-merge at the expected head, delete the branch and read back; the autonomous merge path for merge: agent.",
       "thinking_level": "low",
       "instructions": "agents/merge.md",
       "max_concurrent_tasks": 1
     },
     {
       "name": "host",
-      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors; records evidence and escalates via human_triage.",
+      "description": "Host seat: general host column for out-of-sandbox acts requested by other actors; record evidence and escalate via human_triage.",
       "thinking_level": "high",
       "instructions": "agents/host.md",
       "provider": "dsh",
@@ -299,7 +299,7 @@
     },
     {
       "name": "rollout",
-      "description": "Rollout seat: the optional deploy step when deploy: yes \u2014 verify candidate, switch with rollback, verify production, record evidence, rollback on failure, escalate via human_triage.",
+      "description": "Rollout seat: the optional deploy step when deploy: yes. Verify the candidate, switch with rollback, verify production, record evidence, roll back on failure and escalate via human_triage.",
       "thinking_level": "high",
       "instructions": "agents/rollout.md",
       "provider": "dsh",
@@ -321,28 +321,28 @@
     },
     {
       "name": "security",
-      "description": "Specialist: security review of a diff; reports findings and never moves tickets.",
+      "description": "Specialist: security review of a diff; report findings and never move tickets.",
       "thinking_level": "high",
       "instructions": "agents/security.md",
       "max_concurrent_tasks": 50
     },
     {
       "name": "docs",
-      "description": "Specialist: check docs and AGENTS.md match the change; reports gaps.",
+      "description": "Specialist: check that docs and AGENTS.md match the change; report gaps.",
       "thinking_level": "low",
       "instructions": "agents/docs.md",
       "max_concurrent_tasks": 50
     },
     {
       "name": "quality",
-      "description": "Read-only specialist: check a diff's touched surfaces against named quality bars; reports concrete gaps or says no meaningful bar exists, and never moves tickets.",
+      "description": "Read-only specialist: check a diff's touched surfaces against named quality bars. Report concrete gaps or say no meaningful bar exists; never move the ticket.",
       "thinking_level": "high",
       "instructions": "agents/quality.md",
       "max_concurrent_tasks": 50
     },
     {
       "name": "debug",
-      "description": "Specialist: reproduce a failure, isolate root cause and propose a minimal fix.",
+      "description": "Specialist: reproduce a failure, isolate the root cause and propose a minimal fix.",
       "thinking_level": "high",
       "instructions": "agents/debug.md",
       "max_concurrent_tasks": 50

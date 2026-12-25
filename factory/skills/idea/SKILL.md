@@ -3,49 +3,61 @@ name: idea
 description: "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt."
 ---
 
-Turn an informal chat request into a formal prompt. Emit the prompt only: never create or edit a
-ticket, arm a factory guard, route or implement. `change` remains the capture path and `grilling`
-or `domain-modeling` remain for unresolved decisions.
+Turn an informal chat request into a formal prompt.
+Emit the prompt only: never create or edit a ticket, arm a factory guard, route or implement.
+`change` remains the capture path, and `grilling` or `domain-modeling` remain for unresolved
+decisions.
 
 ## Read the current truth first
 
-Before drafting, read:
+Before drafting, read the target repository's `AGENTS.md`.
+Its rules, structure, operations and `## Vocabulary` give the project's own terms, boundaries and
+vocabulary.
+Read its `README.md` too.
 
-- the target repository's `AGENTS.md` — its rules, structure, operations and `## Vocabulary` — and
-  its `README.md`, for the project's own terms, boundaries and vocabulary;
-- the relevant technical, platform and project terms the request touches, from the repository and
-  the live workspace (the affected code and contracts, the Multica platform commands and
-  invariants, and the project's established decisions). Use CodeGraph for code discovery;
-- the factory vocabulary in `## Vocabulary` of the shared brief, keeping factory terms and project
-  terms distinct: describe the change in the project's domain language and never rename a project
-  term to a factory term.
+Then read the terms the request touches.
+Also read the relevant technical, platform and project terms the request touches.
+Take them from the repository and the live workspace: the affected code and contracts, the Multica
+platform commands and invariants, and the project's established decisions.
+Use CodeGraph for code discovery.
+Read the factory vocabulary in `## Vocabulary` of the shared brief.
+Keep factory terms and project terms distinct.
+Describe the change in the project's domain language and never rename a project term to a factory
+term.
 
 ## Translate, do not parrot
 
-Translate the informal phrasing into precise technical, platform and project-specific terms, using
-the canonical vocabulary you just read. Replace vague verbs and nouns with the concrete component,
-contract, command or behaviour they refer to. Keep the request faithful: raise the standard of
-precision, not its scope. Name the target project and repository, and cite the paths, symbols,
-contracts, commands and invariants the change touches. When a needed term does not exist in the
-project's vocabulary, propose the precise term and record it as an open decision instead of
-silently inventing a domain concept.
+Translate the informal phrasing into precise technical, platform and project-specific terms.
+Use the canonical vocabulary you just read.
+
+Keep the request faithful.
+Replace vague verbs and nouns with the concrete component, contract, command or behaviour they
+refer to.
+Keep the request faithful: raise the standard of precision, not its scope.
+Name the target project and repository.
+Cite the paths, symbols, contracts, commands and invariants the change touches.
+When a needed term does not exist in the project's vocabulary, propose the precise term.
+Record it as an open decision instead of silently inventing a domain concept.
+
+
 
 ## Emit one prompt
 
 Emit a single Markdown prompt with these sections, in this order:
 
-1. **Request** — one clear paragraph stating what to change in precise project, platform and
+1. **Request**: one clear paragraph stating what to change in precise project, platform and
    technical terms.
-2. **Constraints** — the repository rules, compatibility, platform, data and security constraints
+2. **Constraints**: the repository rules, compatibility, platform, data and security constraints
    the change must obey.
-3. **Non-goals** — what the change explicitly does not do, so scope does not creep.
-4. **Acceptance criteria and checks** — observable outcomes and the exact commands or tests that
-   prove them (for example `npm test` or the repository's documented check).
-5. **Open decisions and ambiguities** — each unresolved decision with its options, a
-   recommendation, and whether it needs `grilling` or `domain-modeling`.
+3. **Non-goals**: what the change explicitly does not do, so scope does not creep.
+4. **Acceptance criteria and checks**: observable outcomes and the exact commands or tests that
+   prove them, for example `npm test` or the repository's documented check.
+5. **Open decisions and ambiguities**: each unresolved decision with its options, a recommendation,
+   and whether it needs `grilling` or `domain-modeling`.
 
-Keep the prompt self-contained so a downstream actor can act on it without the chat history. Do
-not include this procedure, a preamble or a ticket body header. After emitting the prompt, stop:
-do not create a ticket, call `just guard`, route, edit files or implement. If the person then asks
-to capture the prompt, load `change`; if they want to settle an open decision first, load
-`grilling` or `domain-modeling`.
+Keep the prompt self-contained so a downstream actor can act on it without the chat history.
+Do not include this procedure, a preamble or a ticket body header.
+After emitting the prompt, stop: do not create a ticket, call `just guard`, route, edit files or
+implement.
+If the person then asks to capture the prompt, load `change`.
+If they want to settle an open decision first, load `grilling` or `domain-modeling`.

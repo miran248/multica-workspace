@@ -50,20 +50,28 @@ workspace that is still on the legacy `Factory` workflow.
    just plan --project <name>           # expect: status "configured", operations []
    ```
 
-   The apply converges the Change workflow columns (colours and icons), the 16 actors
-   (instructions, the shared vocabulary, model, thinking level, concurrency cap), the declared
-   workspace skills and assignments (undeclared skills are deleted), the workflow handoffs, the
-   project bindings passed with `--project` (none are bound implicitly, and every named project
-   is preflighted before any write), the workspace `Default` workflow (Change columns are removed
-   while it still accepts every status), and the `Factory sweep` and `Factory sync` autopilots
-   (each autopilot's enabled/disabled status stays owned in the workspace). A missing `codegraph`
-   entry in the workspace MCP library refuses before any write and names the human lane. The
-   apply never calls `agent mcp add`/`enable`: an existing actor whose declared assignment is
-   missing or disabled makes sync refuse before any write naming `just mcp-assign`, so run that
-   recipe for preexisting actors such as the legacy `general` before apply (or after the refusal
-   and before re-running apply). Newly created actors appear under `humanLane`, and a repeat
-   `just mcp-assign` after apply converges every declared `mcp_servers` entry enabled to every
-   actor across selected workspaces.
+   The apply converges the Change workflow columns, with their colours and icons.
+   It converges the 16 actors: instructions, the shared vocabulary, model, thinking level and
+   concurrency cap.
+   It converges the declared workspace skills and assignments; undeclared skills are deleted.
+   It converges the workflow handoffs and the project bindings passed with `--project`.
+   None are bound implicitly, and every named project is preflighted before any write.
+   It converges the workspace `Default` workflow, removing Change columns while it still accepts
+   every status.
+
+   It also converges the `Factory sweep` and `Factory sync` autopilots.
+   Each autopilot's enabled or disabled status stays owned in the workspace.
+
+   A missing `codegraph` entry in the workspace MCP library refuses before any write and names the
+   human lane.
+   The apply never calls `agent mcp add` or `agent mcp enable`.
+   An existing actor whose declared assignment is missing or disabled makes sync refuse before any
+   write naming `just mcp-assign`.
+   Run that recipe for preexisting actors such as the legacy `general` before apply.
+   You can also run it after the refusal and before re-running apply.
+   Newly created actors appear under `humanLane`.
+   A repeat `just mcp-assign` after apply converges every declared `mcp_servers` entry enabled to
+   every actor across selected workspaces.
 
 3. **Review the retirement plan** (writes nothing):
 
@@ -72,12 +80,15 @@ workspace that is still on the legacy `Factory` workflow.
    # or: node factory/sync.js --retire
    ```
 
-   The expected operations are one `retire project <title>: Factory -> Change` per active or
-   archived project still on the old workflow, then `retire workflow delete Factory`,
-   `retire agent archive implementer`, `reviewer`, `release`, `retire autopilot delete Daily
-   catalog sync`, `retire skill delete` for any legacy skill in `retire.skills` still present
-   (step 2's `--apply` already deletes undeclared skills), and `retire label delete` for each
-   legacy label in `retire.labels` (including `has-loop` and the five `wayfinder:*` labels).
+   Expect one `retire project <title>: Factory -> Change` operation per active or archived project
+   still on the old workflow.
+   Then expect `retire workflow delete Factory`.
+   Expect `retire agent archive implementer`, `reviewer` and `release`.
+   Expect `retire autopilot delete Daily catalog sync`.
+   Expect `retire skill delete` for any legacy skill in `retire.skills` still present; step 2's
+   `--apply` already deletes undeclared skills.
+   Expect `retire label delete` for each legacy label in `retire.labels`, including `has-loop` and
+   the five `wayfinder:*` labels.
 
 4. **Apply the retirement**:
 
@@ -86,22 +97,30 @@ workspace that is still on the legacy `Factory` workflow.
    # or: node factory/sync.js --apply --retire
    ```
 
-   `--retire` rebinds active and archived projects on the old workflow to `Change` using
-   `retire.project_status_map`, deletes the old workflow, archives the legacy `implementer`,
-   `reviewer` and `release` agents, deletes the `Daily catalog sync` autopilot and the complete
-   legacy skill and label sets (`retire.skills`, `retire.labels`, including `has-loop` and the
-   five `wayfinder:*` labels). It leaves the legacy `planner` agent untouched because it is
-   outside the Change factory, and is idempotent. `--apply` also converges workspace skills to the
-   declared catalogue; it never assigns workspace MCP servers, and refuses before any write naming
-   `just mcp-assign` when an existing declared actor's declaration is missing or disabled.
+   `--retire` rebinds active and archived projects on the old workflow to `Change`.
+   It uses `retire.project_status_map` for that.
+
+   It deletes the old workflow and archives the legacy `implementer`, `reviewer` and `release`
+   agents.
+   It deletes the `Daily catalog sync` autopilot.
+   It deletes the complete legacy skill and label sets in `retire.skills` and `retire.labels`.
+   Those include `has-loop` and the five `wayfinder:*` labels.
+   It leaves the legacy `planner` agent untouched because it is outside the Change factory.
+   It is idempotent.
+   `--apply` also converges workspace skills to the declared catalogue.
+   It never assigns workspace MCP servers.
+   It refuses before any write naming `just mcp-assign` when an existing declared actor's declaration
+   is missing or disabled.
 
 5. **Human lane** (owner/admin, not an agent):
 
-   - Run `just mcp-assign` with a human/owner `multica` credential before apply when a declared
-     actor such as the legacy `general` already exists (otherwise apply refuses before any write
-     naming the recipe), and again after apply so every declared workspace MCP server is assigned
-     enabled to every actor including newly created ones (all visible workspaces, or pass
-     workspace names/IDs; a repeat run is a no-op).
+   - Run `just mcp-assign` with a human or owner `multica` credential before apply when a declared
+     actor such as the legacy `general` already exists.
+     Otherwise apply refuses before any write naming the recipe.
+     Run it again after apply so every declared workspace MCP server is assigned enabled to every
+     actor, including newly created ones.
+     It covers all visible workspaces by default, or pass workspace names and IDs.
+     A repeat run is a no-op.
    - Archive or remove the legacy `hold-reason` custom property in workspace settings (or the
      equivalent owner command).
    - Triage the tickets that landed in `human_triage`/`human_merge` through the status map;
@@ -116,13 +135,15 @@ workspace that is still on the legacy `Factory` workflow.
    multica workflow list --output json
    ```
 
-   Expect only the base workflow and `Change` (no `Factory`); the `Default` workflow with no
-   Change columns (it still accepts every status); every project that was on `Factory` — active
-   and archived — plus any project named with `--project` on `Change`; the complete legacy skill
-   and label sets gone (issues keep their history, labels detach); `Factory sweep` and
-   `Factory sync` present with their workspace-owned enabled/disabled status untouched; the
-   legacy agents archived and the legacy `planner` intact (outside the Change factory; chat runs
-   on `general`).
+   Expect only the base workflow and `Change`, with no `Factory`.
+   Expect the `Default` workflow with no Change columns; it still accepts every status.
+   Expect every project that was on `Factory`, active and archived, on `Change`.
+   Expect any project named with `--project` on `Change` too.
+   Expect the complete legacy skill and label sets gone; issues keep their history and labels detach.
+   Expect `Factory sweep` and `Factory sync` present, with their workspace-owned enabled or disabled
+   status untouched.
+   Expect the legacy agents archived and the legacy `planner` intact; it is outside the Change
+   factory and chat runs on `general`.
 
 7. **Repository cleanup** (this repository):
 
@@ -148,19 +169,24 @@ workspace, and the scheduled sync does not migrate one.
   branch and runs `just setup`, `just validate`, `just test`, `just sync`. Those recipes no longer
   exist after the old-catalogue deletion, so that autopilot fails loudly on its next run instead
   of migrating — pause or replace it once you are ready to migrate.
-- Running the new sync in an unmigrated workspace before `--retire` is not a migration: it creates
-  the Change factory beside the legacy workflow, leaves legacy projects on `Factory`, deletes
-  undeclared legacy skills, refuses before any write when the workspace MCP library lacks
-  `codegraph` or an existing actor's declared MCP assignment is missing or disabled (naming the
-  human-lane `just mcp-assign` recipe), cleans Change columns out of `Default`, and overwrites the
-  existing `general` agent's brief in place (a legacy run still using the old brief can stall —
-  the same failure the Phase B drill hit). Order matters.
-- **Run the migration per workspace yourself** from that workspace's own runtime, with an owner/admin
-  available for `hold-reason`: finish or cancel legacy runs → `just plan` → `just mcp-assign` →
-  `just apply` → `just mcp-assign` again for new actors → `just retire-plan` / `just retire` →
-  archive the property → read back `configured` with zero operations → enable the new
-  `Factory sync` if wanted. Do this before the workspace's next daily
-  sync runs, or pause the old autopilot until you can.
+- Running the new sync in an unmigrated workspace before `--retire` is not a migration.
+  It creates the Change factory beside the legacy workflow and leaves legacy projects on `Factory`.
+  It deletes undeclared legacy skills and cleans Change columns out of `Default`.
+
+  It refuses before any write when the workspace MCP library lacks `codegraph` or an existing
+  actor's declared MCP assignment is missing or disabled, naming the human-lane `just mcp-assign`
+  recipe.
+  It also overwrites the existing `general` agent's brief in place.
+  A legacy run still using the old brief can stall, as the Phase B drill hit.
+  Order matters.
+- **Run the migration per workspace yourself** from that workspace's own runtime.
+  Have an owner or admin available for `hold-reason`.
+  The order is: finish or cancel legacy runs, `just plan`, `just mcp-assign`, `just apply`, then
+  `just mcp-assign` again for new actors.
+  Then `just retire-plan` and `just retire`, archive the property, and read back `configured` with
+  zero operations.
+  Enable the new `Factory sync` if wanted.
+  Do this before the workspace's next daily sync runs, or pause the old autopilot until you can.
 
 ## Notes and troubleshooting
 

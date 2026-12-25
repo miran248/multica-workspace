@@ -18,7 +18,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--project' && args[i + 1]) { extraProjects.push(args[i + 1]); i++; }
   else if (args[i].startsWith('--project=')) extraProjects.push(args[i].slice('--project='.length));
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing. Project bindings come only from\n--project and are preflighted before any write. --retire also rebinds every project on the\nold workflow to the Change workflow, archives the retired agents, deletes the retired\nautopilots, skills and labels, and deletes the old workflow.');
+    console.log('usage: node factory/sync.js [--apply] [--retire] [--project <name>]...\n\nWithout --apply this prints the plan and writes nothing.\nProject bindings come only from --project and are preflighted before any write.\n--retire also rebinds every project on the old workflow to the Change workflow.\nIt archives the retired agents, deletes the retired autopilots, skills and labels, and deletes\nthe old workflow.');
     process.exit(0);
   } else if (args[i] !== '--apply' && args[i] !== '--retire') {
     console.error(`unknown argument: ${args[i]}`); process.exit(2);
@@ -67,7 +67,7 @@ function deleteSkill(s, label) {
 function descriptionOf(s) {
   if (s.description) return s.description;
   const m = /^---\n[\s\S]*?^description:\s*(.+)$/m.exec(norm(read(s.content)));
-  if (!m) throw new Error(`skill ${s.name}: no description and no frontmatter description`);
+  if (!m) throw new Error(`skill ${s.name}: no description and no frontmatter description.`);
   return m[1].trim().replace(/^["']|["']$/g, '');
 }
 function actorInstructions(a) {
@@ -93,7 +93,7 @@ const runtimeFor = (provider) => {
   const r = live.runtimes
     .filter(x => x.provider === provider && x.status === 'online')
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
-  if (!r) throw new Error(`no online runtime for provider ${provider}`);
+  if (!r) throw new Error(`no online runtime for provider ${provider}.`);
   return r;
 };
 const usedProviders = [...new Set(cfg.agents.map(providerFor))];
@@ -107,7 +107,7 @@ const declaredMcp = cfg.mcp_servers ?? [];
 const mcpByName = new Map(live.mcpLibrary.map(s => [s.name, s]));
 for (const name of declaredMcp) {
   if (!mcpByName.has(name)) {
-    throw new Error(`workspace MCP library has no ${name} entry; adding one is a human lane (owner/admin) operation`);
+    throw new Error(`workspace MCP library has no ${name} entry. Adding one is a human lane (owner/admin) operation.`);
   }
 }
 
@@ -128,7 +128,7 @@ for (const a of cfg.agents) {
   }
 }
 if (mcpBlockers.length) {
-  throw new Error(`workspace MCP assignments need the human lane (run 'just mcp-assign' with a workspace owner credential): ${mcpBlockers.join(', ')}`);
+  throw new Error(`workspace MCP assignments need the human lane. Run 'just mcp-assign' with a workspace owner credential: ${mcpBlockers.join(', ')}.`);
 }
 const pendingMcpForNewActors = [];
 for (const a of cfg.agents) {

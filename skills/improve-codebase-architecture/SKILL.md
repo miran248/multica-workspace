@@ -5,66 +5,119 @@ description: Scan a codebase for deepening opportunities, present them as a visu
 
 # Improve Codebase Architecture
 
-Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
+Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow
+modules into deep ones.
+The aim is testability and AI-navigability.
 
-This command is _informed_ by the project's domain model and built on a shared design vocabulary:
+This command is informed by the project's domain model and built on a shared design vocabulary.
+Call the Skill tool with "codebase-design" for the architecture vocabulary.
+That covers **module**, **interface**, **depth**, **seam**, **adapter**, **leverage** and
+**locality**.
+It also covers the principles: the deletion test, "the interface is the test surface", and "one
+adapter equals a hypothetical seam, two equal a real one".
+Use these terms exactly in every suggestion.
+Do not drift into "component," "service," "API" or "boundary."
 
-- Call the Skill tool with "codebase-design" for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
-- The domain language in the target repository's `AGENTS.md` `## Vocabulary` gives names to good seams; choices recorded in `AGENTS.md` (or the repo's docs) are decisions this command should not re-litigate.
+The domain language in the target repository's `AGENTS.md` `## Vocabulary` gives names to good
+seams.
+Choices recorded in `AGENTS.md` or the repo's docs are decisions this command should not re-litigate.
 
 ## Process
 
 ### 1. Explore
 
-**Scope before you scan: YAGNI.** Deepening a module pays off by making future changes to it easier, so put extra weight on the parts of the codebase that have recently changed. Decide *where* to look before you look:
+**Scope before you scan: YAGNI.** Deepening a module pays off by making future changes easier.
+Put extra weight on the parts of the codebase that have recently changed.
+Decide where to look before you look.
 
-- If the user named a direction (a module, a subsystem, a pain point), take it, and skip the inference below.
-- Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
+- If the user named a direction, such as a module, subsystem or pain point, take it and skip the
+  inference below.
+- Otherwise, walk back a good stretch of the commit history with `git log --oneline`.
+  Find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull
+  your attention first.
+  If the changes are scattered with no clear hot spot, widen the net.
 
-Read the target repository's `AGENTS.md` — its `## Vocabulary` and rules — first.
-
-Then spawn a sub-agent to walk the codebase. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Read the target repository's `AGENTS.md`, its `## Vocabulary` and rules, first.
+Then spawn a sub-agent to walk the codebase.
+Do not follow rigid heuristics; explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow**, with an interface nearly as complex as the implementation?
-- Where have pure functions been extracted just for testability, but the real bugs hide in how they're called (no **locality**)?
+- Where have pure functions been extracted just for testability, while the real bugs hide in how
+  they are called (no **locality**)?
 - Where do tightly-coupled modules leak across their seams?
 - Which parts of the codebase are untested, or hard to test through their current interface?
 
-Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate complexity, or just move it? A "yes, concentrates" is the signal you want.
+Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate
+complexity, or just move it?
+A "yes, concentrates" answer is the signal you want.
 
 ### 2. Present candidates as an HTML report
 
-Write a self-contained HTML file to the OS temp directory so nothing lands in the repo. Resolve the temp dir from `$TMPDIR`, falling back to `/tmp` (or `%TEMP%` on Windows), and write to `<tmpdir>/architecture-review-<timestamp>.html` so each run gets a fresh file. Open it for the user (`xdg-open <path>` on Linux, `open <path>` on macOS, `start <path>` on Windows) and tell them the absolute path.
+Write a self-contained HTML file to the OS temp directory so nothing lands in the repo.
+Resolve the temp dir from `$TMPDIR`, falling back to `/tmp` or `%TEMP%` on Windows.
+Write to `<tmpdir>/architecture-review-<timestamp>.html` so each run gets a fresh file.
+Open it for the user with `xdg-open <path>` on Linux, `open <path>` on macOS or `start <path>` on
+Windows, and tell them the absolute path.
 
-The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via CDN** for diagrams where a graph/flow/sequence reliably communicates the structure. Mix Mermaid with hand-crafted CSS/SVG visuals: use Mermaid when relationships are graph-shaped (call graphs, dependencies, sequences), and hand-built divs/SVG when you want something more editorial (mass diagrams, cross-sections, collapse animations). Each candidate gets a **before/after visualisation**. Be visual.
+The report uses **Tailwind via CDN** for layout and styling.
+It uses **Mermaid via CDN** for diagrams where a graph, flow or sequence reliably communicates the
+structure.
+Mix Mermaid with hand-crafted CSS and SVG visuals.
+Use Mermaid when relationships are graph-shaped, such as call graphs, dependencies and sequences.
+Use hand-built divs and SVG when you want something more editorial, such as mass diagrams,
+cross-sections and collapse animations.
+Each candidate gets a **before and after visualization**. Be visual.
 
 For each candidate, render a card with:
 
-- **Files**: which files/modules are involved
-- **Problem**: why the current architecture is causing friction
-- **Solution**: plain English description of what would change
-- **Benefits**: explained in terms of locality and leverage, and how tests would improve
-- **Before / After diagram**: side-by-side, custom-drawn, illustrating the shallowness and the deepening
-- **Recommendation strength**: one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
+- **Files**: which files and modules are involved.
+- **Problem**: why the current architecture is causing friction.
+- **Solution**: a plain English description of what would change.
+- **Benefits**: explained in terms of locality and leverage, and how tests would improve.
+- **Before and after diagram**: side by side and custom-drawn, illustrating the shallowness and the
+  deepening.
+- **Recommendation strength**: one of `Strong`, `Worth exploring` or `Speculative`, rendered as a
+  badge.
 
-End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
+End the report with a **Top recommendation** section: which candidate you would tackle first and
+why.
 
-**Use the target repository's `AGENTS.md` `## Vocabulary` for the domain, and the `/codebase-design` vocabulary for the architecture.** If its vocabulary defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
+Use the target repository's `AGENTS.md` `## Vocabulary` for the domain, and the
+`/codebase-design` vocabulary for the architecture.
+If its vocabulary defines "Order," talk about "the Order intake module," not "the FooBarHandler," and
+not "the Order service."
 
-**Recorded-choice conflicts**: if a candidate contradicts a choice recorded in the target repo's `AGENTS.md` (or its docs), only surface it when the friction is real enough to warrant revisiting that choice. Mark it clearly in the card (e.g. a warning callout: _"contradicts the recorded choice on X, but worth reopening because…"_). Don't list every theoretical refactor a recorded choice forbids.
+**Recorded-choice conflicts:** only surface a candidate that contradicts a recorded choice when the
+friction is real enough to warrant revisiting that choice.
+Mark it clearly in the card, for example with a warning callout:
+_"contradicts the recorded choice on X, but worth reopening because…"_.
+Do not list every theoretical refactor a recorded choice forbids.
 
-See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
+See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns and styling
+guidance.
 
-Do NOT propose interfaces yet. After the file is written, ask the user: "Which of these would you like to explore?"
+Do not propose interfaces yet.
+After the file is written, ask the user: "Which of these would you like to explore?"
 
 ### 3. Grilling loop
 
-Once the user picks a candidate, call the Skill tool with "grilling" to walk the decision tree with them: constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
+Once the user picks a candidate, call the Skill tool with "grilling" to walk the decision tree:
+constraints, dependencies, the shape of the deepened module, what sits behind the seam and what
+tests survive.
 
-Side effects happen inline as decisions crystallize; call the Skill tool with "domain-modeling" to keep the domain model current as you go:
+Side effects happen inline as decisions crystallize.
+Call the Skill tool with "domain-modeling" to keep the domain model current as you go.
 
-- **Naming a deepened module after a concept not in the target repo's `AGENTS.md` vocabulary?** Add the term to its `## Vocabulary` section (create the section, and `AGENTS.md` if the repo has none, when the term is settled).
-- **Sharpening a fuzzy term during the conversation?** Update the target repo's `AGENTS.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer to record it in the target repo's `AGENTS.md` (or its established decisions record), framed as: _"Want me to record this decision so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
-- **Want to explore alternative interfaces for the deepened module?** Call the Skill tool with "codebase-design" and use its design-it-twice parallel sub-agent pattern.
+- When you name a deepened module after a concept not in the target repo's `AGENTS.md` vocabulary,
+  add the term to its `## Vocabulary` section. Create the section, and `AGENTS.md` if the repo has
+  none, when the term is settled.
+- When you sharpen a fuzzy term during the conversation, update the target repo's `AGENTS.md` right
+  there.
+- When the user rejects a candidate with a load-bearing reason, offer to record it in the target
+  repo's `AGENTS.md` or its established decisions record. Ask: _"Want me to record this decision so
+  future architecture reviews don't re-suggest it?"_
+  Offer only when a future explorer would need the reason to avoid re-suggesting the same thing.
+  Skip ephemeral reasons such as "not worth it right now" and obvious ones.
+- When you want to explore alternative interfaces for the deepened module, call the Skill tool with
+  "codebase-design" and use its design-it-twice parallel sub-agent pattern.
