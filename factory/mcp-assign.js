@@ -19,10 +19,12 @@ let dryRun = false;
 const selectors = [];
 const usage = () => {
   console.log('usage: node factory/mcp-assign.js [--dry-run] [<workspace-name-or-id>]...\n\n' +
-    'Human-lane (workspace owner/admin) recipe: assigns every declared workspace MCP server in\n' +
-    'factory/config.json (`mcp_servers`) enabled to every actor in each selected workspace. With no\n' +
-    'workspace arguments it selects every workspace visible to `multica workspace list`; otherwise\n' +
-    'each argument matches a workspace name or ID. Run with a human `multica` credential.');
+    'Human-lane (workspace owner/admin) recipe.\n' +
+    'It assigns every declared workspace MCP server in factory/config.json (mcp_servers) enabled to\n' +
+    'every actor in each selected workspace.\n' +
+    'With no workspace arguments it selects every workspace visible to multica workspace list.\n' +
+    'Otherwise each argument matches a workspace name or ID.\n' +
+    'Run it with a human multica credential.');
 };
 for (const arg of args) {
   if (arg === '--help' || arg === '-h') { usage(); process.exit(0); }
@@ -72,7 +74,7 @@ for (const ws of workspaces) {
   const byName = new Map(library.map(s => [s.name, s]));
   for (const name of declaredMcp) {
     if (!byName.has(name)) {
-      throw new Error(`workspace ${ws.name} (${ws.id}) MCP library has no ${name} entry; add it to the workspace library first (owner/admin human lane)`);
+      throw new Error(`workspace ${ws.name} (${ws.id}) MCP library has no ${name} entry. Add it to the workspace library first (owner/admin human lane).`);
     }
   }
   const agents = cli(['agent', 'list'], ws.id);

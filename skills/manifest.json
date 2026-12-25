@@ -38,7 +38,7 @@
     {
       "logical_id": "codebase-design",
       "provenance": {
-        "status": "identical",
+        "status": "rewrite",
         "upstream": "codebase-design"
       }
     },
@@ -59,7 +59,7 @@
     {
       "logical_id": "prototype",
       "provenance": {
-        "status": "identical",
+        "status": "rewrite",
         "upstream": "prototype"
       }
     }

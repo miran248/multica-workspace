@@ -3,40 +3,40 @@ name: epic
 description: "Use when a change ticket owns linked child tickets and stays the integration target under the normal Change flow: follow the shared integration-parent rule, split into children, and carry out the parent's parking, resume and conflict steps."
 ---
 
-Carry out the shared brief's integration-parent rule in the normal Change flow. The contract — the
-parent/child branch topology, PR bases, closure, parking, `children-done` watcher and `flow.js`
-guard — lives only in `factory/agents/_shared.md`; this skill is the operational method for the
-steps that are not in that contract.
+Carry out the shared brief's integration-parent rule in the normal Change flow.
+The contract lives only in `factory/agents/_shared.md`.
+That contract covers the parent and child branch topology, PR bases, closure, parking the
+`children-done` watcher and the `flow.js` guard.
+This skill is the operational method for the steps that are not in that contract.
 
 ## When and how to split
 
 Split only when a piece is a real, independently reviewable change that should land in the
-integration branch on its own; do not split to make one review smaller when the pieces cannot be
-verified separately.
-
-Confirm the shared rule's pushed-parent-branch precondition before creating any child, arranging
-the parent's branch through the owner the rule names rather than cutting from `main`. Then create
-each child as a linked child ticket:
+integration branch on its own.
+Do not split to make one review smaller when the pieces cannot be verified separately.
+Confirm the shared rule's pushed-parent-branch precondition before creating any child.
+Arrange the parent's branch through the owner the rule names rather than cutting from `main`.
+Then create each child as a linked child ticket:
 
 ```sh
 multica issue create ... --parent <parent-ticket-id> --pr-auto-complete off
 ```
 
-Link the child in the parent's ticket body with the ticket mention form for visibility only; the
-`--parent` relation drives the `children-done` watcher. Do not add `--blocked-by` for the
-integration parent.
+Link the child in the parent's ticket body with the ticket mention form for visibility only.
+The `--parent` relation drives the `children-done` watcher.
+Do not add `--blocked-by` for the integration parent.
 
 ## Carry out the flow
 
 - Cut and target each ticket's branch and PR against the base the shared rule assigns to that
   ticket; never assume `main` for a child.
-- For a parent with children, move it through the shared rule's parking state using `return:
-  implement` and `just route <parent-ticket-id> blocked`; when its `children-done` watcher fires,
-  record the integration readback, clear the blocker and route with `just route
-  <parent-ticket-id> unblocked`.
-- If a child's parent branch is missing, do not park the child: report the missing branch in a
-  comment and route with `just route <this-ticket-id> uncertain`.
-- On a conflict, merge the current base into the branch (never rewrite or force-push) and keep the
-  base and the ticket's change working; when one change would semantically override another, post
-  the incompatibility and route with `just route <this-ticket-id> escalate` instead of picking a
-  side.
+- For a parent with children, move it through the shared rule's parking state using
+  `return: implement` and `just route <parent-ticket-id> blocked`.
+  When its `children-done` watcher fires, record the integration readback, clear the blocker and
+  route with `just route <parent-ticket-id> unblocked`.
+- If a child's parent branch is missing, do not park the child.
+  Report the missing branch in a comment and route with `just route <this-ticket-id> uncertain`.
+- On a conflict, merge the current base into the branch and never rewrite or force-push.
+  Keep the base and the ticket's change working.
+  When one change would semantically override another, post the incompatibility.
+  Then route with `just route <this-ticket-id> escalate` instead of picking a side.

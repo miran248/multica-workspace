@@ -29,6 +29,6 @@ This product includes skill text derived from mattpocock/skills
 
 Derived skills, by status (see skills/manifest.json for the exact record):
 
-  identical  codebase-design, prototype
+  identical  (none)
   fork       research, improve-codebase-architecture
-  rewrite    domain-modeling, diagnosing-bugs, tdd, grilling
+  rewrite    domain-modeling, diagnosing-bugs, tdd, grilling, codebase-design, prototype

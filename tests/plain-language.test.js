@@ -1,0 +1,173 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  MAX_PARAGRAPH_WORDS, MAX_SENTENCE_WORDS, markdownSurfaces, proseBlocks,
+  proseSentences, readScriptProse, wordCount,
+} from './prose.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const read = rel => readFileSync(join(ROOT, rel), 'utf8');
+const norm = s => s.replace(/\s+/g, ' ').trim();
+
+function sectionOf(markdown, heading) {
+  const lines = markdown.split('\n');
+  let inFence = false;
+  let start = -1;
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^```/.test(line.trim())) inFence = !inFence;
+    if (start < 0) {
+      if (!inFence && line === `## ${heading}`) start = i + 1;
+      continue;
+    }
+    if (!inFence && /^## /.test(line)) break;
+    out.push(line);
+  }
+  return start < 0 ? '' : out.join('\n');
+}
+
+test('the plain-language rulebook has one home and the docs point at it', () => {
+  const agents = read('AGENTS.md');
+  const section = sectionOf(agents, 'Plain language');
+  assert.ok(section, 'AGENTS.md carries the ## Plain language rulebook');
+  const text = norm(section);
+  for (const principle of ['relevance', 'findability', 'comprehensibility', 'usability']) {
+    assert.match(text, new RegExp(`\\b${principle}\\b`, 'i'), `names the ${principle} principle`);
+  }
+  assert.match(text, /ISO 24495-1:2023/);
+  assert.match(text, /ISO\/IEC\/IEEE 26514:2022/);
+  assert.match(text, /WCAG 2\.2/);
+  assert.match(text, /derived from ISO 24495-1/);
+  assert.match(text, /at most 35 words/);
+  assert.match(text, /at most 90 words/);
+  assert.match(text, /strips fenced code blocks, inline code spans, link targets, HTML comments and table rows/);
+  assert.match(text, /joins hard-wrapped lines/);
+  assert.match(text, /counts alphanumeric word tokens/);
+  assert.match(text, /splits sentences at `\.`, `!` or `\?` followed by whitespace/);
+  assert.match(text, /no reading-level index gate/);
+  assert.match(text, /fresh-reader spot check/);
+  assert.match(text, /not certified|certification is not claimed/i);
+  assert.match(text, /what is true now[\s\S]*what was decided[\s\S]*what (?:the reader|you) must do next/i);
+  assert.match(text, /tests\/plain-language\.test\.js/);
+
+  for (const file of ['README.md', 'factory/README.md']) {
+    const doc = norm(read(file));
+    assert.match(doc, /## Plain language/, `${file} points at the AGENTS.md rulebook`);
+    assert.match(doc, /AGENTS\.md/, `${file} names the rulebook home`);
+    assert.doesNotMatch(doc, /at most 35 words|at most 90 words|ISO\/IEC\/IEEE 26514|WCAG 2\.2/,
+      `${file} points at the rulebook instead of restating it`);
+  }
+  const full = norm(agents);
+  assert.match(full, /tests\/plain-language\.test\.js/);
+});
+
+test('prose sentences stay within 35 words and paragraphs or list items within 90 words', () => {
+  const failures = [];
+  for (const file of markdownSurfaces(ROOT)) {
+    const rel = relative(ROOT, file);
+    for (const block of proseBlocks(readFileSync(file, 'utf8'))) {
+      const count = wordCount(block);
+      if (count > MAX_PARAGRAPH_WORDS) {
+        failures.push(`${rel}: paragraph/list item has ${count} words (max ${MAX_PARAGRAPH_WORDS}): ${block.slice(0, 80)}...`);
+      }
+      for (const sentence of proseSentences(block)) {
+        const words = wordCount(sentence);
+        if (words > MAX_SENTENCE_WORDS) {
+          failures.push(`${rel}: sentence has ${words} words (max ${MAX_SENTENCE_WORDS}): ${sentence.slice(0, 80)}...`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('human-facing script prose stays within the same caps', () => {
+  const failures = [];
+  for (const { file, literal } of readScriptProse(ROOT)) {
+    for (const line of literal.split('\n')) {
+      const block = line.replace(/\s+/g, ' ').trim();
+      if (!block) continue;
+      if (wordCount(block) > MAX_PARAGRAPH_WORDS) {
+        failures.push(`${file}: literal line has ${wordCount(block)} words (max ${MAX_PARAGRAPH_WORDS}): ${block.slice(0, 80)}...`);
+      }
+      for (const sentence of proseSentences(block)) {
+        if (wordCount(sentence) > MAX_SENTENCE_WORDS) {
+          failures.push(`${file}: literal sentence has ${wordCount(sentence)} words (max ${MAX_SENTENCE_WORDS}): ${sentence.slice(0, 80)}...`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('the shared brief carries the ticket-body template section', () => {
+  const shared = read('factory/agents/_shared.md');
+  const section = sectionOf(shared, 'Ticket-body templates');
+  assert.ok(section, 'shared brief carries ## Ticket-body templates');
+  const text = norm(section);
+  assert.match(text, /what is true now/i);
+  assert.match(text, /what was decided/i);
+  assert.match(text, /what you must do next/i);
+  assert.match(text, /`## Runtime output` rule/);
+  assert.match(text, /`AGENTS\.md` `## Plain language` rulebook/);
+  assert.match(text, /four action blocks/);
+  for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence']) {
+    assert.ok(section.includes(`## ${heading}`), `template section names ## ${heading}`);
+  }
+  for (const block of ['Waiting', 'Blocked', 'Host request', 'Human request']) {
+    const re = new RegExp('^## ' + block + '$\\n([\\s\\S]*?)(?=\\n\\n)', 'm');
+    const body = section.match(re)?.[1] ?? '';
+    assert.match(body, /return:/, `${block} template carries the return: line`);
+    assert.match(body, /^Action:/, `${block} template leads with the exact action`);
+  }
+  const fields = section.match(/### `## Fields`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.deepEqual(
+    fields.split('\n').map(line => line.trim()).filter(Boolean),
+    ['## Fields', '- lane: design', '- risk: low', '- deploy: no', '- verify: yes',
+      '- implement: agent', '- merge: agent', '- merge_mode: squash'],
+    'the ## Fields fenced shape carries only field bullets',
+  );
+  for (const [block, token] of [['Host evidence', 'host-returned'], ['Human evidence', 'human-request-returned']]) {
+    const body = section.match(new RegExp('^## ' + block + '$\\n([\\s\\S]*?)\\n```', 'm'))?.[1] ?? '';
+    assert.ok(body.includes(`just route <ticket> ${token}`),
+      `${block} template names the just route <ticket> ${token} form`);
+  }
+  assert.match(shared, /the canonical `\[factory-guard\]` instruction|Canonical `\[factory-guard\]` instruction/);
+});
+
+test('the general brief points at the shared runtime output rule', () => {
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /shared brief's `## Runtime output` rule/);
+});
+
+test('longer markdown surfaces carry semantic headings', () => {
+  const missing = [];
+  for (const file of markdownSurfaces(ROOT)) {
+    const text = readFileSync(file, 'utf8');
+    if (text.split('\n').length <= 25) continue;
+    const withoutFences = text.replace(/```[\s\S]*?```/g, '');
+    if (!/^#{1,6} /m.test(withoutFences)) missing.push(relative(ROOT, file));
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('the project language does not claim certification', () => {
+  const claim = /(?<!not )(?<!never )certified (?:to|for|under|against) ISO|certification (?:to|for|under|against) ISO|ISO 24495-1[- ]certified|claims? certification|compliant with ISO 24495/i;
+  const failures = [];
+  for (const file of markdownSurfaces(ROOT)) {
+    const text = readFileSync(file, 'utf8');
+    const m = claim.exec(text);
+    if (m) failures.push(`${relative(ROOT, file)}: ${m[0]}`);
+  }
+  for (const { file, literal } of readScriptProse(ROOT)) {
+    const m = claim.exec(literal);
+    if (m) failures.push(`${file}: ${m[0]}`);
+  }
+  assert.deepEqual(failures, []);
+  const agents = read('AGENTS.md');
+  assert.match(agents, /derived from ISO 24495-1/);
+});

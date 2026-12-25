@@ -17,13 +17,14 @@ const CLI = process.env.MULTICA_CLI_PATH || 'multica';
 const USAGE = `usage: node factory/ops.js guard <ticket-id>
        node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
 
-guard is the alias for the guard row of the wakeup reconciler: one enabled persistent
-continuous task.failed,task.cancelled event wakeup targeting the triage actor with the canonical
-[factory-wakeup:guard authority=wakeup] [factory-guard] instruction.
+guard is the alias for the guard row of the wakeup reconciler.
+It keeps one enabled persistent continuous task.failed,task.cancelled event wakeup for the triage
+actor, with the canonical [factory-wakeup:guard authority=wakeup] [factory-guard] instruction.
 retry posts the canonical retry comment with an explicit mention link to the ticket's current agent
-assignee and refuses a non-agent assignee. The marker defaults to [factory-guard:<status key>]
-from the ticket's status key and the message defaults to "Retry this column's step after the
-failed run."; --marker, --message and --parent <comment-id> override them or reply in a thread.`;
+assignee and refuses a non-agent assignee.
+The marker defaults to [factory-guard:<status key>] from the ticket's status key.
+The default message is "Retry this column's step after the failed run."
+--marker, --message and --parent <comment-id> override the marker or message, or reply in a thread.`;
 
 function cli(argv) {
   const out = execFileSync(CLI, [...argv, '--output', 'json'], {
@@ -62,11 +63,11 @@ function retry(ticketId, flags) {
   if (!ticketId) throw new Error('usage: node factory/ops.js retry <ticket-id>');
   const issue = cli(['issue', 'get', ticketId]);
   if (issue.assignee_type !== 'agent' || !issue.assignee_id) {
-    throw new Error(`ticket ${issue.identifier ?? ticketId} has no agent assignee to wake; route it to human_triage instead`);
+    throw new Error(`ticket ${issue.identifier ?? ticketId} has no agent assignee to wake. Route it to human_triage instead.`);
   }
   const statusKey = issue.status ?? issue.status_name;
   if (!flags.marker && !statusKey) {
-    throw new Error(`ticket ${issue.identifier ?? ticketId} has no status key for the default [factory-guard:<column>] marker`);
+    throw new Error(`ticket ${issue.identifier ?? ticketId} has no status key for the default [factory-guard:<column>] marker.`);
   }
   const marker = flags.marker ?? `[factory-guard:${statusKey}]`;
   const message = flags.message ?? "Retry this column's step after the failed run.";

@@ -338,7 +338,7 @@ function normalizeFields(fields) {
     }
     const value = String(fields[key]).toLowerCase();
     if (!allowed.includes(value)) {
-      throw new Error(`invalid ${key} value "${value}" (expected ${allowed.join(' or ')})`);
+      throw new Error(`invalid ${key} value "${value}". Expected ${allowed.join(' or ')}.`);
     }
     out[key] = value;
   }
@@ -395,7 +395,7 @@ export function computeDestination(status, outcome, fields, context = {}) {
   const closesParent = (status === 'merge' || status === 'human_merge') &&
     (dest === 'done' || dest === 'rollout');
   if (openChildren > 0 && (ADVANCE_GATE_DESTINATIONS.has(dest) || closesParent)) {
-    throw new OpenChildrenError(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open`);
+    throw new OpenChildrenError(`integration parent has ${openChildren} open child ticket(s) and cannot advance to "${dest}" while any child is open.`);
   }
   return dest;
 }
@@ -520,7 +520,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'conflicts' },
-      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}; re-read \`multica issue pull-requests ${ref} --output json\` and only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
+      instruction: `[factory-wakeup:pr-conflicts authority=wakeup] Linked PR conflict detected on ${ref}. Re-read \`multica issue pull-requests ${ref} --output json\`. Only if ${ref} is still in ${status} and an open or draft linked PR is conflicting on its current head, run \`just route ${ref} conflict\` to send the ticket to implement for rework against its base.`,
     });
     if (status === 'verify' || status === 'merge') {
       rules.push({
@@ -531,7 +531,7 @@ export function desiredWakeups(ticketState) {
         eventTypes: [],
         mode: 'continuous',
         condition: { type: 'pull_request', event: 'checks' },
-        instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}; resume the current gate's preflight or verification on ${ref}.`,
+        instruction: `[factory-wakeup:pr-checks authority=column] Linked PR checks finished or failed on ${ref}. Resume the current gate's preflight or verification on ${ref}.`,
       });
     }
     const base = isChildTicket(ticket) ? 'the integration parent\'s branch' : '`main`';
@@ -546,7 +546,7 @@ export function desiredWakeups(ticketState) {
       eventTypes: [],
       mode: 'continuous',
       condition: { type: 'pull_request', event: 'merged' },
-      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}; perform the shared ticket-closure already-merged check and readback: verify the PR's merged head equals the approved head, record the squash commit SHA on ${base}, the merged head and the readback in the ticket body, then run \`just route ${ref} already-merged\` (${closure}; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
+      instruction: `[factory-wakeup:pr-merged authority=wakeup] Linked PR merged on ${ref}. Perform the shared ticket-closure already-merged check and readback. Verify the PR's merged head equals the approved head, then record the squash commit SHA on ${base}, the merged head and the readback in the ticket body. Then run \`just route ${ref} already-merged\` (${closure}; on a head mismatch run \`just route ${ref} head-mismatch\`).`,
     });
   }
 
@@ -726,7 +726,7 @@ export function reconcileWakeups(ticketId, options = {}) {
   for (const rule of desired) {
     const matches = finalOwned.filter(x => x.name === rule.name && wakeupMatches(x.w, rule));
     if (matches.length !== 1) {
-      throw new Error(`expected exactly one ${rule.name} wakeup on ticket ${ticketId}, found ${matches.length}`);
+      throw new Error(`expected exactly one ${rule.name} wakeup on ticket ${ticketId}; found ${matches.length}`);
     }
   }
   for (const row of finalOwned) {
