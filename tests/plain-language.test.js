@@ -65,6 +65,12 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
   assert.match(full, /tests\/plain-language\.test\.js/);
 });
 
+test('markdown surfaces include nested factory skills', () => {
+  const surfaces = markdownSurfaces(ROOT).map(file => relative(ROOT, file));
+  assert.ok(surfaces.includes('factory/skills/review/SKILL.md'),
+    'the plain-language caps walk nested factory skills');
+});
+
 test('prose sentences stay within 35 words and paragraphs or list items within 90 words', () => {
   const failures = [];
   for (const file of markdownSurfaces(ROOT)) {

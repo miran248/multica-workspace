@@ -11,7 +11,7 @@ export function markdownSurfaces(root) {
   for (const name of ['AGENTS.md', 'README.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md', 'factory/sync.md']) {
     add(join(root, name));
   }
-  for (const dir of ['factory/agents', 'factory/columns', 'factory/skills']) {
+  for (const dir of ['factory/agents', 'factory/columns']) {
     for (const entry of readdirSync(join(root, dir))) {
       if (entry.endsWith('.md')) add(join(root, dir, entry));
     }
@@ -24,6 +24,7 @@ export function markdownSurfaces(root) {
       else if (entry.endsWith('.md')) add(full);
     }
   };
+  walk(join(root, 'factory/skills'));
   walk(join(root, 'skills'));
   return out.sort();
 }
