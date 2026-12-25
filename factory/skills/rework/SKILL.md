@@ -13,8 +13,9 @@ Replace the old design instead of patching it.
 Use one loop for every trigger:
 
 1. Establish the evidence first.
-2. Replace the old design with the simpler design.
-3. Re-run the checks and keep the proof as a guardrail.
+2. Make the trigger's change: collapse the flags, replace the old design, or delete the custom copy
+   or record why it stays in the ticket body or PR body.
+3. Run the checks before and after the change, and keep the proof as a guardrail.
 
 ## Triggers
 
@@ -28,15 +29,15 @@ Keep the proof as a guardrail test.
 
 ### Duplication or patched-over design
 
+Search the codebase with CodeGraph and the declared dependencies before writing new code.
 Treat the first working implementation as a prototype.
 Replace it with the elegant solution using what the prototype taught you.
-Search the codebase with CodeGraph and the declared dependencies before writing new code.
 Run the checks green before and after the simplification.
 
 ### Reinvention
 
 Locate the existing implementation and its call sites in the codebase or a declared dependency.
-Delete the custom copy, or record why it stays.
+Delete the custom copy, or record why it stays in the ticket body or PR body.
 
 ## Evidence first
 

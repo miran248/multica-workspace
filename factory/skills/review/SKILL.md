@@ -72,8 +72,10 @@ Answer all three before closing the review:
 
 Number every finding, name the axis, and cite file and line or the quoted ticket line.
 Report duplication, speculative generality, layering and reachable illegal states as numbered
-findings.
-Point at the `rework` skill and ask for replacement rather than patching.
+findings, and report reinvention too.
+The smell baseline covers speculative generality and layering; the `rework` skill covers reachable
+illegal states, duplication and reinvention.
+Point at the owning skill and ask for replacement rather than patching.
 The review column routes them with `just route <ticket> findings`.
 Separate blocking findings from non-blocking observations.
 A review that found nothing says so explicitly and names the commands it ran.

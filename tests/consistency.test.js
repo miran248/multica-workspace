@@ -114,11 +114,16 @@ test('the rework skill is declared for its four actors and its method has one ho
   const skill = norm(raw);
   assert.match(skill, /one shared loop/i);
   assert.match(skill,
+    /establish the evidence first[\s\S]*make the trigger's change[\s\S]*run the checks before and after the change/i,
+    'the shared loop scopes the action to the trigger and runs checks before and after');
+  assert.match(skill,
     /implicit state machines[\s\S]*legal and forbidden states[\s\S]*prove it is reachable with an executable check[\s\S]*one explicit state type[\s\S]*do not type-check[\s\S]*guardrail test/i);
   assert.match(skill,
-    /duplication or patched-over design[\s\S]*first working implementation as a prototype[\s\S]*elegant solution[\s\S]*CodeGraph[\s\S]*declared dependencies before writing new code/i);
+    /duplication or patched-over design[\s\S]*CodeGraph[\s\S]*declared dependencies before writing new code[\s\S]*first working implementation as a prototype[\s\S]*elegant solution/i,
+    'the search constraint precedes the replacement step it restricts');
   assert.match(skill,
-    /reinvention[\s\S]*existing implementation and its call sites[\s\S]*delete the custom copy, or record why it stays/i);
+    /reinvention[\s\S]*existing implementation and its call sites[\s\S]*delete the custom copy, or record why it stays in the ticket body or PR body/i,
+    'a kept custom copy names where its reason is recorded');
   assert.match(skill, /every trigger establishes (?:its )?evidence/i);
   assert.match(skill,
     /failing executable check[\s\S]*checks green before and after[\s\S]*existing implementation and its call sites/i);
@@ -151,11 +156,20 @@ test('the rework skill is declared for its four actors and its method has one ho
     assert.match(text,
       /duplication, speculative generality, layering and reachable illegal states as numbered findings/i,
       `${file}: reports rework findings as numbered findings`);
+    assert.match(text, /reinvention/i, `${file}: reports reinvention as a numbered finding`);
+    assert.match(text,
+      /the smell baseline covers speculative generality and layering; the `rework` skill covers reachable illegal states, duplication and reinvention/i,
+      `${file}: attributes each category to its owning skill`);
+    assert.doesNotMatch(text, /under the `rework` skill/i,
+      `${file}: does not attribute the smell baseline to the rework skill`);
     assert.match(text, /replacement rather than patching/i,
       `${file}: asks for replacement rather than patching`);
     assert.match(text, /`rework` skill/i, `${file}: points at the rework skill`);
   }
-  assert.match(norm(read('factory/agents/review.md')), /just route <this-ticket-id> findings/);
+  assert.match(norm(read('factory/agents/review.md')),
+    /column brief routes findings with `just route <this-ticket-id> findings`/);
+  assert.doesNotMatch(norm(read('factory/agents/review.md')), /The column brief owns the route/,
+    'the actor brief attributes the findings route to the column brief without contradiction');
   assert.match(norm(read('factory/columns/review.md')), /just route <this-ticket-id> findings/);
   assert.match(norm(read('factory/skills/review/SKILL.md')), /just route <ticket> findings/);
 

@@ -7,8 +7,9 @@ That skill includes the shared brief's guardrails and check evidence rule and po
 `rework` skill.
 
 Report duplication, speculative generality, layering and reachable illegal states as numbered
-findings.
+findings, and report reinvention too.
+The smell baseline covers speculative generality and layering; the `rework` skill covers reachable
+illegal states, duplication and reinvention.
 Ask for replacement rather than patching.
-Findings route with `just route <this-ticket-id> findings`.
+The column brief routes findings with `just route <this-ticket-id> findings`.
 You report findings and never push, merge or deploy.
-The column brief owns the route.
