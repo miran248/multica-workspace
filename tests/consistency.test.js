@@ -1422,9 +1422,22 @@ test('the audit-context skill is declared for its five actors and its method has
   assert.match(classify,
     /mechanically enforceable\*\*: a type, compiler check, lint rule, test, schema, codemod or deleted legacy path/,
     'the mechanical class names the executable enforcement');
-  assert.match(classify,
-    /conflicting\*\*: two normative claims cannot both be obeyed or give opposite instructions for the same case/i,
-    'the conflicting class carries the defined conflict');
+  const classText = name => {
+    const marker = `**${name}**:`;
+    const start = classify.indexOf(marker);
+    if (start < 0) return '';
+    const rest = classify.slice(start + marker.length);
+    const end = rest.indexOf(' - **');
+    return end < 0 ? rest : rest.slice(0, end);
+  };
+  const conflicting = classText('conflicting');
+  assert.match(conflicting, /conflict definition in the Conflict pass/i,
+    'the conflicting class points at the Conflict pass definition');
+  assert.match(conflicting, /routes back to the Conflict pass/i,
+    'a claim found conflicting during Classify routes back to the Conflict pass');
+  assert.doesNotMatch(conflicting,
+    /two normative claims cannot both be obeyed or give opposite instructions for the same case/i,
+    'the conflicting class points at the conflict definition instead of copying it');
   assert.match(classify,
     /ambiguous or underspecified\*\*:[^\n]*(?:more than one reasonable reading|lacks)/i,
     'the ambiguous or underspecified class names its defect');
@@ -1437,9 +1450,16 @@ test('the audit-context skill is declared for its five actors and its method has
   assert.match(classify,
     /misplaced home\*\*:[\s\S]*single home and point/i,
     'misplaced homes move to their single home and point there');
-  assert.match(classify,
-    /retained machine contract\*\*:[\s\S]*byte-identical/i,
+  const retainedMachine = classText('retained machine contract');
+  assert.match(retainedMachine, /`AGENTS\.md`.*`## Plain language`/i,
+    'the retained machine contract class points at the AGENTS.md Plain language section');
+  assert.match(retainedMachine, /machine-string rule/i,
+    'the retained machine contract class points at the machine-string rule');
+  assert.match(retainedMachine, /byte-identical/i,
     'retained machine contracts stay byte-identical');
+  assert.doesNotMatch(retainedMachine,
+    /headers|markers|status keys|outcome tokens|field keys|commands|flags|paths|mention forms/i,
+    'the retained machine contract class points at its home instead of repeating the machine-string list');
   assert.match(classify,
     /stale\*\*:[\s\S]*no longer matches current truth[\s\S]*update it to current truth or delete it/i,
     'the stale class updates or deletes claims that no longer match current truth');

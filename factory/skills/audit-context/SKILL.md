@@ -37,12 +37,12 @@ Classify each normative claim into one of the classes below:
 - **navigational current truth**: the claim tells a reader where current state, structure or operations live, so navigational current-truth claims stay single-homed with pointers.
 - **duplicated or redundant**: another home already carries the claim, so delete duplicated or redundant claims or collapse them to a pointer.
 - **stale**: the claim no longer matches current truth, so update it to current truth or delete it.
-- **conflicting**: two normative claims cannot both be obeyed or give opposite instructions for the same case; resolve it in the Conflict pass.
+- **conflicting**: the claim matches the conflict definition in the Conflict pass; a claim found conflicting during Classify routes back to the Conflict pass.
 - **ambiguous or underspecified**: the claim has more than one reasonable reading or lacks the condition, subject or scope a reader needs to obey it; rewrite it into one clear claim or record the missing decision.
 - **judgment-only runtime-bound**: the claim depends on runtime judgment or live context that no check can prove, so keep it as a recorded exception with the reason recorded.
 - **dangling or orphaned reference**: the claim points at a missing, renamed or unreachable artifact, rule or path; repair the pointer or delete the claim.
 - **misplaced home**: the claim lives where a reader of that rule does not look or belongs to another artifact; move it to its single home and point at that home.
-- **retained machine contract**: a machine-consumed string such as a header, marker, status key, outcome token, field key, command, flag, path or mention form; keep it byte-identical.
+- **retained machine contract**: a machine-consumed string covered by the machine-string rule in `AGENTS.md`'s `## Plain language` section; keep it byte-identical.
 
 ## Convert with red/green evidence
 
