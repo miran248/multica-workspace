@@ -37,7 +37,7 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   and `review`.
   It owns the replacement method for illegal states, duplication and reinvention.
 - `skills/rework-target/SKILL.md`: the factory-local `rework-target` skill is bound to `general`
-  `spec` `plan` `implement` and `verify`.
+  `spec` `plan` `implement` `verify` and `quality`.
   It owns the method for imposed extreme targets and measurable baselines.
 - `skills/audit-context/SKILL.md`: the factory-local `audit-context` skill is bound to `general`
   `plan` `implement` `review` and `docs`.
@@ -416,8 +416,8 @@ The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `imp
 
 The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns the
 replacement method for illegal states, duplication and reinvention.
-The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and `verify`,
-and owns the method for imposed extreme targets.
+The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` `verify` and
+`quality`, and owns the method for imposed extreme targets.
 The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and `docs`,
 and owns the method for replacing mechanically enforceable agent-facing rules with checks.
 

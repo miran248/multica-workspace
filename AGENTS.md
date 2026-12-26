@@ -109,7 +109,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
   `tests/config.test.js` checks the declaration invariants.
-  `tests/consistency.test.js` rejects actor-description, skill-binding and shared-brief drift.
+  `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
+  and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
   in longer files, the rulebook's single home and the no-certification rule.
@@ -191,8 +192,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` `merge` and `rollout`.
 
   The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`.
-  The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
-  `verify`, and owns the method for imposed extreme targets.
+  The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement`
+  `verify` and `quality`, and owns the method for imposed extreme targets.
   The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and
   `docs`, and owns the method for replacing mechanically enforceable agent-facing rules with checks.
   Skills bind only through `factory/config.json` (`skills[].agents`). Unbound catalogue skills are

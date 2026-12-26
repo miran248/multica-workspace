@@ -477,7 +477,8 @@
         "spec",
         "plan",
         "implement",
-        "verify"
+        "verify",
+        "quality"
       ]
     },
     {
