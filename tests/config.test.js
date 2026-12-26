@@ -138,10 +138,10 @@ test('the repository keeps its zero-dependency posture and Node stdlib imports',
   walk(ROOT);
   assert.ok(sources.length > 0, 'the repository has scripts and tests to check');
   const patterns = [
-    ['static import', /\bimport\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g],
-    ['re-export', /\bexport\s+[^'"]*?\s+from\s+['"]([^'"]+)['"]/g],
-    ['dynamic import', /\bimport\s*\(\s*['"]([^'"]+)['"]/g],
-    ['require', /\brequire\s*\(\s*['"]([^'"]+)['"]/g],
+    ['static import', /\bimport\s+(?:[^'"`]*?\s+from\s+)?['"`]([^'"`]+)['"`]/g],
+    ['re-export', /\bexport\s+[^'"`]*?\s+from\s+['"`]([^'"`]+)['"`]/g],
+    ['dynamic import', /\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g],
+    ['require', /\brequire\s*\(\s*['"`]([^'"`]+)['"`]/g],
   ];
   const dynamicLoader = ['create', 'Require'].join('');
   for (const full of sources) {

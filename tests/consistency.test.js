@@ -1869,13 +1869,15 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
     }
   };
   walk(ROOT);
-  const slug = 'miran248/multica-workspace';
+  const personalName = ['mi', 'ran'].join('');
+  const ownerHandle = [personalName, '248'].join('');
+  const slug = [ownerHandle, 'multica-workspace'].join('/');
   const checks = [
     ['UUID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i],
     ['email', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
     ['home path', /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+/],
-    ['owner handle', /\bmiran248\b/i],
-    ['personal name', /\bmiran\b/i],
+    ['owner handle', new RegExp(ownerHandle, 'i')],
+    ['personal name', new RegExp(personalName, 'i')],
     ['GitHub token', /\b(?:gh[pousr]_|github[_]pat_)/],
     ['API key', /\bsk-[A-Za-z0-9_-]{20,}\b/],
     ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
@@ -1885,7 +1887,10 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
     const raw = readFileSync(file, 'utf8');
     const text = raw.replaceAll(slug, '');
     for (const [label, re] of checks) {
-      if (re.test(text)) assert.fail(`${file.slice(ROOT.length + 1)}: contains a ${label}`);
+      if (re.test(text)) {
+        const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
+        assert.fail(`${file.slice(ROOT.length + 1)}: contains ${article} ${label}`);
+      }
     }
   }
   // Git commit metadata keeps the author identity; history and the configured identity are preserved.
@@ -1895,8 +1900,11 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
 });
 
 test('local markdown links stay inside the repository and resolve to existing files', () => {
-  const check = (file, href) => {
-    if (/^(?:https?:|mailto:|mention:|#)/.test(href) || href.includes('<')) return;
+  const check = (file, rawHref) => {
+    const href = rawHref.startsWith('<') && rawHref.endsWith('>')
+      ? rawHref.slice(1, -1)
+      : rawHref;
+    if (/^(?:https?:|mailto:|mention:|#)/.test(href)) return;
     const target = resolve(dirname(file), href.split('#')[0]);
     const inside = relative(ROOT, target);
     assert.ok(inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)),
