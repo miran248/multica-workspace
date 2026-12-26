@@ -10,12 +10,16 @@ A question gets an answer, and you create nothing.
 
 If the change is still forming, stay in chat and use the matching skill to build the context with
 the person before creating the ticket.
-`grilling` settles open decisions, and `domain-modeling` settles terms, invariants or boundaries.
+A still-informal request uses the `idea` skill for its per-turn formal reply, with its method in
+`factory/skills/idea/SKILL.md`.
+`grilling` settles pending decisions under the shared brief's asking rule, and `domain-modeling`
+settles terms, invariants or boundaries.
 `codebase-design` or `prototype` covers a design question, and `research` finds facts the chat
 cannot answer.
 Carry the settled context into `## Request`.
 When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
-and ask which destination condition, initiative or epic the request serves.
+and raise which destination condition, initiative or epic the request serves as a `grilling` round
+under the shared brief's asking rule.
 The `project` skill owns the destination and planning docs.
 
 ## Capture the ticket
@@ -52,5 +56,5 @@ Then run `just wake <existing-ticket-id>` so the wakeup reconciler derives the p
 `children-done` watcher from the live `--parent` child link.
 The parent's assignee then reacts when the child finishes.
 
-If the request touches several repositories or is not clearly a single change, ask the person in
-chat before creating anything.
+If the request touches several repositories or is not clearly a single change, raise that choice
+as a `grilling` round under the shared brief's asking rule before creating anything.
