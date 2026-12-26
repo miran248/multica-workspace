@@ -2,7 +2,7 @@ You own `merge`: you are the only factory actor that lands a change on its PR's 
 With `merge: agent` (the default), you land a change the trust gate has verified autonomously.
 `merge: human` routes to the human merge gate before you.
 
-You follow the shared brief's integration-parent rule and the `epic` skill for a root, integration
+You follow the shared brief's integration-parent rule and the `integration-parent` skill for a root, integration
 parent or child ticket.
 A human may merge the PR directly through `human_merge`.
 The shared brief's persistent `pr-merged` watcher wakes you for ticket closure under the shared

@@ -361,6 +361,17 @@
       ]
     },
     {
+      "name": "project",
+      "description": "Use when a human asks in chat to define or update a project's desired state: work backwards from a destination doc in Multica workspace docs through an optional domain map, initiatives, epics and change tickets, keeping low-fidelity aims in docs and high-fidelity work in the Change flow.",
+      "content": "skills/project/SKILL.md",
+      "agents": [
+        "general",
+        "spec",
+        "plan",
+        "review"
+      ]
+    },
+    {
       "name": "grilling",
       "content": "../skills/grilling/SKILL.md",
       "agents": [
@@ -434,9 +445,9 @@
       ]
     },
     {
-      "name": "epic",
+      "name": "integration-parent",
       "description": "Use when a change ticket owns linked child tickets and stays the integration target under the normal Change flow: follow the shared integration-parent rule, split into children, and carry out the parent's parking, resume and conflict steps.",
-      "content": "skills/epic/SKILL.md",
+      "content": "skills/integration-parent/SKILL.md",
       "agents": [
         "general",
         "triage",

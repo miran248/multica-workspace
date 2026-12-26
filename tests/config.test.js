@@ -46,19 +46,33 @@ test('the declaration derives the terminal and idling column sets', () => {
   assert.ok(existsSync(join(ROOT, 'factory', reply.instructions)), 'human_reply brief exists');
 });
 
-test('the epic skill is factory-local and bound to the normal-flow actors that can own a parent', () => {
-  const epic = cfg.skills.find(s => s.name === 'epic');
-  assert.ok(epic, 'the factory-local epic skill is declared');
-  assert.equal(epic.content, 'skills/epic/SKILL.md');
-  const bound = new Set(epic.agents ?? []);
+test('the integration-parent skill is factory-local and bound to the normal-flow actors that can own a parent', () => {
+  const skill = cfg.skills.find(s => s.name === 'integration-parent');
+  assert.ok(skill, 'the factory-local integration-parent skill is declared');
+  assert.equal(skill.content, 'skills/integration-parent/SKILL.md');
+  const bound = new Set(skill.agents ?? []);
   for (const name of ['general', 'triage', 'spec', 'plan', 'implement', 'review', 'verify', 'merge', 'rollout']) {
-    assert.ok(bound.has(name), `epic skill is bound to ${name}`);
+    assert.ok(bound.has(name), `integration-parent skill is bound to ${name}`);
   }
   for (const name of ['host', 'research', 'scout', 'security', 'docs', 'debug']) {
-    assert.ok(!bound.has(name), `epic skill is not bound to ${name}`);
+    assert.ok(!bound.has(name), `integration-parent skill is not bound to ${name}`);
   }
+  assert.ok(!cfg.skills.some(s => s.name === 'epic'), 'the renamed epic skill is not declared');
   assert.ok(!cfg.columns.some(c => c.key === 'epic' || c.actor === 'epic'), 'no epic column is declared');
   assert.ok(!cfg.agents.some(a => a.name === 'epic'), 'no epic actor is declared');
+});
+
+test('the project skill is factory-local and bound to general, spec, plan and review', () => {
+  const project = cfg.skills.find(s => s.name === 'project');
+  assert.ok(project, 'the factory-local project skill is declared');
+  assert.equal(project.content, 'skills/project/SKILL.md');
+  assert.deepEqual([...(project.agents ?? [])].sort(),
+    ['general', 'plan', 'review', 'spec'], 'project binds general, spec, plan and review');
+  assert.match(project.description, /human asks in chat/i);
+  assert.match(project.description,
+    /destination doc[\s\S]*domain map[\s\S]*initiatives[\s\S]*epics[\s\S]*change tickets/i);
+  assert.ok(!cfg.columns.some(c => c.key === 'project' || c.actor === 'project'), 'no project column is declared');
+  assert.ok(!cfg.agents.some(a => a.name === 'project'), 'no project actor is declared');
 });
 
 test('agent columns keep route_by_instructions beside the flow route table', () => {

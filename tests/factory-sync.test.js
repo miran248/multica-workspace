@@ -443,7 +443,7 @@ test('factory sync converges workspace skills to the declared catalogue', t => {
   const f = fixture(t);
   const plan = f.run([]);
   for (const name of LEGACY_ONLY_SKILLS) assert.ok(plan.operations.includes(`skill delete ${name}`), name);
-  assert.ok(plan.operations.includes('skill update epic'), 'the reclaimed legacy epic skill converges to the declared skill');
+  assert.ok(plan.operations.includes('skill delete epic'), 'the undeclared legacy epic skill is deleted');
 
   const applied = f.run(['--apply']);
   assert.equal(applied.status, 'applied');
@@ -451,7 +451,9 @@ test('factory sync converges workspace skills to the declared catalogue', t => {
   const s = f.state();
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
   for (const name of LEGACY_ONLY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
-  assert.ok(s.skills.some(k => k.name === 'epic'), 'the declared epic skill remains');
+  assert.ok(!s.skills.some(k => k.name === 'epic'), 'the undeclared legacy epic skill is removed');
+  assert.ok(s.skills.some(k => k.name === 'integration-parent'), 'the declared integration-parent skill remains');
+  assert.ok(s.skills.some(k => k.name === 'project'), 'the declared project skill remains');
   assert.deepEqual(f.run([]).operations, []);
 });
 
@@ -459,8 +461,10 @@ test('factory sync --retire removes the complete legacy skill and label set', t 
   const f = fixture(t);
   const planned = f.run(['--retire']);
   for (const name of LEGACY_ONLY_SKILLS) assert.ok(planned.operations.includes(`retire skill delete ${name}`), name);
-  assert.ok(!planned.operations.includes('retire skill delete epic'),
-    'retire keeps the declared factory-local epic skill');
+  assert.ok(planned.operations.includes('retire skill delete epic'),
+    'retire deletes the undeclared legacy epic skill');
+  assert.ok(!planned.operations.includes('retire skill delete integration-parent'),
+    'retire keeps the declared factory-local integration-parent skill');
   for (const name of LEGACY_LABELS) assert.ok(planned.operations.includes(`retire label delete ${name}`), name);
 
   f.run(['--apply', '--retire']);
@@ -469,6 +473,8 @@ test('factory sync --retire removes the complete legacy skill and label set', t 
   assert.deepEqual(s.skills.map(k => k.name).sort(), DECLARED_SKILLS);
   assert.deepEqual(s.labels, []);
   for (const name of LEGACY_ONLY_SKILLS) assert.ok(!s.skills.some(k => k.name === name), `${name} is removed`);
+  assert.ok(s.skills.some(k => k.name === 'integration-parent'),
+    'the declared factory-local integration-parent skill remains');
   for (const name of LEGACY_LABELS) assert.ok(!s.labels.some(l => l.name === name), `${name} is removed`);
   assert.deepEqual(f.run(['--retire']).operations, []);
 });

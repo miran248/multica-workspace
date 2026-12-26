@@ -17,6 +17,10 @@ An unrecorded, unreasoned or unapproved spec change is blocking, and so is an ac
 with no check or exact-head evidence.
 Read the repo's documented conventions too: `AGENTS.md`, `README.md`, and any contributor or
 standards files.
+Check any destination invariant the ticket cites against the destination doc from the project
+`description`, and report an unrecorded deferral as a numbered finding pointing at the destination
+doc.
+The `project` skill owns the destination and planning docs.
 
 ## Two axes, reported separately
 
@@ -38,7 +42,7 @@ Report the two axes side by side and do not rerank across them.
 Code can follow every standard and implement the wrong thing.
 Code can also do exactly what was asked and break a convention.
 
-## Goal questions
+## Done-line questions
 
 Answer all three before closing the review:
 

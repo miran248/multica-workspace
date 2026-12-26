@@ -5,7 +5,7 @@ Read `AGENTS.md` as current truth and the ticket body's current request, decisio
 non-goals, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
 In the fast lane, write `## Acceptance` with a non-vague proving check or `inspect:` clause for
 every criterion, then run `just baseline capture <this-ticket-id> both` before editing.
-A later change to an acceptance criterion, scope, non-goal, gating field or check proof needs an
+A later change to an acceptance criterion, scope, non-goals, gating field or check proof needs an
 `## Amendments` row under the shared brief's amendment rule; a material change pauses through the
 waiting rule to `human_reply` and applies only on human approval.
 Do not edit the hashed sections after capture without that amendment.
@@ -33,7 +33,7 @@ Commit under the run's preconfigured Git identity; never set, change or invent o
 ## Open the PR
 
 Open exactly one PR to its base.
-Follow the shared brief's integration-parent rule and the `epic` skill for a root ticket, an
+Follow the shared brief's integration-parent rule and the `integration-parent` skill for a root ticket, an
 integration parent after its children close, or a child ticket.
 That rule also covers the frozen base, `## Blocked` parking and child conflict handling.
 The PR title follows the shared brief's commit and PR title convention.

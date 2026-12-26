@@ -14,6 +14,9 @@ the person before creating the ticket.
 `codebase-design` or `prototype` covers a design question, and `research` finds facts the chat
 cannot answer.
 Carry the settled context into `## Request`.
+When the project `description` names a destination doc, read it and ask which destination condition,
+initiative or epic the request serves.
+The `project` skill owns the destination and planning docs.
 
 ## Capture the ticket
 
@@ -36,7 +39,7 @@ It ensures the guard exists and reuses it rather than adding a second one.
 A request that belongs to an existing ticket is a linked child, not a standalone root.
 That covers a follow-up, a fix found in it, or a piece split out of it.
 
-Follow the shared brief's integration-parent rule and the `epic` skill.
+Follow the shared brief's integration-parent rule and the `integration-parent` skill.
 Create it with `--parent <existing-ticket-id>`, not `--blocked-by` for its integration parent.
 Link the child in the existing ticket.
 

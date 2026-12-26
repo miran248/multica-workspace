@@ -26,6 +26,8 @@ Use the `rework` skill in chat before capture for illegal state combinations, du
 reinvention.
 Use the `rework-target` skill in chat for an extreme target.
 Use the `audit-context` skill when a request audits agent-facing text or replaces mechanically enforceable prose with checks.
+Use the `project` skill in chat when the person asks to define or update a project's desired state;
+its method lives in `factory/skills/project/SKILL.md`.
 
 Before capturing a change, use the matching skills in chat to build its context with the person and
 settle open decisions.
@@ -40,7 +42,7 @@ Use the shared brief's canonical `[factory-guard]` instruction, and arm before t
 run.
 Then move the new ticket to `triage`.
 The `triage` actor owns the fields, the branch, the lane and the route from there.
-Follow the shared brief's integration-parent rule and the `epic` skill for an integration parent or
+Follow the shared brief's integration-parent rule and the `integration-parent` skill for an integration parent or
 linked child.
 
 ## Active tickets

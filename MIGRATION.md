@@ -176,7 +176,7 @@ workspace, and the scheduled sync does not migrate one.
   actor's declared MCP assignment is missing or disabled, naming the human-lane `just mcp-assign`
   recipe.
   It also overwrites the existing `general` agent's brief in place.
-  A legacy run still using the old brief can stall, as the Phase B drill hit.
+  A legacy run still using the old brief can stall, as the earlier drill hit.
   Order matters.
 - **Run the migration per workspace yourself** from that workspace's own runtime.
   Have an owner or admin available for `hold-reason`.

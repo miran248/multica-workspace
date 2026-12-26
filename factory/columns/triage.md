@@ -33,7 +33,7 @@ Cut and push the branch named exactly the ticket key, with no commits.
 For a root or integration parent ticket, cut and push from current `main`.
 For a child ticket (`parent_issue_id` is set), cut and push from the integration parent's frozen,
 pushed branch named its ticket key instead of `main`.
-That follows the shared brief's integration-parent rule and the `epic` skill.
+That follows the shared brief's integration-parent rule and the `integration-parent` skill.
 If a child's integration parent branch is not pushed yet, never park the child in `blocked`.
 Never cut from `main` in that case.
 Post a comment naming the missing parent branch and route with

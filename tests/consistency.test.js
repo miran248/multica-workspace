@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markdownSurfaces } from './prose.js';
@@ -417,7 +417,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(triage, /\[factory-guard\] A run on this ticket/);
   assert.doesNotMatch(triage, /--instruction-file|multica issue wakeup create/);
   assert.match(triage, /child ticket[\s\S]*integration parent's frozen, pushed branch[\s\S]*instead of `main`/);
-  assert.match(triage, /integration-parent rule and the `epic` skill/);
+  assert.match(triage, /integration-parent rule and the `integration-parent` skill/);
   assert.match(triage, /never park the child in `blocked`[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/i);
   assert.doesNotMatch(triage, /\{\{status:human_implement\}\}/);
 
@@ -539,10 +539,10 @@ test('column and actor briefs point at the shared rules and keep one home', () =
     'human_reply points at the shared waiting rule instead of restating it');
 });
 
-test('the integration-parent rule has one canonical home, the epic skill is the method and docs point at them', () => {
+test('the integration-parent rule has one canonical home, the integration-parent skill is the method and docs point at them', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared,
-    /Integration-parent rule: any active change ticket may spawn linked child change tickets when necessary[\s\S]*remains their integration parent under the normal Change flow, with no new column or actor[\s\S]*factory-local `epic` skill owns the method/);
+    /Integration-parent rule: any active change ticket may spawn linked child change tickets when necessary[\s\S]*remains their integration parent under the normal Change flow, with no new column or actor[\s\S]*factory-local `integration-parent` skill owns the method/);
   assert.match(shared,
     /parent's branch is the integration target \(the integration branch\)/);
   assert.match(shared,
@@ -569,22 +569,22 @@ test('the integration-parent rule has one canonical home, the epic skill is the 
   assert.match(section, /^\| field-to-route substitution \|[^\n]*child ticket's merge closes the child at `done` rather than `rollout`/m);
   assert.match(section, /^\| ticket closure \|[^\n]*child ticket closes at `done` when its `merge` lands in the integration branch/m);
 
-  const epic = norm(read('factory/skills/epic/SKILL.md'));
-  assert.match(epic, /^---\s+name: epic\s+description:/);
-  assert.match(epic, /shared brief's integration-parent rule/);
-  assert.match(epic, /contract lives only in `factory\/agents\/_shared\.md`/);
-  assert.match(epic, /Confirm the shared rule's pushed-parent-branch precondition before creating any child/);
-  assert.match(epic, /mention form for visibility only[\s\S]*`--parent` relation drives the `children-done` watcher/);
-  assert.match(epic, /never assume `main` for a child/);
-  assert.match(epic, /`return: implement`/);
-  assert.match(epic, /`just route <this-ticket-id> uncertain`/);
-  assert.match(epic, /semantically override another[\s\S]*`just route <this-ticket-id> escalate`/);
-  assert.doesNotMatch(epic,
+  const skill = norm(read('factory/skills/integration-parent/SKILL.md'));
+  assert.match(skill, /^---\s+name: integration-parent\s+description:/);
+  assert.match(skill, /shared brief's integration-parent rule/);
+  assert.match(skill, /contract lives only in `factory\/agents\/_shared\.md`/);
+  assert.match(skill, /Confirm the shared rule's pushed-parent-branch precondition before creating any child/);
+  assert.match(skill, /mention form for visibility only[\s\S]*`--parent` relation drives the `children-done` watcher/);
+  assert.match(skill, /never assume `main` for a child/);
+  assert.match(skill, /`return: implement`/);
+  assert.match(skill, /`just route <this-ticket-id> uncertain`/);
+  assert.match(skill, /semantically override another[\s\S]*`just route <this-ticket-id> escalate`/);
+  assert.doesNotMatch(skill,
     /Child PRs target the parent branch|single integration PR|frozen, pushed base|closes the child there at `done`/,
-    'epic points at the contract instead of restating its topology clauses');
+    'the integration-parent skill points at the contract instead of restating its topology clauses');
 
   const implement = norm(read('factory/columns/implement.md'));
-  assert.match(implement, /integration-parent rule and the `epic` skill[\s\S]*root ticket, an integration parent after its children close, or a child ticket/);
+  assert.match(implement, /integration-parent rule and the `integration-parent` skill[\s\S]*root ticket, an integration parent after its children close, or a child ticket/);
   assert.match(implement, /integration target[\s\S]*semantically incompatible[\s\S]*escalate/);
   const merge = norm(read('factory/columns/merge.md'));
   assert.match(merge, /integration parent's branch for a child[\s\S]*child PR lands in the integration parent's branch and closes the child at `done` there/);
@@ -594,7 +594,7 @@ test('the integration-parent rule has one canonical home, the epic skill is the 
       `${file} names integration parents and the no-new-column/actor rule`);
     assert.match(text, /factory\/agents\/_shared\.md|`agents\/_shared\.md`/,
       `${file} points at the canonical shared brief`);
-    assert.match(text, /`epic` skill/, `${file} points at the epic skill`);
+    assert.match(text, /`integration-parent` skill/, `${file} points at the integration-parent skill`);
     assert.doesNotMatch(text, /children are cut at triage from the parent's frozen, pushed base/,
       `${file} does not restate the canonical integration-parent rule`);
   }
@@ -639,12 +639,12 @@ test('declared skill descriptions match their skill frontmatter', () => {
       assert.equal(s.description, front, `${s.name}: config description matches skill frontmatter`);
     }
   }
-  const epic = cfg.skills.find(s => s.name === 'epic');
-  assert.ok(epic.description, 'epic config description is explicit');
-  assert.match(epic.description, /follow the shared integration-parent rule/);
-  assert.doesNotMatch(epic.description,
+  const integrationParent = cfg.skills.find(s => s.name === 'integration-parent');
+  assert.ok(integrationParent.description, 'integration-parent config description is explicit');
+  assert.match(integrationParent.description, /follow the shared integration-parent rule/);
+  assert.doesNotMatch(integrationParent.description,
     /freeze and push its integration branch|cut children from that base|single integration PR|gate it once after the children close/,
-    'the epic description does not restate the removed topology contract');
+    'the integration-parent description does not restate the removed topology contract');
 });
 
 test('the shared brief scopes platform question cards out of the human-decision flow', () => {
@@ -1446,7 +1446,7 @@ test('baseline, amendments, acceptance and review state rules have one home and 
   assert.match(shared, /The fast lane writes `## Acceptance`, then captures both digests before editing/);
   assert.match(shared, /`just baseline check <ticket>` verifies the digest chain and fails closed on a missing baseline, an unrecorded change, a malformed digest, an invalid amendment or an invalid acceptance row/);
   assert.match(shared,
-    /An amendment is one `A-n` row in `## Amendments` with the change, its reason, the pair, the material flag, the human approval reference or `none`, and the new digest[\s\S]*`A-n` ids are unique and increasing[\s\S]*Material means a change to an acceptance criterion, scope, a non-goal, a gating field or a check's proof[\s\S]*A material amendment pauses through the waiting rule to `human_reply` and applies only on human approval[\s\S]*A non-material amendment is recorded by the current actor/);
+    /An amendment is one `A-n` row in `## Amendments` with the change, its reason, the pair, the material flag, the human approval reference or `none`, and the new digest[\s\S]*`A-n` ids are unique and increasing[\s\S]*Material means a change to an acceptance criterion, scope, non-goals, a gating field or a check's proof[\s\S]*A material amendment pauses through the waiting rule to `human_reply` and applies only on human approval[\s\S]*A non-material amendment is recorded by the current actor/);
   assert.match(shared,
     /An acceptance criterion is one `AC-n` row in `## Acceptance` naming the criterion and its proving check[\s\S]*`AC-n` ids are immutable and never renumbered[\s\S]*exact command that proves it, or `inspect: <what and where>`[\s\S]*A prose constraint points at the test command that enforces it[\s\S]*vague check such as "looks good" fails validation/);
   assert.match(shared,
@@ -1592,4 +1592,169 @@ test('merge compares the stable patch-id and routes base-merged-clean when the d
   assert.doesNotMatch(readmeRaw, /merge -->\|"base moved or conflict"\| implement/);
   assert.match(readmeRaw, /merge -->\|"base moved: base-merged"\| review/);
   assert.match(readmeRaw, /merge -->\|"base moved: base-merged-clean, verify runs"\| verify/);
+});
+
+test('the project skill is declared for its four actors and its method has one home', () => {
+  const project = cfg.skills.find(s => s.name === 'project');
+  assert.ok(project, 'the factory-local project skill is declared');
+  assert.equal(project.content, 'skills/project/SKILL.md');
+  assert.deepEqual([...(project.agents ?? [])].sort(),
+    ['general', 'plan', 'review', 'spec'], 'project binds general, spec, plan and review');
+  assert.match(project.description, /human asks in chat/i);
+  assert.match(project.description,
+    /destination doc[\s\S]*domain map[\s\S]*initiatives[\s\S]*epics[\s\S]*change tickets/i);
+
+  assert.ok(existsSync(join(ROOT, 'factory/skills/project/SKILL.md')), 'the project skill file exists');
+  const raw = read('factory/skills/project/SKILL.md');
+  assert.match(raw, /^---\nname: project\ndescription: "[^"]+"\n---/);
+  const text = norm(raw);
+  assert.match(text,
+    /hierarchy[\s\S]*destination[\s\S]*optional domain map[\s\S]*initiatives[\s\S]*epics[\s\S]*change tickets/i,
+    'the skill states the full hierarchy');
+  assert.match(text,
+    /low-fidelity aims in Multica workspace docs[\s\S]*high-fidelity work in the[\s\S]*Change flow/i,
+    'the skill states the fidelity boundary');
+  assert.match(text,
+    /end state as observable conditions[\s\S]*anti-goals[\s\S]*invariants and measurable bars[\s\S]*optional domains[\s\S]*checkpoints, each with an observable condition and verification[\s\S]*current target condition and the gap[\s\S]*deferral and known-shortcuts list/i,
+    'the skill defines the destination doc contents');
+  assert.match(text,
+    /problem[\s\S]*outcome and checkpoint link[\s\S]*scope[\s\S]*non-goals[\s\S]*constraints[\s\S]*open decisions[\s\S]*domains and repositories[\s\S]*intended epics or tickets/i,
+    'the skill defines initiative and epic doc contents');
+  assert.match(text,
+    /create initiative or epic docs lazily when a human commits[\s\S]*do not write the whole decomposition upfront/i,
+    'the skill states progressive elaboration');
+  assert.match(text,
+    /verify the checkpoint with evidence at epic or initiative close[\s\S]*ticket closure is not checkpoint completion/i,
+    'checkpoints verify with evidence at close');
+  assert.match(text,
+    /aims are human-owned[\s\S]*factory runs read and cite the destination, initiative and epic docs; they do not rewrite aims[\s\S]*active-ticket rule/i,
+    'aims stay human-owned and flow to active tickets');
+  assert.match(text,
+    /ticket capture stays under the `change` skill rules[\s\S]*one change ticket per repository[\s\S]*single-repo epic may use an integration parent/i,
+    'ticket capture follows the change rules and the repository rule');
+  assert.match(text,
+    /`multica doc` commands[\s\S]*`doc search`[\s\S]*`doc list`[\s\S]*`doc create`[\s\S]*`doc edit`[\s\S]*`doc get`[\s\S]*`doc folder`[\s\S]*revise a doc in place with `doc edit`[\s\S]*history stays in doc history/i,
+    'living docs use the multica doc commands');
+  assert.match(text, /`Project destinations`[\s\S]*`Project destination: <project title>`[\s\S]*`Initiative: <title>`[\s\S]*`Epic: <title>`/,
+    'the skill names the folder and title patterns');
+  assert.match(text,
+    /initiative doc holds the outcome, constraints and epic list[\s\S]*epic detail grows in place[\s\S]*splits into a separate `Epic: <title>` doc[\s\S]*outgrows one section/i,
+    'the skill states the initiative and epic doc layout');
+  assert.match(text, /project `description` with `multica project update`/,
+    'the skill writes the destination pointer to the project description');
+  assert.match(text,
+    /shortcut that defers proper work must record the deferred item and its trigger[\s\S]*not allowed/i,
+    'a deferring shortcut records its deferred item and trigger');
+
+  const general = norm(read('factory/agents/general.md'));
+  assert.match(general, /`project` skill[\s\S]*define or update a project's desired state/i,
+    'general points at the project skill for chat invocation');
+  for (const file of ['factory/skills/idea/SKILL.md', 'factory/skills/change/SKILL.md']) {
+    const t = norm(read(file));
+    assert.match(t,
+      /project `description`[\s\S]*destination doc[\s\S]*which destination condition, initiative or epic the request serves/i,
+      `${file}: asks which destination condition, initiative or epic a request serves`);
+    assert.match(t, /`project` skill owns the destination and planning docs/,
+      `${file}: points at the project skill instead of restating its method`);
+  }
+  for (const file of ['factory/agents/spec.md', 'factory/agents/plan.md']) {
+    const t = norm(read(file));
+    assert.match(t, /destination (?:doc|\s+and epic docs)[\s\S]*initiative or epic doc/i,
+      `${file}: reads the destination and epic docs`);
+    assert.match(t, /`project` skill owns the destination and planning docs/,
+      `${file}: points at the project skill instead of restating its method`);
+  }
+  for (const file of ['factory/agents/review.md', 'factory/skills/review/SKILL.md']) {
+    const t = norm(read(file));
+    assert.match(t,
+      /destination invariant[\s\S]*unrecorded deferral[\s\S]*numbered finding[\s\S]*destination doc/i,
+      `${file}: checks cited destination invariants and reports unrecorded deferrals`);
+  }
+  for (const file of ['factory/agents/general.md', 'factory/skills/idea/SKILL.md',
+    'factory/skills/change/SKILL.md', 'factory/agents/spec.md', 'factory/agents/plan.md',
+    'factory/agents/review.md', 'factory/skills/review/SKILL.md']) {
+    const t = norm(read(file));
+    for (const method of ['deferral and known-shortcuts list',
+      'observable condition and verification', 'outgrows one section']) {
+      assert.ok(!t.includes(method), `${file}: points at the project skill instead of restating ${method}`);
+    }
+  }
+});
+
+test('the integration-parent rename is complete across briefs, columns, skills, docs, config and sync notes', () => {
+  const skill = cfg.skills.find(s => s.name === 'integration-parent');
+  assert.ok(skill, 'the integration-parent skill is declared');
+  assert.equal(skill.content, 'skills/integration-parent/SKILL.md');
+  assert.ok(existsSync(join(ROOT, 'factory/skills/integration-parent/SKILL.md')),
+    'the renamed skill file exists');
+  assert.ok(!existsSync(join(ROOT, 'factory/skills/epic/SKILL.md')),
+    'the old epic skill path is gone');
+  assert.ok(!cfg.skills.some(s => s.name === 'epic'), 'no epic skill is declared');
+  assert.ok(cfg.retire.skills.includes('epic'), 'legacy epic stays in the retired skill list');
+  assert.deepEqual([...(skill.agents ?? [])].sort(),
+    ['general', 'implement', 'merge', 'plan', 'review', 'rollout', 'spec', 'triage', 'verify'],
+    'the renamed skill keeps its nine actor bindings');
+  const raw = read('factory/skills/integration-parent/SKILL.md');
+  assert.match(raw, /^---\nname: integration-parent\ndescription: "[^"]+"\n---/);
+  assert.match(norm(raw), /shared brief's integration-parent rule/);
+
+  const files = [
+    'factory/agents/_shared.md', ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md', 'README.md', 'factory/README.md', 'AGENTS.md',
+  ];
+  for (const file of [...new Set(files)]) {
+    assert.doesNotMatch(read(file), /`epic` skill|skills\/epic/,
+      `${file}: points at integration-parent, not the renamed epic skill`);
+  }
+  for (const file of [
+    'factory/agents/_shared.md', 'factory/agents/triage.md', 'factory/agents/spec.md',
+    'factory/agents/plan.md', 'factory/agents/implement.md', 'factory/agents/review.md',
+    'factory/agents/verify.md', 'factory/agents/merge.md', 'factory/agents/rollout.md',
+    'factory/agents/general.md', 'factory/columns/triage.md', 'factory/columns/plan.md',
+    'factory/columns/implement.md', 'factory/columns/review.md', 'factory/columns/verify.md',
+    'factory/columns/merge.md', 'factory/columns/human_implement.md',
+    'factory/columns/human_merge.md', 'factory/skills/change/SKILL.md',
+    'README.md', 'factory/README.md', 'AGENTS.md',
+  ]) {
+    assert.match(norm(read(file)), /`integration-parent` skill/,
+      `${file}: points at the integration-parent skill`);
+  }
+  const sync = read('factory/sync.js');
+  assert.match(sync,
+    /legacy `epic`[\s\S]*undeclared[\s\S]*deleted[\s\S]*`integration-parent` is the declared factory-local skill/i,
+    'the sync note states legacy epic is undeclared and deleted while integration-parent is declared');
+  assert.match(norm(read('factory/README.md')),
+    /legacy `epic`[\s\S]*undeclared[\s\S]*deletes it[\s\S]*`integration-parent` is the declared factory-local skill/i,
+    'factory README matches the sync note');
+});
+
+test('the planning vocabulary and the colliding prose renames are in place', () => {
+  const shared = read('factory/agents/_shared.md');
+  const section = shared.slice(shared.indexOf('## Vocabulary'));
+  for (const [term, avoid] of [
+    ['destination', 'goal, vision, north star'],
+    ['domain', 'pillar, vertical'],
+    ['initiative', 'program, theme, workstream'],
+    ['epic', 'story, user story'],
+    ['checkpoint', 'phase, milestone'],
+  ]) {
+    const re = new RegExp(`^\\| ${term} \\|[^\\n]*\\| ${avoid} \\|$`, 'm');
+    assert.match(section, re, `${term}: vocabulary row and banned synonyms`);
+  }
+  assert.match(section, /^\| integration parent \|[^\n]*\| parent flow \|$/m,
+    'integration parent only bans parent flow');
+  assert.match(section,
+    /^\| integration parent \|[^\n]*epic is a planning unit[^\n]*not an integration parent[^\n]*$/m,
+    'integration parent distinguishes an epic planning unit from an integration parent');
+  for (const file of ['factory/skills/review/SKILL.md', 'factory/agents/review.md', 'factory/columns/review.md']) {
+    const text = norm(read(file));
+    assert.match(text, /Done-line questions|done-line questions/, `${file}: uses Done-line questions`);
+    assert.doesNotMatch(text, /goal questions/i, `${file}: no longer uses the colliding goal-questions heading`);
+  }
+  for (const file of ['factory/agents/_shared.md', 'factory/columns/plan.md', 'factory/columns/implement.md']) {
+    assert.doesNotMatch(norm(read(file)), /\bnon-goal\b/i, `${file}: uses plural non-goals`);
+  }
+  assert.match(norm(read('MIGRATION.md')), /the earlier drill/);
+  assert.doesNotMatch(norm(read('MIGRATION.md')), /Phase B drill/);
 });

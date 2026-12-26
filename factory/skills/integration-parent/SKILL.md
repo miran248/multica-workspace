@@ -1,5 +1,5 @@
 ---
-name: epic
+name: integration-parent
 description: "Use when a change ticket owns linked child tickets and stays the integration target under the normal Change flow: follow the shared integration-parent rule, split into children, and carry out the parent's parking, resume and conflict steps."
 ---
 

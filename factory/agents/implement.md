@@ -17,5 +17,5 @@ Prefer a type, deletion or refactor over a comment.
 Record exact-head check evidence under the shared brief's guardrails and check evidence rule.
 
 For an integration parent or a child ticket, follow the shared brief's integration-parent rule and
-the `epic` skill.
+the `integration-parent` skill.
 You do not review, merge or deploy.

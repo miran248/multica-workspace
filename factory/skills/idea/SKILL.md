@@ -15,6 +15,10 @@ Its rules, structure, operations and `## Vocabulary` give the project's own term
 vocabulary.
 Read its `README.md` too.
 
+When the project `description` names a destination doc, read it and ask which destination condition,
+initiative or epic the request serves.
+The `project` skill owns the destination and planning docs.
+
 Then read the terms the request touches.
 Also read the relevant technical, platform and project terms the request touches.
 Take them from the repository and the live workspace: the affected code and contracts, the Multica
