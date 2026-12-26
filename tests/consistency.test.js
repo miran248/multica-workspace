@@ -1664,11 +1664,16 @@ test('specialist reports point only at the collector protocol and reject prose t
   assert.equal(invocation.length, 1, 'the shared brief carries one specialist invocation instruction');
   assert.match(invocation[0], invokerInstruction,
     'the shared brief keeps the legitimate invoker mention instruction');
+  const allowedSpecialistSentences = [
+    /^A specialist reports its findings and does not move the ticket\.$/,
+    /^When `review` invokes a specialist, the specialist follows `## Collector protocol` for the report\.$/,
+  ];
   for (const paragraph of specialistParagraphs) {
-    const remainder = paragraph.replace(invokerInstruction, '');
-    assert.doesNotMatch(remainder,
-      /\bmention(?:s|ed|ing)?\b|\bmention:\/\/|\btags?\b|\bpings?\b|@you|\binvok(?:ing|er)(?: agent)?'?s? (?:mention )?link\b|open (?:your|its|their) (?:report|reply)/i,
-      `the shared brief: ${proseOffense}`);
+    const remainder = paragraph.replace(invokerInstruction, '').trim();
+    for (const sentence of remainder.split(/(?<=\.)\s+/).filter(Boolean)) {
+      assert.ok(allowedSpecialistSentences.some(pattern => pattern.test(sentence)),
+        `the shared brief: ${proseOffense}`);
+    }
   }
   assert.doesNotMatch(runConduct, /shared brief's `## Collector protocol`/,
     'the shared brief points directly at ## Collector protocol from its own specialist report instruction');
