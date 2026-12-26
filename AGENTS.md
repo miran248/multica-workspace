@@ -114,9 +114,11 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/prose.js` uses one recursive markdown walker over every markdown file except `CHANGELOG.md`;
   the plain-language, glossary and consistency checks all use it.
   `tests/config.test.js` checks the declaration invariants.
+  It also checks the zero-dependency posture, catalogue manifest, release metadata and declaration file sets.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
+  It also checks local links, documented commands and repository anonymity.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings

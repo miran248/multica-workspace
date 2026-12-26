@@ -29,7 +29,7 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   That is the shared contract, including the canonical `## Vocabulary` table, and the actor's own
   brief.
 - `skills/change/SKILL.md`: the factory-local `change` skill is bound only to `general`.
-- `skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`.
+- `factory/skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`.
 - `skills/review/SKILL.md`: the factory-local `review` skill is bound to `general` and `review`, with
   the exact-head check-evidence and guardrail-finding method.
 - `skills/integration-parent/SKILL.md`: the factory-local `integration-parent` skill is bound to
@@ -456,23 +456,6 @@ That includes the legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multi
 `to-spec`, `to-tickets`, `wayfinder`).
 The legacy `epic` name is undeclared; sync deletes it.
 `integration-parent` is the declared factory-local skill.
-The factory-local `change` skill is bound only to `general`.
-The factory-local `idea` skill is bound only to `general`, and its method lives in
-`factory/skills/idea/SKILL.md`.
-The factory-local `review` skill is bound to `general` and `review`, so the review method can run in
-chat or in the review column.
-The factory-local `integration-parent` skill is bound to `general` `triage` `spec` `plan` `implement`
-`review` `verify` `merge` and `rollout`, and owns the integration-parent method with no new column
-or actor.
-The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
-destination-doc method in `factory/skills/project/SKILL.md`.
-
-The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns the
-replacement method for illegal states, duplication and reinvention.
-The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` `verify` and
-`quality`, and owns the method for imposed extreme targets.
-The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and `docs`,
-and owns the method for replacing mechanically enforceable agent-facing rules with checks.
 
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat.
 Owner/admin-reserved workspace operations are the human's.

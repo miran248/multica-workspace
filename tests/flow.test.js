@@ -1294,7 +1294,7 @@ test('amendments record a reasoned change and material rows require approval', (
       /amendment A-1 in ## Amendments is material and has no human approval/,
       `placeholder approval "${placeholder}" is refused`);
   }
-  assert.equal(checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: 'miran comment 42' })}\n`).ok, true);
+  assert.equal(checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: 'human comment 42' })}\n`).ok, true);
   assert.throws(() => checkBaseline(`${withBaseline.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ digest: 'sha256:nope' })}\n`),
     /malformed digest for amendment A-1 in ## Amendments/);
   assert.throws(() => parseAmendments(`${withBaseline}\n## Amendments\n\n${row()}\n- A-1: duplicate — reason: x — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n`),
