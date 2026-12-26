@@ -1376,29 +1376,79 @@ test('the audit-context skill is declared for its five actors and its method has
     'audit-context binds general, plan, implement, review and docs');
   assert.match(skill.description, /agent-facing text/i);
   assert.match(skill.description,
-    /inventory[\s\S]*classify[\s\S]*convert with red\/green evidence[\s\S]*removal probe/i,
-    'the description names the trigger and the inventory-to-proof method');
+    /inventory[\s\S]*conflict pass[\s\S]*classify[\s\S]*convert with red\/green evidence[\s\S]*removal probe/i,
+    'the description names the trigger, the conflict pass and the inventory-to-proof method');
 
   const raw = read('factory/skills/audit-context/SKILL.md');
   assert.match(raw, /^---\nname: audit-context\ndescription: "[^"]+"\n---/);
   const text = norm(raw);
   assert.match(text,
-    /inventory, classify, convert with red\/green evidence, then run a removal probe for every retained normative rule/i,
-    'the method states inventory, classify, red/green conversion and removals in order');
-  assert.match(text,
-    /three classes[\s\S]*mechanically enforceable[\s\S]*navigational current truth[\s\S]*duplicated, stale or redundant/i,
-    'the skill defines the three claim classes');
+    /inventory, conflict pass, classify, convert with red\/green evidence, then run a removal probe for every retained normative rule/i,
+    'the method states inventory, the conflict pass, classify, red/green conversion and removals in order');
+
+  const conflict = text.slice(text.indexOf('## Conflict pass'), text.indexOf('## Classify'));
+  assert.ok(conflict.length > 0, 'the skill defines a Conflict pass before Classify');
+  assert.match(conflict,
+    /After inventory, compare claims that cover the same rule, behavio(?:u)?r or case across artifacts/i,
+    'the conflict pass compares overlapping claims after inventory');
+  assert.match(conflict,
+    /A conflict is two normative claims that cannot both be obeyed or give opposite instructions for the same case/i,
+    'the conflict pass defines a conflict');
+  assert.match(conflict, /Resolve each conflict by the shared brief's `## Rule precedence` order/i,
+    'the conflict pass resolves conflicts through rule precedence');
+  assert.match(conflict, /human decision/i,
+    'the conflict pass falls back to a human decision');
+  assert.match(conflict, /ask the human under the shared brief's asking rule or waiting rule/i,
+    'the human decision uses the shared asking or waiting rule');
+  assert.match(conflict, /Retire the losing claim/i,
+    'the conflict pass retires one side');
+  assert.match(conflict,
+    /consistency check[\s\S]*fails if the retired claim returns/i,
+    'the retired claim has a consistency check that fails if it returns');
+
   const classify = text.slice(text.indexOf('## Classify'),
     text.indexOf('## Convert with red/green evidence'));
+  for (const className of [
+    'mechanically enforceable', 'navigational current truth', 'duplicated or redundant', 'stale',
+    'conflicting', 'ambiguous or underspecified', 'judgment-only runtime-bound',
+    'dangling or orphaned reference', 'misplaced home', 'retained machine contract',
+  ]) {
+    assert.match(classify, new RegExp(`\\*\\*${className}\\*\\*`),
+      `the Classify section defines the ${className} class`);
+  }
+  assert.doesNotMatch(text, /three classes/i, 'the skill no longer claims only three classes');
+  assert.doesNotMatch(classify, /duplicated, stale or redundant/i,
+    'stale is split out of the duplicated class');
   assert.match(classify,
     /mechanically enforceable\*\*: a type, compiler check, lint rule, test, schema, codemod or deleted legacy path/,
     'the mechanical class names the executable enforcement');
+  assert.match(classify,
+    /conflicting\*\*: two normative claims cannot both be obeyed or give opposite instructions for the same case/i,
+    'the conflicting class carries the defined conflict');
+  assert.match(classify,
+    /ambiguous or underspecified\*\*:[^\n]*(?:more than one reasonable reading|lacks)/i,
+    'the ambiguous or underspecified class names its defect');
+  assert.match(classify,
+    /judgment-only runtime-bound\*\*:[\s\S]*recorded exception with the reason/i,
+    'judgment-only runtime-bound claims stay as recorded exceptions with the reason');
+  assert.match(classify,
+    /dangling or orphaned reference\*\*:[\s\S]*missing, renamed or unreachable/i,
+    'dangling or orphaned references are repaired or deleted');
+  assert.match(classify,
+    /misplaced home\*\*:[\s\S]*single home and point/i,
+    'misplaced homes move to their single home and point there');
+  assert.match(classify,
+    /retained machine contract\*\*:[\s\S]*byte-identical/i,
+    'retained machine contracts stay byte-identical');
+  assert.match(classify,
+    /stale\*\*:[\s\S]*no longer matches current truth[\s\S]*update it to current truth or delete it/i,
+    'the stale class updates or deletes claims that no longer match current truth');
   assert.match(text, /Delete the prose claim and point at the enforcing check/i,
     'converted prose is deleted and points at the check');
   assert.match(text, /Navigational current-truth claims stay single-homed with pointers/i,
     'navigational claims stay single-homed with pointers');
-  assert.match(text, /Delete duplicated, stale or redundant claims or collapse them to a pointer/i,
-    'duplicated, stale or redundant claims are deleted or collapsed');
+  assert.match(classify, /Delete duplicated or redundant claims or collapse them to a pointer/i,
+    'duplicated or redundant claims are deleted or collapsed');
   const convert = text.slice(text.indexOf('## Convert with red/green evidence'),
     text.indexOf('## Removal probe'));
   assert.match(convert,
@@ -1408,13 +1458,16 @@ test('the audit-context skill is declared for its five actors and its method has
     'the Convert section does not repeat the enforcement list');
   assert.doesNotMatch(convert, /single-homed with pointers|collapse them to a pointer/i,
     'the Convert section points back to Classify instead of repeating class handling');
+  assert.match(convert, /Handle every other class as the Classify section and Conflict pass state/i,
+    'the Convert section points back to Classify and the Conflict pass for other classes');
   assert.match(convert,
     /Show red\/green evidence under the shared brief's guardrails and check evidence rule/,
     'red/green evidence points at the shared guardrails and check evidence rule');
   assert.doesNotMatch(text, /`tdd` skill/i,
     'the skill does not point at tdd, which plan, review and docs do not receive');
-  assert.match(text, /A read-only actor stops after inventory and classification and reports the gaps/i,
-    'a read-only actor stops after classification and reports gaps');
+  assert.match(text,
+    /A read-only actor stops after inventory, conflict pass and classification and reports the gaps/i,
+    'a read-only actor stops after the conflict pass and classification and reports gaps');
   assert.match(text,
     /Record each artifact path and purpose in the ticket body, or the chat reply when no ticket exists/i,
     'inventory evidence lands in the ticket body or chat reply');
@@ -1426,27 +1479,37 @@ test('the audit-context skill is declared for its five actors and its method has
     'a mechanical failure converts the rule to a guardrail');
   assert.match(text, /If nothing fails without the rule, delete it/i);
   assert.match(text,
-    /unenforceable safety, human-lane and host-boundary boundaries as retained exceptions with the reason recorded/i,
-    'safety, human-lane and host-boundary rules stay as retained exceptions');
+    /judgment-only runtime-bound claims, unenforceable safety, human-lane and host-boundary boundaries, and retained machine contracts as recorded exceptions with the reason/i,
+    'judgment-only runtime-bound claims, safety, human-lane, host-boundary and machine-contract exceptions stay recorded with the reason');
   assert.match(text,
-    /shared brief's guardrails and check evidence rule[\s\S]*one-home rule enforced by `tests\/consistency\.test\.js`[\s\S]*current-state and repository-knowledge rules/i,
+    /shared brief's guardrails and check evidence rule[\s\S]*shared brief's `## Rule precedence` order[\s\S]*one-home rule enforced by `tests\/consistency\.test\.js`[\s\S]*current-state and repository-knowledge rules/i,
     'the skill builds on the canonical rules by pointer');
+  assert.match(text,
+    /audit evidence table[\s\S]*every retained normative rule[\s\S]*not a representative subset/i,
+    'the audit evidence table classifies every retained normative rule, not a representative subset');
+  assert.match(text,
+    /per-rule evidence table[\s\S]*rule id[\s\S]*class[\s\S]*probe command and outcome or the recorded exception reason/i,
+    'each evidence row carries an id, a class and a probe or exception reason');
   assert.match(text,
     /per-rule evidence table in the ticket body, or the chat reply when no ticket exists[\s\S]*Do not commit a probe harness or a permanent audit report/i,
     'evidence stays in the ticket body or chat reply with no committed probe harness or report');
 
-  for (const file of ['factory/agents/general.md', 'factory/columns/plan.md',
-    'factory/columns/implement.md', 'factory/skills/review/SKILL.md', 'factory/agents/docs.md']) {
+  const pointerFiles = ['factory/agents/general.md', 'factory/columns/plan.md',
+    'factory/columns/implement.md', 'factory/skills/review/SKILL.md', 'factory/agents/docs.md'];
+  for (const file of pointerFiles) {
     assert.match(norm(read(file)), /`audit-context` skill/,
       `${file}: points at the audit-context skill`);
     assert.doesNotMatch(norm(read(file)),
-      /removal probe|navigational current truth|convert with red\/green evidence/i,
-      `${file}: points at the audit-context skill instead of restating its method`);
+      /conflict pass|three classes|claim classes|removal probe|navigational current truth|convert with red\/green evidence|judgment-only runtime-bound|dangling or orphaned|misplaced home|retained machine contract|ambiguous or underspecified/i,
+      `${file}: points at the audit-context skill instead of restating its method or classes`);
   }
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.match(norm(read(file)),
       /`audit-context` skill is bound to `general` `plan` `implement` `review` and `docs`/,
       `${file}: states the audit-context bindings`);
+    assert.doesNotMatch(norm(read(file)),
+      /conflict pass|judgment-only runtime-bound|dangling or orphaned|misplaced home|retained machine contract|ambiguous or underspecified/i,
+      `${file}: points at the audit-context skill instead of restating its classes or conflict pass`);
   }
 });
 
