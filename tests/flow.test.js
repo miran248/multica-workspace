@@ -7,9 +7,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   canonicalGuardInstruction,
+  captureBaseline,
+  checkBaseline,
   computeDestination,
   desiredWakeups,
   outcomesFor,
+  parseAcceptance,
+  parseAmendments,
+  parseBaseline,
   parseFields,
 } from '../factory/flow.js';
 
@@ -26,7 +31,10 @@ const FIELDS = (over = {}) => {
   return `## Fields\n\n- lane: ${f.lane}\n- risk: ${f.risk}\n- deploy: ${f.deploy}\n` +
     `- verify: ${f.verify}\n- implement: ${f.implement}\n- merge: ${f.merge}\n` +
     `- merge_mode: ${f.merge_mode}\n\n` +
-    `## Request\n\nDo the change.\n`;
+    `## Request\n\nDo the change.\n\n` +
+    `## Decisions\n\nKeep the change.\n\n` +
+    `## Plan\n\nDo the step.\n\n` +
+    `## Acceptance\n\n- AC-1: The change is delivered. — check: \`npm test\`\n`;
 };
 
 const HEADER = /^\[factory-wakeup:[^\s\]]+ authority=(wakeup|column)\]/;
@@ -71,6 +79,7 @@ test('computeDestination covers every outcome × field combination with field-to
     ['merge', 'already-merged', 'DONE_OR_ROLLOUT'],
     ['merge', 'main-merged', 'review'],
     ['merge', 'base-merged', 'review'],
+    ['merge', 'base-merged-clean', 'REVIEW_SATISFIED'],
     ['merge', 'conflict', 'IMPLEMENT'],
     ['merge', 'checks-failed', 'IMPLEMENT'],
     ['merge', 'invalid', 'IMPLEMENT'],
@@ -1170,4 +1179,218 @@ test('field rejects unknown keys, invalid values and a missing reason before wri
   assert.throws(() => f.run(['field', 't-1', 'set', 'risk', 'high']),
     err => /--reason/.test(String(err.stderr || err.message)));
   assert.ok(!f.state().calls.some(c => c.includes('issue update')));
+});
+
+// ---------- baseline, amendments and acceptance ----------
+
+import { createHash } from 'node:crypto';
+
+const normalize = s => s.normalize('NFC').replace(/\s+/g, ' ').trim();
+const digestOf = (label, a, b) => createHash('sha256')
+  .update(`## ${label[0]}\n${normalize(a)}\n## ${label[1]}\n${normalize(b)}`, 'utf8').digest('hex');
+
+function sections({ request = 'Do the change.', decisions = 'Keep the change.', plan = 'Do the step.', acceptance = '- AC-1: The change is delivered. — check: `npm test`', extra = '' } = {}) {
+  return `${FIELDS().split('\n\n## Request')[0]}\n\n## Request\n\n${request}\n\n## Decisions\n\n${decisions}\n\n## Plan\n\n${plan}\n\n## Acceptance\n\n${acceptance}\n${extra}`;
+}
+
+function baselineFor(body, pairs = ['request-decisions', 'plan-acceptance']) {
+  return captureBaseline(body, pairs).description;
+}
+
+test('baseline digests follow the normalized SHA-256 pair shape', () => {
+  const body = sections();
+  const captured = captureBaseline(body, ['request-decisions', 'plan-acceptance']);
+  assert.equal(captured.changed, true);
+  assert.equal(captured.digests['request-decisions'],
+    `sha256:${digestOf(['Request', 'Decisions'], 'Do the change.', 'Keep the change.')}`);
+  assert.equal(captured.digests['plan-acceptance'],
+    `sha256:${digestOf(['Plan', 'Acceptance'], 'Do the step.', '- AC-1: The change is delivered. — check: `npm test`')}`);
+  assert.match(captured.description, /## Baseline\n\n- request-decisions: sha256:[0-9a-f]{64}\n- plan-acceptance: sha256:[0-9a-f]{64}/);
+  assert.equal(captureBaseline(captured.description, ['request-decisions', 'plan-acceptance']).changed, false,
+    'a second capture is idempotent');
+});
+
+test('baseline normalization is invariant to whitespace and NFC and sensitive to token changes', () => {
+  const base = sections();
+  const baseDigests = captureBaseline(base, ['request-decisions', 'plan-acceptance']).digests;
+  const variants = [
+    sections({ request: '  Do   the\n\nchange.  ', decisions: 'Keep the   change.', plan: 'Do\nthe step.' }),
+    sections({ request: 'Do the change.', decisions: 'Keep the change.', plan: 'Do the step.', acceptance: '- AC-1:   The change is delivered.   —   check:   `npm test`' }),
+    sections({ request: 'Do\u00a0the change.', decisions: 'Keep\u00a0the change.', plan: 'Do\u00a0the step.' }),
+  ];
+  for (const variant of variants) {
+    assert.deepEqual(captureBaseline(variant, ['request-decisions', 'plan-acceptance']).digests, baseDigests);
+    assert.equal(checkBaseline(baselineFor(base)).ok, true);
+  }
+  const reflow = baselineFor(base).replace('Do the change.', '  Do   the\n\nchange.  ');
+  assert.equal(checkBaseline(reflow).ok, true, 'checkBaseline passes on a whitespace-only reflow');
+  const changed = sections({ request: 'Do the other change.' });
+  const changedDigests = captureBaseline(changed, ['request-decisions', 'plan-acceptance']).digests;
+  assert.notEqual(changedDigests['request-decisions'], baseDigests['request-decisions'],
+    'a token change changes the request-decisions digest');
+  assert.equal(changedDigests['plan-acceptance'], baseDigests['plan-acceptance'],
+    'a Request change leaves the plan-acceptance digest alone');
+  const nfcBodies = ['Café', 'Cafe\u0301'].map(word => sections({ request: `Change ${word}.` }));
+  assert.equal(captureBaseline(nfcBodies[0], ['request-decisions']).digests['request-decisions'],
+    captureBaseline(nfcBodies[1], ['request-decisions']).digests['request-decisions'],
+    'NFC normalization makes composed and decomposed forms equal');
+});
+
+test('baseline check fails closed with the offending section or row named', () => {
+  const body = sections();
+  const withBaseline = baselineFor(body);
+  assert.equal(checkBaseline(withBaseline).ok, true);
+  assert.throws(() => checkBaseline(body), /missing ## Baseline block/);
+  assert.throws(() => checkBaseline(withBaseline.replace('Do the change.', 'Do another change.')),
+    /unrecorded change in ## Request \/ ## Decisions/);
+  assert.throws(() => checkBaseline(withBaseline.replace(/request-decisions: sha256:[0-9a-f]{64}/, 'request-decisions: not-a-digest')),
+    /malformed digest for request-decisions in ## Baseline/);
+  assert.throws(() => checkBaseline(`${withBaseline}\n## Amendments\n\n- A-1: broken row\n`),
+    /malformed amendment row A-1 in ## Amendments/);
+});
+
+test('acceptance ids are unique and ascending and vague checks fail', () => {
+  assert.deepEqual(parseAcceptance(sections()), [
+    { id: 'AC-1', n: 1, criterion: 'The change is delivered.', check: '`npm test`' },
+  ]);
+  assert.equal(parseAcceptance(sections({ acceptance: '- AC-1: One. — check: inspect: README.md and AGENTS.md' }))[0].check,
+    'inspect: README.md and AGENTS.md');
+  assert.throws(() => parseAcceptance(sections({ acceptance: '- AC-2: First. — check: `npm test`\n- AC-1: Out of order. — check: `npm test`' })),
+    /AC-1 in ## Acceptance must be unique and ascending/);
+  assert.equal(parseAcceptance(sections({ acceptance: '- AC-1: One. — check: `npm test`\n- AC-3: Gap. — check: `npm test`' })).length, 2,
+    'ascending ids remain valid without a contiguous gap check');
+  assert.throws(() => parseAcceptance(sections({ acceptance: '- AC-1: One. — check: looks good' })),
+    /acceptance criterion AC-1 in ## Acceptance has a vague check/);
+  assert.throws(() => parseAcceptance(sections({ acceptance: '- AC: missing id — check: `npm test`' })),
+    /malformed acceptance row in ## Acceptance/);
+  assert.throws(() => parseAcceptance(sections({ acceptance: '- AC-1: One. — check: inspect:' })),
+    /acceptance criterion AC-1 in ## Acceptance has an empty or vague inspect clause/);
+  assert.throws(() => parseAcceptance(sections({ acceptance: '' })),
+    /## Acceptance has no acceptance criteria/);
+});
+
+test('amendments record a reasoned change and material rows require approval', () => {
+  const body = sections();
+  const withBaseline = baselineFor(body);
+  const changedNoBaseline = sections({ request: 'Do the amended change.' });
+  const newDigest = captureBaseline(changedNoBaseline, ['request-decisions']).digests['request-decisions'];
+  const changed = withBaseline.replace('Do the change.', 'Do the amended change.');
+  const row = (over = {}) => `- A-1: ${over.change ?? 'Clarify the request.'} — reason: ${over.reason ?? 'Matches the review.'} — pair: request-decisions — material: ${over.material ?? 'no'} — approved: ${over.approved ?? 'none'} — digest: ${over.digest ?? newDigest}`;
+  const amended = `${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row()}\n`;
+  const result = checkBaseline(amended);
+  assert.equal(result.ok, true);
+  assert.equal(parseAmendments(amended)[0].id, 'A-1');
+  assert.equal(parseAmendments(amended)[0].material, 'no');
+  assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ reason: '' })}\n`),
+    /amendment A-1 in ## Amendments is missing a reason/);
+  assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes' })}\n`),
+    /amendment A-1 in ## Amendments is material and has no human approval/);
+  assert.equal(checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: 'miran comment 42' })}\n`).ok, true);
+  assert.throws(() => checkBaseline(`${withBaseline.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ digest: 'sha256:nope' })}\n`),
+    /malformed digest for amendment A-1 in ## Amendments/);
+  assert.throws(() => parseAmendments(`${withBaseline}\n## Amendments\n\n${row()}\n- A-1: duplicate — reason: x — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n`),
+    /amendment id A-1 in ## Amendments must be unique and increasing/);
+  assert.throws(() => parseAmendments(`${withBaseline}\n## Amendments\n\n- A-2: second — reason: x — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n- A-1: first — reason: y — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n`),
+    /amendment id A-1 in ## Amendments must be unique and increasing/);
+});
+
+test('route captures baseline digests for spec go-*, plan complete and fast-lane implement', () => {
+  const spec = fixture(stateWith({
+    issue: { status: 'spec', description: FIELDS({ lane: 'design' }) },
+  }));
+  const go = spec.run(['route', 't-1', 'go-plan']);
+  assert.equal(go.to, 'plan');
+  let state = spec.state();
+  assert.equal(state.issue.status, 'plan');
+  const baseline = parseBaseline(state.issue.description);
+  assert.ok(baseline['request-decisions']);
+  assert.equal(baseline['plan-acceptance'], undefined, 'spec go captures only request-decisions');
+  assert.ok(state.calls.some(c => c.includes('issue update t-1 --description-file')));
+  assert.ok(state.calls.some(c => c.includes('--description-base-revision 1')));
+  assert.ok(state.issue.description.includes('## Acceptance'), 'unrelated sections stay intact');
+  assert.equal(checkBaseline(state.issue.description).ok, true);
+
+  const plan = spec.run(['route', 't-1', 'complete']);
+  assert.equal(plan.to, 'implement');
+  state = spec.state();
+  assert.equal(parseBaseline(state.issue.description)['request-decisions'], baseline['request-decisions']);
+  assert.ok(parseBaseline(state.issue.description)['plan-acceptance']);
+  assert.equal(checkBaseline(state.issue.description).ok, true);
+
+  const fast = fixture(stateWith({ issue: { status: 'implement', description: FIELDS() } }));
+  const green = fast.run(['route', 't-1', 'green']);
+  assert.equal(green.to, 'review');
+  const fastBaseline = parseBaseline(fast.state().issue.description);
+  assert.ok(fastBaseline['request-decisions']);
+  assert.ok(fastBaseline['plan-acceptance']);
+  assert.equal(checkBaseline(fast.state().issue.description).ok, true);
+
+  const fastNoPlan = fixture(stateWith({
+    issue: {
+      status: 'implement',
+      description: FIELDS().replace(/## Plan\n\nDo the step\.\n\n/, ''),
+    },
+  }));
+  assert.equal(fastNoPlan.run(['route', 't-1', 'green']).to, 'review');
+  assert.ok(parseBaseline(fastNoPlan.state().issue.description)['plan-acceptance'],
+    'a fast-lane change with no ## Plan section still captures plan-acceptance');
+});
+
+test('baseline capture preserves unrelated blocks, is idempotent and refuses an unrecorded edit', () => {
+  const body = `${sections({ extra: '\n## Notes\n\nKeep this block.\n' })}`;
+  const f = fixture(stateWith({
+    issue: { description: body },
+  }));
+  const first = f.run(['baseline', 'capture', 't-1', 'both']);
+  assert.equal(first.status, 'applied');
+  const afterFirst = f.state();
+  assert.ok(afterFirst.issue.description.includes('## Notes\n\nKeep this block.'), 'unrelated block preserved');
+  assert.match(afterFirst.issue.description, /## Baseline/);
+  assert.equal(afterFirst.issue.description_revision, 2);
+  assert.ok(afterFirst.calls.some(c => c.includes('--description-base-revision 1')));
+  assert.deepEqual(f.state().files.length, 1);
+
+  const callsBefore = f.state().calls.length;
+  const second = f.run(['baseline', 'capture', 't-1', 'both']);
+  assert.equal(second.status, 'configured');
+  assert.deepEqual(second.operations, []);
+  assert.equal(f.state().calls.filter(c => c.includes('issue update')).length, 1,
+    'second capture writes nothing');
+  assert.ok(f.state().calls.length > callsBefore);
+
+  const state = f.state();
+  state.issue.description = state.issue.description.replace('Do the change.', 'Do the edited change.');
+  state.calls = [];
+  f.saveState(state);
+  assert.throws(() => f.run(['baseline', 'capture', 't-1', 'both']),
+    err => /conflicting body edit in ## Request \/ ## Decisions/.test(String(err.stderr || err.message)));
+  assert.ok(!f.state().calls.some(c => c.includes('issue update')),
+    'an unrecorded body edit is not captured over');
+
+  const changed = sections({ request: 'Do the edited change.' });
+  const newDigest = captureBaseline(changed, ['request-decisions']).digests['request-decisions'];
+  state.issue.description = `${state.issue.description.replace(/\s+$/, '')}\n\n## Amendments\n\n- A-1: Clarify the request. — reason: review finding. — pair: request-decisions — material: no — approved: none — digest: ${newDigest}\n`;
+  f.saveState(state);
+  assert.equal(f.run(['baseline', 'capture', 't-1', 'both']).status, 'configured',
+    'a recorded amendment makes the edit acceptable without overwriting the baseline');
+  assert.equal(f.run(['baseline', 'check', 't-1']).ok, true);
+
+  const material = fixture(stateWith({
+    issue: {
+      description: `${state.issue.description.replace(/\s+$/, '')}\n- A-2: Material change. — reason: needed. — pair: request-decisions — material: yes — approved: none — digest: ${newDigest}\n`,
+    },
+  }));
+  assert.throws(() => material.run(['baseline', 'check', 't-1']),
+    err => /amendment A-2 in ## Amendments is material and has no human approval/.test(String(err.stderr || err.message)));
+});
+
+test('computeDestination routes base-merged-clean to verify when verify runs and keeps merge otherwise', () => {
+  const fields = { lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge: 'agent', merge_mode: 'squash' };
+  assert.equal(computeDestination('merge', 'base-merged-clean', fields), 'merge',
+    'equal patch-id with no verify continues preflight in merge');
+  assert.equal(computeDestination('merge', 'base-merged-clean', { ...fields, verify: 'yes' }), 'verify',
+    'equal patch-id routes to verify when verify runs');
+  assert.equal(computeDestination('merge', 'base-merged-clean', { ...fields, merge: 'human' }), 'human_merge');
+  assert.equal(computeDestination('merge', 'base-merged', fields), 'review',
+    'a different patch-id keeps base-merged as a full review round');
 });

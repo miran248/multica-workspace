@@ -1,28 +1,18 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-/** Markdown files in scope for the plain-language checks. CHANGELOG.md is released history. */
+/** Every markdown file in the repository tree except released history in CHANGELOG.md. */
 export function markdownSurfaces(root) {
   const out = [];
-  const add = path => { if (path.endsWith('.md')) out.push(path); };
-  for (const name of ['AGENTS.md', 'README.md', 'MIGRATION.md', 'factory/README.md', 'factory/sync.md']) {
-    add(join(root, name));
-  }
-  for (const dir of ['factory/agents', 'factory/columns']) {
-    for (const entry of readdirSync(join(root, dir))) {
-      if (entry.endsWith('.md')) add(join(root, dir, entry));
-    }
-  }
   const walk = dir => {
     for (const entry of readdirSync(dir)) {
-      if (entry === 'node_modules' || entry === '.git') continue;
+      if (entry === 'node_modules' || entry === '.git' || entry === '.local') continue;
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) walk(full);
-      else if (entry.endsWith('.md')) add(full);
+      else if (entry.endsWith('.md') && entry !== 'CHANGELOG.md') out.push(full);
     }
   };
-  walk(join(root, 'factory/skills'));
-  walk(join(root, 'skills'));
+  walk(root);
   return out.sort();
 }
 

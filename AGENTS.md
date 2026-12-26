@@ -24,6 +24,8 @@ They apply to briefs, columns, skills, docs, ticket bodies, comments and replies
 They also apply to human-facing script help, error and instruction text.
 Machine-consumed strings stay byte-identical: headers, markers, status keys, outcome tokens,
 field keys, commands, flags, paths, mention forms and the commit and PR title convention.
+When two rules conflict, follow the shared brief's `## Rule precedence` order in
+[factory/agents/_shared.md](factory/agents/_shared.md).
 
 ### Principles
 
@@ -108,16 +110,22 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `wake`, `guard`) and its pure tables.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
+  `tests/prose.js` uses one recursive markdown walker over every markdown file except `CHANGELOG.md`;
+  the plain-language, glossary and consistency checks all use it.
   `tests/config.test.js` checks the declaration invariants.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
+  It covers the precedence order, baseline, amendments, acceptance criteria, review state,
+  collector protocol and `just baseline check <ticket>`.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
   in longer files, the rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
   field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-  PR and relation watchers and stopping and waiting. Column and actor briefs point at them.
+  PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+  baseline, amendments, acceptance criteria, review state and the collector protocol.
+  Column and actor briefs point at them.
 - The live `merge` field defaults to `agent`. Only `merge: human`, set with
   `just field <ticket> set merge human --reason <text>`, routes a merge outcome to `human_merge`.
   `merge: agent` lets the `merge` actor land a verified change autonomously.
@@ -138,7 +146,11 @@ in longer files, this rulebook's single home and the no-certification rule.
   fields-block writer behind `just field <ticket> set <key> <value> --reason <text>`. The pure
   desired-wakeup table behind the wakeup reconciler `just wake <ticket>` lives there too.
   `just route` calls that reconciler after every move. The failure guard is the `guard` row, and
-  `just guard <ticket-id>` remains its alias.
+  `just guard <ticket-id>` remains its alias. `just baseline capture <ticket> <pair>` records a
+  baseline digest and `just baseline check <ticket>` verifies the baseline chain, amendment rows and
+  acceptance criteria. `spec` `go-*` and `plan` `complete` routes capture their pair; the fast lane
+  captures both before editing. `review`, `verify` and `merge` preflight run `just baseline check`.
+  The `merge` route adds `base-merged-clean` for an equal stable patch-id with green checks.
 
   The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure
   routes follow the shared brief's persistent PR and relation watcher rule. Every generated wakeup

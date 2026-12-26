@@ -7,14 +7,19 @@
  *    merge closure.
  *    desiredWakeups(ticketState) — the factory-owned wakeup rules derived from live ticket state.
  *    parseFields(description), updateFieldsBlock(description, key, value, reason).
+ *    parseBaseline(description), parseAcceptance(description), parseAmendments(description),
+ *    checkBaseline(description), captureBaseline(description, pairs).
  *
  *  CLI:
  *    route <ticket> <outcome> [--help]
  *    field <ticket> set <key> <value> --reason <text>
+ *    baseline capture <ticket> [request-decisions|plan-acceptance|both]
+ *    baseline check <ticket>
  *    wake <ticket>
  *    guard <ticket>    (the guard row of the wakeup table; kept as the `just guard` alias)
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +29,8 @@ const CLI = process.env.MULTICA_CLI_PATH || 'multica';
 
 const USAGE = `usage: node factory/flow.js route <ticket> <outcome>
        node factory/flow.js field <ticket> set <key> <value> --reason <text>
+       node factory/flow.js baseline capture <ticket> [request-decisions|plan-acceptance|both]
+       node factory/flow.js baseline check <ticket>
        node factory/flow.js wake <ticket>
        node factory/flow.js guard <ticket>
 
@@ -31,6 +38,8 @@ route moves a ticket with multica issue status to the destination its outcome to
 from the live fields block, refusing an integration parent advancing while any child is open,
 then reconciles its factory-owned wakeups.
 field validates and writes one live fields-block key with a one-line reason in the ticket body.
+baseline capture writes the digested baseline pair and refuses an unrecorded spec edit.
+baseline check verifies the digest chain, amendments, acceptance ids and proving checks.
 wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
 pr-conflicts and pr-merged watchers for every open or draft linked PR, pr-checks only in merge or
 verify, the children-done and issue-done relation watchers, and no stale or duplicate rules.
@@ -121,6 +130,276 @@ function sectionLines(description, title) {
   return range.lines.slice(range.headingIndex + 1, range.end)
     .filter(l => !l.fenced)
     .map(l => l.text);
+}
+
+/** Raw fence-aware section body up to the next unfenced level-2 heading. */
+function sectionBody(description, title) {
+  const range = sectionRange(description, title);
+  if (!range) return null;
+  return range.lines.slice(range.headingIndex + 1, range.end)
+    .map(l => l.text)
+    .join('\n');
+}
+
+function normalizeSpecText(text) {
+  return (text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
+function sha256Hex(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+const BASELINE_PAIRS = {
+  'request-decisions': {
+    label: '## Request / ## Decisions',
+    sections: ['Request', 'Decisions'],
+    payload: (a, b) => `## Request\n${a}\n## Decisions\n${b}`,
+  },
+  'plan-acceptance': {
+    label: '## Plan / ## Acceptance',
+    sections: ['Plan', 'Acceptance'],
+    payload: (a, b) => `## Plan\n${a}\n## Acceptance\n${b}`,
+  },
+};
+const DIGEST_VALUE = /^sha256:([0-9a-f]{64})$/;
+
+function pairDigest(description, pair) {
+  const spec = BASELINE_PAIRS[pair];
+  if (!spec) throw new Error(`unknown baseline pair "${pair}"`);
+  const [first, second] = spec.sections.map(name => {
+    const body = sectionBody(description, name);
+    return normalizeSpecText(body ?? '');
+  });
+  return `sha256:${sha256Hex(spec.payload(first, second))}`;
+}
+
+function allPairDigests(description) {
+  const out = {};
+  for (const pair of Object.keys(BASELINE_PAIRS)) out[pair] = pairDigest(description, pair);
+  return out;
+}
+
+// ---------- baseline, acceptance, amendments ----------
+
+export function parseBaseline(description) {
+  const lines = sectionLines(description, 'Baseline');
+  if (lines === null) throw new Error('missing ## Baseline block in the ticket body');
+  const entries = {};
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^[-*]\s+(request-decisions|plan-acceptance)\s*:\s*(\S+)\s*$/.exec(line);
+    if (!m) throw new Error(`malformed ## Baseline line: ${line}`);
+    const [, pair, value] = m;
+    if (Object.hasOwn(entries, pair)) {
+      throw new Error(`duplicate ${pair} entry in ## Baseline`);
+    }
+    if (!DIGEST_VALUE.test(value)) {
+      throw new Error(`malformed digest for ${pair} in ## Baseline: ${value}`);
+    }
+    entries[pair] = value;
+  }
+  if (Object.keys(entries).length === 0) {
+    throw new Error('missing baseline digest entries in ## Baseline');
+  }
+  return entries;
+}
+
+const VAGUE_CHECKS = new Set([
+  'looks good', 'looks fine', 'looks ok', 'looks right', 'seems good', 'seems fine',
+  'ok', 'okay', 'good', 'fine', 'none', 'n/a', 'na', 'manual', 'manually', 'manual check',
+  'check manually', 'review', 'reviewed', 'verified', 'yes', 'no', 'pass', 'passes', 'works',
+  'should work', 'tbd', 'todo', 'as expected', 'works as expected',
+]);
+
+function checkVague(check) {
+  const value = check.trim();
+  if (!value) return 'has no check';
+  if (/^inspect\s*:/i.test(value)) {
+    const rest = value.replace(/^inspect\s*:/i, '').trim();
+    if (!rest || VAGUE_CHECKS.has(rest.toLowerCase().replace(/[.!]+$/, ''))) {
+      return 'has an empty or vague inspect clause';
+    }
+    return null;
+  }
+  const plain = value.toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ');
+  if (VAGUE_CHECKS.has(plain)) return `has a vague check: "${value}"`;
+  if (/^(looks?|seems?) (good|fine|ok|right)$/.test(plain)) return `has a vague check: "${value}"`;
+  if (/^(run|check|test) (it|this|manually|by hand)$/.test(plain)) return `has a vague check: "${value}"`;
+  if (!/[a-z0-9]/i.test(value)) return 'has no executable check or inspect clause';
+  return null;
+}
+
+export function parseAcceptance(description) {
+  const lines = sectionLines(description, 'Acceptance');
+  if (lines === null) return null;
+  const rows = [];
+  let previous = 0;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (!/^[-*]\s+AC-/.test(line)) {
+      throw new Error(`malformed acceptance row in ## Acceptance: ${line}`);
+    }
+    const m = /^[-*]\s+(AC-(\d+))\s*:\s*(.*?)\s+—\s+check:\s*(.*?)\s*$/.exec(line);
+    if (!m) {
+      const id = /^[-*]\s+(AC-(\d+))/.exec(line)?.[1] ?? line.split(/\s+/)[1] ?? line;
+      throw new Error(`malformed acceptance row ${id} in ## Acceptance`);
+    }
+    const [, id, number, criterion, check] = m;
+    const n = Number(number);
+    if (!Number.isInteger(n) || n <= 0) {
+      throw new Error(`malformed acceptance id ${id} in ## Acceptance`);
+    }
+    if (n <= previous) {
+      throw new Error(`acceptance id ${id} in ## Acceptance must be unique and ascending`);
+    }
+    previous = n;
+    if (!criterion.trim()) throw new Error(`acceptance criterion ${id} in ## Acceptance is empty`);
+    const vague = checkVague(check);
+    if (vague) throw new Error(`acceptance criterion ${id} in ## Acceptance ${vague}`);
+    rows.push({ id, n, criterion: criterion.trim(), check: check.trim() });
+  }
+  if (rows.length === 0) throw new Error('## Acceptance has no acceptance criteria');
+  return rows;
+}
+
+export function parseAmendments(description) {
+  const lines = sectionLines(description, 'Amendments');
+  if (lines === null) return [];
+  const rows = [];
+  let previous = 0;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^[-*]\s+(A-(\d+))\s*:\s*(.*?)\s+—\s+reason:\s*(.*?)\s*—\s+pair:\s*(request-decisions|plan-acceptance)\s+—\s+material:\s*(yes|no)\s+—\s+approved:\s*(.*?)\s*—\s+digest:\s*(\S+)\s*$/.exec(line);
+    if (!m) {
+      const id = /^[-*]\s+(A-\d+)/.exec(line)?.[1];
+      throw new Error(id
+        ? `malformed amendment row ${id} in ## Amendments`
+        : `malformed amendment row in ## Amendments: ${line}`);
+    }
+    const [, id, number, change, reason, pair, material, approved, digest] = m;
+    const n = Number(number);
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`malformed amendment id ${id} in ## Amendments`);
+    if (n <= previous) throw new Error(`amendment id ${id} in ## Amendments must be unique and increasing`);
+    previous = n;
+    if (!change.trim()) throw new Error(`amendment ${id} in ## Amendments has no change description`);
+    if (!reason.trim()) throw new Error(`amendment ${id} in ## Amendments is missing a reason`);
+    if (!DIGEST_VALUE.test(digest)) {
+      throw new Error(`malformed digest for amendment ${id} in ## Amendments: ${digest}`);
+    }
+    if (!approved.trim()) {
+      throw new Error(`amendment ${id} in ## Amendments is missing an approval value`);
+    }
+    if (material === 'yes' && approved.trim().toLowerCase() === 'none') {
+      throw new Error(`amendment ${id} in ## Amendments is material and has no human approval`);
+    }
+    rows.push({
+      id, n, change: change.trim(), reason: reason.trim(), pair, material, approved: approved.trim(),
+      digest,
+    });
+  }
+  return rows;
+}
+
+function expectedBaselineChain(baseline, amendments) {
+  const expected = { ...baseline };
+  for (const row of amendments) {
+    if (!Object.hasOwn(expected, row.pair)) {
+      throw new Error(`amendment ${row.id} in ## Amendments references ${row.pair} with no baseline digest in ## Baseline`);
+    }
+    expected[row.pair] = row.digest;
+  }
+  return expected;
+}
+
+/** Verify the baseline chain, amendment rows and acceptance list. Throws a named error on any failure. */
+export function checkBaseline(description) {
+  const baseline = parseBaseline(description);
+  const amendments = parseAmendments(description);
+  const expected = expectedBaselineChain(baseline, amendments);
+  for (const pair of Object.keys(expected)) {
+    const spec = BASELINE_PAIRS[pair];
+    const computed = pairDigest(description, pair);
+    if (computed !== expected[pair]) {
+      throw new Error(`unrecorded change in ${spec.label}: expected ${expected[pair]}, computed ${computed}`);
+    }
+  }
+  const hasAcceptance = sectionBody(description, 'Acceptance') !== null;
+  let acceptance = null;
+  if (hasAcceptance || Object.hasOwn(expected, 'plan-acceptance')) {
+    acceptance = parseAcceptance(description);
+    if (!acceptance) throw new Error('missing ## Acceptance section for the plan-acceptance baseline');
+  }
+  return {
+    ok: true,
+    baseline,
+    amendments,
+    acceptance: acceptance ?? [],
+    digests: expected,
+  };
+}
+
+function replaceSectionContent(description, title, bodyLines) {
+  const text = description ?? '';
+  const range = sectionRange(text, title);
+  if (!range) {
+    const trimmed = text.replace(/\s+$/, '');
+    return `${trimmed}${trimmed ? '\n\n' : ''}## ${title}\n\n${bodyLines.join('\n')}\n`;
+  }
+  const lines = range.lines.map(l => l.text);
+  const tail = lines.slice(range.end);
+  const head = lines.slice(0, range.headingIndex + 1);
+  const replacement = ['', ...bodyLines];
+  const next = [...head, ...replacement, ...(tail.length ? ['', ...tail] : [''])];
+  return next.join('\n');
+}
+
+function updateBaselineBlock(description, entries) {
+  const baseline = sectionLines(description, 'Baseline');
+  let original = {};
+  if (baseline !== null) {
+    // Re-read only valid existing bullets so an unrelated line is never silently dropped.
+    original = parseBaseline(description);
+  }
+  const order = Object.keys(BASELINE_PAIRS);
+  const merged = { ...original, ...entries };
+  const bullets = order.filter(pair => Object.hasOwn(merged, pair))
+    .map(pair => `- ${pair}: ${merged[pair]}`);
+  return replaceSectionContent(description, 'Baseline', bullets);
+}
+
+/** Pure capture: return the next description and whether it changed. Fails closed on an unrecorded edit. */
+export function captureBaseline(description, pairs = ['request-decisions', 'plan-acceptance']) {
+  const wanted = [...new Set(pairs)];
+  for (const pair of wanted) {
+    if (!Object.hasOwn(BASELINE_PAIRS, pair)) throw new Error(`unknown baseline pair "${pair}"`);
+  }
+  const existingLines = sectionLines(description, 'Baseline');
+  const existing = existingLines === null ? {} : parseBaseline(description);
+  const amendments = parseAmendments(description);
+  const expected = expectedBaselineChain(existing, amendments);
+  for (const pair of Object.keys(existing)) {
+    const computed = pairDigest(description, pair);
+    if (computed !== expected[pair]) {
+      throw new Error(`conflicting body edit in ${BASELINE_PAIRS[pair].label}: no recorded amendment matches the current digest`);
+    }
+  }
+  const additions = {};
+  for (const pair of wanted) {
+    if (Object.hasOwn(existing, pair)) continue;
+    if (pair === 'plan-acceptance') {
+      const acceptance = parseAcceptance(description);
+      if (!acceptance) throw new Error('missing ## Acceptance section before capturing plan-acceptance');
+    }
+    additions[pair] = pairDigest(description, pair);
+  }
+  if (Object.keys(additions).length === 0) {
+    return { changed: false, description: description ?? '', digests: existing };
+  }
+  const next = updateBaselineBlock(description ?? '', additions);
+  return { changed: true, description: next, digests: { ...existing, ...additions } };
 }
 
 // ---------- plan fields ----------
@@ -255,6 +534,7 @@ const OUTCOMES = {
     merged: 'done',
     'main-merged': 'review',
     'base-merged': 'review',
+    'base-merged-clean': 'merge',
     'checks-failed': 'implement',
     invalid: 'implement',
   },
@@ -767,6 +1047,37 @@ function advancedNoop(status, outcome) {
   return ADVANCEABLE_OUTCOMES.has(outcome) && ADVANCED_STATUSES.includes(status);
 }
 
+function baselinePairsForRoute(status, outcome, fields) {
+  if (status === 'spec' && outcome.startsWith('go-')) return ['request-decisions'];
+  if (status === 'plan' && outcome === 'complete') return ['plan-acceptance'];
+  if (status === 'implement' && outcome === 'green' && fields.lane === 'fast') return ['request-decisions', 'plan-acceptance'];
+  return [];
+}
+
+function writeIssueDescription(ticketId, issue, next) {
+  const dir = mkdtempSync(join(process.cwd(), '.factory-flow-'));
+  const cleanup = () => rmSync(dir, { recursive: true, force: true });
+  const onSignal = sig => { cleanup(); process.exit(sig === 'SIGINT' ? 130 : 143); };
+  process.once('exit', cleanup);
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
+  try {
+    const file = join(dir, 'description.md');
+    writeFileSync(file, next, { encoding: 'utf8', mode: 0o600 });
+    const argv = ['issue', 'update', ticketId, '--description-file', file];
+    if (issue.description_revision !== undefined) {
+      argv.push('--description-base-revision', String(issue.description_revision));
+    }
+    cli(argv);
+  } finally {
+    process.removeListener('exit', cleanup);
+    process.removeListener('SIGINT', onSignal);
+    process.removeListener('SIGTERM', onSignal);
+    cleanup();
+  }
+  return cli(['issue', 'get', ticketId]);
+}
+
 function routeCommand(ticketId, outcome) {
   if (!ticketId || !outcome) throw new Error('usage: node factory/flow.js route <ticket> <outcome>');
   const issue = cli(['issue', 'get', ticketId]);
@@ -825,6 +1136,21 @@ function routeCommand(ticketId, outcome) {
     if (err instanceof OpenChildrenError) throw err;
     throw new Error(`stale wakeup or invalid outcome "${outcome}" for status "${issue.status}": ${err.message}`);
   }
+  const capturePairs = baselinePairsForRoute(issue.status, outcome, fields);
+  let baselineDigests = null;
+  if (capturePairs.length > 0) {
+    const captured = captureBaseline(issue.description ?? '', capturePairs);
+    if (captured.changed) {
+      const readback = writeIssueDescription(ticketId, issue, captured.description);
+      const recorded = parseBaseline(readback.description ?? '');
+      for (const pair of capturePairs) {
+        if (!Object.hasOwn(recorded, pair)) {
+          throw new Error(`baseline capture for ${pair} did not read back on ticket ${issue.identifier ?? ticketId}`);
+        }
+      }
+    }
+    baselineDigests = captured.digests;
+  }
   const moved = destination !== issue.status;
   if (moved) cli(['issue', 'status', ticketId, destination]);
   const wakeups = reconcileWakeups(ticketId);
@@ -835,6 +1161,7 @@ function routeCommand(ticketId, outcome) {
     outcome,
     to: destination,
     moved,
+    ...(baselineDigests ? { baseline: baselineDigests } : {}),
     wakeups,
   }, null, 2));
 }
@@ -897,6 +1224,51 @@ function fieldCommand(positional, flags) {
   }, null, 2));
 }
 
+function baselineCommand(positional) {
+  const [action, ticketId, pairArg] = positional;
+  if (!action || !ticketId) throw new Error('usage: node factory/flow.js baseline <capture|check> <ticket> [pair]');
+  if (action === 'capture') {
+    let pairs;
+    if (!pairArg || pairArg === 'both') pairs = ['request-decisions', 'plan-acceptance'];
+    else if (Object.hasOwn(BASELINE_PAIRS, pairArg)) pairs = [pairArg];
+    else throw new Error(`unknown baseline pair "${pairArg}" (expected request-decisions, plan-acceptance or both)`);
+    const issue = cli(['issue', 'get', ticketId]);
+    const captured = captureBaseline(issue.description ?? '', pairs);
+    if (captured.changed) {
+      const readback = writeIssueDescription(ticketId, issue, captured.description);
+      const recorded = parseBaseline(readback.description ?? '');
+      for (const pair of pairs) {
+        if (!Object.hasOwn(recorded, pair)) {
+          throw new Error(`baseline capture for ${pair} did not read back on ticket ${issue.identifier ?? ticketId}`);
+        }
+      }
+    }
+    console.log(JSON.stringify({
+      status: captured.changed ? 'applied' : 'configured',
+      ticket: issue.identifier ?? ticketId,
+      pairs,
+      digests: captured.digests,
+      operations: captured.changed ? [`baseline capture ${pairs.join(' ')}`] : [],
+    }, null, 2));
+    return;
+  }
+  if (action === 'check') {
+    const issue = cli(['issue', 'get', ticketId]);
+    const result = checkBaseline(issue.description ?? '');
+    console.log(JSON.stringify({
+      status: 'ok',
+      ok: true,
+      ticket: issue.identifier ?? ticketId,
+      digests: result.digests,
+      baseline: result.baseline,
+      amendments: result.amendments.map(row => row.id),
+      acceptance: result.acceptance.map(row => row.id),
+    }, null, 2));
+    return;
+  }
+  throw new Error(`unknown baseline action "${action}" (expected capture or check)`);
+}
+
 function guardCommand(ticketId) {
   if (!ticketId) throw new Error('usage: node factory/flow.js guard <ticket-id>');
   const result = reconcileWakeups(ticketId, { only: 'guard' });
@@ -917,6 +1289,9 @@ function main() {
   } else if (command === 'field') {
     const { positional, flags } = parseArgs(rest, ['reason']);
     fieldCommand(positional, flags);
+  } else if (command === 'baseline') {
+    const { positional } = parseArgs(rest);
+    baselineCommand(positional);
   } else if (command === 'wake') {
     const { positional } = parseArgs(rest);
     if (!positional[0]) throw new Error('usage: node factory/flow.js wake <ticket>');

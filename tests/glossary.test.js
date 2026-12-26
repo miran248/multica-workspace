@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readScriptProse } from './prose.js';
+import { markdownSurfaces, readScriptProse } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED = join(ROOT, 'factory/agents/_shared.md');
@@ -20,17 +20,6 @@ function parseGlossary() {
     rows.push({ term: cells[0], meaning: cells[1], avoid: cells[2] });
   }
   return rows;
-}
-
-function markdownFiles(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '.git' || entry === '.local') continue;
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...markdownFiles(full));
-    else if (entry.endsWith('.md')) out.push(full);
-  }
-  return out;
 }
 
 /** Code spans and fenced blocks carry platform commands, flags and file paths, not prose. */
@@ -77,13 +66,7 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
   }
   const canonicalTerms = rows.map(r => r.term).sort((a, b) => b.length - a.length);
   const escape = word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const files = [
-    join(ROOT, 'README.md'),
-    join(ROOT, 'AGENTS.md'),
-    join(ROOT, 'MIGRATION.md'),
-    ...markdownFiles(join(ROOT, 'factory')),
-    ...markdownFiles(join(ROOT, 'skills')),
-  ];
+  const files = markdownSurfaces(ROOT);
   // Short, commented list of genuine skill-domain compounds, never a factory concept.
   const domainAllow = [
     { file: /^skills\/improve-codebase-architecture\/(SKILL|HTML-REPORT)\.md$/, pattern: /\bcard\b/gi, reason: 'UI report card' },
@@ -110,7 +93,7 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
     const raw = readFileSync(file, 'utf8');
     // The vocabulary table itself lists the banned synonyms.
     const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
-    const rel = file.slice(ROOT.length + 1);
+    const rel = relative(ROOT, file);
     scan(rel, stripCode(prose));
   }
   for (const { file, literal } of readScriptProse(ROOT)) {
@@ -119,6 +102,20 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
     scan(file, text);
   }
   assert.deepEqual(failures, []);
+});
+
+test('the vocabulary adds the baseline, amendment, acceptance criterion, review state and collector rows', () => {
+  const rows = parseGlossary();
+  const byTerm = new Map(rows.map(row => [row.term, row]));
+  assert.match(byTerm.get('baseline')?.meaning ?? '', /## Baseline[\s\S]*just baseline check/);
+  assert.match(byTerm.get('amendment')?.meaning ?? '', /A-n[\s\S]*## Amendments[\s\S]*material/i);
+  assert.match(byTerm.get('acceptance criterion')?.meaning ?? '', /AC-n[\s\S]*## Acceptance[\s\S]*inspect:/);
+  assert.match(byTerm.get('review state')?.meaning ?? '', /## Review state[\s\S]*updated in place/);
+  assert.match(byTerm.get('collector')?.meaning ?? '', /\[collector:<head>\][\s\S]*\[collector-ready:<head>\]/);
+  for (const term of ['baseline', 'amendment', 'acceptance criterion', 'review state', 'collector']) {
+    assert.ok(byTerm.get(term)?.avoid && byTerm.get(term).avoid !== '—',
+      `${term}: names banned synonyms`);
+  }
 });
 
 test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {

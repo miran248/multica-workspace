@@ -62,10 +62,18 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     'AGENTS.md states no word cap or word-count method outside the rulebook');
 });
 
-test('markdown surfaces include nested factory skills', () => {
+test('markdown surfaces use one recursive walker over every markdown file except CHANGELOG.md', () => {
   const surfaces = markdownSurfaces(ROOT).map(file => relative(ROOT, file));
-  assert.ok(surfaces.includes('factory/skills/review/SKILL.md'),
-    'the plain-language checks walk nested factory skills');
+  for (const expected of [
+    'AGENTS.md', 'README.md', 'MIGRATION.md', 'factory/README.md', 'factory/sync.md',
+    'factory/agents/_shared.md', 'factory/columns/review.md',
+    'factory/skills/review/SKILL.md', 'skills/research/SKILL.md',
+    'skills/tdd/SKILL.md', 'skills/grilling/SKILL.md',
+  ]) {
+    assert.ok(surfaces.includes(expected), `the walker covers ${expected}`);
+  }
+  assert.ok(!surfaces.includes('CHANGELOG.md'), 'the walker excludes released history CHANGELOG.md');
+  assert.ok(surfaces.every(file => file.endsWith('.md')), 'the walker returns only markdown files');
 });
 
 test('the shared brief carries the ticket-body template section', () => {
@@ -79,7 +87,7 @@ test('the shared brief carries the ticket-body template section', () => {
   assert.match(text, /`## Runtime output` rule/);
   assert.match(text, /`AGENTS\.md` `## Plain language` rulebook/);
   assert.match(text, /four action blocks/);
-  for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence']) {
+  for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence', 'Baseline', 'Amendments', 'Acceptance', 'Review state']) {
     assert.ok(section.includes(`## ${heading}`), `template section names ## ${heading}`);
   }
   for (const block of ['Waiting', 'Blocked', 'Host request', 'Human request']) {
@@ -101,6 +109,17 @@ test('the shared brief carries the ticket-body template section', () => {
       `${block} template names the just route <ticket> ${token} form`);
   }
   assert.match(shared, /the canonical `\[factory-guard\]` instruction|Canonical `\[factory-guard\]` instruction/);
+  const baseline = section.match(/### `## Baseline`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(baseline, /- request-decisions: sha256:<hex>/);
+  assert.match(baseline, /- plan-acceptance: sha256:<hex>/);
+  const amendments = section.match(/### `## Amendments`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(amendments, /- A-1: <change> — reason: <reason> — pair: <request-decisions\|plan-acceptance> — material: <yes\|no> — approved: <human approval reference or none> — digest: sha256:<hex>/);
+  const acceptance = section.match(/### `## Acceptance`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(acceptance, /- AC-1: <criterion> — check: <exact command or inspect: <what and where>>/);
+  const reviewState = section.match(/### `## Review state`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  for (const row of ['head:', 'AC-1:', 'F-1:', 'specialist:']) {
+    assert.ok(reviewState.includes(`- ${row}`), `Review state template carries ${row}`);
+  }
 });
 
 test('the general brief points at the shared runtime output rule', () => {

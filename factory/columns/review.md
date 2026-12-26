@@ -6,8 +6,14 @@ Report duplication, speculative generality, layering, reachable illegal states a
 numbered findings.
 The smell baseline covers speculative generality and layering; the `rework` skill covers reachable
 illegal states, duplication and reinvention.
-Review the PR diff at its exact head against the ticket's request, plan and `## Non-goals`.
+Review the PR diff at its exact head against the ticket's request, plan, `## Acceptance`,
+`## Amendments` and `## Non-goals`.
+Read `## Baseline` and `## Review state` before reviewing.
+Follow the `review` skill for round 1, later delta rounds, prior-finding verification, recurrence,
+finding citation and specialist scoping.
 Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
+Run `just baseline check <this-ticket-id>` and fail closed on an unrecorded, unreasoned or
+unapproved spec change or an invalid acceptance criterion.
 
 ## Check evidence and title
 
@@ -22,10 +28,13 @@ under Standards.
 
 Find every specialist actor in the live catalog whose description matches a domain the diff touches.
 Use `multica agent list --output json`, and include `quality` alongside `docs` and `security`.
-Mention each in one comment with real mention links and your own mention link in a code span.
-They report and you decide.
-Their reply wakes you only through that explicit mention, because an agent-authored reply wakes
-nobody.
+Record each specialist's last reported head and covered surfaces in `## Review state` under the
+`review` skill's specialist scoping rule; invoke a specialist with no recorded report.
+Post one collector comment under the shared brief's collector protocol with the reviewed head and
+every named specialist.
+Follow that protocol for thread replies with no mention, the single final review mention, marker
+dedupe, live-status and current-head check, stale-collector no-op and guard retry of a failed
+specialist run.
 End that run without moving and decide only after every specialist you mentioned has reported.
 
 ## Fields and decision
@@ -37,7 +46,11 @@ Treat triage's values as starting defaults.
 
 On findings, post a numbered list, ask for replacement rather than patching, and route back with
 `just route <this-ticket-id> findings`.
-Record each review round in the ticket body.
+Record each review round in the ticket body by updating `## Review state` in place with the reviewed
+head, acceptance criterion status and evidence, finding rows `F-n` and specialist coverage rows.
+Verify every prior finding stayed closed at the new head under the `review` skill's cross-round
+method.
+Apply the `review` skill's finding citation rule to separate blocking findings from observations.
 Judge non-convergence under the shared brief's wait-and-retry rule.
 When the same finding recurs without progress, route with `just route <this-ticket-id> escalate`.
 When satisfied, route with `just route <this-ticket-id> satisfied`.
