@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review a change diff at its exact head along two axes, Standards (the repository's documented conventions and the shared smell baseline) and Spec (the ticket's request, plan and non-goals), and report numbered findings."
+description: "Review a change diff at its exact head along two axes, Standards (the repository's documented conventions and the shared smell baseline) and Spec (the ticket's request, plan, non-goals, baseline, amendments and acceptance criteria); report numbered findings that cite an AC id, a documented convention with its location or a concrete breaking input, and keep other observations unnumbered and non-blocking."
 ---
 
 Review the diff between the ticket branch's exact head and the current `base`.

@@ -49,7 +49,8 @@ When two rules conflict, follow the shared brief's `## Rule precedence` order in
 
 ### Ticket bodies, comments and replies
 
-Every block starts with what is true now, what was decided and what you must do next.
+Every prose block starts with what is true now, what was decided and what you must do next.
+Bullet-list blocks such as `## Fields`, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state` keep their list shape.
 Put any required action or human gate first.
 For the four action blocks (`## Waiting`, `## Blocked`, `## Host request` and `## Human request`),
 lead with the exact action and the `return:` line.
@@ -107,7 +108,7 @@ in longer files, this rulebook's single home and the no-certification rule.
   Tests never touch a live workspace.
   `tests/factory-sync.test.js` drives `factory/sync.js` against a stateful fake `multica`.
   `tests/mcp-assign.test.js` drives the human-lane recipe against a multi-workspace fake `multica`.
-  `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `wake`, `guard`) and its pure tables.
+  `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `baseline`, `wake`, `guard`) and its pure tables.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
   `tests/prose.js` uses one recursive markdown walker over every markdown file except `CHANGELOG.md`;
@@ -146,10 +147,13 @@ in longer files, this rulebook's single home and the no-certification rule.
   fields-block writer behind `just field <ticket> set <key> <value> --reason <text>`. The pure
   desired-wakeup table behind the wakeup reconciler `just wake <ticket>` lives there too.
   `just route` calls that reconciler after every move. The failure guard is the `guard` row, and
-  `just guard <ticket-id>` remains its alias. `just baseline capture <ticket> <pair>` records a
-  baseline digest and `just baseline check <ticket>` verifies the baseline chain, amendment rows and
-  acceptance criteria. `spec` `go-*` and `plan` `complete` routes capture their pair; the fast lane
-  captures both before editing. `review`, `verify` and `merge` preflight run `just baseline check`.
+  `just guard <ticket-id>` remains its alias. `just baseline capture <ticket>
+  [request-decisions|plan-acceptance|both]` records a missing baseline digest (default `both`) and
+  refuses an unrecorded edit. `just baseline check <ticket>` verifies the baseline chain, amendment
+  rows and acceptance criteria. The `spec` `go-*` route captures `request-decisions`, the `plan`
+  `complete` route captures `plan-acceptance`, and the fast lane's `implement` route captures both on
+  the `green` handoff; the implement column also captures both manually before editing. `review`,
+  `verify` and `merge` preflight run `just baseline check`.
   The `merge` route adds `base-merged-clean` for an equal stable patch-id with green checks.
 
   The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure

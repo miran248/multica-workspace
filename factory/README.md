@@ -67,8 +67,8 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   `plan-acceptance` digest on `plan` `complete`, and both digests on fast-lane `implement`
   before handoff.
 
-  The pure baseline parsers and writers in `flow.js` back `just baseline capture <ticket> <pair>`
-  and `just baseline check <ticket>`.
+  The pure baseline parsers and writers in `flow.js` back `just baseline capture <ticket>
+  [request-decisions|plan-acceptance|both]` (default `both`) and `just baseline check <ticket>`.
   Capture preserves unrelated ticket-body blocks, respects `--description-base-revision` and
   refuses an unrecorded spec edit.
   The check verifies the normalized SHA-256 digest chain, amendment rows and acceptance criteria,
@@ -108,10 +108,12 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
 
 ## Baseline, amendments, acceptance and review state
 
+This section covers the baseline, amendments, acceptance criteria and review state rules.
 The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md), with templates in
 its `## Ticket-body templates` section.
-`spec` `go-*` and `plan` `complete` capture the baseline pair, the fast lane writes `## Acceptance`
-and captures both before editing, and every later spec edit needs an `## Amendments` row with a
+`spec` `go-*` captures `request-decisions` and `plan` `complete` captures `plan-acceptance`; the fast
+lane writes `## Acceptance` and captures both before editing. Every later spec edit needs an
+`## Amendments` row with a
 reason, material flag, human approval for material rows and new digest.
 Each `## Acceptance` row is an immutable `AC-n` criterion with its exact proving command or
 `inspect: <what and where>` clause.
@@ -321,12 +323,12 @@ just mcp-assign-plan                            # preview the assignment plan (w
 # Factory ticket operations:
 just route <ticket-id> <outcome>                # move by outcome token; applies fields substitution and reconciles wakeups
 just field <ticket-id> set <key> <value> --reason <text>   # validated fields-block writer with a one-line reason
-just baseline capture <ticket-id> <pair>        # capture request-decisions, plan-acceptance or both
+just baseline capture <ticket-id> [pair]        # capture request-decisions, plan-acceptance or both (default both)
 just baseline check <ticket-id>                 # verify the baseline chain, amendments and acceptance list
 just wake <ticket-id>                           # converge factory-owned wakeups from live ticket state
 just guard <ticket-id>                          # alias for the guard row of the wakeup reconciler
 just retry <ticket-id>                          # post the canonical [factory-guard:<status key>] retry comment
-# or: node factory/flow.js route|field|wake|guard ...
+# or: node factory/flow.js route|field|baseline|wake|guard ...
 #     node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
 # retry defaults to marker [factory-guard:<ticket status key>] and message
 # "Retry this column's step after the failed run."; --marker and --message override them and

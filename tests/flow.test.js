@@ -510,6 +510,10 @@ else if (cmd === 'issue status') {
 } else if (cmd === 'issue update') {
   if (flags['description-file']) s.issue.description = readFileSync(resolve(cwd, flags['description-file']), 'utf8');
   if (flags['description-base-revision'] !== undefined) s.issue.description_revision = Number(s.issue.description_revision ?? 0) + 1;
+  if (s.tamperUpdatePair) {
+    const re = new RegExp('(' + s.tamperUpdatePair + ': )sha256:[0-9a-f]{64}');
+    s.issue.description = s.issue.description.replace(re, '$1sha256:' + '0'.repeat(64));
+  }
   out(s.issue);
 } else if (cmd === 'issue wakeup list') out(s.wakeups);
 else if (cmd === 'issue wakeup create') {
@@ -1285,6 +1289,11 @@ test('amendments record a reasoned change and material rows require approval', (
     /amendment A-1 in ## Amendments is missing a reason/);
   assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes' })}\n`),
     /amendment A-1 in ## Amendments is material and has no human approval/);
+  for (const placeholder of ['None.', 'n/a', 'TBD', 'yes', '  pending  ', 'approved.']) {
+    assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: placeholder })}\n`),
+      /amendment A-1 in ## Amendments is material and has no human approval/,
+      `placeholder approval "${placeholder}" is refused`);
+  }
   assert.equal(checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: 'miran comment 42' })}\n`).ok, true);
   assert.throws(() => checkBaseline(`${withBaseline.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ digest: 'sha256:nope' })}\n`),
     /malformed digest for amendment A-1 in ## Amendments/);
@@ -1292,6 +1301,47 @@ test('amendments record a reasoned change and material rows require approval', (
     /amendment id A-1 in ## Amendments must be unique and increasing/);
   assert.throws(() => parseAmendments(`${withBaseline}\n## Amendments\n\n- A-2: second — reason: x — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n- A-1: first — reason: y — pair: request-decisions — material: no — approved: none — digest: sha256:${'0'.repeat(64)}\n`),
     /amendment id A-1 in ## Amendments must be unique and increasing/);
+});
+
+test('amendment rows parse linearly and fail closed on a long malformed row', () => {
+  const withBaseline = baselineFor(sections());
+  const row = `- A-1: x${' — reason: y'.repeat(8000)}`;
+  const started = performance.now();
+  assert.throws(() => parseAmendments(`${withBaseline}\n## Amendments\n\n${row}\n`),
+    /malformed amendment row A-1 in ## Amendments/);
+  assert.ok(performance.now() - started < 1500, 'malformed amendment line does not stall parsing');
+});
+
+test('baseline capture and route fail closed when the readback digest differs', () => {
+  const capture = fixture(stateWith({
+    issue: { description: sections() },
+    tamperUpdatePair: 'request-decisions',
+  }));
+  assert.throws(() => capture.run(['baseline', 'capture', 't-1', 'request-decisions']),
+    err => /baseline capture for request-decisions read back sha256:0{64} instead of sha256:[0-9a-f]{64}/.test(String(err.stderr || err.message)));
+
+  const route = fixture(stateWith({
+    issue: { status: 'spec', description: sections({ acceptance: '' }) },
+    tamperUpdatePair: 'request-decisions',
+  }));
+  assert.throws(() => route.run(['route', 't-1', 'go-plan']),
+    err => /baseline capture for request-decisions read back sha256:0{64} instead of sha256:[0-9a-f]{64}/.test(String(err.stderr || err.message)));
+  const state = route.state();
+  assert.equal(state.issue.status, 'spec', 'a mismatched baseline readback does not move the ticket');
+  assert.ok(!state.calls.some(c => c.includes('issue status t-1 plan')));
+});
+
+test('baseline command prints per-action usage and rejects an unexpected positional on check', () => {
+  const f = fixture(stateWith({ issue: { description: sections() } }));
+  assert.throws(() => f.run(['baseline', 'check', 't-1', 'request-decisions']),
+    err => /baseline check <ticket>/.test(String(err.stderr || err.message))
+      && !/baseline capture/.test(String(err.stderr || err.message)));
+  assert.throws(() => f.run(['baseline', 'capture', 't-1', 'bogus']),
+    err => /unknown baseline pair "bogus"[\s\S]*baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]/.test(String(err.stderr || err.message)));
+  const captured = f.run(['baseline', 'capture', 't-1']);
+  assert.equal(captured.status, 'applied');
+  assert.deepEqual(captured.pairs, ['request-decisions', 'plan-acceptance'],
+    'an omitted pair defaults to both');
 });
 
 test('route captures baseline digests for spec go-*, plan complete and fast-lane implement', () => {
@@ -1371,8 +1421,11 @@ test('baseline capture preserves unrelated blocks, is idempotent and refuses an 
   const newDigest = captureBaseline(changed, ['request-decisions']).digests['request-decisions'];
   state.issue.description = `${state.issue.description.replace(/\s+$/, '')}\n\n## Amendments\n\n- A-1: Clarify the request. — reason: review finding. — pair: request-decisions — material: no — approved: none — digest: ${newDigest}\n`;
   f.saveState(state);
-  assert.equal(f.run(['baseline', 'capture', 't-1', 'both']).status, 'configured',
+  const amendedCapture = f.run(['baseline', 'capture', 't-1', 'both']);
+  assert.equal(amendedCapture.status, 'configured',
     'a recorded amendment makes the edit acceptable without overwriting the baseline');
+  assert.equal(amendedCapture.digests['request-decisions'], newDigest,
+    'capture reports the amended chain digest');
   assert.equal(f.run(['baseline', 'check', 't-1']).ok, true);
 
   const material = fixture(stateWith({

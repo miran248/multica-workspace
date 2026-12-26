@@ -1452,6 +1452,27 @@ test('baseline, amendments, acceptance and review state rules have one home and 
   assert.match(shared,
     /`## Review state` is one block updated in place[\s\S]*reviewed head, each acceptance criterion status and evidence, each finding row `F-n` and each specialist row with the last reported head and covered surfaces/);
   assert.match(shared, /`review`, `verify` and `merge` preflight run it/);
+  const baselineSection = norm(sectionOf(read('factory/agents/_shared.md'), 'Baseline, acceptance and review state'));
+  const opening = baselineSection.split(/\.\s/)[0];
+  for (const topic of ['baseline', 'amendments', 'acceptance criteria', 'review state']) {
+    assert.match(opening, new RegExp(topic, 'i'), `the shared section opening covers ${topic}`);
+  }
+  assert.match(norm(read('factory/README.md')),
+    /This section covers the baseline, amendments, acceptance criteria and review state rules/);
+  assert.match(norm(read('AGENTS.md')),
+    /Bullet-list blocks such as `## Fields`, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state` keep their list shape/);
+  assert.match(norm(read('AGENTS.md')),
+    /`just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` records a missing baseline digest \(default `both`\)/);
+  assert.match(norm(read('AGENTS.md')),
+    /The `spec` `go-\*` route captures `request-decisions`, the `plan` `complete` route captures `plan-acceptance`, and the fast lane's `implement` route captures both on the `green` handoff/);
+  assert.match(norm(read('factory/README.md')),
+    /`spec` `go-\*` captures `request-decisions` and `plan` `complete` captures `plan-acceptance`/);
+  assert.match(norm(read('factory/README.md')),
+    /just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` \(default `both`\)/);
+  assert.match(norm(read('README.md')),
+    /`just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` writes a missing baseline digest \(default `both`\) and refuses an unrecorded edit\. `just baseline check <ticket>` verifies/);
+  assert.match(norm(read('factory/agents/spec.md')),
+    /`implement` writes it before editing in the fast lane/);
   for (const file of ['AGENTS.md', 'README.md', 'factory/README.md']) {
     const text = norm(read(file));
     assert.match(text, /baseline/i, `${file}: names the baseline`);
@@ -1475,6 +1496,9 @@ test('the review skill owns the finding citation rule and cross-round recurrence
     /A finding recurs when a closed finding reappears, or an open finding gains no fix evidence in the next round[\s\S]*Recurrence routes with `just route <ticket> escalate` to `human_triage`, with no numeric round count/);
   assert.match(skill, /just baseline check <ticket>/);
   assert.match(skill, /Update the single `## Review state` block in place/);
+  const description = /^description:\s*"(.*)"$/m.exec(read('factory/skills/review/SKILL.md'))?.[1] ?? '';
+  assert.match(description, /baseline, amendments and acceptance criteria/);
+  assert.match(description, /observations unnumbered and non-blocking/);
   const column = norm(read('factory/columns/review.md'));
   const agent = norm(read('factory/agents/review.md'));
   assert.match(column, /`review` skill's finding citation rule/);
@@ -1564,4 +1588,8 @@ test('merge compares the stable patch-id and routes base-merged-clean when the d
   assert.match(agent, /different patch-id routes back to `review` with `base-merged`/);
   assert.match(norm(read('factory/README.md')), /base-merged-clean/);
   assert.match(norm(read('README.md')), /base-merged-clean/);
+  const readmeRaw = read('README.md');
+  assert.doesNotMatch(readmeRaw, /merge -->\|"base moved or conflict"\| implement/);
+  assert.match(readmeRaw, /merge -->\|"base moved: base-merged"\| review/);
+  assert.match(readmeRaw, /merge -->\|"base moved: base-merged-clean, verify runs"\| verify/);
 });

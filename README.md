@@ -44,7 +44,9 @@ flowchart TD
   review -->|"satisfied"| verify
   verify -->|"fail"| implement
   verify -->|"pass"| merge
-  merge -->|"base moved or conflict"| implement
+  merge -->|"base moved: base-merged"| review
+  merge -->|"base moved: base-merged-clean, verify runs"| verify
+  merge -->|"checks failed, invalid or conflict"| implement
   merge -->|"merged"| done
 
   host -->|"returns to return: column"| implement
@@ -154,9 +156,10 @@ It waits for their reports before deciding.
     It captures the baseline digest pairs on `spec` `go-*`, `plan` `complete` and fast-lane
     `implement` routes, and `base-merged-clean` routes an equal-patch-id base merge to `verify` or
     keeps it in `merge`.
-    `just baseline capture` and `just baseline check` verify the normalized SHA-256 baseline chain,
-    amendments and acceptance criteria; `review`, `verify` and `merge` preflight run
-    `just baseline check <ticket>`.
+    `just baseline capture <ticket> [request-decisions|plan-acceptance|both]` writes a missing
+    baseline digest (default `both`) and refuses an unrecorded edit. `just baseline check <ticket>`
+    verifies the normalized SHA-256 baseline chain, amendments and acceptance criteria; `review`,
+    `verify` and `merge` preflight run it.
     It refuses an integration parent advancing to review or merge while any child is open.
     A child merge closes the child at `done` instead of rollout.
     It also owns the status-agnostic stale-safe conflict and closure routes.
@@ -172,7 +175,7 @@ It waits for their reports before deciding.
   `retire`), the human-lane `just mcp-assign` and `just mcp-assign-plan` recipes, and the factory
   ticket operations.
   Those operations are `just route <ticket> <outcome>`, `just field <ticket> set <key> <value>
-  --reason <text>`, `just baseline capture <ticket> <pair>`, `just baseline check <ticket>`,
+  --reason <text>`, `just baseline capture <ticket> [pair]`, `just baseline check <ticket>`,
   `just wake <ticket>`, `just guard <ticket-id>` and `just retry <ticket-id>`.
   `just retry` defaults to marker `[factory-guard:<status key>]`.
   It accepts optional `--marker`, `--message` and `--parent <comment-id>`.

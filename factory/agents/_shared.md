@@ -21,7 +21,6 @@ End every run by moving the ticket as your brief directs, or with the matching r
 The only exception is a comment that invokes a specialist: end that run without moving.
 The specialist's reply wakes you with an explicit mention.
 
-
 ## Rule precedence
 
 When two rules conflict, apply the earlier rule in this ordered list:
@@ -162,7 +161,6 @@ What was decided: <which request this evidence answers>
 What you must do next: <route with `just route <ticket> human-request-returned` to the return column recorded in the Human request block>
 ```
 
-
 ### `## Baseline`
 
 ```text
@@ -265,6 +263,7 @@ It never governs the target project's domain language; the two are separate.
 
 ## Baseline, acceptance and review state
 
+This section covers the baseline, amendments, acceptance criteria and review state rules.
 The frozen agreed spec is the pair of digests in `## Baseline`.
 `spec` captures the `request-decisions` digest over the normalized `## Request` and `## Decisions`
 sections on every `go-*` route.

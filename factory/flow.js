@@ -264,6 +264,48 @@ export function parseAcceptance(description) {
   return rows;
 }
 
+const PLACEHOLDER_APPROVALS = new Set([
+  'none', 'n/a', 'na', 'nil', 'null', 'tbd', 'tba', 'todo', 'pending', 'unknown', 'yes', 'y',
+  'approved', 'approval', 'ok', 'okay', 'fine', 'good', '-', '—',
+]);
+
+function amendmentApprovalPlaceholder(value) {
+  const normalized = value.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+  return normalized === '' || PLACEHOLDER_APPROVALS.has(normalized);
+}
+
+function amendmentRowError(line) {
+  const id = /^[-*]\s+(A-\d+)/.exec(line)?.[1];
+  return new Error(id
+    ? `malformed amendment row ${id} in ## Amendments`
+    : `malformed amendment row in ## Amendments: ${line}`);
+}
+
+function parseAmendmentRow(line) {
+  const parts = line.split(/\s+—\s+(?=(?:reason|pair|material|approved|digest):)/);
+  if (parts.length !== 6) throw amendmentRowError(line);
+  const head = /^[-*]\s+(A-(\d+))\s*:\s*(.*)$/.exec(parts[0]);
+  if (!head) throw amendmentRowError(line);
+  const fields = {};
+  const labels = ['reason', 'pair', 'material', 'approved', 'digest'];
+  for (let i = 0; i < labels.length; i++) {
+    const m = new RegExp('^' + labels[i] + '\\s*:\\s*(.*)$').exec(parts[i + 1]);
+    if (!m) throw amendmentRowError(line);
+    fields[labels[i]] = m[1].trim();
+  }
+  const [, id, numberText, change] = head;
+  return {
+    id,
+    number: Number(numberText),
+    change: change.trim(),
+    reason: fields.reason,
+    pair: fields.pair,
+    material: fields.material,
+    approved: fields.approved,
+    digest: fields.digest,
+  };
+}
+
 export function parseAmendments(description) {
   const lines = sectionLines(description, 'Amendments');
   if (lines === null) return [];
@@ -272,33 +314,29 @@ export function parseAmendments(description) {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
-    const m = /^[-*]\s+(A-(\d+))\s*:\s*(.*?)\s+—\s+reason:\s*(.*?)\s*—\s+pair:\s*(request-decisions|plan-acceptance)\s+—\s+material:\s*(yes|no)\s+—\s+approved:\s*(.*?)\s*—\s+digest:\s*(\S+)\s*$/.exec(line);
-    if (!m) {
-      const id = /^[-*]\s+(A-\d+)/.exec(line)?.[1];
-      throw new Error(id
-        ? `malformed amendment row ${id} in ## Amendments`
-        : `malformed amendment row in ## Amendments: ${line}`);
-    }
-    const [, id, number, change, reason, pair, material, approved, digest] = m;
-    const n = Number(number);
+    const parsed = parseAmendmentRow(line);
+    const { id, number: n, change, reason, pair, material, approved, digest } = parsed;
     if (!Number.isInteger(n) || n <= 0) throw new Error(`malformed amendment id ${id} in ## Amendments`);
     if (n <= previous) throw new Error(`amendment id ${id} in ## Amendments must be unique and increasing`);
     previous = n;
-    if (!change.trim()) throw new Error(`amendment ${id} in ## Amendments has no change description`);
-    if (!reason.trim()) throw new Error(`amendment ${id} in ## Amendments is missing a reason`);
+    if (!change) throw new Error(`amendment ${id} in ## Amendments has no change description`);
+    if (!reason) throw new Error(`amendment ${id} in ## Amendments is missing a reason`);
+    if (!['request-decisions', 'plan-acceptance'].includes(pair)) {
+      throw new Error(`malformed pair for amendment ${id} in ## Amendments: ${pair}`);
+    }
+    if (!['yes', 'no'].includes(material)) {
+      throw new Error(`malformed material flag for amendment ${id} in ## Amendments: ${material}`);
+    }
     if (!DIGEST_VALUE.test(digest)) {
       throw new Error(`malformed digest for amendment ${id} in ## Amendments: ${digest}`);
     }
-    if (!approved.trim()) {
+    if (!approved) {
       throw new Error(`amendment ${id} in ## Amendments is missing an approval value`);
     }
-    if (material === 'yes' && approved.trim().toLowerCase() === 'none') {
+    if (material === 'yes' && amendmentApprovalPlaceholder(approved)) {
       throw new Error(`amendment ${id} in ## Amendments is material and has no human approval`);
     }
-    rows.push({
-      id, n, change: change.trim(), reason: reason.trim(), pair, material, approved: approved.trim(),
-      digest,
-    });
+    rows.push({ id, n, change, reason, pair, material, approved, digest });
   }
   return rows;
 }
@@ -395,11 +433,13 @@ export function captureBaseline(description, pairs = ['request-decisions', 'plan
     }
     additions[pair] = pairDigest(description, pair);
   }
+  const baselineEntries = { ...existing, ...additions };
+  const effective = { ...expected, ...additions };
   if (Object.keys(additions).length === 0) {
-    return { changed: false, description: description ?? '', digests: existing };
+    return { changed: false, description: description ?? '', baseline: existing, digests: effective };
   }
   const next = updateBaselineBlock(description ?? '', additions);
-  return { changed: true, description: next, digests: { ...existing, ...additions } };
+  return { changed: true, description: next, baseline: baselineEntries, digests: effective };
 }
 
 // ---------- plan fields ----------
@@ -1078,6 +1118,19 @@ function writeIssueDescription(ticketId, issue, next) {
   return cli(['issue', 'get', ticketId]);
 }
 
+function verifyBaselineReadback(readback, captured, pairs, ticketLabel) {
+  const recorded = parseBaseline(readback.description ?? '');
+  for (const pair of pairs) {
+    if (!Object.hasOwn(recorded, pair)) {
+      throw new Error(`baseline capture for ${pair} did not read back on ticket ${ticketLabel}`);
+    }
+    if (recorded[pair] !== captured.baseline[pair]) {
+      throw new Error(`baseline capture for ${pair} read back ${recorded[pair]} instead of ${captured.baseline[pair]} on ticket ${ticketLabel}`);
+    }
+  }
+  checkBaseline(readback.description ?? '');
+}
+
 function routeCommand(ticketId, outcome) {
   if (!ticketId || !outcome) throw new Error('usage: node factory/flow.js route <ticket> <outcome>');
   const issue = cli(['issue', 'get', ticketId]);
@@ -1142,12 +1195,7 @@ function routeCommand(ticketId, outcome) {
     const captured = captureBaseline(issue.description ?? '', capturePairs);
     if (captured.changed) {
       const readback = writeIssueDescription(ticketId, issue, captured.description);
-      const recorded = parseBaseline(readback.description ?? '');
-      for (const pair of capturePairs) {
-        if (!Object.hasOwn(recorded, pair)) {
-          throw new Error(`baseline capture for ${pair} did not read back on ticket ${issue.identifier ?? ticketId}`);
-        }
-      }
+      verifyBaselineReadback(readback, captured, capturePairs, issue.identifier ?? ticketId);
     }
     baselineDigests = captured.digests;
   }
@@ -1190,27 +1238,7 @@ function fieldCommand(positional, flags) {
     return;
   }
   const next = updateFieldsBlock(description, key, lower, reason);
-  const dir = mkdtempSync(join(process.cwd(), '.factory-flow-'));
-  const cleanup = () => rmSync(dir, { recursive: true, force: true });
-  const onSignal = sig => { cleanup(); process.exit(sig === 'SIGINT' ? 130 : 143); };
-  process.once('exit', cleanup);
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
-  try {
-    const file = join(dir, 'description.md');
-    writeFileSync(file, next, { encoding: 'utf8', mode: 0o600 });
-    const argv = ['issue', 'update', ticketId, '--description-file', file];
-    if (issue.description_revision !== undefined) {
-      argv.push('--description-base-revision', String(issue.description_revision));
-    }
-    cli(argv);
-  } finally {
-    process.removeListener('exit', cleanup);
-    process.removeListener('SIGINT', onSignal);
-    process.removeListener('SIGTERM', onSignal);
-    cleanup();
-  }
-  const readback = cli(['issue', 'get', ticketId]);
+  const readback = writeIssueDescription(ticketId, issue, next);
   const after = parseFields(readback.description ?? '')[key];
   if (after !== lower) throw new Error(`field ${key} did not read back as "${lower}" (got "${after}")`);
   console.log(JSON.stringify({
@@ -1224,24 +1252,23 @@ function fieldCommand(positional, flags) {
   }, null, 2));
 }
 
+const BASELINE_CAPTURE_USAGE = 'usage: node factory/flow.js baseline capture <ticket> [request-decisions|plan-acceptance|both]';
+const BASELINE_CHECK_USAGE = 'usage: node factory/flow.js baseline check <ticket>';
+
 function baselineCommand(positional) {
-  const [action, ticketId, pairArg] = positional;
-  if (!action || !ticketId) throw new Error('usage: node factory/flow.js baseline <capture|check> <ticket> [pair]');
+  const [action, ticketId, ...rest] = positional;
   if (action === 'capture') {
+    if (!ticketId || rest.length > 1) throw new Error(BASELINE_CAPTURE_USAGE);
+    const pairArg = rest[0];
     let pairs;
     if (!pairArg || pairArg === 'both') pairs = ['request-decisions', 'plan-acceptance'];
     else if (Object.hasOwn(BASELINE_PAIRS, pairArg)) pairs = [pairArg];
-    else throw new Error(`unknown baseline pair "${pairArg}" (expected request-decisions, plan-acceptance or both)`);
+    else throw new Error(`unknown baseline pair "${pairArg}" (expected request-decisions, plan-acceptance or both)\n${BASELINE_CAPTURE_USAGE}`);
     const issue = cli(['issue', 'get', ticketId]);
     const captured = captureBaseline(issue.description ?? '', pairs);
     if (captured.changed) {
       const readback = writeIssueDescription(ticketId, issue, captured.description);
-      const recorded = parseBaseline(readback.description ?? '');
-      for (const pair of pairs) {
-        if (!Object.hasOwn(recorded, pair)) {
-          throw new Error(`baseline capture for ${pair} did not read back on ticket ${issue.identifier ?? ticketId}`);
-        }
-      }
+      verifyBaselineReadback(readback, captured, pairs, issue.identifier ?? ticketId);
     }
     console.log(JSON.stringify({
       status: captured.changed ? 'applied' : 'configured',
@@ -1253,6 +1280,7 @@ function baselineCommand(positional) {
     return;
   }
   if (action === 'check') {
+    if (!ticketId || rest.length > 0) throw new Error(BASELINE_CHECK_USAGE);
     const issue = cli(['issue', 'get', ticketId]);
     const result = checkBaseline(issue.description ?? '');
     console.log(JSON.stringify({
@@ -1266,7 +1294,7 @@ function baselineCommand(positional) {
     }, null, 2));
     return;
   }
-  throw new Error(`unknown baseline action "${action}" (expected capture or check)`);
+  throw new Error(`unknown baseline action "${action ?? ''}" (expected capture or check)\n${BASELINE_CAPTURE_USAGE}\n${BASELINE_CHECK_USAGE}`);
 }
 
 function guardCommand(ticketId) {
