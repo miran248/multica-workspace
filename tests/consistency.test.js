@@ -1885,7 +1885,7 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
     const raw = readFileSync(file, 'utf8');
     const text = raw.replaceAll(slug, '');
     for (const [label, re] of checks) {
-      assert.equal(re.exec(text), null, `${file.slice(ROOT.length + 1)}: contains a ${label}`);
+      if (re.test(text)) assert.fail(`${file.slice(ROOT.length + 1)}: contains a ${label}`);
     }
   }
   // Git commit metadata keeps the author identity; history and the configured identity are preserved.
