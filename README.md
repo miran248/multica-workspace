@@ -91,11 +91,12 @@ The method lives once in the factory-local `integration-parent` skill.
 An epic is a planning unit in the destination hierarchy; an integration parent is the change ticket
 that integrates its child tickets.
 
-Each project's desired state lives in one `Project destination: <project title>` doc in the
-`Project destinations` workspace doc folder, with `Initiative: <title>` docs and split
-`Epic: <title>` docs in the same folder. The project `description` carries the destination doc
-reference through `multica project update`. The factory-local `project` skill is bound to `general`
-`spec` `plan` and `review`, and owns the destination-doc method.
+Destination docs live in the `Project destinations` workspace doc folder. A project has at most one
+`Project destination: <project title>` doc, created or updated only when a human invokes the
+factory-local `project` skill in chat, with `Initiative: <title>` docs and split `Epic: <title>`
+docs in the same folder. The project `description` carries a `Destination doc: <doc-id>` line written
+with `multica project update`. The factory-local `project` skill is bound to `general` `spec` `plan`
+and `review`, and owns the destination-doc method.
 
 Persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure routes
 follow the shared brief's persistent PR and relation watcher rule in

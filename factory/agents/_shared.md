@@ -785,7 +785,7 @@ Never coin a second word in a brief or comment.
 | blocked block | `## Blocked` in the ticket body. It names the owner, the reason and the `return:` column the activated ticket routes to. | blocker note |
 | destination | the project's desired end state: observable conditions, anti-goals, invariants and measurable bars, checkpoints and the current gap, held in the project's destination doc in the `Project destinations` workspace doc folder | goal, vision, north star |
 | domain | one group in the optional domain map that organizes initiatives, epics and change tickets | pillar, vertical |
-| initiative | an initiative is a planning unit below the destination or a domain that carries one outcome, its constraints, open decisions and its list of epics | program, theme, workstream |
+| initiative | a planning unit below the destination or a domain that carries one outcome, its constraints, open decisions and its list of epics | program, theme, workstream |
 | epic | a planning unit below an initiative that groups change tickets toward one outcome or checkpoint | story, user story |
 | checkpoint | a point in the destination with an observable condition and its verification; closing an epic's tickets does not prove the checkpoint is reached | phase, milestone |
 | integration parent | a normal change ticket that owns linked child tickets and remains their integration target, with no new column or actor. An epic is a planning unit in the destination hierarchy and not an integration parent. Its branch is the integration target. Children are cut from its frozen, pushed base, child PRs target the parent branch and child merge lands there. Its single PR to `main` is gated by `review`, `verify` and `merge` once after its children close. | parent flow |

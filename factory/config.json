@@ -362,7 +362,7 @@
     },
     {
       "name": "project",
-      "description": "Use when a human asks in chat to define or update a project's desired state: work backwards from a destination doc in Multica workspace docs through an optional domain map, initiatives, epics and change tickets, keeping low-fidelity aims in docs and high-fidelity work in the Change flow.",
+      "description": "Use when a human asks in chat to define or update a project's desired state: work backwards from a destination doc in Multica workspace docs through an optional domain map, initiatives, epics and change tickets, keeping low-fidelity desired state in docs and high-fidelity work in the Change flow.",
       "content": "skills/project/SKILL.md",
       "agents": [
         "general",

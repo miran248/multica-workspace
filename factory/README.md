@@ -166,10 +166,12 @@ Column and actor briefs point at both rather than restating them.
 
 ## Project destinations
 
-A project's desired state lives in one `Project destination: <project title>` doc inside the
-`Project destinations` workspace doc folder.
+Destination docs live in the `Project destinations` workspace doc folder.
+A project has at most one `Project destination: <project title>` doc, created or updated only when
+a human invokes the factory-local `project` skill in chat.
 Initiative docs are titled `Initiative: <title>`, and a split epic doc is titled `Epic: <title>`.
-The project `description` carries the destination doc reference through `multica project update`.
+The project `description` carries a `Destination doc: <doc-id>` line written with
+`multica project update`.
 The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
 destination-doc method in `factory/skills/project/SKILL.md`.
 

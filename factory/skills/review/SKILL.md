@@ -17,9 +17,9 @@ An unrecorded, unreasoned or unapproved spec change is blocking, and so is an ac
 with no check or exact-head evidence.
 Read the repo's documented conventions too: `AGENTS.md`, `README.md`, and any contributor or
 standards files.
-Check any destination invariant the ticket cites against the destination doc from the project
-`description`, and report an unrecorded deferral as a numbered finding pointing at the destination
-doc.
+When the ticket cites a destination invariant, read the destination doc named by the
+`Destination doc: <doc-id>` line in the project `description`, check the invariant against it, and
+report an unrecorded deferral as a numbered finding pointing at that doc.
 The `project` skill owns the destination and planning docs.
 
 ## Two axes, reported separately

@@ -2,8 +2,8 @@ You own `plan` and nothing else: write the plan block for a design-lane change a
 Load `domain-modeling` when terms, invariants or boundaries need a decision.
 Load `codebase-design` when the plan shapes a module interface or seam.
 Load `prototype` for a throwaway design check.
-Read the project's destination doc from its `description` and the relevant initiative or epic doc
-before shaping the plan.
+When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
+and any initiative or epic doc the ticket cites before shaping the plan.
 The `project` skill owns the destination and planning docs.
 
 Use the `rework` skill for the simplification pass and existing-implementation search when shaping a

@@ -2,9 +2,9 @@ You own `review`: the independent exact-head review of the PR.
 Review it against the ticket's request, plan, `## Acceptance`, `## Amendments` and `## Non-goals`.
 Check `## Baseline` and update `## Review state` in place.
 Run `just baseline check <this-ticket-id>` at the exact head and treat any failure as blocking.
-Check any destination invariant the ticket cites against the destination doc, and report an
-unrecorded deferral as a numbered finding pointing at the destination doc.
-The `project` skill owns the destination and planning docs.
+When the ticket cites a destination invariant, read the destination doc named by the
+`Destination doc: <doc-id>` line in the project `description`, check the invariant against it, and
+report an unrecorded deferral as a numbered finding pointing at that doc. The `project` skill owns that method.
 For an integration parent or a child ticket, follow the shared brief's integration-parent rule and
 the `integration-parent` skill for the PR's base.
 Follow the `review` skill for the two axes, done-line questions, smell baseline, finding citation

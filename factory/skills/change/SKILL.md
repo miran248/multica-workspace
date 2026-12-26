@@ -14,8 +14,8 @@ the person before creating the ticket.
 `codebase-design` or `prototype` covers a design question, and `research` finds facts the chat
 cannot answer.
 Carry the settled context into `## Request`.
-When the project `description` names a destination doc, read it and ask which destination condition,
-initiative or epic the request serves.
+When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
+and ask which destination condition, initiative or epic the request serves.
 The `project` skill owns the destination and planning docs.
 
 ## Capture the ticket

@@ -1607,44 +1607,123 @@ test('the project skill is declared for its four actors and its method has one h
   assert.ok(existsSync(join(ROOT, 'factory/skills/project/SKILL.md')), 'the project skill file exists');
   const raw = read('factory/skills/project/SKILL.md');
   assert.match(raw, /^---\nname: project\ndescription: "[^"]+"\n---/);
-  const text = norm(raw);
-  assert.match(text,
-    /hierarchy[\s\S]*destination[\s\S]*optional domain map[\s\S]*initiatives[\s\S]*epics[\s\S]*change tickets/i,
+
+  const procedure = norm(sectionOf(raw, 'Ordered procedure'));
+  assert.match(procedure,
+    /read the project record and its `description`[\s\S]*destination doc: <doc-id>[\s\S]*multica doc get <doc-id>/i,
+    'the ordered procedure starts from the project record and the pointer line');
+  assert.match(procedure,
+    /multica doc search "Project destination: <project title>"[\s\S]*multica doc list --output json/,
+    'the ordered procedure searches for an existing destination doc');
+  assert.match(procedure,
+    /multica doc folder list --output json[\s\S]*multica doc folder create --title "Project destinations"/,
+    'the ordered procedure finds or creates the folder');
+  assert.match(procedure,
+    /multica doc create --title "Project destination: <project title>" --folder <folder-id>[\s\S]*multica doc move <doc-id> --folder <folder-id>/,
+    'the ordered procedure creates or files the destination doc in the folder');
+  assert.match(procedure,
+    /multica doc edit <doc-id> --old <text> --new <text>[\s\S]*multica project update <project-id> --description/,
+    'the ordered procedure revises the doc and writes the project pointer');
+  assert.match(procedure,
+    /multica doc history <doc-id>[\s\S]*multica doc restore <doc-id> --version <n> --base-revision <revision>/,
+    'the ordered procedure names the history and restore commands');
+  assert.match(procedure,
+    /5\. \*\*Elaborate one level at a time\.\*\*[\s\S]*lazy creation rule in Where the docs live/,
+    'the ordered procedure elaborates lazily');
+  assert.match(procedure,
+    /load the `change` skill[\s\S]*leaves fields and the branch to `triage`/,
+    'the ordered procedure hands capture to the change skill');
+  const steps = [
+    '1. **Find the destination doc.',
+    '2. **Prepare the folder.',
+    '3. **Create or file the destination doc.',
+    '4. **Write the project pointer.',
+    '5. **Elaborate one level at a time.',
+    '6. **Capture tickets on commit.',
+  ];
+  let previous = -1;
+  for (const step of steps) {
+    const at = procedure.indexOf(step);
+    assert.ok(at > previous, `the ordered procedure lists ${step}`);
+    previous = at;
+  }
+
+  const hierarchy = norm(sectionOf(raw, 'Hierarchy and fidelity boundary'));
+  assert.match(hierarchy,
+    /destination[\s\S]*optional domain map[\s\S]*initiatives[\s\S]*epics[\s\S]*change tickets/i,
     'the skill states the full hierarchy');
-  assert.match(text,
-    /low-fidelity aims in Multica workspace docs[\s\S]*high-fidelity work in the[\s\S]*Change flow/i,
+  assert.match(hierarchy,
+    /low-fidelity desired state in Multica workspace docs[\s\S]*high-fidelity work in the existing Change flow/i,
     'the skill states the fidelity boundary');
-  assert.match(text,
-    /end state as observable conditions[\s\S]*anti-goals[\s\S]*invariants and measurable bars[\s\S]*optional domains[\s\S]*checkpoints, each with an observable condition and verification[\s\S]*current target condition and the gap[\s\S]*deferral and known-shortcuts list/i,
-    'the skill defines the destination doc contents');
-  assert.match(text,
-    /problem[\s\S]*outcome and checkpoint link[\s\S]*scope[\s\S]*non-goals[\s\S]*constraints[\s\S]*open decisions[\s\S]*domains and repositories[\s\S]*intended epics or tickets/i,
-    'the skill defines initiative and epic doc contents');
-  assert.match(text,
+
+  const where = norm(sectionOf(raw, 'Where the docs live'));
+  assert.match(where,
+    /`Project destinations`[\s\S]*`Project destination: <project title>`[\s\S]*`Initiative: <title>`[\s\S]*`Epic: <title>`/,
+    'the skill names the folder and title patterns');
+  assert.match(where,
+    /project `description`[\s\S]*`Destination doc: <doc-id>`[\s\S]*`multica project update`/,
+    'the skill defines the destination-doc pointer form');
+  assert.match(where,
+    /`doc search`, `doc list`, `doc create`, `doc edit`, `doc get`, `doc move`, `doc history`, `doc restore` and `doc folder`/,
+    'the skill lists the multica doc commands');
+  assert.match(where, /`doc folder list` and `doc folder create`/,
+    'the skill names the folder subcommands');
+  assert.match(where,
+    /revise docs in place with `doc edit`; history stays in `doc history`/i,
+    'living docs revise in place and keep history in doc history');
+  assert.match(where,
+    /at most one destination doc per project[\s\S]*initiative doc holds the outcome, constraints and epic list[\s\S]*epic detail grows in place[\s\S]*splits into a separate `Epic: <title>` doc[\s\S]*outgrows one section/i,
+    'the skill states the initiative and epic doc layout');
+  assert.match(where,
     /create initiative or epic docs lazily when a human commits[\s\S]*do not write the whole decomposition upfront/i,
     'the skill states progressive elaboration');
-  assert.match(text,
+
+  const destination = norm(sectionOf(raw, 'Destination doc contents'));
+  assert.match(destination,
+    /end state as observable conditions[\s\S]*anti-goals[\s\S]*invariants and measurable bars[\s\S]*optional domains[\s\S]*checkpoints, each with an observable condition and verification[\s\S]*current target condition and the gap[\s\S]*deferral and known-shortcuts list/i,
+    'the skill defines the destination doc contents');
+  assert.match(destination,
     /verify the checkpoint with evidence at epic or initiative close[\s\S]*ticket closure is not checkpoint completion/i,
     'checkpoints verify with evidence at close');
-  assert.match(text,
-    /aims are human-owned[\s\S]*factory runs read and cite the destination, initiative and epic docs; they do not rewrite aims[\s\S]*active-ticket rule/i,
-    'aims stay human-owned and flow to active tickets');
-  assert.match(text,
-    /ticket capture stays under the `change` skill rules[\s\S]*one change ticket per repository[\s\S]*single-repo epic may use an integration parent/i,
-    'ticket capture follows the change rules and the repository rule');
-  assert.match(text,
-    /`multica doc` commands[\s\S]*`doc search`[\s\S]*`doc list`[\s\S]*`doc create`[\s\S]*`doc edit`[\s\S]*`doc get`[\s\S]*`doc folder`[\s\S]*revise a doc in place with `doc edit`[\s\S]*history stays in doc history/i,
-    'living docs use the multica doc commands');
-  assert.match(text, /`Project destinations`[\s\S]*`Project destination: <project title>`[\s\S]*`Initiative: <title>`[\s\S]*`Epic: <title>`/,
-    'the skill names the folder and title patterns');
-  assert.match(text,
-    /initiative doc holds the outcome, constraints and epic list[\s\S]*epic detail grows in place[\s\S]*splits into a separate `Epic: <title>` doc[\s\S]*outgrows one section/i,
-    'the skill states the initiative and epic doc layout');
-  assert.match(text, /project `description` with `multica project update`/,
-    'the skill writes the destination pointer to the project description');
-  assert.match(text,
+
+  const epicDocs = norm(sectionOf(raw, 'Initiative and epic doc contents'));
+  assert.match(epicDocs,
+    /problem[\s\S]*outcome and checkpoint link[\s\S]*scope[\s\S]*non-goals[\s\S]*constraints[\s\S]*open decisions[\s\S]*domains and repositories[\s\S]*intended epics or tickets/i,
+    'the skill defines initiative and epic doc contents');
+
+  const ownership = norm(sectionOf(raw, 'Human ownership and changes'));
+  assert.match(ownership,
+    /desired state and the destination, initiative and epic docs are human-owned[\s\S]*factory runs read and cite the destination, initiative and epic docs; they do not rewrite them[\s\S]*active-ticket rule/i,
+    'desired state stays human-owned and flows to active tickets');
+  assert.match(ownership,
     /shortcut that defers proper work must record the deferred item and its trigger[\s\S]*not allowed/i,
     'a deferring shortcut records its deferred item and trigger');
+  assert.doesNotMatch(ownership, /\baims?\b/i, 'the skill uses canonical vocabulary instead of aims');
+
+  const work = norm(sectionOf(raw, 'Work backwards to tickets'));
+  assert.match(work,
+    /ticket capture stays under the `change` skill rules[\s\S]*one change ticket per repository[\s\S]*single-repo epic may use an integration parent/i,
+    'ticket capture follows the change rules and the repository rule');
+
+  const skillText = norm(raw);
+  for (const owned of ['--pr-auto-complete off', 'just guard', 'multica issue create',
+    'unrecorded deferral', 'destination invariant']) {
+    assert.ok(!skillText.includes(owned),
+      `project skill points at its owners instead of restating ${owned}`);
+  }
+
+  for (const file of ['AGENTS.md', 'README.md', 'factory/README.md']) {
+    const doc = norm(read(file));
+    assert.match(doc,
+      /`Project destinations`[\s\S]*`Project destination: <project title>`[\s\S]*`Initiative: <title>`[\s\S]*`Epic: <title>`/,
+      `${file}: states the destination-doc folder and title patterns`);
+    assert.match(doc, /`Destination doc: <doc-id>`[\s\S]*`multica project update`/,
+      `${file}: states the destination-doc pointer form`);
+    assert.match(doc, /at most one[\s\S]*`project` skill/,
+      `${file}: states that a project has at most one destination doc and creates it on invocation`);
+    assert.match(doc, /`project` skill is bound to `general` `spec` `plan` and `review`/,
+      `${file}: states the project skill bindings`);
+  }
 
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /`project` skill[\s\S]*define or update a project's desired state/i,
@@ -1652,22 +1731,23 @@ test('the project skill is declared for its four actors and its method has one h
   for (const file of ['factory/skills/idea/SKILL.md', 'factory/skills/change/SKILL.md']) {
     const t = norm(read(file));
     assert.match(t,
-      /project `description`[\s\S]*destination doc[\s\S]*which destination condition, initiative or epic the request serves/i,
+      /project `description` carries a `Destination doc: <doc-id>` line[\s\S]*destination doc[\s\S]*which destination condition, initiative or epic the request serves/i,
       `${file}: asks which destination condition, initiative or epic a request serves`);
     assert.match(t, /`project` skill owns the destination and planning docs/,
       `${file}: points at the project skill instead of restating its method`);
   }
   for (const file of ['factory/agents/spec.md', 'factory/agents/plan.md']) {
     const t = norm(read(file));
-    assert.match(t, /destination (?:doc|\s+and epic docs)[\s\S]*initiative or epic doc/i,
-      `${file}: reads the destination and epic docs`);
+    assert.match(t,
+      /when the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc and any initiative or epic doc the ticket cites/i,
+      `${file}: conditionally reads the destination and epic docs`);
     assert.match(t, /`project` skill owns the destination and planning docs/,
       `${file}: points at the project skill instead of restating its method`);
   }
   for (const file of ['factory/agents/review.md', 'factory/skills/review/SKILL.md']) {
     const t = norm(read(file));
     assert.match(t,
-      /destination invariant[\s\S]*unrecorded deferral[\s\S]*numbered finding[\s\S]*destination doc/i,
+      /when the ticket cites a destination invariant, read the destination doc named by the `Destination doc: <doc-id>` line in the project `description`[\s\S]*unrecorded deferral as a numbered finding/i,
       `${file}: checks cited destination invariants and reports unrecorded deferrals`);
   }
   for (const file of ['factory/agents/general.md', 'factory/skills/idea/SKILL.md',

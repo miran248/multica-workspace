@@ -183,10 +183,11 @@ in longer files, this rulebook's single home and the no-certification rule.
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
   ask`) are scoped out of the factory briefs for now. The comparison of the two flows and what a
   later switch would require live in [factory/README.md](factory/README.md).
-- Project destinations live in the `Project destinations` workspace doc folder. Each project has
-  one `Project destination: <project title>` doc, with `Initiative: <title>` docs and split
-  `Epic: <title>` docs in the same folder. The project `description` carries the destination doc
-  reference through `multica project update`. The factory-local `project` skill owns the method.
+- Project destinations live in the `Project destinations` workspace doc folder. A project has at
+  most one `Project destination: <project title>` doc, with `Initiative: <title>` docs and split
+  `Epic: <title>` docs in the same folder. The factory-local `project` skill creates or updates the
+  doc when a human invokes it in chat, and owns the method. The project `description` carries a
+  `Destination doc: <doc-id>` line written with `multica project update`.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs.
   Never coin a synonym for an established term. Every actor's provisioned instructions include

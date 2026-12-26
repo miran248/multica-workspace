@@ -124,7 +124,7 @@ test('the vocabulary defines destination, domain, initiative, epic and checkpoin
   const expected = {
     destination: { avoid: 'goal, vision, north star', meaning: /destination doc|desired state/i },
     domain: { avoid: 'pillar, vertical', meaning: /domain map|group/i },
-    initiative: { avoid: 'program, theme, workstream', meaning: /initiative/i },
+    initiative: { avoid: 'program, theme, workstream', meaning: /planning unit|epics/i },
     epic: { avoid: 'story, user story', meaning: /planning unit|change tickets/i },
     checkpoint: { avoid: 'phase, milestone', meaning: /observable condition|checkpoint/i },
   };
@@ -133,6 +133,8 @@ test('the vocabulary defines destination, domain, initiative, epic and checkpoin
     assert.ok(row, `the vocabulary defines ${term}`);
     assert.equal(row.avoid, shape.avoid, `${term}: bans the agreed synonyms`);
     assert.match(row.meaning, shape.meaning, `${term}: states its meaning`);
+    assert.doesNotMatch(row.meaning, new RegExp(`^an? ${term} is`, 'i'),
+      `${term}: defines the term directly instead of with itself`);
   }
   const parent = byTerm.get('integration parent');
   assert.ok(parent, 'the integration parent row remains');
