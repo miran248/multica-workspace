@@ -667,9 +667,9 @@ otherwise.
 
 To invoke a specialist, post one comment with the real mention link
 (`[@name](mention://agent/<id>)`, id from `multica agent list --output json`).
-Report your findings and do not move the ticket.
-When `review` invokes a specialist, the shared brief's `## Collector protocol` owns the report
-instruction.
+
+A specialist reports its findings and does not move the ticket.
+When `review` invokes a specialist, the specialist follows `## Collector protocol` for the report.
 
 ## Host boundary
 

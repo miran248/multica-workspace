@@ -1630,8 +1630,9 @@ test('specialist scoping and the collector protocol have one home and point from
   }
 });
 
-test('specialist reports point only at the collector protocol with no mention-per-report prose', () => {
-  const mentionPerReport = [
+test('specialist reports point only at the collector protocol and reject prose that tells a specialist to mention its invoker', () => {
+  const proseOffense = 'prose that tells a specialist to mention its invoker';
+  const legacyMentionPerReport = [
     /Include your own mention link in a code span/i,
     /so the specialist can copy it into its report/i,
     /If mentioned as a specialist, open your report with that explicit mention link/i,
@@ -1641,18 +1642,30 @@ test('specialist reports point only at the collector protocol with no mention-pe
   ];
   for (const file of markdownSurfaces(ROOT)) {
     const text = norm(readFileSync(file, 'utf8'));
-    for (const pattern of mentionPerReport) {
-      assert.doesNotMatch(text, pattern,
-        `${relative(ROOT, file)}: reintroduces mention-per-specialist reporting`);
+    for (const pattern of legacyMentionPerReport) {
+      assert.doesNotMatch(text, pattern, `${relative(ROOT, file)}: ${proseOffense}`);
     }
   }
+  const runConduct = sectionOf(read('factory/agents/_shared.md'), 'Run conduct');
+  const reportParagraphs = runConduct.split(/\n\s*\n/).map(norm)
+    .filter(paragraph => /\bspecialist\b/i.test(paragraph) && /\breports?\b|\bfindings?\b/i.test(paragraph));
+  assert.ok(reportParagraphs.length > 0, 'the shared brief carries a specialist report instruction');
+  for (const paragraph of reportParagraphs) {
+    assert.match(paragraph, /## Collector protocol/,
+      'a specialist report instruction points at ## Collector protocol');
+    assert.doesNotMatch(paragraph,
+      /\bmention(?:s|ed|ing)?\b|\btags?\b|\bpings?\b|@you|open (?:your|its) report/i,
+      `the shared brief: ${proseOffense}`);
+  }
+  assert.doesNotMatch(runConduct, /shared brief's `## Collector protocol`/,
+    'the shared brief points directly at ## Collector protocol from its own specialist report instruction');
   for (const name of ['docs', 'security', 'quality', 'research', 'scout', 'debug']) {
     const text = norm(read(`factory/agents/${name}.md`));
     assert.match(text,
       /When invoked by review, reply in the collector thread under the shared brief's collector protocol with no mention/,
       `${name}: points only at the collector protocol`);
-    assert.doesNotMatch(text, /mention link|open (?:your|its) report/i,
-      `${name}: carries no generic report mention instruction`);
+    assert.doesNotMatch(text, /mention link|open (?:your|its) report|mention:\/\/|@you/i,
+      `${name}: ${proseOffense}`);
   }
   const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
   assert.match(reviewSkill, /shared brief's collector protocol/);
@@ -1668,9 +1681,6 @@ test('specialist reports point only at the collector protocol with no mention-pe
     assert.doesNotMatch(read(file), /\[collector:<head>\]|\[collector-ready:<head>\]/,
       `${file}: points at the collector protocol instead of restating its markers`);
   }
-  const shared = norm(read('factory/agents/_shared.md'));
-  assert.match(shared,
-    /When `review` invokes a specialist, the shared brief's `## Collector protocol` owns the report instruction/);
 });
 
 test('review, verify and merge preflight run the baseline check and block missing AC evidence', () => {
