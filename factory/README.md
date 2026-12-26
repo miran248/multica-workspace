@@ -39,6 +39,9 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
 - `skills/rework-target/SKILL.md`: the factory-local `rework-target` skill is bound to `general`
   `spec` `plan` `implement` and `verify`.
   It owns the method for imposed extreme targets and measurable baselines.
+- `skills/audit-context/SKILL.md`: the factory-local `audit-context` skill is bound to `general`
+  `plan` `implement` `review` and `docs`.
+  It owns the method for replacing mechanically enforceable agent-facing rules with checks.
 - `sweep.md` is the scheduled liveness sweep prompt.
   It runs `just wake <ticket>` for every in-flight ticket to converge factory-owned wakeups.
   `{{agent_columns}}` renders the declared agent-handled columns.
@@ -415,6 +418,8 @@ The factory-local `rework` skill is bound to `general` `plan` `implement` and `r
 replacement method for illegal states, duplication and reinvention.
 The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and `verify`,
 and owns the method for imposed extreme targets.
+The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and `docs`,
+and owns the method for replacing mechanically enforceable agent-facing rules with checks.
 
 Statuses, agents, workflow handoffs, skills and projects provision from an agent seat.
 Owner/admin-reserved workspace operations are the human's.

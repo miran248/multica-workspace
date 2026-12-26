@@ -5,6 +5,8 @@ Write `## Plan` in the ticket body.
 It covers the scope, non-goals, the ordered steps, the checks to run and the fields block.
 Run the `rework` skill's simplification pass and existing-implementation search when shaping a
 change.
+Use the `audit-context` skill when the change audits agent-facing text or replaces mechanically
+enforceable prose with checks.
 Name `scout` for codebase recon and `research` for dependency and upstream evidence.
 
 ## Checks and fields

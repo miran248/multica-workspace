@@ -1294,6 +1294,89 @@ test('the rework-target skill is declared for its five actors and its method has
   }
 });
 
+test('the audit-context skill is declared for its five actors and its method has one home', () => {
+  const skill = cfg.skills.find(s => s.name === 'audit-context');
+  assert.ok(skill, 'the factory-local audit-context skill is declared');
+  assert.equal(skill.content, 'skills/audit-context/SKILL.md');
+  assert.deepEqual([...(skill.agents ?? [])].sort(),
+    ['docs', 'general', 'implement', 'plan', 'review'],
+    'audit-context binds general, plan, implement, review and docs');
+  assert.match(skill.description, /agent-facing text/i);
+  assert.match(skill.description,
+    /inventory[\s\S]*classify[\s\S]*convert with red\/green evidence[\s\S]*removal probe/i,
+    'the description names the trigger and the inventory-to-proof method');
+
+  const raw = read('factory/skills/audit-context/SKILL.md');
+  assert.match(raw, /^---\nname: audit-context\ndescription: "[^"]+"\n---/);
+  const text = norm(raw);
+  assert.match(text,
+    /inventory, classify, convert with red\/green evidence, then run a removal probe for every retained normative rule/i,
+    'the method states inventory, classify, red/green conversion and removals in order');
+  assert.match(text,
+    /three classes[\s\S]*mechanically enforceable[\s\S]*navigational current truth[\s\S]*duplicated, stale or redundant/i,
+    'the skill defines the three claim classes');
+  const classify = text.slice(text.indexOf('## Classify'),
+    text.indexOf('## Convert with red/green evidence'));
+  assert.match(classify,
+    /mechanically enforceable\*\*: a type, compiler check, lint rule, test, schema, codemod or deleted legacy path/,
+    'the mechanical class names the executable enforcement');
+  assert.match(text, /Delete the prose claim and point at the enforcing check/i,
+    'converted prose is deleted and points at the check');
+  assert.match(text, /Navigational current-truth claims stay single-homed with pointers/i,
+    'navigational claims stay single-homed with pointers');
+  assert.match(text, /Delete duplicated, stale or redundant claims or collapse them to a pointer/i,
+    'duplicated, stale or redundant claims are deleted or collapsed');
+  const convert = text.slice(text.indexOf('## Convert with red/green evidence'),
+    text.indexOf('## Removal probe'));
+  assert.match(convert,
+    /Convert each mechanically enforceable claim into the enforcing artifact the Classify section names/,
+    'the Convert section points to the classification instead of repeating the enforcement list');
+  assert.doesNotMatch(convert, /compiler check, lint rule/,
+    'the Convert section does not repeat the enforcement list');
+  assert.doesNotMatch(convert, /single-homed with pointers|collapse them to a pointer/i,
+    'the Convert section points back to Classify instead of repeating class handling');
+  assert.match(convert,
+    /Show red\/green evidence under the shared brief's guardrails and check evidence rule/,
+    'red/green evidence points at the shared guardrails and check evidence rule');
+  assert.doesNotMatch(text, /`tdd` skill/i,
+    'the skill does not point at tdd, which plan, review and docs do not receive');
+  assert.match(text, /A read-only actor stops after inventory and classification and reports the gaps/i,
+    'a read-only actor stops after classification and reports gaps');
+  assert.match(text,
+    /Record each artifact path and purpose in the ticket body, or the chat reply when no ticket exists/i,
+    'inventory evidence lands in the ticket body or chat reply');
+  assert.match(text,
+    /removal probe for every retained normative rule[\s\S]*temporary branch or worktree[\s\S]*remove or disable the rule[\s\S]*existing checks and the agent run the rule serves/i,
+    'every retained rule has a removal probe on a temporary branch or worktree');
+  assert.match(text,
+    /If an existing check or agent run fails without the rule, the failure is mechanical: convert the rule to a guardrail under the shared brief's guardrails and check evidence rule/i,
+    'a mechanical failure converts the rule to a guardrail');
+  assert.match(text, /If nothing fails without the rule, delete it/i);
+  assert.match(text,
+    /unenforceable safety, human-lane and host-boundary boundaries as retained exceptions with the reason recorded/i,
+    'safety, human-lane and host-boundary rules stay as retained exceptions');
+  assert.match(text,
+    /shared brief's guardrails and check evidence rule[\s\S]*one-home rule enforced by `tests\/consistency\.test\.js`[\s\S]*current-state and repository-knowledge rules/i,
+    'the skill builds on the canonical rules by pointer');
+  assert.match(text,
+    /per-rule evidence table in the ticket body, or the chat reply when no ticket exists[\s\S]*Do not commit a probe harness or a permanent audit report/i,
+    'evidence stays in the ticket body or chat reply with no committed probe harness or report');
+
+  for (const file of ['factory/agents/general.md', 'factory/columns/plan.md',
+    'factory/columns/implement.md', 'factory/skills/review/SKILL.md', 'factory/agents/docs.md']) {
+    assert.match(norm(read(file)), /`audit-context` skill/,
+      `${file}: points at the audit-context skill`);
+    assert.doesNotMatch(norm(read(file)),
+      /removal probe|navigational current truth|convert with red\/green evidence/i,
+      `${file}: points at the audit-context skill instead of restating its method`);
+  }
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.match(norm(read(file)),
+      /`audit-context` skill is bound to `general` `plan` `implement` `review` and `docs`/,
+      `${file}: states the audit-context bindings`);
+  }
+});
+
 test('property-based tests have one canonical sentence and tdd and verify point at it', () => {
   const sentence = 'Property-based tests are the guardrail for a recurring invariant or fixed-bug class.';
   const shared = norm(read('factory/agents/_shared.md'));

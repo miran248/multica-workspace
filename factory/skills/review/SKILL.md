@@ -27,7 +27,8 @@ standards files.
   A documented repo standard overrides the baseline.
   Each smell is a labelled judgement call, such as "possible Feature Envy", never a hard violation.
   Skip anything already enforced by tooling. A finding that could be tooling-enforced but is not yet
-  enforced becomes a guardrail finding.
+  enforced becomes a guardrail finding. Report agent-facing prose that restates a mechanically
+  enforceable rule as a guardrail finding; the `audit-context` skill owns the audit method.
 
 Report the two axes side by side and do not rerank across them.
 Code can follow every standard and implement the wrong thing.

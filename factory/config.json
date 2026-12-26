@@ -479,6 +479,18 @@
         "implement",
         "verify"
       ]
+    },
+    {
+      "name": "audit-context",
+      "description": "Use to audit a repository's agent-facing text and replace mechanically enforceable rules with executable checks: inventory every artifact, classify each normative claim, convert with red/green evidence, then run a removal probe for every retained rule.",
+      "content": "skills/audit-context/SKILL.md",
+      "agents": [
+        "general",
+        "plan",
+        "implement",
+        "review",
+        "docs"
+      ]
     }
   ]
 }
