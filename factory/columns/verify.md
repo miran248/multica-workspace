@@ -3,7 +3,7 @@
 Verify the exact PR head in isolation before anything lands.
 Use a dry-run, plan, throwaway stack or candidate environment per the plan.
 Verification is the trust gate for autonomous merging and is decoupled from human approval.
-Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
+Follow the shared brief's integration-parent rule and the `integration-parent` skill for the PR's base.
 Run `just baseline check <this-ticket-id>`; a failing baseline chain or an invalid acceptance
 criterion blocks verification.
 

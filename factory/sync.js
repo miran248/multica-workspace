@@ -467,8 +467,8 @@ if (RETIRE) {
     }
   }
   for (const name of r.skills ?? []) {
-    // A legacy skill name may be reclaimed by the current declaration (for example `epic`);
-    // converge it to the declared factory-local skill instead of deleting it during retirement.
+    // A retired legacy skill name that the current declaration also declares is converged instead
+    // of deleted. Legacy `epic` is undeclared and deleted; `integration-parent` is the declared factory-local skill.
     if (declaredSkillNames.has(name)) continue;
     for (const s of live.skills.filter(x => x.name === name)) {
       deleteSkill(s, 'retire skill delete');

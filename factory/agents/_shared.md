@@ -279,7 +279,7 @@ unrecorded change, a malformed digest, an invalid amendment or an invalid accept
 An amendment is one `A-n` row in `## Amendments` with the change, its reason, the pair, the
 material flag, the human approval reference or `none`, and the new digest.
 `A-n` ids are unique and increasing.
-Material means a change to an acceptance criterion, scope, a non-goal, a gating field or a check's
+Material means a change to an acceptance criterion, scope, non-goals, a gating field or a check's
 proof.
 A material amendment pauses through the waiting rule to `human_reply` and applies only on human
 approval.
@@ -565,7 +565,7 @@ It stays alive until the ticket reaches a terminal column or the relation is gon
 Integration-parent rule: any active change ticket may spawn linked child change tickets when
 necessary.
 It remains their integration parent under the normal Change flow, with no new column or actor.
-The factory-local `epic` skill owns the method.
+The factory-local `integration-parent` skill owns the method.
 The parent's branch is the integration target (the integration branch).
 `triage` cuts and pushes the ticket branch from its base.
 A child at triage is cut from the parent's frozen, pushed base, not from `main`.
@@ -783,7 +783,12 @@ Never coin a second word in a brief or comment.
 | waiting block | `## Waiting` in the ticket body. It names the pending item and the `return:` waiting column key. The human's reply activates the idling ticket in `human_reply`, and the woken actor records the decision and routes to `return:`. | — |
 | question card | the platform agent question card posted with `multica issue question ask`. It is scoped out of the factory briefs while `human_reply` is the factory's human-decision flow. | — |
 | blocked block | `## Blocked` in the ticket body. It names the owner, the reason and the `return:` column the activated ticket routes to. | blocker note |
-| integration parent | a normal change ticket that owns linked child tickets and remains their integration target, with no new column or actor. Its branch is the integration target. Children are cut from its frozen, pushed base, child PRs target the parent branch and child merge lands there. Its single PR to `main` is gated by `review`, `verify` and `merge` once after its children close. | epic ticket, parent flow |
+| destination | the project's desired end state: observable conditions, anti-goals, invariants and measurable bars, checkpoints and the current gap, held in the project's destination doc in the `Project destinations` workspace doc folder | goal, vision, north star |
+| domain | one group in the optional domain map that organizes initiatives, epics and change tickets | pillar, vertical |
+| initiative | a planning unit below the destination or a domain that carries one outcome, its constraints, open decisions and its list of epics | program, theme, workstream |
+| epic | a planning unit below an initiative that groups change tickets toward one outcome or checkpoint | story, user story |
+| checkpoint | a point in the destination with an observable condition and its verification; closing an epic's tickets does not prove the checkpoint is reached | phase, milestone |
+| integration parent | a normal change ticket that owns linked child tickets and remains their integration target, with no new column or actor. An epic is a planning unit in the destination hierarchy and not an integration parent. Its branch is the integration target. Children are cut from its frozen, pushed base, child PRs target the parent branch and child merge lands there. Its single PR to `main` is gated by `review`, `verify` and `merge` once after its children close. | parent flow |
 | integration branch | the integration parent's frozen, pushed ticket branch. `triage` cuts children from it, and child PRs merge into it. The parent stops moving it while children are active. | — |
 | child ticket | a change ticket linked with `--parent` to an integration parent. `triage` cuts its branch from the integration branch, its PR targets the parent branch, and its `merge` lands into the parent branch and closes the child there. | — |
 | factory guard | the `guard` row of the wakeup reconciler: a persistent continuous `[factory-guard]` wakeup on `task.failed` and `task.cancelled`, with a `[factory-wakeup:guard authority=wakeup]` header. It is armed at ticket capture and ensured by `triage`, and stays alive and re-armed after firing until the ticket reaches a terminal column. A guard run judges non-convergence: it retries while the failure is new or progressing and escalates to `human_triage` when the same failure recurs without progress. | failure hook |

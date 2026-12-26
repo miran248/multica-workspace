@@ -32,9 +32,12 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
 - `skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`.
 - `skills/review/SKILL.md`: the factory-local `review` skill is bound to `general` and `review`, with
   the exact-head check-evidence and guardrail-finding method.
-- `skills/epic/SKILL.md`: the factory-local `epic` skill is bound to `general` `triage` `spec` `plan`
-  `implement` `review` `verify` `merge` and `rollout`.
+- `skills/integration-parent/SKILL.md`: the factory-local `integration-parent` skill is bound to
+  `general` `triage` `spec` `plan` `implement` `review` `verify` `merge` and `rollout`.
   It is the integration-parent method under the normal flow, with no new column or actor.
+- `skills/project/SKILL.md`: the factory-local `project` skill is bound to `general` `spec` `plan`
+  and `review`.
+  It owns the destination-doc method.
 - `skills/rework/SKILL.md`: the factory-local `rework` skill is bound to `general` `plan` `implement`
   and `review`.
   It owns the replacement method for illegal states, duplication and reinvention.
@@ -152,12 +155,26 @@ The step briefs and the `review` skill point at that one rule.
 
 ## Integration parents
 
-An integration parent is an optional, thin epic handled by the normal Change flow.
+An integration parent is an optional integration target handled by the normal Change flow.
 It has no new column or actor and no second flow.
+An epic is a planning unit in the destination hierarchy; an integration parent is the change ticket
+that integrates its child tickets.
 The canonical contract lives once in [`agents/_shared.md`](agents/_shared.md).
-The method lives once in the factory-local `epic` skill for the normal-flow actors that can own a
-parent.
+The method lives once in the factory-local `integration-parent` skill for the normal-flow actors
+that can own a parent.
 Column and actor briefs point at both rather than restating them.
+
+## Project destinations
+
+Destination docs live in the `Project destinations` workspace doc folder.
+A project has at most one `Project destination: <project title>` doc, created or updated only when
+a human invokes the factory-local `project` skill in chat.
+Initiative docs are titled `Initiative: <title>`, and a split epic doc is titled `Epic: <title>`.
+The destination folder and docs are workspace-visible.
+The project `description` carries a `Destination doc: <doc-id>` line written with
+`multica project update`.
+The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
+destination-doc method in `factory/skills/project/SKILL.md`.
 
 The live `merge` field defaults to `agent`.
 With `merge: agent` the `merge` actor lands a verified change autonomously.
@@ -435,16 +452,20 @@ binding does not linger.
 
 The workspace skill set converges to the declared catalogue: `--apply` deletes undeclared workspace
 skills.
-That includes the legacy set (`code-review`, `pr`, `retro`, `setup-multica-project`, `to-spec`,
-`to-tickets`, `wayfinder`).
-The legacy `epic` skill name is reclaimed and converged to the declared factory-local `epic` skill.
+That includes the legacy set (`code-review`, `epic`, `pr`, `retro`, `setup-multica-project`,
+`to-spec`, `to-tickets`, `wayfinder`).
+The legacy `epic` name is undeclared; sync deletes it.
+`integration-parent` is the declared factory-local skill.
 The factory-local `change` skill is bound only to `general`.
 The factory-local `idea` skill is bound only to `general`, and its method lives in
 `factory/skills/idea/SKILL.md`.
 The factory-local `review` skill is bound to `general` and `review`, so the review method can run in
 chat or in the review column.
-The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
-`verify` `merge` and `rollout`, and owns the integration-parent method with no new column or actor.
+The factory-local `integration-parent` skill is bound to `general` `triage` `spec` `plan` `implement`
+`review` `verify` `merge` and `rollout`, and owns the integration-parent method with no new column
+or actor.
+The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
+destination-doc method in `factory/skills/project/SKILL.md`.
 
 The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns the
 replacement method for illegal states, duplication and reinvention.

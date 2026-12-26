@@ -30,7 +30,7 @@ Add a `rollback` block with a command and trigger when `deploy: yes`.
 
 Keep the plan small enough for one review round.
 Split into a separate linked child change only when the human agrees.
-That split follows the shared brief's integration-parent rule and the `epic` skill.
+That split follows the shared brief's integration-parent rule and the `integration-parent` skill.
 If you pause for that answer, use the shared brief's waiting rule and route with
 `just route <this-ticket-id> wait`.
 Use the shared brief's child and dependency wakeup rule to create the linked split.
@@ -41,6 +41,6 @@ Do not code.
 When the plan is complete, route with `just route <this-ticket-id> complete`.
 That route captures the `plan-acceptance` baseline digest over `## Plan` and `## Acceptance` in
 `## Baseline`.
-A later plan, scope, non-goal, gating-field, acceptance-criterion or check change needs an
+A later plan, scope, non-goals, gating-field, acceptance-criterion or check change needs an
 `## Amendments` row under the shared brief's amendment rule; a material change pauses through the
 waiting rule to `human_reply` and applies only on human approval.

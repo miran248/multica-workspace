@@ -118,6 +118,32 @@ test('the vocabulary adds the baseline, amendment, acceptance criterion, review 
   }
 });
 
+test('the vocabulary defines destination, domain, initiative, epic and checkpoint with their banned synonyms', () => {
+  const rows = parseGlossary();
+  const byTerm = new Map(rows.map(row => [row.term, row]));
+  const expected = {
+    destination: { avoid: 'goal, vision, north star', meaning: /destination doc|desired state/i },
+    domain: { avoid: 'pillar, vertical', meaning: /domain map|group/i },
+    initiative: { avoid: 'program, theme, workstream', meaning: /planning unit|epics/i },
+    epic: { avoid: 'story, user story', meaning: /planning unit|change tickets/i },
+    checkpoint: { avoid: 'phase, milestone', meaning: /observable condition|checkpoint/i },
+  };
+  for (const [term, shape] of Object.entries(expected)) {
+    const row = byTerm.get(term);
+    assert.ok(row, `the vocabulary defines ${term}`);
+    assert.equal(row.avoid, shape.avoid, `${term}: bans the agreed synonyms`);
+    assert.match(row.meaning, shape.meaning, `${term}: states its meaning`);
+    assert.doesNotMatch(row.meaning, new RegExp(`^an? ${term} is`, 'i'),
+      `${term}: defines the term directly instead of with itself`);
+  }
+  const parent = byTerm.get('integration parent');
+  assert.ok(parent, 'the integration parent row remains');
+  assert.equal(parent.avoid, 'parent flow', 'the integration parent row only bans parent flow');
+  assert.match(parent.meaning,
+    /epic[\s\S]*integration parent|integration parent[\s\S]*epic/i,
+    'the integration parent row distinguishes an epic from an integration parent');
+});
+
 test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {
   const shared = readFileSync(SHARED, 'utf8');
   assert.match(shared, /^## Vocabulary$/m);

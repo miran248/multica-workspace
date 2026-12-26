@@ -1,6 +1,6 @@
 ## Review the exact head
 
-Follow the `review` skill for the review method: documented conventions, two axes, goal questions,
+Follow the `review` skill for the review method: documented conventions, two axes, done-line questions,
 smell baseline and finding format.
 Report duplication, speculative generality, layering, reachable illegal states and reinvention as
 numbered findings.
@@ -11,7 +11,7 @@ Review the PR diff at its exact head against the ticket's request, plan, `## Acc
 Read `## Baseline` and `## Review state` before reviewing.
 Follow the `review` skill for round 1, later delta rounds, prior-finding verification, recurrence,
 finding citation and specialist scoping.
-Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
+Follow the shared brief's integration-parent rule and the `integration-parent` skill for the PR's base.
 Run `just baseline check <this-ticket-id>` and fail closed on an unrecorded, unreasoned or
 unapproved spec change or an invalid acceptance criterion.
 

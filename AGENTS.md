@@ -172,14 +172,23 @@ in longer files, this rulebook's single home and the no-certification rule.
 - Deterministic guardrails and exact-head check evidence follow the shared brief's guardrails and
   check evidence rule, which defines `guardrail`. The step briefs and the `review` skill point at
   that one rule, and `tests/consistency.test.js` keeps its definition single-homed.
-- An integration parent is an optional, thin epic inside the normal Change flow with no new column
-  or actor. The canonical contract lives in [factory/agents/_shared.md](factory/agents/_shared.md).
-  The method lives in the factory-local `epic` skill bound to `general` `triage` `spec` `plan`
-  `implement` `review` `verify` `merge` and `rollout`.
+- An integration parent is an optional integration target inside the normal Change flow with no
+  new column or actor. The canonical contract lives in
+  [factory/agents/_shared.md](factory/agents/_shared.md). The method lives in the factory-local
+  `integration-parent` skill bound to `general` `triage` `spec` `plan` `implement` `review`
+  `verify` `merge` and `rollout`.
+  An epic is a planning unit in the destination hierarchy; an integration parent is the change
+  ticket that integrates its child tickets.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
   ask`) are scoped out of the factory briefs for now. The comparison of the two flows and what a
   later switch would require live in [factory/README.md](factory/README.md).
+- Project destinations live in the `Project destinations` workspace doc folder. A project has at
+  most one `Project destination: <project title>` doc, with `Initiative: <title>` docs and split
+  `Epic: <title>` docs in the same folder. The factory-local `project` skill creates or updates the
+  doc when a human invokes it in chat, and owns the method. The destination folder and doc are
+  workspace-visible. The project `description` carries a `Destination doc: <doc-id>` line written
+  with `multica project update`.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs.
   Never coin a synonym for an established term. Every actor's provisioned instructions include
@@ -203,8 +212,10 @@ in longer files, this rulebook's single home and the no-certification rule.
   The factory-local `idea` skill is bound only to `general` and lives in
   `factory/skills/idea/SKILL.md`.
   The factory-local `review` skill is bound to `general` and `review`.
-  The factory-local `epic` skill is bound to `general` `triage` `spec` `plan` `implement` `review`
-  `verify` `merge` and `rollout`.
+  The factory-local `integration-parent` skill is bound to `general` `triage` `spec` `plan`
+  `implement` `review` `verify` `merge` and `rollout`.
+  The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
+  destination-doc method.
 
   The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`.
   The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement`

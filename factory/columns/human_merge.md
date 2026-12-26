@@ -3,7 +3,7 @@
 Human merge gate, entered from a merge outcome only when the live fields block carries
 `merge: human`.
 Read the request, plan, exact-head diff and verification evidence.
-Follow the shared brief's integration-parent rule and the `epic` skill for the PR's base.
+Follow the shared brief's integration-parent rule and the `integration-parent` skill for the PR's base.
 Then approve by moving the ticket to `merge`.
 The `merge` actor performs the merge or records the already-merged readback.
 You may also merge the PR directly and move the ticket to `merge`, send it back to `implement`, or

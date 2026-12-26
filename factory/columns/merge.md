@@ -37,7 +37,7 @@ touching anything unless all hold:
 - The base is current.
   The PR's base is `main` for a root or the integration parent's single integration PR.
   It is the integration parent's branch for a child, under the shared brief's integration-parent
-  rule and the `epic` skill.
+  rule and the `integration-parent` skill.
 - The forge reports mergeable and clean, with branch protections satisfied and all required checks
   green on that exact head.
 

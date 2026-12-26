@@ -7,4 +7,4 @@ An `authority=wakeup` instruction is the whole brief, including the canonical `[
 guard run.
 An `authority=column` instruction re-runs the current column.
 For a child ticket or integration parent, follow the shared brief's integration-parent rule and the
-`epic` skill.
+`integration-parent` skill.
