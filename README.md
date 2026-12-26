@@ -94,9 +94,10 @@ that integrates its child tickets.
 Destination docs live in the `Project destinations` workspace doc folder. A project has at most one
 `Project destination: <project title>` doc, created or updated only when a human invokes the
 factory-local `project` skill in chat, with `Initiative: <title>` docs and split `Epic: <title>`
-docs in the same folder. The project `description` carries a `Destination doc: <doc-id>` line written
-with `multica project update`. The factory-local `project` skill is bound to `general` `spec` `plan`
-and `review`, and owns the destination-doc method.
+docs in the same folder. The destination folder and doc are workspace-visible. The project
+`description` carries a `Destination doc: <doc-id>` line written with `multica project update`.
+The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
+destination-doc method.
 
 Persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure routes
 follow the shared brief's persistent PR and relation watcher rule in

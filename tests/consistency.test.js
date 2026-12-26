@@ -1610,17 +1610,20 @@ test('the project skill is declared for its four actors and its method has one h
 
   const procedure = norm(sectionOf(raw, 'Ordered procedure'));
   assert.match(procedure,
-    /read the project record and its `description`[\s\S]*destination doc: <doc-id>[\s\S]*multica doc get <doc-id>/i,
-    'the ordered procedure starts from the project record and the pointer line');
+    /1\. \*\*Locate the project and destination doc\.\*\*[\s\S]*multica project list --output json[\s\S]*multica project get <project-id>[\s\S]*destination doc: <doc-id>[\s\S]*multica doc get <doc-id>/i,
+    'the ordered procedure locates the project and reads the pointer line');
   assert.match(procedure,
     /multica doc search "Project destination: <project title>"[\s\S]*multica doc list --output json/,
     'the ordered procedure searches for an existing destination doc');
   assert.match(procedure,
-    /multica doc folder list --output json[\s\S]*multica doc folder create --title "Project destinations"/,
-    'the ordered procedure finds or creates the folder');
+    /multica doc folder list --output json[\s\S]*multica doc folder create --title "Project destinations" --visibility workspace/,
+    'the ordered procedure finds or creates the workspace-visible folder');
   assert.match(procedure,
-    /multica doc create --title "Project destination: <project title>" --folder <folder-id>[\s\S]*multica doc move <doc-id> --folder <folder-id>/,
-    'the ordered procedure creates or files the destination doc in the folder');
+    /multica doc create --title "Project destination: <project title>" --folder <folder-id> --visibility workspace --content-file <path>[\s\S]*multica doc move <doc-id> --folder <folder-id>/,
+    'the ordered procedure creates or files the workspace-visible destination doc');
+  assert.match(procedure,
+    /multica doc move <doc-id> --folder <folder-id> --visibility workspace[\s\S]*human lane/i,
+    'the ordered procedure states the workspace-visibility requirement for an existing doc');
   assert.match(procedure,
     /multica doc edit <doc-id> --old <text> --new <text>[\s\S]*multica project update <project-id> --description/,
     'the ordered procedure revises the doc and writes the project pointer');
@@ -1634,7 +1637,7 @@ test('the project skill is declared for its four actors and its method has one h
     /load the `change` skill[\s\S]*leaves fields and the branch to `triage`/,
     'the ordered procedure hands capture to the change skill');
   const steps = [
-    '1. **Find the destination doc.',
+    '1. **Locate the project and destination doc.',
     '2. **Prepare the folder.',
     '3. **Create or file the destination doc.',
     '4. **Write the project pointer.',
@@ -1671,6 +1674,8 @@ test('the project skill is declared for its four actors and its method has one h
   assert.match(where,
     /revise docs in place with `doc edit`; history stays in `doc history`/i,
     'living docs revise in place and keep history in doc history');
+  assert.match(where, /workspace-visible[\s\S]*any actor reads/i,
+    'the skill states the destination folder and doc are workspace-visible');
   assert.match(where,
     /at most one destination doc per project[\s\S]*initiative doc holds the outcome, constraints and epic list[\s\S]*epic detail grows in place[\s\S]*splits into a separate `Epic: <title>` doc[\s\S]*outgrows one section/i,
     'the skill states the initiative and epic doc layout');
@@ -1711,6 +1716,10 @@ test('the project skill is declared for its four actors and its method has one h
     assert.ok(!skillText.includes(owned),
       `project skill points at its owners instead of restating ${owned}`);
   }
+  assert.doesNotMatch(skillText, /\baims?\b/i,
+    'the project skill uses canonical vocabulary instead of aims everywhere');
+  assert.doesNotMatch(project.description, /\baims?\b/i,
+    'the project config description uses canonical vocabulary instead of aims');
 
   for (const file of ['AGENTS.md', 'README.md', 'factory/README.md']) {
     const doc = norm(read(file));
@@ -1723,6 +1732,8 @@ test('the project skill is declared for its four actors and its method has one h
       `${file}: states that a project has at most one destination doc and creates it on invocation`);
     assert.match(doc, /`project` skill is bound to `general` `spec` `plan` and `review`/,
       `${file}: states the project skill bindings`);
+    assert.match(doc, /workspace-visible/,
+      `${file}: states the destination folder and doc are workspace-visible`);
   }
 
   const general = norm(read('factory/agents/general.md'));

@@ -11,23 +11,29 @@ The hierarchy and vocabulary live once in `factory/agents/_shared.md` `## Vocabu
 
 ## Ordered procedure
 
-Read the project record and its `description` first.
 Do these steps in order:
 
-1. **Find the destination doc.** When the project `description` carries the `Destination doc: <doc-id>`
-   line, read the doc with `multica doc get <doc-id>`. Otherwise search with
+1. **Locate the project and destination doc.** Run `multica project list --output json` to find the
+   project, then read it with `multica project get <project-id>` and inspect its `description`. When
+   the description carries the `Destination doc: <doc-id>` line, read the doc with
+   `multica doc get <doc-id>`. Otherwise search with
    `multica doc search "Project destination: <project title>"` and `multica doc list --output json`.
 2. **Prepare the folder.** Find the `Project destinations` folder with
-   `multica doc folder list --output json`. Create it with
-   `multica doc folder create --title "Project destinations"` only when it is absent.
-3. **Create or file the destination doc.** When no destination doc exists, create it in the folder
-   with `multica doc create --title "Project destination: <project title>" --folder <folder-id>
-   --content-file <path>`. When one exists at the top level, file it with
-   `multica doc move <doc-id> --folder <folder-id>`. Agree the content with the human, then revise it
-   in place with `multica doc edit <doc-id> --old <text> --new <text>`.
+   `multica doc folder list --output json`. Create it workspace-visible with
+   `multica doc folder create --title "Project destinations" --visibility workspace` only when it is
+   absent.
+3. **Create or file the destination doc.** When no destination doc exists, create it workspace-visible
+   in the folder with
+   `multica doc create --title "Project destination: <project title>" --folder <folder-id> --visibility workspace --content-file <path>`.
+   When one exists at the top level, file it with `multica doc move <doc-id> --folder <folder-id>`.
+   When an existing doc is private, make it workspace-visible with
+   `multica doc move <doc-id> --folder <folder-id> --visibility workspace`. When the platform refuses
+   that scope change to the agent runtime, write a `## Human request` block for the human lane.
+   Agree the content with the human, then revise it in place with
+   `multica doc edit <doc-id> --old <text> --new <text>`.
 4. **Write the project pointer.** Write the `Destination doc: <doc-id>` line into the project
    `description` with `multica project update <project-id> --description "<description with the
-   pointer line>"`, preserving the rest of the description.
+   pointer line>"`, reusing the `<project-id>` from step 1 and preserving the rest of the description.
 5. **Elaborate one level at a time.** Read the current target condition and gap in the destination
    doc, pick the next checkpoint, and create or refine the matching `Initiative: <title>` or
    `Epic: <title>` doc in the same folder, following the lazy creation rule in Where the docs live.
@@ -61,6 +67,7 @@ Title a split epic doc `Epic: <title>`.
 Write the destination doc reference into the project `description` as one labelled line,
 `Destination doc: <doc-id>`, using the doc id from `multica doc create` or `multica doc list` and the
 `multica project update` command in the ordered procedure.
+Keep the destination folder and doc workspace-visible so every bound actor can read them.
 Any actor reads that line from the project `description` to find the destination doc.
 Docs are not bound to projects natively.
 

@@ -186,8 +186,9 @@ in longer files, this rulebook's single home and the no-certification rule.
 - Project destinations live in the `Project destinations` workspace doc folder. A project has at
   most one `Project destination: <project title>` doc, with `Initiative: <title>` docs and split
   `Epic: <title>` docs in the same folder. The factory-local `project` skill creates or updates the
-  doc when a human invokes it in chat, and owns the method. The project `description` carries a
-  `Destination doc: <doc-id>` line written with `multica project update`.
+  doc when a human invokes it in chat, and owns the method. The destination folder and doc are
+  workspace-visible. The project `description` carries a `Destination doc: <doc-id>` line written
+  with `multica project update`.
 - One word per concept: use the terms in the `## Vocabulary` table of
   [factory/agents/_shared.md](factory/agents/_shared.md) in briefs, columns, comments and docs.
   Never coin a synonym for an established term. Every actor's provisioned instructions include
