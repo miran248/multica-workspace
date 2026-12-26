@@ -266,7 +266,9 @@ export function parseAcceptance(description) {
 
 const PLACEHOLDER_APPROVALS = new Set([
   'none', 'n/a', 'na', 'nil', 'null', 'tbd', 'tba', 'todo', 'pending', 'unknown', 'yes', 'y',
-  'approved', 'approval', 'ok', 'okay', 'fine', 'good', '-', '—',
+  'approved', 'approval', 'ok', 'okay', 'fine', 'good', 'no', 'n', 'false', 'rejected',
+  'declined', 'denied', 'disapproved', 'refused', 'not approved', 'notapproved', 'never',
+  '-', '—',
 ]);
 
 function amendmentApprovalPlaceholder(value) {
@@ -1294,7 +1296,8 @@ function baselineCommand(positional) {
     }, null, 2));
     return;
   }
-  throw new Error(`unknown baseline action "${action ?? ''}" (expected capture or check)\n${BASELINE_CAPTURE_USAGE}\n${BASELINE_CHECK_USAGE}`);
+  if (!action) throw new Error(`${BASELINE_CAPTURE_USAGE}\n${BASELINE_CHECK_USAGE}`);
+  throw new Error(`unknown baseline action "${action}" (expected capture or check)\n${BASELINE_CAPTURE_USAGE}\n${BASELINE_CHECK_USAGE}`);
 }
 
 function guardCommand(ticketId) {

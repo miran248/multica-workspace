@@ -1289,7 +1289,7 @@ test('amendments record a reasoned change and material rows require approval', (
     /amendment A-1 in ## Amendments is missing a reason/);
   assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes' })}\n`),
     /amendment A-1 in ## Amendments is material and has no human approval/);
-  for (const placeholder of ['None.', 'n/a', 'TBD', 'yes', '  pending  ', 'approved.']) {
+  for (const placeholder of ['None.', 'n/a', 'TBD', 'yes', '  pending  ', 'approved.', 'no', 'false', 'rejected', 'declined', 'denied', 'not approved']) {
     assert.throws(() => checkBaseline(`${changed.replace(/\s+$/, '')}\n\n## Amendments\n\n${row({ material: 'yes', approved: placeholder })}\n`),
       /amendment A-1 in ## Amendments is material and has no human approval/,
       `placeholder approval "${placeholder}" is refused`);
@@ -1333,6 +1333,12 @@ test('baseline capture and route fail closed when the readback digest differs', 
 
 test('baseline command prints per-action usage and rejects an unexpected positional on check', () => {
   const f = fixture(stateWith({ issue: { description: sections() } }));
+  assert.throws(() => f.run(['baseline']),
+    err => /baseline capture <ticket>/.test(String(err.stderr || err.message))
+      && /baseline check <ticket>/.test(String(err.stderr || err.message))
+      && !/unknown baseline action/.test(String(err.stderr || err.message)));
+  assert.throws(() => f.run(['baseline', 'bogus', 't-1']),
+    err => /unknown baseline action "bogus"/.test(String(err.stderr || err.message)));
   assert.throws(() => f.run(['baseline', 'check', 't-1', 'request-decisions']),
     err => /baseline check <ticket>/.test(String(err.stderr || err.message))
       && !/baseline capture/.test(String(err.stderr || err.message)));
