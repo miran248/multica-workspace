@@ -19,7 +19,6 @@ Then route back to the human column and leave the pending decision with the huma
 End every run by moving the ticket as your brief directs, or with the matching recovery block in
 `## Stopping and waiting`.
 The only exception is a comment that invokes a specialist: end that run without moving.
-The specialist's reply wakes you with an explicit mention.
 
 ## Rule precedence
 
@@ -668,13 +667,9 @@ otherwise.
 
 To invoke a specialist, post one comment with the real mention link
 (`[@name](mention://agent/<id>)`, id from `multica agent list --output json`).
-Include your own mention link in a code span (`` [`@you`](mention://agent/<your-id>) ``) so the
-specialist can copy it into its report.
-That code span is inert in code.
-If mentioned as a specialist, open your report with that explicit mention link to the invoking
-agent.
-An agent-authored reply without a mention wakes nobody.
-Report your findings and do not move the ticket.
+
+A specialist reports its findings and does not move the ticket.
+When `review` invokes a specialist, the specialist follows `## Collector protocol` for the report.
 
 ## Host boundary
 

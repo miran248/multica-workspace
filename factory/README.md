@@ -289,6 +289,7 @@ What a later switch to platform-native question cards would require:
   They report findings and never edit files or move the ticket.
   The `debug` specialist also has no column and never moves the ticket.
   It works read-only unless the invoking brief explicitly asks for a fix in the working tree.
+  When `review` invokes a specialist, its report follows the shared brief's `## Collector protocol`.
   The `quality` specialist checks each touched surface against its quality bar, a named comparable
   reference or measurable threshold.
   It says explicitly when no meaningful bar exists.
