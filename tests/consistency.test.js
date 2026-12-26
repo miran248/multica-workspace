@@ -1491,6 +1491,11 @@ test('the audit-context skill is declared for its five actors and its method has
   assert.match(text,
     /Record each artifact path and purpose in the ticket body, or the chat reply when no ticket exists/i,
     'inventory evidence lands in the ticket body or chat reply');
+  const inventory = text.slice(text.indexOf('## Inventory'), text.indexOf('## Conflict pass'));
+  assert.ok(inventory.length > 0, 'the skill defines Inventory before the Conflict pass');
+  assert.match(inventory,
+    /When the audit targets another repository, inventory that repository's own agent-facing artifacts, such as its `AGENTS\.md`, `README\.md`, docs, prompts, skills and scripts, not the factory's briefs, columns and sync prompt/i,
+    'Inventory covers the target repository\'s own artifacts when auditing another repository');
   assert.match(text,
     /removal probe for every retained normative rule[\s\S]*temporary branch or worktree[\s\S]*remove or disable the rule[\s\S]*existing checks and the agent run the rule serves/i,
     'every retained rule has a removal probe on a temporary branch or worktree');

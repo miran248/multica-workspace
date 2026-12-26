@@ -17,6 +17,7 @@ Point at those rules instead of restating them.
 
 List every agent-facing artifact the repository actually reads.
 Cover `AGENTS.md`, `README.md`, briefs, columns, skills and companion files, the sync prompt, human-facing script prose, and migration and release notes.
+When the audit targets another repository, inventory that repository's own agent-facing artifacts, such as its `AGENTS.md`, `README.md`, docs, prompts, skills and scripts, not the factory's briefs, columns and sync prompt.
 Exclude tools the repository does not use, such as `CLAUDE.md`, cursor rules and editor rules, unless the request includes them.
 Record each artifact path and purpose in the ticket body, or the chat reply when no ticket exists.
 
