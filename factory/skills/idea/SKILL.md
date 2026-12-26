@@ -1,12 +1,21 @@
 ---
 name: idea
-description: "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt."
+description: "Use when a chat message is an informal idea or request: formalize the change across turns as a per-turn formal reply with settled decisions and a `grilling` round for any pending decision."
 ---
 
-Turn an informal chat request into a formal prompt.
-Emit the prompt only: never create or edit a ticket, arm a factory guard, route or implement.
-`change` remains the capture path, and `grilling` or `domain-modeling` remain for unresolved
-decisions.
+Formalize an informal chat request across turns in the same chat.
+Each `idea` turn emits one formal, comprehensive reply instead of a standalone artifact.
+Never create or edit a ticket, arm a factory guard, route or implement.
+`change` remains the capture path, and `domain-modeling` remains for terms, invariants or
+boundaries.
+
+## Follow the asking rule
+
+When a decision or answer remains pending, follow the shared brief's asking rule and the
+`grilling` skill.
+Attach one `grilling` round at the end of the reply.
+Use the round from the `grilling` skill in `skills/grilling/SKILL.md`.
+Record each answer as a settled decision on the next turn.
 
 ## Read the current truth first
 
@@ -21,8 +30,8 @@ The `project` skill owns the destination and planning docs.
 
 Then read the terms the request touches.
 Also read the relevant technical, platform and project terms the request touches.
-Take them from the repository and the live workspace: the affected code and contracts, the Multica
-platform commands and invariants, and the project's established decisions.
+Take them from the repository and the live workspace: the affected code and contracts, the
+Multica platform commands and invariants, and the project's established decisions.
 Use CodeGraph for code discovery.
 Read the factory vocabulary in `## Vocabulary` of the shared brief.
 Keep factory terms and project terms distinct.
@@ -36,28 +45,27 @@ Use the canonical vocabulary you just read.
 
 Keep the request faithful.
 Replace vague verbs and nouns with the concrete component, contract, command or behaviour they
-refer to.
-Keep the request faithful: raise the standard of precision, not its scope.
+refer to; raise the standard of precision, not its scope.
 Name the target project and repository.
 Cite the paths, symbols, contracts, commands and invariants the change touches.
 When a needed term does not exist in the project's vocabulary, propose the precise term.
-Record it as an open decision instead of silently inventing a domain concept.
+Raise it as a `grilling` question instead of silently inventing a domain concept.
 
 ## Extreme targets
 
 When the request names an extreme target, use the `rework-target` skill to formalize it.
-Keep the five prompt sections in order and keep the prompt-only contract.
+Keep the five formal-reply sections in order and keep the non-acting contract.
 An extreme target still creates no ticket, no guard and no route.
 
 The **Acceptance criteria and checks** section must carry a measurable target and a baseline
 measurement command or workload.
 The **Constraints** and **Non-goals** sections must not silently shrink the target.
-Name a constraint that conflicts with the target as an open decision.
+Raise a constraint that conflicts with the target as a `grilling` question.
 State the target, baseline and check without promising results.
 
-## Emit one prompt
+## Emit one formal reply each turn
 
-Emit a single Markdown prompt with these sections, in this order:
+Emit one Markdown formal reply for the current turn with these sections, in this order:
 
 1. **Request**: one clear paragraph stating what to change in precise project, platform and
    technical terms.
@@ -66,12 +74,13 @@ Emit a single Markdown prompt with these sections, in this order:
 3. **Non-goals**: what the change explicitly does not do, so scope does not creep.
 4. **Acceptance criteria and checks**: observable outcomes and the exact commands or tests that
    prove them, for example `npm test` or the repository's documented check.
-5. **Open decisions and ambiguities**: each unresolved decision with its options, a recommendation,
-   and whether it needs `grilling` or `domain-modeling`.
+5. **Settled decisions**: each decision settled so far with its answer quoted, or `None yet` when
+   none is settled.
 
-Keep the prompt self-contained so a downstream actor can act on it without the chat history.
-Do not include this procedure, a preamble or a ticket body header.
-After emitting the prompt, stop: do not create a ticket, call `just guard`, route, edit files or
+Then attach one `grilling` round at the end of the reply when a decision remains pending.
+Keep the reply self-contained so a downstream actor can act on it without the chat history.
+Each turn supersedes the previous reply with the current settled sections and pending questions.
+After emitting the reply, stop: do not create a ticket, call `just guard`, route, edit files or
 implement.
-If the person then asks to capture the prompt, load `change`.
-If they want to settle an open decision first, load `grilling` or `domain-modeling`.
+If the person then asks to capture the reply, load `change`.
+If they want to settle terms, invariants or boundaries, load `domain-modeling`.

@@ -27,7 +27,7 @@ Report the gap, the evidence and the human decision needed in the ticket body.
 Never lower the target on your own.
 Use the shared brief's waiting rule with `just route <ticket> wait` to reach `human_reply` when the run pauses for that decision.
 Escalate to `human_triage` when the run cannot continue.
-In chat with no ticket, state the gap and the decision needed without routing, and use the `idea` skill when a prompt is wanted.
+In chat with no ticket, state the gap and the decision needed without routing, and use the `idea` skill when a formal change reply is wanted.
 
 ## Worked examples
 

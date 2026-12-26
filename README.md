@@ -70,6 +70,8 @@ field-to-route substitution, guardrails and exact-head check evidence, the facto
 PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
 baseline, amendments, acceptance criteria, review state and the collector protocol.
 Column and actor briefs point at them.
+The shared brief's asking rule owns how an actor asks another agent or a human, with the `grilling`
+method in `skills/grilling/SKILL.md`.
 
 The shared brief's guardrails and check evidence rule puts deterministic mechanisms before prompting
 and requires exact-head check evidence before merge.
@@ -141,7 +143,10 @@ It waits for their reports before deciding.
   - `agents/_shared.md` and `agents/*.md` hold the shared contract (including the canonical
     `## Vocabulary` table) and each actor's brief.
   - `skills/change/` captures a change ticket.
-    `skills/idea/` is the prompt-only formalization method in `factory/skills/idea/SKILL.md`.
+    `skills/idea/` formalizes a change across turns through a per-turn formal reply with an
+    attached `grilling` round when a decision remains, in `factory/skills/idea/SKILL.md`.
+    The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
+    and `rollout`.
     `skills/review/` performs the exact-head two-axis review with the check-evidence and
     guardrail-finding method.
     The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the

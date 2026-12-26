@@ -215,6 +215,11 @@ in longer files, this rulebook's single home and the no-certification rule.
 - The factory-local `change` skill is bound only to `general`.
   The factory-local `idea` skill is bound only to `general` and lives in
   `factory/skills/idea/SKILL.md`.
+  It formalizes a change across turns in the same chat through a per-turn formal reply.
+  The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
+  and `rollout`.
+  The shared brief's asking rule owns how an actor asks another agent or a human, with the
+  `grilling` method in `skills/grilling/SKILL.md`.
   The factory-local `review` skill is bound to `general` and `review`.
   The factory-local `integration-parent` skill is bound to `general` `triage` `spec` `plan`
   `implement` `review` `verify` `merge` and `rollout`.

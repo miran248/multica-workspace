@@ -31,6 +31,10 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
 - `skills/change/SKILL.md`: the factory-local `change` skill is bound only to `general`.
 - `skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`, and lives in
   `factory/skills/idea/SKILL.md`.
+  It formalizes a change across turns through a per-turn formal reply with an attached `grilling`
+  round when a decision remains.
+  The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
+  and `rollout`.
 - `skills/review/SKILL.md`: the factory-local `review` skill is bound to `general` and `review`, with
   the exact-head check-evidence and guardrail-finding method.
 - `skills/integration-parent/SKILL.md`: the factory-local `integration-parent` skill is bound to
@@ -255,7 +259,8 @@ What a later switch to platform-native question cards would require:
 ## Where a rule lives
 
 - `agents/_shared.md` holds the universal run contract and the `## Vocabulary` table.
-  The contract covers active-ticket adaptation, idling status by declaration, live field revision,
+  The contract covers the asking rule for questions to another agent or a human, active-ticket
+  adaptation, idling status by declaration, live field revision,
   overridable gates and field-to-route substitution, rule precedence, baseline, amendments,
   acceptance criteria, review state and the collector protocol.
   It also covers the commit and PR title convention, ticket closure and PR automation, stopping and

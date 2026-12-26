@@ -10,7 +10,10 @@ A question gets an answer, and you create nothing.
 
 If the change is still forming, stay in chat and use the matching skill to build the context with
 the person before creating the ticket.
-`grilling` settles open decisions, and `domain-modeling` settles terms, invariants or boundaries.
+A still-informal request uses the `idea` skill for its per-turn formal reply, with its method in
+`factory/skills/idea/SKILL.md`.
+`grilling` settles pending decisions under the shared brief's asking rule, and `domain-modeling`
+settles terms, invariants or boundaries.
 `codebase-design` or `prototype` covers a design question, and `research` finds facts the chat
 cannot answer.
 Carry the settled context into `## Request`.

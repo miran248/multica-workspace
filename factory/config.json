@@ -354,7 +354,7 @@
     },
     {
       "name": "idea",
-      "description": "Use when a chat message is an informal idea or request: formalize it into a precise prompt with the project's terminology, constraints, non-goals, acceptance checks and open ambiguities, and emit only that prompt.",
+      "description": "Use when a chat message is an informal idea or request: formalize the change across turns as a per-turn formal reply with settled decisions and a `grilling` round for any pending decision.",
       "content": "skills/idea/SKILL.md",
       "agents": [
         "general"
@@ -376,7 +376,13 @@
       "content": "../skills/grilling/SKILL.md",
       "agents": [
         "general",
-        "spec"
+        "spec",
+        "plan",
+        "implement",
+        "review",
+        "verify",
+        "merge",
+        "rollout"
       ]
     },
     {

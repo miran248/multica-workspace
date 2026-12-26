@@ -109,9 +109,12 @@ test('every "Follow the `<skill>` skill" pointer in an actor or agent-handled co
   assert.ok(pointers > 0, 'at least one "Follow the `<skill>` skill" pointer is checked');
 });
 
-test('the idea skill formalizes an informal request into a prompt and nothing else', () => {
+test('the idea skill formalizes a change across turns in a per-turn formal reply and nothing else', () => {
   const raw = read('factory/skills/idea/SKILL.md');
-  assert.match(raw, /^---\nname: idea\ndescription: "[^"]*formalize[^"]*prompt[^"]*"\n---/);
+  assert.match(raw,
+    /^---\nname: idea\ndescription: "[^"]*formalize[^"]*reply[^"]*grilling[^"]*"\n---/,
+    'idea description names the per-turn formal reply and the attached grilling round');
+  assert.doesNotMatch(raw, /\bprompt\b/i, 'idea drops prompt wording');
   const text = norm(raw);
   assert.match(text, /target repository's `AGENTS\.md`[\s\S]*`README\.md`[\s\S]*`## Vocabulary`/,
     'idea reads the target repository AGENTS.md, README and Vocabulary');
@@ -119,24 +122,72 @@ test('the idea skill formalizes an informal request into a prompt and nothing el
     'idea reads technical, platform and project terms plus the factory vocabulary');
   assert.match(text, /informal phrasing into precise technical, platform and project-specific terms/i,
     'idea translates informal phrasing into precise terminology');
-  assert.match(text, /Emit one prompt[\s\S]*\*\*Request\*\*[\s\S]*\*\*Constraints\*\*[\s\S]*\*\*Non-goals\*\*[\s\S]*\*\*Acceptance criteria and checks\*\*[\s\S]*\*\*Open decisions and ambiguities\*\*/,
-    'idea emits the prompt with request, constraints, non-goals, checks and open decisions');
+  assert.match(text, /across turns in the same chat[\s\S]*Each `idea` turn emits[\s\S]*formal reply/i,
+    'idea formalizes the change across turns with a formal reply each turn');
+  assert.match(text,
+    /Emit one Markdown formal reply[\s\S]*\*\*Request\*\*[\s\S]*\*\*Constraints\*\*[\s\S]*\*\*Non-goals\*\*[\s\S]*\*\*Acceptance criteria and checks\*\*[\s\S]*\*\*Settled decisions\*\*/,
+    'idea emits the formal reply with request, constraints, non-goals, checks and settled decisions');
+  assert.match(text, /`grilling` round[\s\S]*end of the reply/i,
+    'idea attaches a grilling round at the end of the reply');
+  assert.doesNotMatch(text, /Open decisions and ambiguities|Open decisions/i,
+    'idea has no Open decisions section');
   assert.match(text, /never create or edit a ticket, arm a (?:factory )?guard, route or implement/i,
-    'idea emits only a prompt and never acts on the factory');
+    'idea never acts on the factory');
   assert.match(text, /`change` remains the capture path/,
     'change remains the ticket capture path');
-  assert.match(text, /`grilling` or `domain-modeling` remain for unresolved decisions/,
-    'grilling and domain-modeling remain for unresolved decisions');
+  assert.match(text, /`grilling`[\s\S]*shared brief's asking rule/,
+    'idea follows the shared brief asking rule through the grilling skill');
+  assert.match(text, /`domain-modeling`[\s\S]*terms, invariants or boundaries/,
+    'domain-modeling remains for terms, invariants or boundaries');
 
-  for (const file of ['AGENTS.md', 'factory/README.md', 'README.md', 'factory/agents/general.md']) {
+  const idea = cfg.skills.find(s => s.name === 'idea');
+  assert.match(idea.description, /formal reply/i, 'config idea description names the formal reply');
+  assert.doesNotMatch(idea.description, /\bprompt\b/i, 'config idea description drops prompt wording');
+
+  for (const file of ['AGENTS.md', 'factory/README.md', 'README.md', 'factory/agents/general.md',
+    'factory/skills/change/SKILL.md']) {
     const doc = norm(read(file));
     assert.ok(doc.includes('factory/skills/idea/SKILL.md'), `${file}: points at the idea skill`);
-    assert.doesNotMatch(doc, /Acceptance criteria and checks|Open decisions and ambiguities/,
+    assert.doesNotMatch(doc,
+      /Acceptance criteria and checks|Open decisions and ambiguities|Settled decisions/,
       `${file}: points at the idea skill instead of restating its output sections`);
+    assert.doesNotMatch(doc, /prompt-only|formalize it into a prompt|precise prompt|when a prompt is wanted/i,
+      `${file}: uses the current idea wording`);
   }
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /load `idea` first[\s\S]*load `change` only once the person asks to capture it/,
     'general brief states idea-before-change precedence');
+});
+
+test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /Whenever an actor needs a decision or answer from another agent or a human, it must invoke the `grilling` skill[\s\S]*Never inline that method or write a second question format/,
+    'the shared brief states the one asking rule and bans an inline method or second question format');
+  assert.match(shared,
+    /`grilling` method has one home in `skills\/grilling\/SKILL\.md`[\s\S]*Callers attach a `grilling` round[\s\S]*instead of restating the format/,
+    'grilling keeps one home and callers attach a round from it');
+  assert.match(shared, /Numbered, addressable questions let a person answer by question number/,
+    'numbered questions let a person answer by question number');
+
+  const grilling = cfg.skills.find(s => s.name === 'grilling');
+  assert.ok(grilling, 'the grilling skill is declared');
+  assert.equal(grilling.content, '../skills/grilling/SKILL.md');
+  assert.deepEqual([...(grilling.agents ?? [])].sort(),
+    ['general', 'implement', 'merge', 'plan', 'review', 'rollout', 'spec', 'verify'],
+    'grilling binds every normal-flow actor that can ask');
+  for (const actor of ['triage', 'host', 'research', 'scout', 'security', 'docs', 'quality', 'debug']) {
+    assert.ok(!(grilling.agents ?? []).includes(actor), `grilling excludes ${actor}`);
+  }
+
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    assert.match(norm(read(file)), /`grilling` skill is bound to /,
+      `${file}: documents the grilling binding`);
+  }
+  assert.match(norm(read('factory/agents/general.md')), /shared brief's asking rule/,
+    'general points at the shared brief asking rule');
+  assert.match(norm(read('factory/skills/change/SKILL.md')), /shared brief's asking rule/,
+    'change points at the shared brief asking rule');
 });
 
 test('the rework skill is declared for its four actors and its method has one home', () => {
@@ -1187,7 +1238,7 @@ test('docs, config and the review skill record merge autonomy and verification a
   assert.match(cfgMerge.description, /merge: agent/);
 });
 
-test('the idea skill has an extreme-target branch that keeps the prompt contract', () => {
+test('the idea skill has an extreme-target branch that keeps the formal-reply contract', () => {
   const raw = read('factory/skills/idea/SKILL.md');
   assert.match(raw, /^## Extreme targets$/m, 'idea has an extreme-target heading');
   const text = norm(raw);
@@ -1200,7 +1251,7 @@ test('the idea skill has an extreme-target branch that keeps the prompt contract
     /Constraints[\s\S]*Non-goals[\s\S]*must not silently shrink the target/,
     'constraints and non-goals do not silently shrink the target');
   assert.match(text, /An extreme target still creates no ticket, no guard and no route/,
-    'the extreme-target branch keeps the prompt-only contract');
+    'the extreme-target branch keeps the non-acting contract');
   assert.match(text, /raise the standard of precision, not its scope/,
     'idea keeps its precision principle');
   assert.match(text, /State the target, baseline and check without promising results/,

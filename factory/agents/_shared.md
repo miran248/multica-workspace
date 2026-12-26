@@ -478,6 +478,17 @@ Any other active column routes to `human_triage` for a human decision.
 A child ticket closes at `done` there even when `deploy: yes`, because the integration parent
 carries deploy and rollout.
 
+## Asking rule
+
+Whenever an actor needs a decision or answer from another agent or a human, it must invoke the
+`grilling` skill.
+Never inline that method or write a second question format.
+The `grilling` method has one home in `skills/grilling/SKILL.md`.
+Callers attach a `grilling` round from that skill at the end of their reply instead of restating
+the format.
+Numbered, addressable questions let a person answer by question number.
+The waiting rule still governs how a ticket pauses for a human answer.
+
 ## Stopping and waiting
 
 Stop-and-recovery rule: when a run cannot complete its step inside the sandbox, write the matching
