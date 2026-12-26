@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,4 +117,97 @@ test('the factory-local idea skill is declared only for general', () => {
   assert.ok(idea, 'the idea skill is declared');
   assert.equal(idea.content, 'skills/idea/SKILL.md');
   assert.deepEqual(idea.agents, ['general'], 'the idea skill binds only to general');
+});
+
+test('the repository keeps its zero-dependency posture and Node stdlib imports', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies',
+    'bundleDependencies', 'bundledDependencies']) {
+    assert.equal(pkg[key], undefined, `package.json declares no ${key}`);
+  }
+  const sources = [];
+  const skip = new Set(['node_modules', '.git', '.codegraph', '.local', '.venv', '__pycache__']);
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.[cm]?js$/.test(entry.name)) sources.push(full);
+    }
+  };
+  walk(ROOT);
+  assert.ok(sources.length > 0, 'the repository has scripts and tests to check');
+  const patterns = [
+    ['static import', /\bimport\s+(?:[^'"`]*?\s+from\s+)?['"`]([^'"`]+)['"`]/g],
+    ['re-export', /\bexport\s+[^'"`]*?\s+from\s+['"`]([^'"`]+)['"`]/g],
+    ['dynamic import', /\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g],
+    ['require', /\brequire\s*\(\s*['"`]([^'"`]+)['"`]/g],
+  ];
+  const dynamicLoader = ['create', 'Require'].join('');
+  for (const full of sources) {
+    const rel = relative(ROOT, full).replaceAll('\\', '/');
+    const source = readFileSync(full, 'utf8');
+    assert.ok(!source.includes(dynamicLoader), `${rel}: uses a dynamic require loader`);
+    for (const [label, re] of patterns) {
+      for (const m of source.matchAll(re)) {
+        const spec = m[1];
+        assert.ok(spec.startsWith('node:') || spec.startsWith('.'),
+          `${rel}: ${label} loads only node: builtins or relative modules, found ${spec}`);
+      }
+    }
+  }
+});
+
+test('factory skill directories, agent briefs and column briefs match the declaration', () => {
+  const localSkills = cfg.skills.filter(s => s.content.startsWith('skills/'));
+  const skillDirs = readdirSync(join(ROOT, 'factory/skills'), { withFileTypes: true })
+    .filter(e => e.isDirectory()).map(e => e.name).sort();
+  assert.deepEqual(skillDirs, localSkills.map(s => s.name).sort(),
+    'factory/skills directories match the declared factory-local skills');
+  for (const skill of localSkills) {
+    assert.equal(skill.content, `skills/${skill.name}/SKILL.md`, `${skill.name}: content path matches its directory`);
+    const raw = readFileSync(join(ROOT, 'factory', skill.content), 'utf8');
+    const name = /^---\n[\s\S]*?^name:\s*(.+)$/m.exec(raw)?.[1]?.trim().replace(/^["']|["']$/g, '');
+    assert.equal(name, skill.name, `${skill.name}: frontmatter name matches the declaration`);
+  }
+  const agentFiles = readdirSync(join(ROOT, 'factory/agents')).filter(f => f.endsWith('.md')).sort();
+  const declaredAgents = [...new Set(['_shared.md', ...cfg.agents.map(a => a.instructions)])]
+    .map(p => p.replace(/^agents\//, '')).sort();
+  assert.deepEqual(agentFiles, declaredAgents, 'factory/agents files match the declared briefs and shared brief');
+  const columnFiles = readdirSync(join(ROOT, 'factory/columns')).filter(f => f.endsWith('.md')).sort();
+  const declaredColumns = cfg.columns.filter(c => c.instructions)
+    .map(c => c.instructions.replace(/^columns\//, '')).sort();
+  assert.deepEqual(columnFiles, declaredColumns, 'factory/columns files match the declared column briefs');
+});
+
+test('catalogue skills match the manifest, notice and bindings', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'skills/manifest.json'), 'utf8'));
+  const ids = manifest.skills.map(s => s.logical_id).sort();
+  const dirs = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
+    .filter(e => e.isDirectory()).map(e => e.name).sort();
+  assert.deepEqual(dirs, ids, 'skills directories match the manifest logical ids');
+  const notice = readFileSync(join(ROOT, 'NOTICE'), 'utf8');
+  assert.ok(notice.includes(manifest.provenance.commit), 'NOTICE records the manifest provenance commit');
+  assert.ok(notice.includes(manifest.provenance.license), 'NOTICE records the manifest provenance license');
+  for (const id of ids) {
+    assert.ok(notice.includes(id), `NOTICE lists ${id}`);
+    const raw = readFileSync(join(ROOT, 'skills', id, 'SKILL.md'), 'utf8');
+    const name = /^---\n[\s\S]*?^name:\s*(.+)$/m.exec(raw)?.[1]?.trim().replace(/^["']|["']$/g, '');
+    assert.equal(name, id, `${id}: catalogue frontmatter name matches its directory`);
+    assert.ok(cfg.skills.some(s => s.content === `../skills/${id}/SKILL.md`),
+      `${id}: the declaration binds the catalogue skill`);
+  }
+  const boundCatalogue = cfg.skills.filter(s => s.content.startsWith('../skills/'))
+    .map(s => s.content.replace(/^\.\.\/skills\//, '').replace(/\/SKILL\.md$/, '')).sort();
+  assert.deepEqual(boundCatalogue, ids, 'the declaration binds every catalogue skill and no other');
+});
+
+test('release metadata records one current version', () => {
+  const version = readFileSync(join(ROOT, '.github/version.txt'), 'utf8').trim();
+  const manifest = JSON.parse(readFileSync(join(ROOT, '.github/release-please-manifest.json'), 'utf8'));
+  assert.equal(manifest['.'], version, 'release-please manifest matches version.txt');
+  const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
+  const headings = [...changelog.matchAll(/^## \[([^\]]+)\]/gm)].map(m => m[1]);
+  assert.ok(headings.length > 0, 'CHANGELOG.md has version headings');
+  assert.equal(headings[0], version, 'CHANGELOG.md leads with the current version');
 });

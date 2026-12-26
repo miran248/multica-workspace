@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markdownSurfaces } from './prose.js';
+import { outcomesFor } from '../factory/flow.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
@@ -1854,4 +1855,114 @@ test('the planning vocabulary and the colliding prose renames are in place', () 
   }
   assert.match(norm(read('MIGRATION.md')), /the earlier drill/);
   assert.doesNotMatch(norm(read('MIGRATION.md')), /Phase B drill/);
+});
+
+test('repository working-tree files stay anonymous and carry no secrets', () => {
+  const files = [];
+  const skip = new Set(['.git', '.codegraph', '.local', '.venv', 'node_modules', '__pycache__']);
+  const walk = dir => {
+    for (const entry of readdirSync(dir)) {
+      if (skip.has(entry) || entry.startsWith('.skill-import-') || entry.startsWith('.skill-update-')) continue;
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else files.push(full);
+    }
+  };
+  walk(ROOT);
+  const personalName = ['mi', 'ran'].join('');
+  const ownerHandle = [personalName, '248'].join('');
+  const slug = [ownerHandle, 'multica-workspace'].join('/');
+  const checks = [
+    ['UUID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i],
+    ['email', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
+    ['home path', /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+/],
+    ['owner handle', new RegExp(ownerHandle, 'i')],
+    ['personal name', new RegExp(personalName, 'i')],
+    ['GitHub token', /\b(?:gh[pousr]_|github[_]pat_)/],
+    ['API key', /\bsk-[A-Za-z0-9_-]{20,}\b/],
+    ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+    ['private key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
+  ];
+  for (const file of files) {
+    const raw = readFileSync(file, 'utf8');
+    const text = raw.replaceAll(slug, '');
+    for (const [label, re] of checks) {
+      if (re.test(text)) {
+        const article = /^[aeiou]/i.test(label) ? 'an' : 'a';
+        assert.fail(`${file.slice(ROOT.length + 1)}: contains ${article} ${label}`);
+      }
+    }
+  }
+  // Git commit metadata keeps the author identity; history and the configured identity are preserved.
+  const agents = read('AGENTS.md');
+  assert.match(agents, /working-tree files contain no workspace identity, owner, runtime ID, personal email or private project name/i);
+  assert.match(agents, /Keep the repository anonymous in code, tests and docs/);
+});
+
+test('local markdown links stay inside the repository and resolve to existing files', () => {
+  const check = (file, rawHref) => {
+    const href = rawHref.startsWith('<') && rawHref.endsWith('>')
+      ? rawHref.slice(1, -1)
+      : rawHref;
+    if (/^(?:https?:|mailto:|mention:|#)/.test(href)) return;
+    const target = resolve(dirname(file), href.split('#')[0]);
+    const inside = relative(ROOT, target);
+    assert.ok(inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)),
+      `${file.slice(ROOT.length + 1)}: local link escapes the repository ${href}`);
+    assert.ok(existsSync(target), `${file.slice(ROOT.length + 1)}: broken local link ${href}`);
+  };
+  for (const file of markdownSurfaces(ROOT)) {
+    const raw = readFileSync(file, 'utf8')
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/`[^`\n]*`/g, '');
+    for (const m of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) check(file, m[1]);
+    for (const m of raw.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gm)) check(file, m[1]);
+  }
+});
+
+test('documented factory commands stay inside the machine contract tables', () => {
+  const flow = read('factory/flow.js');
+  const known = new Set();
+  for (const column of cfg.columns) {
+    for (const outcome of outcomesFor(column.key) ?? []) known.add(outcome);
+  }
+  assert.ok(known.size > 0, 'the route table exposes outcome tokens');
+  const recipes = new Set([...read('justfile').matchAll(/^([a-z][a-z0-9-]*)(?:\s+\*args)?:$/gm)].map(m => m[1]));
+  assert.ok(recipes.size > 0, 'the justfile declares recipes');
+  const fieldBlock = flow.match(/const FIELD_VALUES = \{([\s\S]*?)\n\};/)?.[1] ?? '';
+  const fieldKeys = new Set([...fieldBlock.matchAll(/^\s{2}([a-z_]+):/gm)].map(m => m[1]));
+  assert.ok(fieldKeys.size > 0, 'the field table declares keys');
+  const markdown = markdownSurfaces(ROOT).map(file => file.slice(ROOT.length + 1));
+  const scripts = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.[cm]?js$/.test(entry)) scripts.push(relative(ROOT, full).replaceAll('\\', '/'));
+    }
+  };
+  walk(join(ROOT, 'factory'));
+  assert.ok(scripts.length > 0, 'the factory has scripts to check');
+  for (const file of [...markdown, ...scripts]) {
+    const text = read(file);
+    for (const m of text.matchAll(/just route\s+\S+\s+([a-z][a-z0-9-]*)\b/g)) {
+      assert.ok(known.has(m[1]), `${file}: just route names unknown outcome token ${m[1]}`);
+    }
+    for (const m of text.matchAll(/just field\s+\S+\s+set\s+([a-z][a-z0-9_]*)\b/g)) {
+      assert.ok(fieldKeys.has(m[1]), `${file}: just field names unknown key ${m[1]}`);
+    }
+  }
+  const commandDocs = markdown.filter(file => file === 'AGENTS.md' || file === 'README.md'
+    || (file.startsWith('factory/') && file !== 'MIGRATION.md'));
+  for (const file of commandDocs) {
+    const text = read(file);
+    const code = [...text.matchAll(/```[\s\S]*?```|`[^`\n]*`/g)].map(m => m[0]).join('\n');
+    for (const m of code.matchAll(/\bjust ([a-z][a-z0-9-]*)\b/g)) {
+      assert.ok(recipes.has(m[1]), `${file}: names missing just recipe ${m[1]}`);
+    }
+  }
+  const docs = ['README.md', 'AGENTS.md', 'factory/README.md'].map(read).join('\n');
+  for (const recipe of recipes) {
+    assert.match(docs, new RegExp(`\\bjust ${recipe}\\b`), `justfile recipe ${recipe} is documented`);
+  }
 });
