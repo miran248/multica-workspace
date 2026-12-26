@@ -9,8 +9,8 @@ Write `## Acceptance` with one `AC-n` row per criterion and the exact command th
 shared brief's acceptance rule.
 Run the `rework` skill's simplification pass and existing-implementation search when shaping a
 change.
-Use the `audit-context` skill when the change audits agent-facing text or replaces mechanically
-enforceable prose with checks.
+Use the `audit-context` skill when the change audits agent-facing text, resolves conflicts between
+claims or replaces mechanically enforceable prose with checks.
 Name `scout` for codebase recon and `research` for dependency and upstream evidence.
 
 ## Checks and fields
