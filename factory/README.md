@@ -286,6 +286,7 @@ What a later switch to platform-native question cards would require:
   `tests/config.test.js` enforces one actor per agent column.
 - Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column.
   They report findings and never edit files or move the ticket.
+  Their reports follow the shared brief's `## Collector protocol`.
   The `debug` specialist also has no column and never moves the ticket.
   It works read-only unless the invoking brief explicitly asks for a fix in the working tree.
   The `quality` specialist checks each touched surface against its quality bar, a named comparable

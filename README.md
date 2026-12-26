@@ -123,6 +123,7 @@ The comparison and what a later switch would require live in [factory/README.md]
 
 Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column.
 They report findings and never edit files or move the ticket.
+Their reports follow the shared brief's `## Collector protocol`.
 The `debug` specialist also has no column and never moves the ticket.
 It works read-only unless the invoking brief explicitly asks for a fix in the working tree.
 

@@ -1630,6 +1630,49 @@ test('specialist scoping and the collector protocol have one home and point from
   }
 });
 
+test('specialist reports point only at the collector protocol with no mention-per-report prose', () => {
+  const mentionPerReport = [
+    /Include your own mention link in a code span/i,
+    /so the specialist can copy it into its report/i,
+    /If mentioned as a specialist, open your report with that explicit mention link/i,
+    /An agent-authored reply without a mention wakes nobody/i,
+    /Open with the mention link of the actor that invoked you/i,
+    /The specialist'?s reply wakes you with an explicit mention/i,
+  ];
+  for (const file of markdownSurfaces(ROOT)) {
+    const text = norm(readFileSync(file, 'utf8'));
+    for (const pattern of mentionPerReport) {
+      assert.doesNotMatch(text, pattern,
+        `${relative(ROOT, file)}: reintroduces mention-per-specialist reporting`);
+    }
+  }
+  for (const name of ['docs', 'security', 'quality', 'research', 'scout', 'debug']) {
+    const text = norm(read(`factory/agents/${name}.md`));
+    assert.match(text,
+      /When invoked by review, reply in the collector thread under the shared brief's collector protocol with no mention/,
+      `${name}: points only at the collector protocol`);
+    assert.doesNotMatch(text, /mention link|open (?:your|its) report/i,
+      `${name}: carries no generic report mention instruction`);
+  }
+  const reviewSkill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(reviewSkill, /shared brief's collector protocol/);
+  assert.match(reviewSkill,
+    /Follow the shared brief's collector protocol for the single collector comment, thread replies with no mention, one final review mention, marker dedupe, live-status and current-head check, stale no-op and guard retry of a failed specialist run/);
+  const reviewColumn = norm(read('factory/columns/review.md'));
+  assert.match(reviewColumn, /shared brief's collector protocol/);
+  assert.match(reviewColumn,
+    /Post one collector comment under the shared brief's collector protocol with the reviewed head and every named specialist/);
+  assert.match(reviewColumn,
+    /Follow that protocol for thread replies with no mention, the single final review mention, marker dedupe, live-status and current-head check, stale-collector no-op and guard retry of a failed specialist run/);
+  for (const file of ['factory/skills/review/SKILL.md', 'factory/columns/review.md', 'factory/agents/review.md']) {
+    assert.doesNotMatch(read(file), /\[collector:<head>\]|\[collector-ready:<head>\]/,
+      `${file}: points at the collector protocol instead of restating its markers`);
+  }
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /When `review` invokes a specialist, the shared brief's `## Collector protocol` owns the report instruction/);
+});
+
 test('review, verify and merge preflight run the baseline check and block missing AC evidence', () => {
   assert.match(norm(read('factory/columns/review.md')), /Run `just baseline check <this-ticket-id>`/);
   assert.match(norm(read('factory/skills/review/SKILL.md')), /Run `just baseline check <ticket>`/);

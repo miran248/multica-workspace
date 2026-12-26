@@ -123,6 +123,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   It also checks local links, documented commands and repository anonymity.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
+  It also rejects per-specialist mention prose and asserts the specialist briefs, the `review` skill
+  and the `review` column point only at the collector protocol.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
   in longer files, the rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
@@ -263,6 +265,7 @@ in longer files, this rulebook's single home and the no-certification rule.
   the CLI call, also on failure.
 - Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column.
   They report findings and never edit files or move the ticket.
+  Their reports follow the shared brief's `## Collector protocol`.
 - The `debug` specialist also has no column and never moves the ticket. It works read-only unless the
   invoking brief explicitly asks for a fix in the working tree.
 - The `quality` specialist checks each touched surface against its quality bar, a named comparable
