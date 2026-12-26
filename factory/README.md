@@ -51,7 +51,8 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   It owns the method for imposed extreme targets and measurable baselines.
 - `skills/audit-context/SKILL.md`: the factory-local `audit-context` skill is bound to `general`
   `plan` `implement` `review` and `docs`.
-  It owns the method for replacing mechanically enforceable agent-facing rules with checks.
+  It owns the method for auditing agent-facing claims, resolving conflicts between them and
+  replacing mechanically enforceable rules with checks.
 - `sync.md` is the scheduled factory sync prompt.
   It syncs from the newest release tag only, never from `main`.
   Its enabled or disabled status is owned in the workspace.

@@ -27,7 +27,8 @@ handles test-first and failure work.
 Use the `rework` skill in chat before capture for illegal state combinations, duplicated design and
 reinvention.
 Use the `rework-target` skill in chat for an extreme target.
-Use the `audit-context` skill when a request audits agent-facing text or replaces mechanically enforceable prose with checks.
+Use the `audit-context` skill when a request audits agent-facing text, resolves conflicts between
+claims or replaces mechanically enforceable prose with checks.
 Use the `project` skill in chat when the person asks to define or update a project's desired state;
 its method lives in `factory/skills/project/SKILL.md`.
 

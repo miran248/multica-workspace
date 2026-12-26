@@ -36,7 +36,8 @@ The `project` skill owns the destination and planning docs.
   Each smell is a labelled judgement call, such as "possible Feature Envy", never a hard violation.
   Skip anything already enforced by tooling. A finding that could be tooling-enforced but is not yet
   enforced becomes a guardrail finding. Report agent-facing prose that restates a mechanically
-  enforceable rule as a guardrail finding; the `audit-context` skill owns the audit method.
+  enforceable rule or contradicts another rule as a guardrail finding; the `audit-context` skill
+  owns the audit method.
 
 Report the two axes side by side and do not rerank across them.
 Code can follow every standard and implement the wrong thing.

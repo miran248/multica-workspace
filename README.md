@@ -160,7 +160,8 @@ It waits for their reports before deciding.
     The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement`
     `verify` and `quality`, and owns the method for imposed extreme targets.
     The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and
-    `docs`, and owns the method for replacing mechanically enforceable agent-facing rules with checks.
+    `docs`, and owns the method for auditing agent-facing claims, resolving conflicts between them
+    and replacing mechanically enforceable rules with checks.
   - `sync.md` is the scheduled factory sync prompt.
   - `sync.js` is the idempotent autonomous provisioner, pure Node stdlib plus the `multica` CLI.
   - `mcp-assign.js` is the human-lane recipe that assigns declared workspace MCP servers to every
