@@ -137,8 +137,8 @@ It waits for their reports before deciding.
     actor.
     The factory-local `rework` skill is bound to `general` `plan` `implement` and `review`, and owns
     the replacement method for illegal states, duplication and reinvention.
-    The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement` and
-    `verify`, and owns the method for imposed extreme targets.
+    The factory-local `rework-target` skill is bound to `general` `spec` `plan` `implement`
+    `verify` and `quality`, and owns the method for imposed extreme targets.
     The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and
     `docs`, and owns the method for replacing mechanically enforceable agent-facing rules with checks.
   - `sweep.md` and `sync.md` are the scheduled liveness sweep and factory sync prompts.
@@ -182,8 +182,8 @@ It waits for their reports before deciding.
   `tests/glossary.test.js` covers vocabulary and banned synonyms.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
   files.
-  `tests/consistency.test.js` covers brief and description ownership, documented skill bindings and
-  shared-rule pointers with one-home checks.
+  `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
+  brief pointer bindings and shared-rule pointers with one-home checks.
   `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
   pointers and no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,7 +125,7 @@ function stateWith(overrides = {}) {
 }
 
 function fixture(t, initialState = stateWith()) {
-  const dir = mkdtempSync(join(tmpdir(), 'ops-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ops-')));
   const workdir = join(dir, 'work');
   mkdirSync(workdir);
   const fake = join(dir, 'multica');

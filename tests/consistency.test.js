@@ -68,6 +68,29 @@ test('skill bindings claimed in docs match factory/config.json', () => {
   }
 });
 
+test('every "Follow the `<skill>` skill" pointer in an actor or agent-handled column brief names a skill bound to that actor', () => {
+  const bySkill = new Map(cfg.skills.map(s => [s.name, new Set(s.agents ?? [])]));
+  const briefs = [
+    ...cfg.agents.map(a => ({ file: `factory/${a.instructions}`, actor: a.name })),
+    ...cfg.columns
+      .filter(c => c.actor && c.instructions)
+      .map(c => ({ file: `factory/${c.instructions}`, actor: c.actor })),
+  ];
+  let pointers = 0;
+  for (const { file, actor } of briefs) {
+    const text = norm(read(file));
+    for (const m of text.matchAll(/Follow the `([a-z][a-z0-9-]*)` skill/gi)) {
+      pointers++;
+      const skillName = m[1];
+      const bound = bySkill.get(skillName);
+      assert.ok(bound, `${file}: points at unknown skill ${skillName}`);
+      assert.ok(bound.has(actor),
+        `${file}: ${actor} follows the \`${skillName}\` skill but is not bound to it in factory/config.json`);
+    }
+  }
+  assert.ok(pointers > 0, 'at least one "Follow the `<skill>` skill" pointer is checked');
+});
+
 test('the idea skill formalizes an informal request into a prompt and nothing else', () => {
   const raw = read('factory/skills/idea/SKILL.md');
   assert.match(raw, /^---\nname: idea\ndescription: "[^"]*formalize[^"]*prompt[^"]*"\n---/);
@@ -1213,13 +1236,13 @@ test('the idea skill has an extreme-target branch that keeps the prompt contract
     'idea uses the canonical extreme-target term');
 });
 
-test('the rework-target skill is declared for its five actors and its method has one home', () => {
+test('the rework-target skill is declared for its six actors and its method has one home', () => {
   const skill = cfg.skills.find(s => s.name === 'rework-target');
   assert.ok(skill, 'the factory-local rework-target skill is declared');
   assert.equal(skill.content, 'skills/rework-target/SKILL.md');
   assert.deepEqual([...(skill.agents ?? [])].sort(),
-    ['general', 'implement', 'plan', 'spec', 'verify'],
-    'rework-target binds general, spec, plan, implement and verify');
+    ['general', 'implement', 'plan', 'quality', 'spec', 'verify'],
+    'rework-target binds general, spec, plan, implement, verify and quality');
   assert.match(skill.description, /make this 100x faster/i);
   assert.match(skill.description, /delete half the codebase/i);
   assert.match(skill.description, /turn every fixed bug into a property test/i);
@@ -1289,7 +1312,7 @@ test('the rework-target skill is declared for its five actors and its method has
 
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.match(norm(read(file)),
-      /`rework-target` skill is bound to `general` `spec` `plan` `implement` and `verify`/,
+      /`rework-target` skill is bound to `general` `spec` `plan` `implement` `verify` and `quality`/,
       `${file}: states the rework-target bindings`);
   }
 });
