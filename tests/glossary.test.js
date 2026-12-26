@@ -11,7 +11,7 @@ const SHARED = join(ROOT, 'factory/agents/_shared.md');
 function parseGlossary() {
   const rows = [];
   const text = readFileSync(SHARED, 'utf8');
-  const section = text.slice(text.indexOf('## Vocabulary'));
+  const section = text.slice(text.indexOf('\n## Vocabulary\n'));
   for (const line of section.split('\n')) {
     if (!line.startsWith('|')) continue;
     const cells = line.slice(1, line.endsWith('|') ? -1 : undefined).split('|').map(c => c.trim());
@@ -92,7 +92,7 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
   for (const file of files) {
     const raw = readFileSync(file, 'utf8');
     // The vocabulary table itself lists the banned synonyms.
-    const prose = file === SHARED ? raw.slice(0, raw.indexOf('## Vocabulary')) : raw;
+    const prose = file === SHARED ? raw.slice(0, raw.indexOf('\n## Vocabulary\n')) : raw;
     const rel = relative(ROOT, file);
     scan(rel, stripCode(prose));
   }

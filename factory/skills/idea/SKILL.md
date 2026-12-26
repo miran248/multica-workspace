@@ -50,7 +50,7 @@ refer to; raise the standard of precision, not its scope.
 Name the target project and repository.
 Cite the paths, symbols, contracts, commands and invariants the change touches.
 When a needed term does not exist in the project's vocabulary, propose the precise term.
-Raise it as a `grilling` question instead of silently inventing a domain concept.
+Raise it as a `grilling` round instead of silently inventing a domain concept.
 
 ## Extreme targets
 
@@ -61,7 +61,7 @@ An extreme target still creates no ticket, no guard and no route.
 The **Acceptance criteria and checks** section must carry a measurable target and a baseline
 measurement command or workload.
 The **Constraints** and **Non-goals** sections must not silently shrink the target.
-Raise a constraint that conflicts with the target as a `grilling` question.
+Raise a constraint that conflicts with the target as a `grilling` round.
 State the target, baseline and check without promising results.
 
 ## Emit one formal reply each turn

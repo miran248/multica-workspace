@@ -174,7 +174,8 @@ test('the shared brief states one asking rule and every actor that can ask is bo
   assert.doesNotMatch(shared, /Numbered, addressable questions/,
     'the rule points at the grilling format instead of restating its numbering');
   assert.match(sharedRaw, /^\| asking rule \|/m, 'the vocabulary defines the asking rule');
-  assert.match(sharedRaw, /^\| grilling round \|/m, 'the vocabulary defines the grilling round');
+  assert.match(sharedRaw, /^\| grilling round \|[^\n]*one round of grilling questions[^\n]*\| question batch \|/m,
+    'the vocabulary defines the grilling round without a banned synonym the docs use');
 
   const grilling = cfg.skills.find(s => s.name === 'grilling');
   assert.ok(grilling, 'the grilling skill is declared');
@@ -195,6 +196,8 @@ test('the shared brief states one asking rule and every actor that can ask is bo
   const idea = norm(read('factory/skills/idea/SKILL.md'));
   assert.equal((idea.match(/`grilling` round at the end of the reply/gi) ?? []).length, 1,
     'the idea skill states the grilling round attachment once');
+  assert.doesNotMatch(idea, /`grilling` question/i,
+    'idea uses the canonical grilling round term everywhere');
   assert.match(idea,
     /Destination doc: <doc-id>[\s\S]*which destination condition, initiative or epic the request serves[\s\S]*`grilling` round[\s\S]*shared brief's asking rule/,
     'idea routes the destination question through a grilling round');
@@ -1306,7 +1309,7 @@ test('the rework-target skill is declared for its six actors and its method has 
     /shared brief's waiting rule[\s\S]*just route <ticket> wait[\s\S]*human_reply[\s\S]*human_triage/,
     'unreachable targets use the waiting rule or escalate');
   assert.match(text,
-    /In chat with no ticket[\s\S]*state the gap[\s\S]*decision needed as a `grilling` round[\s\S]*shared brief's asking rule[\s\S]*without routing/,
+    /In chat with no ticket, state the gap without routing[\s\S]*decision needed as a `grilling` round[\s\S]*shared brief's asking rule[\s\S]*`idea` skill when a formal change reply is wanted/,
     'unreachable targets route their chat decision through a grilling round for general');
   assert.match(text, /Never lower the target/i);
   assert.match(text, /### Speed multiple[\s\S]*100x/);
