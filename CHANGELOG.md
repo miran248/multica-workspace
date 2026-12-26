@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.7.0](https://github.com/miran248/multica-workspace/compare/v2.6.0...v2.7.0) (2026-12-26)
+
+
+### Features
+
+* **factory:** add audit-context skill for agent-facing text audit, MIR-964 ([#283](https://github.com/miran248/multica-workspace/issues/283)) ([6b63c9d](https://github.com/miran248/multica-workspace/commit/6b63c9da49c2470eb1fe02e9c9c0c3a258900a95))
+* **factory:** add project skill and rename epic to integration-parent, MIR-970 ([#287](https://github.com/miran248/multica-workspace/issues/287)) ([c149ab7](https://github.com/miran248/multica-workspace/commit/c149ab7fb2e8d1e8c6b5674c9bb706387c7bcbb5))
+* **factory:** add rework skill for illegal states, duplication and reinvention, MIR-962 ([#281](https://github.com/miran248/multica-workspace/issues/281)) ([2f9c887](https://github.com/miran248/multica-workspace/commit/2f9c8872f8521521de4d9e45342b9581338dbdb0))
+* **factory:** add rework-target skill and property-test guardrail, MIR-963 ([410eaa4](https://github.com/miran248/multica-workspace/commit/410eaa44eb2e3974a66f3a13d2ca92f3986f94fe))
+* **factory:** freeze baseline and cut duplicate review runs, MIR-967 ([#286](https://github.com/miran248/multica-workspace/issues/286)) ([d4e1605](https://github.com/miran248/multica-workspace/commit/d4e1605ed384d512359e3f0ddc43ee8984cdb3cb))
+
+
+### Bug Fixes
+
+* **factory:** bind quality to rework-target and fix macOS ops temp-path test, MIR-968 ([#284](https://github.com/miran248/multica-workspace/issues/284)) ([e26e970](https://github.com/miran248/multica-workspace/commit/e26e970a8efea6c20dbef40c039b8c88947c4072))
+* **factory:** delete the Factory sweep autopilot, MIR-969 ([#285](https://github.com/miran248/multica-workspace/issues/285)) ([150ab31](https://github.com/miran248/multica-workspace/commit/150ab311dbbdf7893329596d2b6055752e889000))
+* **factory:** skip in-flight and blocked tickets in sweep, MIR-959 ([#278](https://github.com/miran248/multica-workspace/issues/278)) ([6e84cab](https://github.com/miran248/multica-workspace/commit/6e84cabd6d358197a48b0d3496233007b003983a))
+
+
+### Documentation
+
+* **factory:** align factory prose with plain-language standard, MIR-961 ([0de8268](https://github.com/miran248/multica-workspace/commit/0de8268641d9eafddfce96c6c6f874fabbf56413))
+
 ## [2.6.0](https://github.com/miran248/multica-workspace/compare/v2.5.0...v2.6.0) (2026-12-22)
 
 
