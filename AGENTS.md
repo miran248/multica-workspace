@@ -1,7 +1,7 @@
 # multica-workspace
 
 This repository declares and provisions the one-ticket Change factory for a Multica workspace.
-It contains no workspace identity, owner, runtime ID, personal email or private project name.
+Its working-tree files contain no workspace identity, owner, runtime ID, personal email or private project name.
 The sync derives all of them from the live platform, so keep the repository anonymous.
 
 ## Knowledge
@@ -77,7 +77,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   already-merged check and readback. PR auto-complete is off on every ticket, and a merged linked PR
   has no other default side effect.
 - Keep the repository anonymous in code, tests and docs. Use no live UUIDs, personal email or user
-  name, home path, private repository name or private project name.
+  name, home path, private repository name or private project name. That rule covers working-tree
+  files only: git commit metadata keeps the configured author identity, history is preserved and the
+  identity is never changed.
 - Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server
   when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
@@ -114,9 +116,11 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/prose.js` uses one recursive markdown walker over every markdown file except `CHANGELOG.md`;
   the plain-language, glossary and consistency checks all use it.
   `tests/config.test.js` checks the declaration invariants.
+  It also checks the zero-dependency posture, catalogue manifest, release metadata and declaration file sets.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
+  It also checks local links, documented commands and repository anonymity.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings

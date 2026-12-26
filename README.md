@@ -204,9 +204,11 @@ It waits for their reports before deciding.
   `tests/ops.test.js` covers `factory/ops.js` guard and retry against a fake `multica`.
   `tests/glossary.test.js` covers vocabulary and banned synonyms.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
-  files.
+  files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
+  declaration file sets.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
-  brief pointer bindings and shared-rule pointers with one-home checks.
+  brief pointer bindings and shared-rule pointers with one-home checks. It also checks local links,
+  documented commands and repository anonymity.
   `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
   pointers, the recursive markdown walker and the no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database
