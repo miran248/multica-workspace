@@ -1622,8 +1622,14 @@ test('the project skill is declared for its four actors and its method has one h
     /multica doc create --title "Project destination: <project title>" --folder <folder-id> --visibility workspace --content-file <path>[\s\S]*multica doc move <doc-id> --folder <folder-id>/,
     'the ordered procedure creates or files the workspace-visible destination doc');
   assert.match(procedure,
-    /multica doc move <doc-id> --folder <folder-id> --visibility workspace[\s\S]*human lane/i,
-    'the ordered procedure states the workspace-visibility requirement for an existing doc');
+    /`multica doc move <doc-id> --folder <folder-id> --visibility workspace` scope change is human-only[\s\S]*never run it as the agent/i,
+    'the ordered procedure marks the doc move visibility change human-only');
+  assert.match(procedure,
+    /ask the human to run that exact command and paste back the output[\s\S]*`## Human request` block[\s\S]*`just route <ticket> human-request`[\s\S]*when invoked from a ticket column/i,
+    'the ordered procedure routes an existing private doc straight to the human lane');
+  assert.doesNotMatch(procedure,
+    /make it workspace-visible with `multica doc move|when the platform refuses that scope change/i,
+    'the ordered procedure never tells the agent to attempt the human-only visibility change');
   assert.match(procedure,
     /multica doc edit <doc-id> --old <text> --new <text>[\s\S]*multica project update <project-id> --description/,
     'the ordered procedure revises the doc and writes the project pointer');

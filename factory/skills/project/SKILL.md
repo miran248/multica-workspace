@@ -25,12 +25,15 @@ Do these steps in order:
 3. **Create or file the destination doc.** When no destination doc exists, create it workspace-visible
    in the folder with
    `multica doc create --title "Project destination: <project title>" --folder <folder-id> --visibility workspace --content-file <path>`.
-   When one exists at the top level, file it with `multica doc move <doc-id> --folder <folder-id>`.
-   When an existing doc is private, make it workspace-visible with
-   `multica doc move <doc-id> --folder <folder-id> --visibility workspace`. When the platform refuses
-   that scope change to the agent runtime, write a `## Human request` block for the human lane.
-   Agree the content with the human, then revise it in place with
-   `multica doc edit <doc-id> --old <text> --new <text>`.
+   When one exists at the top level and is workspace-visible, file it with
+   `multica doc move <doc-id> --folder <folder-id>`.
+   An existing private doc needs a workspace-visibility change: the
+   `multica doc move <doc-id> --folder <folder-id> --visibility workspace` scope change is human-only,
+   so never run it as the agent. Ask the human to run that exact command and paste back the output.
+   Write a `## Human request` block for the human lane and route with
+   `just route <ticket> human-request` when invoked from a ticket column. Wait for workspace
+   visibility before writing the project pointer. Agree the content with the human, then revise it in
+   place with `multica doc edit <doc-id> --old <text> --new <text>`.
 4. **Write the project pointer.** Write the `Destination doc: <doc-id>` line into the project
    `description` with `multica project update <project-id> --description "<description with the
    pointer line>"`, reusing the `<project-id>` from step 1 and preserving the rest of the description.
