@@ -8,7 +8,7 @@ The sync derives all of them from the live platform, so keep the repository anon
 
 - Factory behaviour, usage and boundaries: [factory/README.md](factory/README.md)
 - The declaration itself: [factory/config.json](factory/config.json), `factory/agents/`,
-  `factory/columns/`, `factory/skills/`, `factory/sweep.md`, `factory/sync.md`
+  `factory/columns/`, `factory/skills/`, `factory/sync.md`
 - Catalogue skills: `skills/` (provenance in `skills/manifest.json` and `NOTICE`)
 - Vocabulary: the `## Vocabulary` section of
   [factory/agents/_shared.md](factory/agents/_shared.md). It names the canonical term for every
@@ -137,15 +137,14 @@ in longer files, this rulebook's single home and the no-certification rule.
   field-to-route substitution behind `just route <ticket> <outcome>`. It also owns the validated
   fields-block writer behind `just field <ticket> set <key> <value> --reason <text>`. The pure
   desired-wakeup table behind the wakeup reconciler `just wake <ticket>` lives there too.
-  `just route` calls that reconciler after every move, and the hourly sweep calls it for in-flight
-  tickets. The failure guard is the `guard` row, and `just guard <ticket-id>` remains its alias.
+  `just route` calls that reconciler after every move. The failure guard is the `guard` row, and
+  `just guard <ticket-id>` remains its alias.
 
-  The persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes,
-  and the non-GitHub conflict fallback follow the shared brief's persistent PR and relation watcher
-  rule. The hourly sweep prompt owns the operational fallback. Every generated wakeup instruction
-  starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
-  run-authority table. Column and actor briefs name outcome tokens instead of status keys or raw
-  wakeup commands.
+  The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure
+  routes follow the shared brief's persistent PR and relation watcher rule. Every generated wakeup
+  instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
+  shared brief's run-authority table. Column and actor briefs name outcome tokens instead of status
+  keys or raw wakeup commands.
 
 - `just route` fails closed on a missing or ambiguous fields block. It scopes return tokens to their
   return-capable column, validates return columns and reapplies substitution. It no-ops a stale

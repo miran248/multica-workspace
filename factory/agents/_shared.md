@@ -207,17 +207,6 @@ sits in `merge` or `verify` with an open or draft PR.
 It targets that column's actor to resume the merge preflight or verify verification.
 `children-done` and `issue-done` stay continuous while an open child or non-terminal blocker exists.
 
-On forges where `--until-pr conflicts` is unsupported, the operational fallback lives in the hourly
-`Factory sweep` prompt.
-It is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts.
-The fallback checks non-GitHub open or draft PRs on agent-handled tickets only.
-It routes a confirmed conflict with `just route <ticket> conflict`.
-The sweep does not auto-detect a conflict that appears while a ticket idles in a human column
-(`human_merge`, `human_triage`, `human_reply` or `blocked`).
-The actor that next touches the PR checks the forge's merge result with the `git fetch` +
-`git merge-tree` recipe in that prompt.
-It routes `conflict` when that check rejects the base.
-
 The target repository's `AGENTS.md` is the current truth for that project: read it and keep it
 current.
 Keep its rules, structure, operations and `## Vocabulary` current in the change's PR.
@@ -670,7 +659,7 @@ Never coin a second word in a brief or comment.
 | outcome token | the token a step's brief names for its route, such as `satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast` and others. `just route <ticket> <outcome>` resolves it through the route table and live fields. | result token |
 | run authority | the `authority=wakeup` or `authority=column` field in a generated `[factory-wakeup:<name> authority=...]` header. The shared run-authority table decides whether the wakeup instruction replaces the column brief or only re-runs it. | — |
 | wakeup reconciler | `just wake <ticket>` and `factory/flow.js` derive the factory-owned wakeups from live ticket state. They create missing rules, update drifted ones and delete duplicate and stale rules, so a second run is a no-op. Each rule is persistent and continuous, and is removed only at a terminal column or when its PR or relation is gone. | — |
-| PR watcher | the persistent continuous watcher rows the wakeup reconciler derives for an active ticket's open or draft linked PRs. `pr-conflicts` and `pr-merged` cover the whole active life; conflict detection is GitHub-only and the sweep is the fallback for other forges. `pr-checks` is derived only in `merge` or `verify` and resumes that gate's preflight or verification. `pr-conflicts` wakes `implement` for the confirmed-conflict `conflict` route. `pr-merged` wakes `merge` for the ticket-closure already-merged check and readback. The rows stay alive and re-armed until terminal or the PR is gone, respecting platform circuit-breaker pauses. | PR hook, PR poller |
+| PR watcher | the persistent continuous watcher rows the wakeup reconciler derives for an active ticket's open or draft linked PRs. `pr-conflicts` and `pr-merged` cover the whole active life; conflict detection is GitHub-only. `pr-checks` is derived only in `merge` or `verify` and resumes that gate's preflight or verification. `pr-conflicts` wakes `implement` for the confirmed-conflict `conflict` route. `pr-merged` wakes `merge` for the ticket-closure already-merged check and readback. The rows stay alive and re-armed until terminal or the PR is gone, respecting platform circuit-breaker pauses. | PR hook, PR poller |
 | conflict route | the status-agnostic, stale-safe `conflict` outcome token, valid from any active column. It routes to `implement`, or `human_implement` by field substitution. It is a no-op when the live PR no longer conflicts, or on a stale wakeup after a terminal or advanced ticket. | — |
 | closure route | the status-agnostic, stale-safe `already-merged` outcome token, valid from any active column. It reaches `done` (or `rollout` for `deploy: yes`) only from `merge` or `human_merge`; a child ticket closes at `done` there even when `deploy: yes`, because the integration parent carries deploy and rollout. It reaches `human_triage` from any other active column, as does `head-mismatch`. A stale wakeup on a terminal or advanced ticket no-ops. | — |
 | wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop; non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress; there are no numeric step budgets | — |
@@ -697,7 +686,6 @@ Never coin a second word in a brief or comment.
 | child ticket | a change ticket linked with `--parent` to an integration parent. `triage` cuts its branch from the integration branch, its PR targets the parent branch, and its `merge` lands into the parent branch and closes the child there. | — |
 | factory guard | the `guard` row of the wakeup reconciler: a persistent continuous `[factory-guard]` wakeup on `task.failed` and `task.cancelled`, with a `[factory-wakeup:guard authority=wakeup]` header. It is armed at ticket capture and ensured by `triage`, and stays alive and re-armed after firing until the ticket reaches a terminal column. A guard run judges non-convergence: it retries while the failure is new or progressing and escalates to `human_triage` when the same failure recurs without progress. | failure hook |
 | wakeup | a stored Multica rule (`event`, `condition` or `at`) that triggers a run later | wake-up |
-| sweep | the hourly `Factory sweep` autopilot check of in-flight tickets | heartbeat, patrol |
 | factory sync | the daily `Factory sync` autopilot that updates the workspace from the newest release tag, never `main` | nightly sync, catalog sync |
 | workflow | the `Change` workflow object: its ordered columns and the handoffs attached to them | pipeline |
 | project binding | a project switched to the Change workflow by `--project` | project assignment |

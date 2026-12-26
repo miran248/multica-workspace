@@ -42,11 +42,6 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
 - `skills/audit-context/SKILL.md`: the factory-local `audit-context` skill is bound to `general`
   `plan` `implement` `review` and `docs`.
   It owns the method for replacing mechanically enforceable agent-facing rules with checks.
-- `sweep.md` is the scheduled liveness sweep prompt.
-  It runs `just wake <ticket>` for every in-flight ticket to converge factory-owned wakeups.
-  `{{agent_columns}}` renders the declared agent-handled columns.
-  `{{idling_columns}}` and `{{terminal_columns}}` render the derived idling and terminal columns in
-  declaration order.
 - `sync.md` is the scheduled factory sync prompt.
   It syncs from the newest release tag only, never from `main`.
   Its enabled or disabled status is owned in the workspace.
@@ -84,9 +79,8 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   Only the reconciler's known rule names are factory-owned.
   The failure guard is the `guard` row, and `just guard <ticket-id>` stays its alias.
   Every generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header.
-  The persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure
-  routes, and the non-GitHub conflict fallback are canonical in [`agents/_shared.md`](agents/_shared.md).
-  The operational fallback is in `sweep.md`.
+  The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure
+  routes are canonical in [`agents/_shared.md`](agents/_shared.md).
 - `ops.js` is the canonical retry comment operation behind `just retry`.
   It mentions the current agent assignee.
   Its default marker is `[factory-guard:<status key>]` and its default message is
@@ -104,8 +98,7 @@ The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
 PR and relation watchers and stopping and waiting.
-Column and actor briefs point at the shared brief's persistent PR and relation watcher rule, and
-`sweep.md` owns the operational fallback.
+Column and actor briefs point at the shared brief's persistent PR and relation watcher rule.
 
 Briefs name outcome tokens and use `just route`, `just field` and `just wake`.
 They never type status keys or raw wakeup commands.
@@ -200,8 +193,8 @@ What a later switch to platform-native question cards would require:
 - Deciding the fate of the `human_reply` column and its member handler in `factory/config.json`,
   `factory/sync.js` and the tests.
   Remove it if every human pause becomes a question card, or keep it for free-form waits.
-  Also account for the unchanged status while a question card is open in the sweep, failure guard
-  and idling-status rules.
+  Also account for the unchanged status while a question card is open in the failure guard and
+  idling-status rules.
 - Updating `README.md`, `AGENTS.md`, this file and the consistency tests to state the new flow as
   current.
 
@@ -308,8 +301,8 @@ autopilots, workspace MCP library and each actor's MCP assignments.
 It compares that state with the declarations, and a converged run writes nothing.
 
 It is autonomous.
-Each declared autopilot (`Factory sweep` hourly, `Factory sync` daily) converges its prompt, agent,
-mode and its one schedule trigger.
+Each declared autopilot (`Factory sync` daily) converges its prompt, agent, mode and its one
+schedule trigger.
 A duplicate trigger is updated or deleted instead of adding a second.
 The autopilot's enabled or disabled status stays owned in the workspace.
 

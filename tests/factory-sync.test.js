@@ -280,26 +280,10 @@ test('factory sync plans, applies and converges to zero operations', t => {
   }
   assert.equal(s.statuses.find(x => x.key === 'review').color, '#eab308');
   assert.equal(s.statuses.find(x => x.key === 'review').icon, 'three_quarters');
-  const audit = s.autopilots.find(a => a.title === 'Factory sweep');
-  assert.equal(audit.status, 'active');
-  assert.match(audit.description, /workflow \(triage, spec, plan, implement, review, verify, host, merge, rollout\)/);
-  const auditText = audit.description.replace(/\s+/g, ' ').trim();
-  const idling = CFG.columns.filter(c => !c.terminal && !c.actor).map(c => c.key);
-  const terminal = CFG.columns.filter(c => c.terminal).map(c => c.key);
-  assert.ok(auditText.includes(`idling columns (${idling.join(', ')})`),
-    'the rendered sweep prompt names the derived idling columns');
-  assert.ok(auditText.includes(`terminal columns (${terminal.join(', ')})`),
-    'the rendered sweep prompt names the derived terminal columns');
-  assert.ok(!audit.description.includes('{{'), 'no template token survives rendering');
-  assert.ok(auditText.includes('multica issue runs <ticket> --active --output json'),
-    'the rendered sweep prompt includes the active-run skip condition');
-  assert.ok(auditText.includes('unfinished blocker'),
-    'the rendered sweep prompt includes the unfinished-blocker skip condition');
-  assert.ok(auditText.includes('blocked_by'),
-    'the rendered sweep prompt names the blocked_by field for the unfinished-blocker skip condition');
-  assert.ok(auditText.includes('closed: false'),
-    'the rendered sweep prompt pins the closed: false check for the unfinished-blocker skip condition');
-  assert.equal(audit.triggers.length, 1);
+  assert.deepEqual(s.autopilots.map(a => a.title).sort(), ['Daily catalog sync', 'Factory sync'],
+    'sync creates only the declared Factory sync autopilot');
+  assert.ok(!s.autopilots.some(a => /sweep/i.test(a.title)),
+    'sync creates no sweep autopilot');
   const change = s.workflows.find(w => w.name === 'Change');
   const replyStep = change.steps.find(st => st.status_key === 'human_reply');
   assert.equal(replyStep.handler.type, 'member', 'human_reply is provisioned with the member handler');
@@ -308,10 +292,12 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(replyStep.route_by_instructions, false);
   assert.match(replyStep.instructions, /## Waiting/);
   const sync = s.autopilots.find(a => a.title === 'Factory sync');
+  assert.equal(sync.status, 'active');
   assert.equal(sync.assignee_id, s.agents.find(a => a.name === 'general').id);
   assert.equal(sync.triggers.length, 1);
   assert.equal(sync.triggers[0].cron_expression, '0 8 * * *');
   assert.match(sync.description, /release tag/);
+  assert.ok(!sync.description.includes('{{'), 'no template token survives rendering');
 });
 
 test('factory sync leaves autopilot enabled status owned by the workspace', t => {
@@ -324,19 +310,19 @@ test('factory sync leaves autopilot enabled status owned by the workspace', t =>
     writeFileSync(f.statePath, JSON.stringify(s, null, 2));
   };
 
+  setStatus('Factory sync', 'paused');
+  const pausedPlan = f.run([]);
+  assert.deepEqual(pausedPlan.operations, [], 'a paused Factory sync is already configured');
+  f.run(['--apply']);
+  assert.equal(f.state().autopilots.find(a => a.title === 'Factory sync').status, 'paused',
+    'pausing Factory sync persists across sync runs');
+
   setStatus('Factory sync', 'active');
   const enabledPlan = f.run([]);
   assert.deepEqual(enabledPlan.operations, [], 'an enabled Factory sync is already configured');
   f.run(['--apply']);
   assert.equal(f.state().autopilots.find(a => a.title === 'Factory sync').status, 'active',
     'enabling Factory sync persists across sync runs');
-
-  setStatus('Factory sweep', 'paused');
-  const pausedPlan = f.run([]);
-  assert.deepEqual(pausedPlan.operations, [], 'a paused Factory sweep is already configured');
-  f.run(['--apply']);
-  assert.equal(f.state().autopilots.find(a => a.title === 'Factory sweep').status, 'paused',
-    'pausing an autopilot persists across sync runs');
 });
 
 test('factory sync clears a stale skill assignment with --skill-ids \'\'', t => {

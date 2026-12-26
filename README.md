@@ -86,10 +86,9 @@ Any active change ticket may spawn linked child tickets and remain their integra
 The canonical contract lives in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 The method lives once in the factory-local `epic` skill.
 
-Persistent PR and relation watchers, the status-agnostic stale-safe conflict and closure routes, and
-the non-GitHub conflict fallback follow the shared brief's persistent PR and relation
-watcher rule in [`factory/agents/_shared.md`](factory/agents/_shared.md).
-The hourly sweep prompt carries the operational fallback.
+Persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure routes
+follow the shared brief's persistent PR and relation watcher rule in
+[`factory/agents/_shared.md`](factory/agents/_shared.md).
 
 The human columns are the escalation `human_triage`, the gates `human_implement` and `human_merge`,
 and the waiting column `human_reply`.
@@ -141,7 +140,7 @@ It waits for their reports before deciding.
     `verify` and `quality`, and owns the method for imposed extreme targets.
     The factory-local `audit-context` skill is bound to `general` `plan` `implement` `review` and
     `docs`, and owns the method for replacing mechanically enforceable agent-facing rules with checks.
-  - `sweep.md` and `sync.md` are the scheduled liveness sweep and factory sync prompts.
+  - `sync.md` is the scheduled factory sync prompt.
   - `sync.js` is the idempotent autonomous provisioner, pure Node stdlib plus the `multica` CLI.
   - `mcp-assign.js` is the human-lane recipe that assigns declared workspace MCP servers to every
     actor across all visible workspaces or selected workspace names and IDs.
@@ -283,8 +282,7 @@ writing anything.
    It converges the declared workspace skills and skill assignments; undeclared skills are deleted.
    It converges the `Change` workflow handoffs and the workspace `Default` workflow.
    Change columns are removed from `Default` while it still accepts every status.
-   It applies project bindings passed with `--project` and the `Factory sweep` and `Factory sync`
-   autopilots.
+   It applies project bindings passed with `--project` and the `Factory sync` autopilot.
 
    If the workspace MCP library has no `codegraph` entry, sync refuses before any write and names
    the human lane.

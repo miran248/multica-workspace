@@ -218,7 +218,7 @@ test('the rework skill is declared for its four actors and its method has one ho
 });
 
 test('the conflict route term is renamed and reworded without changing machine strings', () => {
-  for (const file of ['factory/agents/_shared.md', 'AGENTS.md', 'README.md', 'factory/sweep.md',
+  for (const file of ['factory/agents/_shared.md', 'AGENTS.md', 'README.md',
     'factory/flow.js', 'factory/columns/verify.md', 'factory/columns/human_merge.md']) {
     const text = norm(read(file));
     assert.doesNotMatch(text, /conflict\/rework|conflict rework|\brework route\b|for rework/i,
@@ -226,8 +226,6 @@ test('the conflict route term is renamed and reworded without changing machine s
   }
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /That status-agnostic conflict route is valid from any active column/);
-  assert.match(norm(read('factory/sweep.md')),
-    /run `just route <ticket> conflict` to send the ticket back to implement/);
   assert.match(norm(read('factory/flow.js')),
     /to send the ticket back to implement against its base/);
 });
@@ -463,7 +461,9 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(merge, /same rejection recurs without progress/);
   assert.match(merge, /never retry an identical failure in a loop/);
   assert.match(merge, /run `just wake <this-ticket-id>`[\s\S]*reconciles the persistent `pr-checks` watcher/);
-  assert.match(merge, /shared brief's persistent PR watcher rule and non-GitHub fallback apply before preflight/);
+  assert.match(merge, /shared brief's persistent PR watcher rule applies before preflight/);
+  assert.doesNotMatch(merge, /non-GitHub|conflict fallback/i,
+    'merge points at the shared watcher rule and carries no fallback reference');
   assert.doesNotMatch(merge, /mergeable_state|multica issue pull-requests <this-ticket-id>|human merge gate's `pr-merged`/);
   assert.match(merge, /Route with `just route <this-ticket-id> merged`/);
   assert.doesNotMatch(merge, /retry the call once|retry budget|loop retries in one run/i);
@@ -693,7 +693,7 @@ test('the factory guard has one home and is armed at capture without a separate 
   }
 
   const mdFiles = [
-    'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md',
+    'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md',
     'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',
     ...readdirSync(join(ROOT, 'factory/agents')).map(f => `factory/agents/${f}`),
     ...readdirSync(join(ROOT, 'factory/columns')).map(f => `factory/columns/${f}`),
@@ -814,20 +814,6 @@ test('README, factory README and AGENTS.md point at the shared brief and drop du
     assert.doesNotMatch(text, /not to move the ticket/i,
       `${file}: drops the removed human-gate carve-out`);
   }
-  const sweep = norm(read('factory/sweep.md'));
-  assert.match(sweep, /\{\{agent_columns\}\}/);
-  assert.match(sweep, /\{\{idling_columns\}\}/);
-  assert.match(sweep, /\{\{terminal_columns\}\}/);
-  assert.match(sweep, /every in-flight ticket[\s\S]*run `just wake <ticket>` to converge its factory-owned wakeups/);
-  assert.match(sweep, /Do not post on or move a ticket whose column changed since the previous sweep/);
-  assert.match(sweep, /multica issue runs <ticket> --active --output json/);
-  assert.match(sweep, /Skip the ticket if any in-flight run is returned[\s\S]*`queued`, `dispatched`, `running` and `waiting_local_directory`/);
-  assert.match(sweep, /skip the ticket if it has any unfinished blocker[\s\S]*`blocked_by` entry with `closed: false`, whether `via: manual` or `via: stage`/i);
-  assert.match(sweep, /evaluate both skip conditions fresh on this sweep[\s\S]*For each stalled ticket that passes both skip conditions/);
-  assert.match(sweep, /A skipped ticket gets no `\[factory-sweep\]` comment, no mention and no status move[\s\S]*even when it already carries a prior `\[factory-sweep\]` comment/);
-  assert.match(sweep, /prior `\[factory-sweep\]` comments are kept, not deleted/i);
-  assert.match(sweep, /skip conditions apply only to the stalled-ticket pass[\s\S]*non-GitHub conflict fallback[\s\S]*independent/);
-  assert.doesNotMatch(sweep, /`backlog`|`todo`|`blocked`|`human_implement`|`human_merge`/);
 });
 
 test('briefs name outcome tokens and just route or just wake instead of status tokens or raw wakeup creates', () => {
@@ -838,7 +824,6 @@ test('briefs name outcome tokens and just route or just wake instead of status t
     'factory/skills/change/SKILL.md',
     'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
-    'factory/sweep.md',
   ];
   for (const file of briefs) {
     const text = read(file);
@@ -924,7 +909,6 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
     'factory/skills/change/SKILL.md',
     'factory/skills/idea/SKILL.md',
     'factory/skills/review/SKILL.md',
-    'factory/sweep.md',
   ];
   const rawCreateHomes = files.filter(file => read(file).includes('multica issue wakeup create'));
   assert.deepEqual(rawCreateHomes, [],
@@ -1031,7 +1015,6 @@ test('the shared brief holds the guardrails and check evidence rule and the brie
     'README.md',
     'AGENTS.md',
     'factory/README.md',
-    'factory/sweep.md',
     'factory/sync.md',
     ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
@@ -1091,40 +1074,18 @@ test('persistent PR and relation watcher rules have one home and docs point at t
     /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) is derived only while the ticket sits in `merge` or `verify` with an open or draft PR[\s\S]*It targets that column's actor to resume the merge preflight or verify verification/);
   assert.match(shared,
     /`children-done` and `issue-done` stay continuous while an open child or non-terminal blocker exists/);
-  assert.match(shared,
-    /On forges where `--until-pr conflicts` is unsupported[\s\S]*operational fallback lives in the hourly `Factory sweep` prompt[\s\S]*It is GitHub-only; Forgejo, Gitea and GitLab do not detect PR conflicts[\s\S]*checks non-GitHub open or draft PRs on agent-handled tickets only[\s\S]*routes a confirmed conflict with `just route <ticket> conflict`[\s\S]*does not auto-detect a conflict that appears while a ticket idles in a human column \(`human_merge`, `human_triage`, `human_reply` or `blocked`\)[\s\S]*next touches the PR checks the forge's merge result with the `git fetch` \+ `git merge-tree` recipe in that prompt[\s\S]*routes `conflict` when that check rejects the base/);
   assert.doesNotMatch(shared, /one-shot[^ ]* factory guard|one-shot `pr-merged`|one-shot `pr-checks`/,
     'factory-owned wakeups are no longer one-shot');
   assert.doesNotMatch(shared, /integration handoff/,
     'no undefined integration handoff is claimed');
-  assert.doesNotMatch(shared, /mergeable_state/,
-    'operational fallback detail lives in the sweep prompt');
 
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     const text = norm(read(file));
     assert.match(text, /shared brief's persistent PR and relation watcher rule/,
       `${file} points at the shared watcher rule`);
     assert.doesNotMatch(text, /`pr-(?:conflicts|checks)`|--until-pr conflicts|mergeable_state/,
-      `${file} points at the shared rule instead of restating watcher names or fallback detail`);
+      `${file} points at the shared rule instead of restating watcher names or forge conflict detail`);
   }
-
-  const readme = norm(read('README.md'));
-  assert.match(readme, /status-agnostic stale-safe conflict and closure routes[\s\S]*hourly sweep prompt carries the operational fallback/);
-  const agents = norm(read('AGENTS.md'));
-  assert.match(agents, /status-agnostic stale-safe conflict and closure routes[\s\S]*hourly sweep prompt owns the operational fallback/);
-
-  const sweep = norm(read('factory/sweep.md'));
-  assert.match(sweep,
-    /This pass covers tickets in agent-handled columns \(\{\{agent_columns\}\}\) only, never idling or terminal columns[\s\S]*open or draft linked pull request on a forge where `--until-pr conflicts` is unsupported[\s\S]*`provider` is `forgejo`, `gitea` or `gitlab`[\s\S]*`--until-pr conflicts` detection is GitHub-only/);
-  assert.match(sweep,
-    /`mergeable` is `conflicting`, `merge_state_status` is `dirty`, or[\s\S]*`mergeable_state` is `dirty`[\s\S]*just route <ticket> conflict/);
-  assert.match(sweep,
-    /the actor that next touches the PR fetches the base and head with `git fetch origin <base> <head>`[\s\S]*runs `git merge-tree --write-tree <base> <head>`[\s\S]*a non-zero exit confirms conflicts[\s\S]*runs `just route <ticket> conflict`/i);
-  assert.match(sweep,
-    /Conflicts on idling columns are not auto-routed by this sweep; the human or next actor touching the PR runs that check/);
-  assert.match(sweep, /On GitHub the persistent `pr-conflicts` watcher already covers this/);
-  assert.doesNotMatch(sweep, /For every in-flight ticket with an open linked pull request/,
-    'the fallback is scoped to agent-handled columns only');
 
   const implementActor = norm(read('factory/agents/implement.md'));
   assert.match(implementActor, /shared brief's persistent `pr-conflicts` watcher/);
@@ -1140,9 +1101,8 @@ test('persistent PR and relation watcher rules have one home and docs point at t
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md', 'factory/skills/review/SKILL.md',
   ];
-  const fallbackDetailHomes = docs.filter(file => /mergeable_state|merge_state_status/.test(read(file)));
-  assert.deepEqual(fallbackDetailHomes, [], 'only factory/sweep.md carries the operational fallback detail');
-  assert.ok(/mergeable_state|merge_state_status/.test(read('factory/sweep.md')));
+  const conflictDetailHomes = docs.filter(file => /mergeable_state|merge_state_status/.test(read(file)));
+  assert.deepEqual(conflictDetailHomes, [], 'the shared brief owns the conflict rule without forge detail');
 
   const vocab = read('factory/agents/_shared.md').slice(read('factory/agents/_shared.md').indexOf('## Vocabulary'));
   assert.match(vocab, /^\| PR watcher \|/m);
@@ -1408,7 +1368,7 @@ test('property-based tests have one canonical sentence and tdd and verify point 
   assert.ok(guardrails.includes(sentence),
     'the shared brief guardrails rule carries the canonical property-test sentence');
   const files = [
-    'factory/agents/_shared.md', 'README.md', 'AGENTS.md', 'factory/README.md', 'factory/sweep.md',
+    'factory/agents/_shared.md', 'README.md', 'AGENTS.md', 'factory/README.md',
     'factory/sync.md', ...cfg.agents.map(a => `factory/${a.instructions}`),
     ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
     'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',

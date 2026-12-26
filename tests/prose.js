@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 export function markdownSurfaces(root) {
   const out = [];
   const add = path => { if (path.endsWith('.md')) out.push(path); };
-  for (const name of ['AGENTS.md', 'README.md', 'MIGRATION.md', 'factory/README.md', 'factory/sweep.md', 'factory/sync.md']) {
+  for (const name of ['AGENTS.md', 'README.md', 'MIGRATION.md', 'factory/README.md', 'factory/sync.md']) {
     add(join(root, name));
   }
   for (const dir of ['factory/agents', 'factory/columns']) {
