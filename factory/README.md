@@ -29,7 +29,8 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   That is the shared contract, including the canonical `## Vocabulary` table, and the actor's own
   brief.
 - `skills/change/SKILL.md`: the factory-local `change` skill is bound only to `general`.
-- `factory/skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`.
+- `skills/idea/SKILL.md`: the factory-local `idea` skill is bound only to `general`, and lives in
+  `factory/skills/idea/SKILL.md`.
 - `skills/review/SKILL.md`: the factory-local `review` skill is bound to `general` and `review`, with
   the exact-head check-evidence and guardrail-finding method.
 - `skills/integration-parent/SKILL.md`: the factory-local `integration-parent` skill is bound to
@@ -173,8 +174,8 @@ Initiative docs are titled `Initiative: <title>`, and a split epic doc is titled
 The destination folder and docs are workspace-visible.
 The project `description` carries a `Destination doc: <doc-id>` line written with
 `multica project update`.
-The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
-destination-doc method in `factory/skills/project/SKILL.md`.
+The factory-local `project` skill owns the destination-doc method; its binding is in
+[Layout](#layout).
 
 The live `merge` field defaults to `agent`.
 With `merge: agent` the `merge` actor lands a verified change autonomously.

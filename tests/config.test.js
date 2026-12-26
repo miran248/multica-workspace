@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -121,22 +121,39 @@ test('the factory-local idea skill is declared only for general', () => {
 
 test('the repository keeps its zero-dependency posture and Node stdlib imports', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies',
+    'bundleDependencies', 'bundledDependencies']) {
     assert.equal(pkg[key], undefined, `package.json declares no ${key}`);
   }
   const sources = [];
-  for (const dir of ['factory', 'tests']) {
-    for (const entry of readdirSync(join(ROOT, dir))) {
-      if (entry.endsWith('.js')) sources.push(`${dir}/${entry}`);
+  const skip = new Set(['node_modules', '.git', '.codegraph', '.local', '.venv', '__pycache__']);
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.[cm]?js$/.test(entry.name)) sources.push(full);
     }
-  }
+  };
+  walk(ROOT);
   assert.ok(sources.length > 0, 'the repository has scripts and tests to check');
-  for (const rel of sources) {
-    const source = readFileSync(join(ROOT, rel), 'utf8');
-    for (const m of source.matchAll(/^\s*import\s+(?:[^'"]+?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
-      const spec = m[1] ?? m[2];
-      assert.ok(spec.startsWith('node:') || spec.startsWith('.'),
-        `${rel}: imports only node: builtins or relative modules, found ${spec}`);
+  const patterns = [
+    ['static import', /\bimport\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g],
+    ['re-export', /\bexport\s+[^'"]*?\s+from\s+['"]([^'"]+)['"]/g],
+    ['dynamic import', /\bimport\s*\(\s*['"]([^'"]+)['"]/g],
+    ['require', /\brequire\s*\(\s*['"]([^'"]+)['"]/g],
+  ];
+  const dynamicLoader = ['create', 'Require'].join('');
+  for (const full of sources) {
+    const rel = relative(ROOT, full).replaceAll('\\', '/');
+    const source = readFileSync(full, 'utf8');
+    assert.ok(!source.includes(dynamicLoader), `${rel}: uses a dynamic require loader`);
+    for (const [label, re] of patterns) {
+      for (const m of source.matchAll(re)) {
+        const spec = m[1];
+        assert.ok(spec.startsWith('node:') || spec.startsWith('.'),
+          `${rel}: ${label} loads only node: builtins or relative modules, found ${spec}`);
+      }
     }
   }
 });
@@ -190,6 +207,7 @@ test('release metadata records one current version', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, '.github/release-please-manifest.json'), 'utf8'));
   assert.equal(manifest['.'], version, 'release-please manifest matches version.txt');
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
-  assert.match(changelog, new RegExp(`^## \\[${version.replace(/\./g, '\\.')}\\]`, 'm'),
-    'CHANGELOG.md leads with the current version');
+  const headings = [...changelog.matchAll(/^## \[([^\]]+)\]/gm)].map(m => m[1]);
+  assert.ok(headings.length > 0, 'CHANGELOG.md has version headings');
+  assert.equal(headings[0], version, 'CHANGELOG.md leads with the current version');
 });

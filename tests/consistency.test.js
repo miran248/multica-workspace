@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markdownSurfaces } from './prose.js';
 import { outcomesFor } from '../factory/flow.js';
@@ -1857,7 +1857,7 @@ test('the planning vocabulary and the colliding prose renames are in place', () 
   assert.doesNotMatch(norm(read('MIGRATION.md')), /Phase B drill/);
 });
 
-test('repository files stay anonymous and carry no identity secrets', () => {
+test('repository working-tree files stay anonymous and carry no secrets', () => {
   const files = [];
   const skip = new Set(['.git', '.codegraph', '.local', '.venv', 'node_modules', '__pycache__']);
   const walk = dir => {
@@ -1874,32 +1874,41 @@ test('repository files stay anonymous and carry no identity secrets', () => {
     ['UUID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i],
     ['email', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
     ['home path', /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+/],
+    ['owner handle', /\bmiran248\b/i],
     ['personal name', /\bmiran\b/i],
+    ['GitHub token', /\b(?:gh[pousr]_|github[_]pat_)/],
+    ['API key', /\bsk-[A-Za-z0-9_-]{20,}\b/],
+    ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
+    ['private key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
   ];
   for (const file of files) {
     const raw = readFileSync(file, 'utf8');
     const text = raw.replaceAll(slug, '');
     for (const [label, re] of checks) {
-      const m = re.exec(text);
-      assert.equal(m, null, `${file.slice(ROOT.length + 1)}: contains a ${label} (${m?.[0]})`);
+      assert.equal(re.exec(text), null, `${file.slice(ROOT.length + 1)}: contains a ${label}`);
     }
   }
+  // Git commit metadata keeps the author identity; history and the configured identity are preserved.
   const agents = read('AGENTS.md');
-  assert.match(agents, /contains no workspace identity, owner, runtime ID, personal email or private project name/i);
+  assert.match(agents, /working-tree files contain no workspace identity, owner, runtime ID, personal email or private project name/i);
   assert.match(agents, /Keep the repository anonymous in code, tests and docs/);
 });
 
-test('local markdown links resolve to existing files', () => {
+test('local markdown links stay inside the repository and resolve to existing files', () => {
+  const check = (file, href) => {
+    if (/^(?:https?:|mailto:|mention:|#)/.test(href) || href.includes('<')) return;
+    const target = resolve(dirname(file), href.split('#')[0]);
+    const inside = relative(ROOT, target);
+    assert.ok(inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)),
+      `${file.slice(ROOT.length + 1)}: local link escapes the repository ${href}`);
+    assert.ok(existsSync(target), `${file.slice(ROOT.length + 1)}: broken local link ${href}`);
+  };
   for (const file of markdownSurfaces(ROOT)) {
     const raw = readFileSync(file, 'utf8')
       .replace(/```[\s\S]*?```/g, '')
       .replace(/`[^`\n]*`/g, '');
-    for (const m of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
-      const href = m[1];
-      if (/^(?:https?:|mailto:|mention:|#)/.test(href) || href.includes('<')) continue;
-      const target = resolve(dirname(file), href.split('#')[0]);
-      assert.ok(existsSync(target), `${file.slice(ROOT.length + 1)}: broken local link ${href}`);
-    }
+    for (const m of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) check(file, m[1]);
+    for (const m of raw.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gm)) check(file, m[1]);
   }
 });
 
@@ -1916,7 +1925,16 @@ test('documented factory commands stay inside the machine contract tables', () =
   const fieldKeys = new Set([...fieldBlock.matchAll(/^\s{2}([a-z_]+):/gm)].map(m => m[1]));
   assert.ok(fieldKeys.size > 0, 'the field table declares keys');
   const markdown = markdownSurfaces(ROOT).map(file => file.slice(ROOT.length + 1));
-  const scripts = ['factory/flow.js', 'factory/ops.js', 'factory/sync.js', 'factory/mcp-assign.js'];
+  const scripts = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.[cm]?js$/.test(entry)) scripts.push(relative(ROOT, full).replaceAll('\\', '/'));
+    }
+  };
+  walk(join(ROOT, 'factory'));
+  assert.ok(scripts.length > 0, 'the factory has scripts to check');
   for (const file of [...markdown, ...scripts]) {
     const text = read(file);
     for (const m of text.matchAll(/just route\s+\S+\s+([a-z][a-z0-9-]*)\b/g)) {

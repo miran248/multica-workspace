@@ -1,7 +1,7 @@
 # multica-workspace
 
 This repository declares and provisions the one-ticket Change factory for a Multica workspace.
-It contains no workspace identity, owner, runtime ID, personal email or private project name.
+Its working-tree files contain no workspace identity, owner, runtime ID, personal email or private project name.
 The sync derives all of them from the live platform, so keep the repository anonymous.
 
 ## Knowledge
@@ -77,7 +77,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   already-merged check and readback. PR auto-complete is off on every ticket, and a merged linked PR
   has no other default side effect.
 - Keep the repository anonymous in code, tests and docs. Use no live UUIDs, personal email or user
-  name, home path, private repository name or private project name.
+  name, home path, private repository name or private project name. That rule covers working-tree
+  files only: git commit metadata keeps the configured author identity, history is preserved and the
+  identity is never changed.
 - Use CodeGraph for code discovery before `grep` or reading files: the `codegraph` MCP server
   when bound, otherwise the `codegraph` CLI; `grep`/`read` only for non-code files, and always
   read the exact file before editing. Only `.codegraph/.gitignore` is committed; never add
