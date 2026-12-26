@@ -265,9 +265,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   the CLI call, also on failure.
 - Read-only specialists (`research`, `scout`, `security`, `docs`, `quality`) have no column.
   They report findings and never edit files or move the ticket.
-  Their reports follow the shared brief's `## Collector protocol`.
 - The `debug` specialist also has no column and never moves the ticket. It works read-only unless the
   invoking brief explicitly asks for a fix in the working tree.
+- When `review` invokes a specialist, its report follows the shared brief's `## Collector protocol`.
 - The `quality` specialist checks each touched surface against its quality bar, a named comparable
   reference or measurable threshold. It reports concrete gaps or says explicitly when no meaningful
   bar exists. `review` invokes every specialist whose catalog description matches a domain the diff

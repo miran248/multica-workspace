@@ -1657,6 +1657,19 @@ test('specialist reports point only at the collector protocol and reject prose t
       /\bmention(?:s|ed|ing)?\b|\btags?\b|\bpings?\b|@you|open (?:your|its) report/i,
       `the shared brief: ${proseOffense}`);
   }
+  const invokerInstruction = /To invoke a specialist, post one comment with the real mention link \(`\[@name\]\(mention:\/\/agent\/<id>\)`, id from `multica agent list --output json`\)\./;
+  const specialistParagraphs = runConduct.split(/\n\s*\n/).map(norm)
+    .filter(paragraph => /\bspecialist\b/i.test(paragraph));
+  const invocation = specialistParagraphs.filter(paragraph => /\bTo invoke a specialist\b/.test(paragraph));
+  assert.equal(invocation.length, 1, 'the shared brief carries one specialist invocation instruction');
+  assert.match(invocation[0], invokerInstruction,
+    'the shared brief keeps the legitimate invoker mention instruction');
+  for (const paragraph of specialistParagraphs) {
+    const remainder = paragraph.replace(invokerInstruction, '');
+    assert.doesNotMatch(remainder,
+      /\bmention(?:s|ed|ing)?\b|\bmention:\/\/|\btags?\b|\bpings?\b|@you|\binvok(?:ing|er)(?: agent)?'?s? (?:mention )?link\b|open (?:your|its|their) (?:report|reply)/i,
+      `the shared brief: ${proseOffense}`);
+  }
   assert.doesNotMatch(runConduct, /shared brief's `## Collector protocol`/,
     'the shared brief points directly at ## Collector protocol from its own specialist report instruction');
   for (const name of ['docs', 'security', 'quality', 'research', 'scout', 'debug']) {
