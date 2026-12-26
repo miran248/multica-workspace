@@ -59,7 +59,7 @@ workspace that is still on the legacy `Factory` workflow.
    It converges the workspace `Default` workflow, removing Change columns while it still accepts
    every status.
 
-   It also converges the `Factory sweep` and `Factory sync` autopilots.
+   It also converges the `Factory sync` autopilot.
    Each autopilot's enabled or disabled status stays owned in the workspace.
 
    A missing `codegraph` entry in the workspace MCP library refuses before any write and names the
@@ -140,8 +140,7 @@ workspace that is still on the legacy `Factory` workflow.
    Expect every project that was on `Factory`, active and archived, on `Change`.
    Expect any project named with `--project` on `Change` too.
    Expect the complete legacy skill and label sets gone; issues keep their history and labels detach.
-   Expect `Factory sweep` and `Factory sync` present, with their workspace-owned enabled or disabled
-   status untouched.
+   Expect `Factory sync` present, with its workspace-owned enabled or disabled status untouched.
    Expect the legacy agents archived and the legacy `planner` intact; it is outside the Change
    factory and chat runs on `general`.
 

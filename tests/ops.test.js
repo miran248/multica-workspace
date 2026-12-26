@@ -227,13 +227,13 @@ test('retry defaults to the canonical guard marker from the status key and refus
   assert.ok(s.calls.some(c => c.includes('issue comment add')));
 
   const overridden = fixture(t);
-  const custom = overridden.run(['retry', 't-1', '--marker', '[factory-sweep]',
+  const custom = overridden.run(['retry', 't-1', '--marker', '[custom-marker]',
     '--message', 'Please continue from the current column.', '--parent', 'c-9']);
-  assert.equal(custom.marker, '[factory-sweep]');
+  assert.equal(custom.marker, '[custom-marker]');
   const customState = overridden.state();
   assert.equal(customState.comments.length, 1);
   assert.equal(customState.comments[0].content,
-    '[factory-sweep] Please continue from the current column. [@implement](mention://agent/ag-implement)');
+    '[custom-marker] Please continue from the current column. [@implement](mention://agent/ag-implement)');
   assert.equal(customState.comments[0].parent, 'c-9');
 
   const member = fixture(t, stateWith({

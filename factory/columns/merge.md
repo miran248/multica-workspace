@@ -3,7 +3,7 @@ This column is the autonomous merge path for the default `merge: agent`.
 
 ## Entry state
 
-The shared brief's persistent PR watcher rule and non-GitHub fallback apply before preflight.
+The shared brief's persistent PR watcher rule applies before preflight.
 Under that rule, `pr-merged` may wake this column for an already-merged linked PR.
 Decide which entry state applies: an already-merged linked PR or an open or draft PR.
 The approved head is the SHA `review` passed, or `verify` last passed when it ran.

@@ -76,6 +76,15 @@ test('autopilot specs do not declare workspace-owned status', () => {
   }
 });
 
+test('the declaration declares only live autopilot prompts and no removed sweep autopilot', () => {
+  assert.deepEqual(cfg.autopilots.map(ap => ap.title), ['Factory sync'],
+    'the removed sweep autopilot is not declared');
+  for (const ap of cfg.autopilots) {
+    assert.ok(ap.prompt, `${ap.title}: declares a prompt`);
+    assert.ok(existsSync(join(ROOT, 'factory', ap.prompt)), `${ap.title}: missing prompt ${ap.prompt}`);
+  }
+});
+
 test('the declaration hardcodes no project binding', () => {
   assert.equal(Object.hasOwn(cfg, 'projects'), false, 'projects must come only from --project');
 });

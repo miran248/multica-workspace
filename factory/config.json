@@ -13,14 +13,6 @@
   },
   "autopilots": [
     {
-      "title": "Factory sweep",
-      "cron": "0 * * * *",
-      "timezone": "UTC",
-      "agent": "triage",
-      "mode": "run_only",
-      "prompt": "sweep.md"
-    },
-    {
       "title": "Factory sync",
       "cron": "0 8 * * *",
       "timezone": "UTC",
