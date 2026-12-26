@@ -160,15 +160,21 @@ test('the idea skill formalizes a change across turns in a per-turn formal reply
 });
 
 test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
-  const shared = norm(read('factory/agents/_shared.md'));
+  const sharedRaw = read('factory/agents/_shared.md');
+  const shared = norm(sharedRaw);
   assert.match(shared,
-    /Whenever an actor needs a decision or answer from another agent or a human, it must invoke the `grilling` skill[\s\S]*Never inline that method or write a second question format/,
+    /Whenever an actor needs a conversational decision or answer from another agent or a human, it must invoke the `grilling` skill[\s\S]*Never inline that method or write a second question format/,
     'the shared brief states the one asking rule and bans an inline method or second question format');
   assert.match(shared,
     /`grilling` method has one home in `skills\/grilling\/SKILL\.md`[\s\S]*Callers attach a `grilling` round[\s\S]*instead of restating the format/,
     'grilling keeps one home and callers attach a round from it');
-  assert.match(shared, /Numbered, addressable questions let a person answer by question number/,
-    'numbered questions let a person answer by question number');
+  assert.match(shared,
+    /ticket ask blocks \(`## Host request`, `## Human request`, `## Blocked`\)[\s\S]*waiting rule[\s\S]*specialist mention invocation remain separate sanctioned ask paths/,
+    'the rule names the sanctioned ask paths it does not replace');
+  assert.doesNotMatch(shared, /Numbered, addressable questions/,
+    'the rule points at the grilling format instead of restating its numbering');
+  assert.match(sharedRaw, /^\| asking rule \|/m, 'the vocabulary defines the asking rule');
+  assert.match(sharedRaw, /^\| grilling round \|/m, 'the vocabulary defines the grilling round');
 
   const grilling = cfg.skills.find(s => s.name === 'grilling');
   assert.ok(grilling, 'the grilling skill is declared');
@@ -186,8 +192,24 @@ test('the shared brief states one asking rule and every actor that can ask is bo
   }
   assert.match(norm(read('factory/agents/general.md')), /shared brief's asking rule/,
     'general points at the shared brief asking rule');
-  assert.match(norm(read('factory/skills/change/SKILL.md')), /shared brief's asking rule/,
+  const idea = norm(read('factory/skills/idea/SKILL.md'));
+  assert.equal((idea.match(/`grilling` round at the end of the reply/gi) ?? []).length, 1,
+    'the idea skill states the grilling round attachment once');
+  assert.match(idea,
+    /Destination doc: <doc-id>[\s\S]*which destination condition, initiative or epic the request serves[\s\S]*`grilling` round[\s\S]*shared brief's asking rule/,
+    'idea routes the destination question through a grilling round');
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change, /shared brief's asking rule/,
     'change points at the shared brief asking rule');
+  assert.match(change,
+    /Destination doc: <doc-id>[\s\S]*which destination condition, initiative or epic the request serves[\s\S]*`grilling` round[\s\S]*shared brief's asking rule/,
+    'change routes the destination question through a grilling round');
+  assert.match(change,
+    /touches several repositories[\s\S]*`grilling` round[\s\S]*shared brief's asking rule before creating anything/,
+    'change routes the multi-repo choice through a grilling round');
+  assert.match(norm(read('factory/skills/rework-target/SKILL.md')),
+    /In chat with no ticket[\s\S]*decision needed as a `grilling` round[\s\S]*shared brief's asking rule/,
+    'rework-target routes its chat decision through a grilling round');
 });
 
 test('the rework skill is declared for its four actors and its method has one home', () => {
@@ -1283,8 +1305,9 @@ test('the rework-target skill is declared for its six actors and its method has 
   assert.match(text,
     /shared brief's waiting rule[\s\S]*just route <ticket> wait[\s\S]*human_reply[\s\S]*human_triage/,
     'unreachable targets use the waiting rule or escalate');
-  assert.match(text, /In chat with no ticket[\s\S]*state the gap and the decision needed[\s\S]*without routing/,
-    'unreachable targets have a chat path for general with no ticket');
+  assert.match(text,
+    /In chat with no ticket[\s\S]*state the gap[\s\S]*decision needed as a `grilling` round[\s\S]*shared brief's asking rule[\s\S]*without routing/,
+    'unreachable targets route their chat decision through a grilling round for general');
   assert.match(text, /Never lower the target/i);
   assert.match(text, /### Speed multiple[\s\S]*100x/);
   assert.match(text, /### Speed multiple[\s\S]*4-core Linux CI runner with Node 22[\s\S]*under 2 ms against the 200 ms baseline/,
@@ -1800,8 +1823,8 @@ test('the project skill is declared for its four actors and its method has one h
   for (const file of ['factory/skills/idea/SKILL.md', 'factory/skills/change/SKILL.md']) {
     const t = norm(read(file));
     assert.match(t,
-      /project `description` carries a `Destination doc: <doc-id>` line[\s\S]*destination doc[\s\S]*which destination condition, initiative or epic the request serves/i,
-      `${file}: asks which destination condition, initiative or epic a request serves`);
+      /project `description` carries a `Destination doc: <doc-id>` line[\s\S]*destination doc[\s\S]*which destination condition, initiative or epic the request serves[\s\S]*`grilling` round[\s\S]*shared brief's asking rule/i,
+      `${file}: asks which destination condition, initiative or epic a request serves in a grilling round`);
     assert.match(t, /`project` skill owns the destination and planning docs/,
       `${file}: points at the project skill instead of restating its method`);
   }

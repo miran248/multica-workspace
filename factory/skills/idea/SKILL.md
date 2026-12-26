@@ -1,6 +1,6 @@
 ---
 name: idea
-description: "Use when a chat message is an informal idea or request: formalize the change across turns as a per-turn formal reply with settled decisions and a `grilling` round for any pending decision."
+description: "Use when a chat message is an informal idea or request: formalize the change across turns as a per-turn formal reply with settled decisions and a grilling round for any pending decision."
 ---
 
 Formalize an informal chat request across turns in the same chat.
@@ -13,8 +13,8 @@ boundaries.
 
 When a decision or answer remains pending, follow the shared brief's asking rule and the
 `grilling` skill.
-Attach one `grilling` round at the end of the reply.
-Use the round from the `grilling` skill in `skills/grilling/SKILL.md`.
+Use the round from the `grilling` skill in `skills/grilling/SKILL.md`; the emit section below
+attaches it to the reply.
 Record each answer as a settled decision on the next turn.
 
 ## Read the current truth first
@@ -24,8 +24,9 @@ Its rules, structure, operations and `## Vocabulary` give the project's own term
 vocabulary.
 Read its `README.md` too.
 
-When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
-and ask which destination condition, initiative or epic the request serves.
+When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc.
+Raise which destination condition, initiative or epic the request serves as a `grilling` round
+under the shared brief's asking rule.
 The `project` skill owns the destination and planning docs.
 
 Then read the terms the request touches.

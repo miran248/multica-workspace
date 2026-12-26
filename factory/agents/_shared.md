@@ -480,14 +480,14 @@ carries deploy and rollout.
 
 ## Asking rule
 
-Whenever an actor needs a decision or answer from another agent or a human, it must invoke the
-`grilling` skill.
+Whenever an actor needs a conversational decision or answer from another agent or a human, it must
+invoke the `grilling` skill.
 Never inline that method or write a second question format.
 The `grilling` method has one home in `skills/grilling/SKILL.md`.
 Callers attach a `grilling` round from that skill at the end of their reply instead of restating
 the format.
-Numbered, addressable questions let a person answer by question number.
-The waiting rule still governs how a ticket pauses for a human answer.
+The ticket ask blocks (`## Host request`, `## Human request`, `## Blocked`), the waiting rule and
+specialist mention invocation remain separate sanctioned ask paths.
 
 ## Stopping and waiting
 
@@ -775,6 +775,8 @@ Never coin a second word in a brief or comment.
 | PR watcher | the persistent continuous watcher rows the wakeup reconciler derives for an active ticket's open or draft linked PRs. `pr-conflicts` and `pr-merged` cover the whole active life; conflict detection is GitHub-only. `pr-checks` is derived only in `merge` or `verify` and resumes that gate's preflight or verification. `pr-conflicts` wakes `implement` for the confirmed-conflict `conflict` route. `pr-merged` wakes `merge` for the ticket-closure already-merged check and readback. The rows stay alive and re-armed until terminal or the PR is gone, respecting platform circuit-breaker pauses. | PR hook, PR poller |
 | conflict route | the status-agnostic, stale-safe `conflict` outcome token, valid from any active column. It routes to `implement`, or `human_implement` by field substitution. It is a no-op when the live PR no longer conflicts, or on a stale wakeup after a terminal or advanced ticket. | — |
 | closure route | the status-agnostic, stale-safe `already-merged` outcome token, valid from any active column. It reaches `done` (or `rollout` for `deploy: yes`) only from `merge` or `human_merge`; a child ticket closes at `done` there even when `deploy: yes`, because the integration parent carries deploy and rollout. It reaches `human_triage` from any other active column, as does `head-mismatch`. A stale wakeup on a terminal or advanced ticket no-ops. | — |
+| asking rule | whenever an actor needs a conversational decision or answer from another agent or a human, it invokes the `grilling` skill and never inlines its method or writes a second question format. The ticket ask blocks, waiting rule and specialist mention invocation stay separate. | — |
+| grilling round | the frontier round attached from the `grilling` skill in `skills/grilling/SKILL.md` at the end of a reply | question format |
 | wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop; non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress; there are no numeric step budgets | — |
 | route | moving a ticket to a column its brief names, or to the next step named by the brief on an activated idling ticket | — |
 | preflight | the checks the `merge` column runs before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |

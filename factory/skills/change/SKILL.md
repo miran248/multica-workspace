@@ -18,7 +18,8 @@ settles terms, invariants or boundaries.
 cannot answer.
 Carry the settled context into `## Request`.
 When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
-and ask which destination condition, initiative or epic the request serves.
+and raise which destination condition, initiative or epic the request serves as a `grilling` round
+under the shared brief's asking rule.
 The `project` skill owns the destination and planning docs.
 
 ## Capture the ticket
@@ -55,5 +56,5 @@ Then run `just wake <existing-ticket-id>` so the wakeup reconciler derives the p
 `children-done` watcher from the live `--parent` child link.
 The parent's assignee then reacts when the child finishes.
 
-If the request touches several repositories or is not clearly a single change, ask the person in
-chat before creating anything.
+If the request touches several repositories or is not clearly a single change, raise that choice
+as a `grilling` round under the shared brief's asking rule before creating anything.
