@@ -30,4 +30,11 @@ On `go`:
 - If the plan is trivial, route with `just route <this-ticket-id> go-implement`.
 - Otherwise route with `just route <this-ticket-id> go-plan`.
 
+Every `go-*` route captures the `request-decisions` baseline digest in `## Baseline` under the
+shared brief's baseline rule.
+After `go`, any spec change needs an `A-n` row in `## Amendments` with a reason, material flag,
+human approval for a material change and new digest.
+A material amendment pauses through the shared brief's waiting rule to `human_reply` and applies
+only on human approval.
+
 A crashed or truncated run leaves the column untouched, so re-running is idempotent.

@@ -6,6 +6,9 @@ Use the `diagnosing-bugs` skill when the change fixes a reported failure.
 Use the `rework` skill when code shows illegal state combinations, duplication or reinvention.
 Use the `rework-target` skill when a request imposes an extreme target.
 Search the codebase with CodeGraph and the declared dependencies before writing new code.
+Follow the shared brief's baseline, amendment and acceptance rules and the `review` skill's
+citation rule for findings; record acceptance-criterion evidence outside the hashed sections and
+run `just baseline check <this-ticket-id>`.
 
 A PR whose base conflicts is yours to resolve on the branch.
 `merge` or the shared brief's persistent `pr-conflicts` watcher returns it to you.

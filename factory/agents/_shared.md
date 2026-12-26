@@ -21,6 +21,17 @@ End every run by moving the ticket as your brief directs, or with the matching r
 The only exception is a comment that invokes a specialist: end that run without moving.
 The specialist's reply wakes you with an explicit mention.
 
+## Rule precedence
+
+When two rules conflict, apply the earlier rule in this ordered list:
+
+1. Host boundary and safety.
+2. Byte-identical machine strings.
+3. Canonical vocabulary.
+4. Explicit repository standards and check evidence.
+5. Plain-language style.
+6. Base wording.
+
 ## Runtime output
 
 Every ticket comment and runtime reply answers three questions in this order: what is true now,
@@ -150,6 +161,42 @@ What was decided: <which request this evidence answers>
 What you must do next: <route with `just route <ticket> human-request-returned` to the return column recorded in the Human request block>
 ```
 
+### `## Baseline`
+
+```text
+## Baseline
+
+- request-decisions: sha256:<hex>
+- plan-acceptance: sha256:<hex>
+```
+
+### `## Amendments`
+
+```text
+## Amendments
+
+- A-1: <change> — reason: <reason> — pair: <request-decisions|plan-acceptance> — material: <yes|no> — approved: <human approval reference or none> — digest: sha256:<hex>
+```
+
+### `## Acceptance`
+
+```text
+## Acceptance
+
+- AC-1: <criterion> — check: <exact command or inspect: <what and where>>
+```
+
+### `## Review state`
+
+```text
+## Review state
+
+- head: <sha>
+- AC-1: <pending|pass|fail> — evidence: <command outcome at head or inspect result>
+- F-1: <open|fixed|recurring> — axis: <Spec|Standards> — citation: <AC id, file:line or quoted ticket line> — fix: <evidence or none>
+- specialist: <name> — head: <last reported sha> — surfaces: <paths or all>
+```
+
 ## Run authority
 
 Every factory-generated wakeup instruction starts with a header of the form
@@ -213,6 +260,61 @@ Keep its rules, structure, operations and `## Vocabulary` current in the change'
 The factory's own vocabulary below governs the factory's terms (ticket, column, handoff, finding,
 ...).
 It never governs the target project's domain language; the two are separate.
+
+## Baseline, acceptance and review state
+
+This section covers the baseline, amendments, acceptance criteria and review state rules.
+The frozen agreed spec is the pair of digests in `## Baseline`.
+`spec` captures the `request-decisions` digest over the normalized `## Request` and `## Decisions`
+sections on every `go-*` route.
+`plan` captures the `plan-acceptance` digest over the normalized `## Plan` and `## Acceptance`
+sections on `complete`.
+The fast lane writes `## Acceptance`, then captures both digests before editing.
+The digest is the lowercase hex SHA-256 of the normalized pair, with Unicode NFC, whitespace runs
+collapsed to one space and ends trimmed.
+`just baseline check <ticket>` verifies the digest chain and fails closed on a missing baseline, an
+unrecorded change, a malformed digest, an invalid amendment or an invalid acceptance row.
+`review`, `verify` and `merge` preflight run it.
+
+An amendment is one `A-n` row in `## Amendments` with the change, its reason, the pair, the
+material flag, the human approval reference or `none`, and the new digest.
+`A-n` ids are unique and increasing.
+Material means a change to an acceptance criterion, scope, a non-goal, a gating field or a check's
+proof.
+A material amendment pauses through the waiting rule to `human_reply` and applies only on human
+approval.
+A non-material amendment is recorded by the current actor.
+An unrecorded, unreasoned or unapproved change is a blocking finding in `review`.
+
+An acceptance criterion is one `AC-n` row in `## Acceptance` naming the criterion and its proving
+check.
+`AC-n` ids are immutable and never renumbered.
+Each criterion names the exact command that proves it, or `inspect: <what and where>` when no
+automated check exists.
+A prose constraint points at the test command that enforces it.
+A vague check such as "looks good" fails validation.
+`plan` writes the list in the design lane.
+`implement` writes it before editing in the fast lane.
+Changing an acceptance criterion needs an amendment or a new id.
+`review`, `verify` and `merge` preflight block an acceptance criterion without a check and
+exact-head evidence.
+
+`## Review state` is one block updated in place.
+It holds the reviewed head, each acceptance criterion status and evidence, each finding row `F-n`
+and each specialist row with the last reported head and covered surfaces.
+The `review` skill owns the finding citation rule and the cross-round review method.
+
+## Collector protocol
+
+`review` posts one collector comment with marker `[collector:<head>]`, the reviewed head and every
+named specialist.
+Each named specialist replies in that collector comment thread with no mention.
+The specialist that finishes when every named report is present posts the single mention of
+`review` with marker `[collector-ready:<head>]`.
+`review` dedupes a collector wake by marker, checks the live ticket status and current head, and
+no-ops on a stale collector.
+The factory guard retries a failed specialist run.
+The removed Factory sweep autopilot plays no part in this protocol.
 
 ## Active tickets, plan fields and gates
 
@@ -693,4 +795,9 @@ Never coin a second word in a brief or comment.
 | model / thinking level / concurrency cap | the actor's settings: model id, `thinking_level` (`low`, `high`, `max`) and `max_concurrent_tasks` (1–50) | effort |
 | catalogue skill / factory-local skill | either a skill shipped in `skills/` with provenance in `skills/manifest.json` and `NOTICE`, or one in `factory/skills/` | plugin |
 | mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`. A commit subject, PR title and branch carry the bare key, and the commit subject and PR title follow the commit and PR title convention. | — |
+| baseline | the frozen pair of normalized digests in `## Baseline` over the agreed `## Request` and `## Decisions`, and later `## Plan` and `## Acceptance`; `just baseline check <ticket>` verifies the chain | spec freeze |
+| amendment | one `A-n` row in `## Amendments` recording a post-go spec change, its reason, pair, material flag, human approval or none, and new digest; material rows pause through the waiting rule to `human_reply` | spec tweak |
+| acceptance criterion | one immutable `AC-n` row in `## Acceptance` naming the criterion and its exact proving check or `inspect: <what and where>` clause | acceptance item |
+| review state | one `## Review state` block updated in place with the reviewed head, AC status and evidence, finding rows and specialist coverage rows | review tracker |
+| collector | the single review comment with marker `[collector:<head>]` that names the reviewed head and every specialist; specialists reply in its thread with no mention and the last report posts the single `[collector-ready:<head>]` mention of review | collector card |
 | retire | the `--retire` migration from the legacy Factory. It rebinds projects, deletes its workflow, autopilot, legacy skills and labels, and archives its agents. | — |

@@ -10,7 +10,9 @@ No project is bound implicitly, and every named project is preflighted before an
 
 All factory prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
 That rulebook is derived from ISO 24495-1:2023.
-The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket-body shapes.
+The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket-body shapes,
+including `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
+The shared brief's `## Rule precedence` order settles conflicting rules.
 `tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
 semantic headings in longer files, the rulebook's single home and the no-certification rule.
 
@@ -58,7 +60,19 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   `implement: human` goes to `human_implement`, and `merge: human` → `human_merge`.
   `verify` when `risk: high`, `deploy: yes` or `verify: yes`; `rollout` follows `merge` or
   `already-merged` when `deploy: yes`.
+  `merge` `base-merged-clean` routes to `verify` when verify runs and otherwise continues in
+  `merge` with new-head evidence.
   `just route` moves with `multica issue status` and reconciles wakeups.
+  The route captures the `request-decisions` baseline digest on `spec` `go-*`, the
+  `plan-acceptance` digest on `plan` `complete`, and both digests on fast-lane `implement`
+  before handoff.
+
+  The pure baseline parsers and writers in `flow.js` back `just baseline capture <ticket>
+  [request-decisions|plan-acceptance|both]` (default `both`) and `just baseline check <ticket>`.
+  Capture preserves unrelated ticket-body blocks, respects `--description-base-revision` and
+  refuses an unrecorded spec edit.
+  The check verifies the normalized SHA-256 digest chain, amendment rows and acceptance criteria,
+  and fails closed with the offending section or row.
 
   It reads live child links and refuses an integration parent advancing to review or merge while any
   child is open.
@@ -92,6 +106,26 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   `retry` writes its comment body to a unique temporary file under the current working directory and
   removes it afterward.
 
+## Baseline, amendments, acceptance and review state
+
+This section covers the baseline, amendments, acceptance criteria and review state rules.
+The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md), with templates in
+its `## Ticket-body templates` section.
+`spec` `go-*` captures `request-decisions` and `plan` `complete` captures `plan-acceptance`; the fast
+lane writes `## Acceptance` and captures both before editing. Every later spec edit needs an
+`## Amendments` row with a
+reason, material flag, human approval for material rows and new digest.
+Each `## Acceptance` row is an immutable `AC-n` criterion with its exact proving command or
+`inspect: <what and where>` clause.
+`## Review state` is updated in place with the reviewed head, AC status and evidence, finding rows
+and specialist coverage rows.
+The `review` skill owns the finding citation rule, cross-round recurrence method and specialist
+scoping.
+The shared brief owns the `## Collector protocol` and its markers.
+`review`, `verify` and `merge` preflight run `just baseline check <ticket>`; implement and verify
+record AC and exact-head evidence outside the hashed sections.
+Run `npm test` and `just baseline check <ticket>` at the exact head.
+
 ## Active tickets and plan fields
 
 The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md).
@@ -113,6 +147,8 @@ The shared brief's guardrails and check evidence rule lives once in
 It puts deterministic mechanisms before prompting and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
+`tests/prose.js` provides one recursive markdown walker over every markdown file except
+`CHANGELOG.md`; the plain-language, glossary and consistency checks use it.
 
 ## Integration parents
 
@@ -202,7 +238,8 @@ What a later switch to platform-native question cards would require:
 
 - `agents/_shared.md` holds the universal run contract and the `## Vocabulary` table.
   The contract covers active-ticket adaptation, idling status by declaration, live field revision,
-  overridable gates and field-to-route substitution.
+  overridable gates and field-to-route substitution, rule precedence, baseline, amendments,
+  acceptance criteria, review state and the collector protocol.
   It also covers the commit and PR title convention, ticket closure and PR automation, stopping and
   waiting including the human-decision flow, the host boundary and `general`'s chat edit and comment
   authority.
@@ -286,10 +323,12 @@ just mcp-assign-plan                            # preview the assignment plan (w
 # Factory ticket operations:
 just route <ticket-id> <outcome>                # move by outcome token; applies fields substitution and reconciles wakeups
 just field <ticket-id> set <key> <value> --reason <text>   # validated fields-block writer with a one-line reason
+just baseline capture <ticket-id> [pair]        # capture request-decisions, plan-acceptance or both (default both)
+just baseline check <ticket-id>                 # verify the baseline chain, amendments and acceptance list
 just wake <ticket-id>                           # converge factory-owned wakeups from live ticket state
 just guard <ticket-id>                          # alias for the guard row of the wakeup reconciler
 just retry <ticket-id>                          # post the canonical [factory-guard:<status key>] retry comment
-# or: node factory/flow.js route|field|wake|guard ...
+# or: node factory/flow.js route|field|baseline|wake|guard ...
 #     node factory/ops.js retry <ticket-id> [--marker <marker>] [--message <text>] [--parent <comment-id>]
 # retry defaults to marker [factory-guard:<ticket status key>] and message
 # "Retry this column's step after the failed run."; --marker and --message override them and

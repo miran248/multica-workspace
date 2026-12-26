@@ -3,6 +3,10 @@
 Read the ticket's `## Request` and `## Decisions`.
 Write `## Plan` in the ticket body.
 It covers the scope, non-goals, the ordered steps, the checks to run and the fields block.
+Write `## Acceptance` with one `AC-n` row per criterion and the exact command that proves it, or
+`inspect: <what and where>` when no automated check exists.
+`AC-n` ids are immutable and never renumbered; every criterion names a non-vague check under the
+shared brief's acceptance rule.
 Run the `rework` skill's simplification pass and existing-implementation search when shaping a
 change.
 Use the `audit-context` skill when the change audits agent-facing text or replaces mechanically
@@ -35,3 +39,8 @@ Then park this ticket with the shared brief's `## Blocked` block with `return: i
 
 Do not code.
 When the plan is complete, route with `just route <this-ticket-id> complete`.
+That route captures the `plan-acceptance` baseline digest over `## Plan` and `## Acceptance` in
+`## Baseline`.
+A later plan, scope, non-goal, gating-field, acceptance-criterion or check change needs an
+`## Amendments` row under the shared brief's amendment rule; a material change pauses through the
+waiting rule to `human_reply` and applies only on human approval.

@@ -1,13 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markdownSurfaces } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
 const read = rel => readFileSync(join(ROOT, rel), 'utf8');
 const norm = s => s.replace(/\s+/g, ' ').trim();
+function sectionOf(markdown, heading) {
+  const lines = markdown.split('\n');
+  let inFence = false;
+  let start = -1;
+  const out = [];
+  for (const line of lines) {
+    if (/^```/.test(line.trim())) inFence = !inFence;
+    if (start < 0) {
+      if (!inFence && line === `## ${heading}`) start = out.length;
+      continue;
+    }
+    if (!inFence && /^## /.test(line)) break;
+    out.push(line);
+  }
+  return start < 0 ? '' : out.join('\n');
+}
 
 test('the shared brief does not reference config.json', () => {
   assert.doesNotMatch(read('factory/agents/_shared.md'), /config\.json/);
@@ -692,12 +709,7 @@ test('the factory guard has one home and is armed at capture without a separate 
       `${file}: carries the canonical-rules list with guardrails and exact-head check evidence`);
   }
 
-  const mdFiles = [
-    'README.md', 'AGENTS.md', 'MIGRATION.md', 'factory/README.md',
-    'factory/sync.md', 'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md', 'factory/skills/review/SKILL.md',
-    ...readdirSync(join(ROOT, 'factory/agents')).map(f => `factory/agents/${f}`),
-    ...readdirSync(join(ROOT, 'factory/columns')).map(f => `factory/columns/${f}`),
-  ];
+  const mdFiles = markdownSurfaces(ROOT).map(file => file.slice(ROOT.length + 1));
   const hits = mdFiles.filter(f => read(f).includes('[factory-guard] A run on this ticket failed or was cancelled'));
   assert.deepEqual(hits, ['factory/agents/_shared.md'], 'the canonical guard instruction has one home');
 });
@@ -1397,4 +1409,187 @@ test('property-based tests have one canonical sentence and tdd and verify point 
     assert.doesNotMatch(norm(read(file)), /Property-based tests are the guardrail/,
       `${file}: points at the shared property-test sentence instead of restating it`);
   }
+});
+
+test('the shared brief holds one ordered rule precedence and AGENTS.md points at it', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  const section = norm(sectionOf(read('factory/agents/_shared.md'), 'Rule precedence'));
+  assert.ok(section, 'the shared brief carries ## Rule precedence');
+  const order = [
+    'Host boundary and safety.',
+    'Byte-identical machine strings.',
+    'Canonical vocabulary.',
+    'Explicit repository standards and check evidence.',
+    'Plain-language style.',
+    'Base wording.',
+  ];
+  let previous = -1;
+  for (const item of order) {
+    const at = section.indexOf(item);
+    assert.ok(at > previous, `rule precedence lists ${item} in order`);
+    previous = at;
+  }
+  assert.doesNotMatch(section, /word cap|90-word|35-word|at most \d+ words/i,
+    'the precedence order carries no cap example');
+  assert.match(norm(read('AGENTS.md')),
+    /shared brief's `## Rule precedence` order in \[factory\/agents\/_shared\.md\]|shared brief's `## Rule precedence` order/);
+  assert.match(shared, /canonical vocabulary[\s\S]*explicit repository standards and check evidence[\s\S]*plain-language style[\s\S]*base wording/i);
+});
+
+test('baseline, amendments, acceptance and review state rules have one home and templates', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /The frozen agreed spec is the pair of digests in `## Baseline`/);
+  assert.match(shared,
+    /`spec` captures the `request-decisions` digest over the normalized `## Request` and `## Decisions` sections on every `go-\*` route/);
+  assert.match(shared,
+    /`plan` captures the `plan-acceptance` digest over the normalized `## Plan` and `## Acceptance` sections on `complete`/);
+  assert.match(shared, /The fast lane writes `## Acceptance`, then captures both digests before editing/);
+  assert.match(shared, /`just baseline check <ticket>` verifies the digest chain and fails closed on a missing baseline, an unrecorded change, a malformed digest, an invalid amendment or an invalid acceptance row/);
+  assert.match(shared,
+    /An amendment is one `A-n` row in `## Amendments` with the change, its reason, the pair, the material flag, the human approval reference or `none`, and the new digest[\s\S]*`A-n` ids are unique and increasing[\s\S]*Material means a change to an acceptance criterion, scope, a non-goal, a gating field or a check's proof[\s\S]*A material amendment pauses through the waiting rule to `human_reply` and applies only on human approval[\s\S]*A non-material amendment is recorded by the current actor/);
+  assert.match(shared,
+    /An acceptance criterion is one `AC-n` row in `## Acceptance` naming the criterion and its proving check[\s\S]*`AC-n` ids are immutable and never renumbered[\s\S]*exact command that proves it, or `inspect: <what and where>`[\s\S]*A prose constraint points at the test command that enforces it[\s\S]*vague check such as "looks good" fails validation/);
+  assert.match(shared,
+    /`## Review state` is one block updated in place[\s\S]*reviewed head, each acceptance criterion status and evidence, each finding row `F-n` and each specialist row with the last reported head and covered surfaces/);
+  assert.match(shared, /`review`, `verify` and `merge` preflight run it/);
+  const baselineSection = norm(sectionOf(read('factory/agents/_shared.md'), 'Baseline, acceptance and review state'));
+  const opening = baselineSection.split(/\.\s/)[0];
+  for (const topic of ['baseline', 'amendments', 'acceptance criteria', 'review state']) {
+    assert.match(opening, new RegExp(topic, 'i'), `the shared section opening covers ${topic}`);
+  }
+  assert.match(norm(read('factory/README.md')),
+    /This section covers the baseline, amendments, acceptance criteria and review state rules/);
+  assert.match(norm(read('AGENTS.md')),
+    /Bullet-list blocks such as `## Fields`, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state` keep their list shape/);
+  assert.match(norm(read('AGENTS.md')),
+    /`just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` records a missing baseline digest \(default `both`\)/);
+  assert.match(norm(read('AGENTS.md')),
+    /The `spec` `go-\*` route captures `request-decisions`, the `plan` `complete` route captures `plan-acceptance`, and the fast lane's `implement` route captures both on the `green` handoff/);
+  assert.match(norm(read('factory/README.md')),
+    /`spec` `go-\*` captures `request-decisions` and `plan` `complete` captures `plan-acceptance`/);
+  assert.match(norm(read('factory/README.md')),
+    /just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` \(default `both`\)/);
+  assert.match(norm(read('README.md')),
+    /`just baseline capture <ticket> \[request-decisions\|plan-acceptance\|both\]` writes a missing baseline digest \(default `both`\) and refuses an unrecorded edit\. `just baseline check <ticket>` verifies/);
+  assert.match(norm(read('factory/agents/spec.md')),
+    /`implement` writes it before editing in the fast lane/);
+  for (const file of ['AGENTS.md', 'README.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /baseline/i, `${file}: names the baseline`);
+    assert.match(text, /amendments/i, `${file}: names amendments`);
+    assert.match(text, /acceptance criteria|`## Acceptance`/, `${file}: names acceptance criteria`);
+    assert.match(text, /review state/i, `${file}: names review state`);
+    assert.match(text, /collector/i, `${file}: names the collector`);
+    assert.match(text, /just baseline check/, `${file}: points at just baseline check`);
+    assert.match(text, /npm test/, `${file}: points at npm test`);
+  }
+});
+
+test('the review skill owns the finding citation rule and cross-round recurrence', () => {
+  const skill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(skill,
+    /A blocking finding cites an AC id, a documented convention with its location, or a concrete breaking input/);
+  assert.match(skill, /Any other observation is unnumbered, untracked and non-blocking/);
+  assert.match(skill,
+    /Round 1 reviews the full diff on both axes[\s\S]*Later rounds verify every prior finding at the new head with fix evidence, review the delta for Standards and check Spec against the acceptance criteria and amendments/);
+  assert.match(skill,
+    /A finding recurs when a closed finding reappears, or an open finding gains no fix evidence in the next round[\s\S]*Recurrence routes with `just route <ticket> escalate` to `human_triage`, with no numeric round count/);
+  assert.match(skill, /just baseline check <ticket>/);
+  assert.match(skill, /Update the single `## Review state` block in place/);
+  const description = /^description:\s*"(.*)"$/m.exec(read('factory/skills/review/SKILL.md'))?.[1] ?? '';
+  assert.match(description, /baseline, amendments and acceptance criteria/);
+  assert.match(description, /observations unnumbered and non-blocking/);
+  const column = norm(read('factory/columns/review.md'));
+  const agent = norm(read('factory/agents/review.md'));
+  assert.match(column, /`review` skill's finding citation rule/);
+  assert.match(agent, /finding citation rule/);
+  const files = [
+    'AGENTS.md', 'README.md', 'factory/README.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md',
+  ];
+  for (const file of files) {
+    assert.doesNotMatch(norm(read(file)),
+      /A blocking finding cites an AC id, a documented convention with its location, or a concrete breaking input/,
+      `${file}: points at the review skill's citation rule instead of restating it`);
+  }
+});
+
+test('specialist scoping and the collector protocol have one home and point from the briefs', () => {
+  const skill = norm(read('factory/skills/review/SKILL.md'));
+  assert.match(skill,
+    /Record each specialist's last reported head and covered surfaces in `## Review state`[\s\S]*Re-invoke a specialist only when paths changed since its recorded head overlap its recorded surface or newly match its catalog description[\s\S]*A specialist with no recorded report is invoked[\s\S]*A "nothing found" or "no meaningful bar" report counts as coverage and is recorded/);
+  const shared = norm(read('factory/agents/_shared.md'));
+  const collector = sectionOf(read('factory/agents/_shared.md'), 'Collector protocol');
+  assert.ok(collector, 'the shared brief carries ## Collector protocol');
+  assert.match(norm(collector), /one collector comment with marker `\[collector:<head>\]`, the reviewed head and every named specialist/);
+  assert.match(norm(collector), /Each named specialist replies in that collector comment thread with no mention/);
+  assert.match(norm(collector), /The specialist that finishes when every named report is present posts the single mention of `review` with marker `\[collector-ready:<head>\]`/);
+  assert.match(norm(collector), /dedupes a collector wake by marker, checks the live ticket status and current head, and no-ops on a stale collector/);
+  assert.match(norm(collector), /The factory guard retries a failed specialist run/);
+  assert.match(norm(collector), /removed Factory sweep autopilot plays no part/);
+  for (const file of ['factory/columns/review.md', 'factory/agents/review.md']) {
+    assert.match(norm(read(file)), /shared brief's collector protocol/,
+      `${file}: points at the shared collector protocol`);
+  }
+  for (const file of ['docs', 'security', 'quality', 'research', 'scout', 'debug']) {
+    const text = norm(read(`factory/agents/${file}.md`));
+    assert.match(text, /shared brief's collector protocol/,
+      `${file}: points at the shared collector protocol`);
+    assert.match(text, /`review` skill's finding citation rule/,
+      `${file}: points at the review skill's finding citation rule`);
+  }
+  const files = [
+    'AGENTS.md', 'README.md', 'factory/README.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md', 'factory/skills/idea/SKILL.md',
+  ];
+  for (const file of files) {
+    assert.doesNotMatch(read(file), /\[collector-ready:<head>\]/,
+      `${file}: points at the collector protocol instead of restating its markers`);
+  }
+});
+
+test('review, verify and merge preflight run the baseline check and block missing AC evidence', () => {
+  assert.match(norm(read('factory/columns/review.md')), /Run `just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/skills/review/SKILL.md')), /Run `just baseline check <ticket>`/);
+  assert.match(norm(read('factory/columns/verify.md')), /Run `just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/columns/verify.md')),
+    /Run every check the plan names and every `## Acceptance` check/);
+  assert.match(norm(read('factory/columns/verify.md')),
+    /Block an acceptance criterion with no check or no exact-head evidence/);
+  assert.match(norm(read('factory/columns/verify.md')),
+    /record each acceptance criterion's status and evidence in `## Review state`/);
+  assert.match(norm(read('factory/columns/merge.md')),
+    /`just baseline check <this-ticket-id>` passes, every acceptance criterion names a non-vague check and has exact-head evidence/);
+  assert.match(norm(read('factory/agents/merge.md')), /`just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/agents/verify.md')), /`just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/agents/implement.md')), /`just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/columns/implement.md')), /`just baseline check <this-ticket-id>`/);
+  assert.match(norm(read('factory/agents/_shared.md')),
+    /`review`, `verify` and `merge` preflight block an acceptance criterion without a check and exact-head evidence/);
+});
+
+test('merge compares the stable patch-id and routes base-merged-clean when the diff is unaffected', () => {
+  const merge = norm(read('factory/columns/merge.md'));
+  assert.match(merge,
+    /Compare the stable patch-id of the ticket diff before and after the merge with `git diff <base>\.\.\.<head> \| git patch-id --stable`/);
+  assert.match(merge,
+    /If the patch-id is equal and checks are green at the new head, review is skipped: route with `just route <this-ticket-id> base-merged-clean`/);
+  assert.match(merge,
+    /The route table sends `base-merged-clean` to `verify` when verify runs; otherwise this column continues preflight in the same run and records the new-head evidence/);
+  assert.match(merge,
+    /If the patch-id differs, route back with `just route <this-ticket-id> base-merged` for a full `review` round/);
+  const agent = norm(read('factory/agents/merge.md'));
+  assert.match(merge, /same rejection recurs without progress/);
+  assert.match(agent, /equal patch-id with green checks skips review with `base-merged-clean`/);
+  assert.match(agent, /different patch-id routes back to `review` with `base-merged`/);
+  assert.match(norm(read('factory/README.md')), /base-merged-clean/);
+  assert.match(norm(read('README.md')), /base-merged-clean/);
+  const readmeRaw = read('README.md');
+  assert.doesNotMatch(readmeRaw, /merge -->\|"base moved or conflict"\| implement/);
+  assert.match(readmeRaw, /merge -->\|"base moved: base-merged"\| review/);
+  assert.match(readmeRaw, /merge -->\|"base moved: base-merged-clean, verify runs"\| verify/);
 });

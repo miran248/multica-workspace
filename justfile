@@ -34,6 +34,10 @@ route *args:
 field *args:
     node factory/flow.js field "$@"
 
+# Capture or check the ticket's baseline digest chain, amendments and acceptance list.
+baseline *args:
+    node factory/flow.js baseline "$@"
+
 # Reconcile the ticket's factory-owned wakeups from live ticket state.
 wake *args:
     node factory/flow.js wake "$@"

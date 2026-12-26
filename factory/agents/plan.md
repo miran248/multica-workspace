@@ -8,6 +8,7 @@ change.
 Use the `rework-target` skill when a request imposes an extreme target, and decide verification depth
 in the plan.
 Name `scout` for codebase recon and `research` for dependency and upstream evidence.
-The column brief owns the plan block and its routes under the shared brief's guardrails and check
-evidence rule.
+The column brief owns the plan block, the `## Acceptance` list, the `complete` baseline capture
+and its routes under the shared brief's guardrails and check evidence rule and baseline,
+amendment and acceptance rules.
 A split into child tickets follows the shared brief's integration-parent rule and the `epic` skill.

@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review a change diff at its exact head along two axes, Standards (the repository's documented conventions and the shared smell baseline) and Spec (the ticket's request, plan and non-goals), and report numbered findings."
+description: "Review a change diff at its exact head along two axes, Standards (the repository's documented conventions and the shared smell baseline) and Spec (the ticket's request, plan, non-goals, baseline, amendments and acceptance criteria); report numbered findings that cite an AC id, a documented convention with its location or a concrete breaking input, and keep other observations unnumbered and non-blocking."
 ---
 
 Review the diff between the ticket branch's exact head and the current `base`.
@@ -9,8 +9,12 @@ Add `git log <base>..HEAD --oneline`.
 Confirm the fixed point resolves and the diff is non-empty before going further.
 Never review a stale head.
 
-Read the ticket body for `## Request`, the plan block, `## Non-goals` and the fields: `lane`,
-`risk`, `deploy`, `verify`, `implement`, `merge` and `merge_mode`.
+Read the ticket body for `## Request`, the plan block, `## Non-goals`, `## Baseline`,
+`## Amendments`, `## Acceptance`, `## Review state` and the fields: `lane`, `risk`, `deploy`,
+`verify`, `implement`, `merge` and `merge_mode`.
+Run `just baseline check <ticket>` at the exact head and treat any failure as a blocking finding.
+An unrecorded, unreasoned or unapproved spec change is blocking, and so is an acceptance criterion
+with no check or exact-head evidence.
 Read the repo's documented conventions too: `AGENTS.md`, `README.md`, and any contributor or
 standards files.
 
@@ -69,6 +73,9 @@ Answer all three before closing the review:
 
 ## Findings
 
+A blocking finding cites an AC id, a documented convention with its location, or a concrete
+breaking input.
+Any other observation is unnumbered, untracked and non-blocking.
 Number every finding, name the axis, and cite file and line or the quoted ticket line.
 Report duplication, speculative generality, layering, reachable illegal states and reinvention as
 numbered findings.
@@ -77,6 +84,31 @@ illegal states, duplication and reinvention.
 Point at the `rework` skill for a rework trigger, or the smell-baseline entry for speculative
 generality or layering.
 Ask for replacement rather than patching.
+
+## Review rounds and review state
+
+Round 1 reviews the full diff on both axes.
+Later rounds verify every prior finding at the new head with fix evidence, review the delta for
+Standards and check Spec against the acceptance criteria and amendments.
+A finding recurs when a closed finding reappears, or an open finding gains no fix evidence in the
+next round.
+Recurrence routes with `just route <ticket> escalate` to `human_triage`, with no numeric round
+count.
+Update the single `## Review state` block in place with the reviewed head, each acceptance
+criterion status and evidence, each finding row `F-n` with status, axis, citation and fix evidence,
+and each specialist row with its last reported head and covered surfaces.
+Verify every prior finding stayed closed before you route.
+
+## Specialists and collector
+
+Record each specialist's last reported head and covered surfaces in `## Review state`.
+Re-invoke a specialist only when paths changed since its recorded head overlap its recorded surface
+or newly match its catalog description.
+A specialist with no recorded report is invoked.
+A "nothing found" or "no meaningful bar" report counts as coverage and is recorded.
+Follow the shared brief's collector protocol for the single collector comment, thread replies with
+no mention, one final review mention, marker dedupe, live-status and current-head check, stale
+no-op and guard retry of a failed specialist run.
 
 The review column routes findings with `just route <ticket> findings`.
 Separate blocking findings from non-blocking observations.

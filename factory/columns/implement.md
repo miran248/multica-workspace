@@ -1,8 +1,15 @@
 ## Before you start
 
 Work only on the ticket's branch, named exactly the ticket key and cut at intake.
-Read `AGENTS.md` as current truth and the ticket body's current request, decisions, plan, fields and
-non-goals.
+Read `AGENTS.md` as current truth and the ticket body's current request, decisions, plan, fields,
+non-goals, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
+In the fast lane, write `## Acceptance` with a non-vague proving check or `inspect:` clause for
+every criterion, then run `just baseline capture <this-ticket-id> both` before editing.
+A later change to an acceptance criterion, scope, non-goal, gating field or check proof needs an
+`## Amendments` row under the shared brief's amendment rule; a material change pauses through the
+waiting rule to `human_reply` and applies only on human approval.
+Do not edit the hashed sections after capture without that amendment.
+Run `just baseline check <this-ticket-id>` before handoff.
 
 ## Write the change
 
@@ -16,6 +23,8 @@ structure, rules or vocabulary change.
 Prefer a type, deletion or refactor over a comment.
 Add the check that fails without the change, and record the exact-head check evidence in the ticket
 body under the shared brief's guardrails and check evidence rule.
+Record each acceptance criterion's status and evidence in the ticket body outside the hashed
+`## Request`, `## Decisions`, `## Plan` and `## Acceptance` sections.
 Stay inside the plan and `## Non-goals`.
 Apply the shared brief's active-ticket and field-revision rules when facts change; revise fields
 with `just field`.

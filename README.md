@@ -44,7 +44,9 @@ flowchart TD
   review -->|"satisfied"| verify
   verify -->|"fail"| implement
   verify -->|"pass"| merge
-  merge -->|"base moved or conflict"| implement
+  merge -->|"base moved: base-merged"| review
+  merge -->|"base moved: base-merged-clean, verify runs"| verify
+  merge -->|"checks failed, invalid or conflict"| implement
   merge -->|"merged"| done
 
   host -->|"returns to return: column"| implement
@@ -65,7 +67,8 @@ flowchart TD
 The canonical rules live once in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-PR and relation watchers and stopping and waiting.
+PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+baseline, amendments, acceptance criteria, review state and the collector protocol.
 Column and actor briefs point at them.
 
 The shared brief's guardrails and check evidence rule puts deterministic mechanisms before prompting
@@ -150,6 +153,13 @@ It waits for their reports before deciding.
     pure desired-wakeup table behind `just wake`, and the guard row behind `just guard`.
 
     `just route` fails closed on a missing or ambiguous fields block and scopes return tokens.
+    It captures the baseline digest pairs on `spec` `go-*`, `plan` `complete` and fast-lane
+    `implement` routes, and `base-merged-clean` routes an equal-patch-id base merge to `verify` or
+    keeps it in `merge`.
+    `just baseline capture <ticket> [request-decisions|plan-acceptance|both]` writes a missing
+    baseline digest (default `both`) and refuses an unrecorded edit. `just baseline check <ticket>`
+    verifies the normalized SHA-256 baseline chain, amendments and acceptance criteria; `review`,
+    `verify` and `merge` preflight run it.
     It refuses an integration parent advancing to review or merge while any child is open.
     A child merge closes the child at `done` instead of rollout.
     It also owns the status-agnostic stale-safe conflict and closure routes.
@@ -165,7 +175,8 @@ It waits for their reports before deciding.
   `retire`), the human-lane `just mcp-assign` and `just mcp-assign-plan` recipes, and the factory
   ticket operations.
   Those operations are `just route <ticket> <outcome>`, `just field <ticket> set <key> <value>
-  --reason <text>`, `just wake <ticket>`, `just guard <ticket-id>` and `just retry <ticket-id>`.
+  --reason <text>`, `just baseline capture <ticket> [pair]`, `just baseline check <ticket>`,
+  `just wake <ticket>`, `just guard <ticket-id>` and `just retry <ticket-id>`.
   `just retry` defaults to marker `[factory-guard:<status key>]`.
   It accepts optional `--marker`, `--message` and `--parent <comment-id>`.
   `just test` runs `node --test`.
@@ -176,7 +187,8 @@ It waits for their reports before deciding.
   `tests/mcp-assign.test.js` covers the multi-workspace MCP assignment recipe against a stateful
   fake `multica`.
   `tests/flow.test.js` covers the pure route and desired-wakeup tables plus fake-`multica`
-  convergence for `just route`, `just field` and `just wake`.
+  convergence for `just route`, `just field`, `just baseline` and `just wake`, including baseline
+  normalization, capture and amendment checks.
   `tests/ops.test.js` covers `factory/ops.js` guard and retry against a fake `multica`.
   `tests/glossary.test.js` covers vocabulary and banned synonyms.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
@@ -184,7 +196,7 @@ It waits for their reports before deciding.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
   brief pointer bindings and shared-rule pointers with one-home checks.
   `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
-  pointers and no-certification rule.
+  pointers, the recursive markdown walker and the no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database
   stay machine-local.
 - `CHANGELOG.md` holds release notes.

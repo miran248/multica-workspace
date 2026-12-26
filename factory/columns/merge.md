@@ -32,6 +32,8 @@ touching anything unless all hold:
 - The PR head equals the approved head.
 - The ticket body carries exact-head check evidence at that PR head and, when `verify` ran, verify
   evidence at that head under the shared brief's guardrails and check evidence rule.
+- `just baseline check <this-ticket-id>` passes, every acceptance criterion names a non-vague check
+  and has exact-head evidence, and no spec change is unrecorded, unreasoned or unapproved.
 - The base is current.
   The PR's base is `main` for a root or the integration parent's single integration PR.
   It is the integration parent's branch for a child, under the shared brief's integration-parent
@@ -42,8 +44,15 @@ touching anything unless all hold:
 ## Base drift
 
 If the base moved, merge the base into the branch; never rewrite history.
-When that merges cleanly, push it, re-run checks and route back with
-`just route <this-ticket-id> base-merged` because the tree changed.
+When that merges cleanly, push it and re-run checks.
+Compare the stable patch-id of the ticket diff before and after the merge with
+`git diff <base>...<head> | git patch-id --stable`.
+If the patch-id is equal and checks are green at the new head, review is skipped: route with
+`just route <this-ticket-id> base-merged-clean`.
+The route table sends `base-merged-clean` to `verify` when verify runs; otherwise this column
+continues preflight in the same run and records the new-head evidence.
+If the patch-id differs, route back with `just route <this-ticket-id> base-merged` for a full
+`review` round.
 When it conflicts, abort the merge so the branch stays at the head that was passed.
 Post one short comment naming the PR head, the current base SHA and the conflicted paths.
 Then route with `just route <this-ticket-id> conflict` to resolve.

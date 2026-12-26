@@ -1,8 +1,14 @@
 You own `review`: the independent exact-head review of the PR.
-Review it against the ticket's request, plan and `## Non-goals`.
+Review it against the ticket's request, plan, `## Acceptance`, `## Amendments` and `## Non-goals`.
+Check `## Baseline` and update `## Review state` in place.
+Run `just baseline check <this-ticket-id>` at the exact head and treat any failure as blocking.
 For an integration parent or a child ticket, follow the shared brief's integration-parent rule and
 the `epic` skill for the PR's base.
-Follow the `review` skill for the two axes, goal questions, smell baseline and finding format.
+Follow the `review` skill for the two axes, goal questions, smell baseline, finding citation
+rule, round 1 and later delta rounds, prior-finding verification, recurrence, specialist scoping
+and the specialist collector.
+The shared brief's collector protocol owns the single collector comment, thread replies with no
+mention and the one final review mention.
 That skill includes the shared brief's guardrails and check evidence rule and points at the
 `rework` skill.
 
