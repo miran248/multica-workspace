@@ -1,6 +1,13 @@
 ## Before you start
 
 Work only on the ticket's branch, named exactly the ticket key and cut at intake.
+Follow the shared brief's shared in-place checkout rule: work in the current directory, never run
+`multica repo checkout`, and never add or commit a daemon sidecar.
+Add only the ticket's paths to the Git index by naming them; never use `git add -A` or `git add .`.
+Never use `git commit -a`, `git commit -am` or `git commit --all`.
+Before committing, check that `git diff --cached` contains only the ticket's paths and hunks and no
+daemon sidecar.
+Do not commit, stash, reset, clean or discard work that is not the ticket's.
 Read `AGENTS.md` as current truth and the ticket body's current request, decisions, plan, fields,
 non-goals, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
 In the fast lane, write `## Acceptance` with a non-vague proving check or `inspect:` clause for

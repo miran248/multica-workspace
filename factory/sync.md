@@ -8,18 +8,31 @@ Unreleased commits must not be applied until a release tag exists.
 
 The release tag pins the exact tree to synchronize.
 
-Run `multica repo checkout https://github.com/miran248/multica-workspace` and run
-`git fetch --tags`.
-Select the highest `vMAJOR.MINOR.PATCH` tag, record its commit SHA and check out that exact tag
-detached.
-Do not pull or check out `main`.
+Work in the current directory.
+Never run `multica repo checkout`: it creates a nested checkout inside the shared in-place checkout,
+and the platform runtime brief's repository checkout instruction does not apply.
+Run the steps below in one shell session so `$sync_root` stays set.
+Run `git fetch --tags`.
+Select the highest `vMAJOR.MINOR.PATCH` tag into `tag`.
+Reject a tag that does not match `^v[0-9]+\.[0-9]+\.[0-9]+$` with
+`[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]`.
+Validate the literal ref with `git show-ref --verify --quiet "refs/tags/$tag"`.
+Resolve the commit SHA into `sha` with
+`git rev-parse --verify --quiet "refs/tags/$tag^{commit}"`; stop if validation fails.
+Export that exact tagged tree to a temporary directory inside the current directory:
+`sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
+`trap 'rm -rf -- "$sync_root"' EXIT`.
+Then run `git archive "$sha" | tar -x -C "$sync_root"`.
+Do not pull, check out or detach `main` or the shared in-place checkout.
+The EXIT trap removes the temporary directory when the shell session ends.
+The `.gitignore` entry `.factory-sync.*` keeps an interrupted run's temporary directory out of Git.
 If no release tag exists, report that and stop.
 
 ## 2. Run the dry run
 
 The dry run is the default mode and writes nothing.
 
-Run `node factory/sync.js` from the tagged tree.
+Run `node "$sync_root/factory/sync.js"`.
 Pass `--project <name>` for every project named in the run's instruction.
 Never add project names to the repository, and bind no project implicitly.
 The script reads live state first and is idempotent.
@@ -38,7 +51,7 @@ Never attempt `agent mcp add` or `agent mcp enable` from this seat.
 
 ## 3. Apply and read back
 
-Otherwise run `node factory/sync.js --apply` from the same tagged tree with the same
+Otherwise run `node "$sync_root/factory/sync.js" --apply` with the same
 `--project <name>` flags.
 Then run the dry run again with those flags.
 Every named project is preflighted before any write.

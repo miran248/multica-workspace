@@ -14,7 +14,8 @@ The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket
 including `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
 The shared brief's `## Rule precedence` order settles conflicting rules.
 `tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
-semantic headings in longer files, the rulebook's single home and the no-certification rule.
+semantic headings in longer files, the rulebook's single home, the markdown walker's daemon-sidecar
+skip, runtime-block stripping and the no-certification rule.
 
 ## Layout
 
@@ -147,8 +148,8 @@ Run `npm test` and `just baseline check <ticket>` at the exact head.
 
 The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-PR watchers and native relation wakeups, and stopping and waiting.
+field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
 Column and actor briefs point at the shared brief's
 `Persistent PR watchers and native relation wakeups` rule.
 
@@ -170,8 +171,12 @@ The shared brief's guardrails and check evidence rule lives once in
 It puts deterministic mechanisms before prompting and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
-`tests/prose.js` provides one recursive markdown walker over every markdown file except
-`CHANGELOG.md`; the plain-language, glossary and consistency checks use it.
+`tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
+root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
+working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
+reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
+config check uses only `isDaemonSidecarPath`.
 
 ## Integration parents
 
@@ -276,7 +281,7 @@ What a later switch to platform-native question cards would require:
 
 - `agents/_shared.md` holds the universal run contract and the `## Vocabulary` table.
   The contract covers the asking rule for questions to another agent or a human, active-ticket
-  adaptation, idling status by declaration, live field revision,
+  adaptation, idling status by declaration, live field revision, shared in-place checkouts,
   overridable gates and field-to-route substitution, rule precedence, baseline, amendments,
   acceptance criteria, review state and the collector protocol.
   It also covers the commit and PR title convention, ticket closure and PR automation, stopping and
@@ -344,6 +349,13 @@ Any human decision at any time while the ticket is active can also make or chang
 That can happen in chat, on the ticket or by a direct body edit, with no separate permission step.
 Respecting the repository's own documentation contract remains the explicit escape hatch a ticket
 can request.
+
+## Shared in-place checkouts
+
+The shared brief's `## Shared in-place checkouts` rule is canonical.
+The `triage` column brief owns the branch procedure, and `factory/sync.md` owns the sync prompt.
+`factory/sync.md` works in the current directory and exports the release tag tree to a temporary
+directory there instead of moving the shared in-place checkout.
 
 ## Usage
 

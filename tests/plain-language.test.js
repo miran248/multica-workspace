@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markdownSurfaces, readScriptProse } from './prose.js';
+import { markdownSurfaces, readScriptProse, stripRuntimeBlock } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = rel => readFileSync(join(ROOT, rel), 'utf8');
+const read = rel => stripRuntimeBlock(readFileSync(join(ROOT, rel), 'utf8'), { root: ROOT, rel });
 const norm = s => s.replace(/\s+/g, ' ').trim();
 
 function sectionOf(markdown, heading) {
@@ -60,6 +61,25 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     'AGENTS.md makes no stale claim that plain-language caps are enforced');
   assert.doesNotMatch(full, /at most \d+ words|\b\d+\s+words?\b|\b\d+-word\b|word-count|counting method|word cap/i,
     'AGENTS.md states no word cap or word-count method outside the rulebook');
+});
+
+test('markdown checks skip daemon sidecars and ignore the auto-managed runtime block', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'factory-sidecar-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, '.multica', 'project'), { recursive: true });
+  writeFileSync(join(dir, '.multica', 'project', 'resources.json'), '{}');
+  writeFileSync(join(dir, '.multica', 'notes.md'), '# injected sidecar\n');
+  mkdirSync(join(dir, '.pi', 'skills', 'demo'), { recursive: true });
+  writeFileSync(join(dir, '.pi', 'skills', 'demo', 'SKILL.md'), '# injected skill\n');
+  mkdirSync(join(dir, '.claude', 'skills', 'demo'), { recursive: true });
+  writeFileSync(join(dir, '.claude', 'skills', 'demo', 'SKILL.md'), '# injected skill\n');
+  const runtime = '<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->\n## Runtime\n\ninjected task prose\n<!-- END MULTICA-RUNTIME -->\n';
+  writeFileSync(join(dir, 'AGENTS.md'), `# repo\n\nTracked content.\n\n${runtime}`);
+
+  assert.deepEqual(markdownSurfaces(dir).map(file => relative(dir, file).replaceAll('\\', '/')), ['AGENTS.md'],
+    'the walker skips daemon sidecar directories');
+  assert.equal(stripRuntimeBlock(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), { root: dir, rel: 'AGENTS.md' }).trim(),
+    '# repo\n\nTracked content.', 'the runtime block is removed before content checks');
 });
 
 test('markdown surfaces use one recursive walker over every markdown file except CHANGELOG.md', () => {
@@ -138,7 +158,8 @@ test('the general brief points at the shared runtime output rule', () => {
 test('longer markdown surfaces carry semantic headings', () => {
   const missing = [];
   for (const file of markdownSurfaces(ROOT)) {
-    const text = readFileSync(file, 'utf8');
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    const text = stripRuntimeBlock(readFileSync(file, 'utf8'), { root: ROOT, rel });
     if (text.split('\n').length <= 25) continue;
     const withoutFences = text.replace(/```[\s\S]*?```/g, '');
     if (!/^#{1,6} /m.test(withoutFences)) missing.push(relative(ROOT, file));
@@ -150,7 +171,8 @@ test('the project language does not claim certification', () => {
   const claim = /(?<!not )(?<!never )certified (?:to|for|under|against) ISO|certification (?:to|for|under|against) ISO|ISO 24495-1[- ]certified|claims? certification|compliant with ISO 24495/i;
   const failures = [];
   for (const file of markdownSurfaces(ROOT)) {
-    const text = readFileSync(file, 'utf8');
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    const text = stripRuntimeBlock(readFileSync(file, 'utf8'), { root: ROOT, rel });
     const m = claim.exec(text);
     if (m) failures.push(`${relative(ROOT, file)}: ${m[0]}`);
   }

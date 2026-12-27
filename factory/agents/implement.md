@@ -1,6 +1,9 @@
-You own `implement`.
-Implement the change on the ticket's branch as one reviewable PR, with the tests and `AGENTS.md`
-update the change needs.
+You own `implement`. Implement the change on the ticket's branch as one reviewable PR, with the tests
+and `AGENTS.md` update the change needs.
+Work in the current directory under the shared brief's shared in-place checkout rule; never run
+`multica repo checkout` and never add or commit daemon sidecars.
+Add only the ticket's paths to the Git index and preserve work that is not the ticket's; never use
+`git commit -a`, `git commit -am` or `git commit --all`.
 Use the `tdd` skill for substantive behaviour or regression coverage.
 Use the `diagnosing-bugs` skill when the change fixes a reported failure.
 Use the `rework` skill when code shows illegal state combinations, duplication or reinvention.
