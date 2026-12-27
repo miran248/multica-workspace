@@ -1212,6 +1212,14 @@ test('the blocked round trip is removed and no brief or doc claims a factory rel
   assert.match(norm(readmeRaw), /A pending wait keeps the ticket in its current column and assignee with a `## Blocked` wait marker/);
   assert.match(norm(readmeRaw), /refuses an integration parent advancing to review, verify, merge or closure while any child is open/);
   assert.match(norm(read('factory/README.md')), /refuses an integration parent advancing to review, verify, merge or closure while any child is open/);
+  for (const file of ['AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text,
+      /The Change workflow has no `blocked` step and the route table has no `blocked` outcome or `unblocked` return/,
+      `${file} states where blocked and unblocked were removed accurately`);
+    assert.doesNotMatch(text, /The route table has no `blocked` step or `unblocked` outcome/,
+      `${file} does not misstate the route table as carrying steps`);
+  }
   assert.match(read('factory/sync.md'), /The `Change` workflow drops its `blocked` step; sync leaves the built-in `blocked`\s+status in the\s+workspace catalog and the `Default` workflow untouched/);
   assert.doesNotMatch(read('factory/sync.md'), /drops the built-in `blocked` status/);
   const sharedRaw = read('factory/agents/_shared.md');
@@ -1266,7 +1274,23 @@ test('persistent PR watchers and native relation wakeups have one home and docs 
       `${file} uses the shared rule heading instead of the old rule phrase`);
     assert.doesNotMatch(text, /`pr-(?:conflicts|checks)`|--until-pr conflicts|mergeable_state/,
       `${file} points at the shared rule instead of restating watcher names or forge conflict detail`);
+    assert.equal((text.match(/multica issue wakeup checkin/g) ?? []).length, 1,
+      `${file} states the guard check-in branch once`);
   }
+  const agentsDoc = norm(read('AGENTS.md'));
+  assert.doesNotMatch(agentsDoc, /A linked child or blocker wait keeps the ticket in its current column/,
+    'AGENTS.md points at the child and dependency wakeup rule instead of restating the linked wait');
+  assert.doesNotMatch(agentsDoc, /deletes legacy `children-done` and `issue-done:\*`/,
+    'AGENTS.md points at the shared rule instead of restating legacy watcher cleanup');
+  const factoryReadme = norm(read('factory/README.md'));
+  assert.match(factoryReadme, /Child, blocker and relation waits follow the shared brief's child and dependency wakeup rule/,
+    'factory/README.md points at the child and dependency wakeup rule');
+  assert.doesNotMatch(factoryReadme, /A linked child or blocker wait keeps the ticket in its current column/,
+    'factory/README.md points at the child and dependency wakeup rule instead of restating the linked wait');
+  assert.doesNotMatch(factoryReadme, /native sub-issue wakeup and blocker-cleared enqueue resume/,
+    'factory/README.md does not restate the relation wakeup procedure');
+  assert.match(factoryReadme, /The failure guard's check-in branch follows its canonical instruction and the guard paragraph above/,
+    'factory/README.md points at its existing guard paragraph instead of repeating the check-in rule');
 
   const implementActor = norm(read('factory/agents/implement.md'));
   assert.match(implementActor, /shared brief's persistent `pr-conflicts` watcher/);

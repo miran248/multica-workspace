@@ -163,18 +163,13 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` and `merge` preflight run `just baseline check`.
   The `merge` route adds `base-merged-clean` for an equal stable patch-id with green checks.
 
-  The route table has no `blocked` step or `unblocked` outcome.
-  A linked child or blocker wait keeps the ticket in its current column and assignee with a
-  `## Blocked` wait marker and no route; the platform's native sub-issue wakeup and blocker-cleared
-  enqueue resume the current column actor.
-  The pure desired-wakeup table derives the guard and PR watcher rules only, never child or blocker
-  relation wakeups, and the reconciler deletes legacy `children-done` and `issue-done:*` rows.
-  The persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict
-  and closure routes follow the shared brief's
-  `Persistent PR watchers and native relation wakeups` rule. Every generated wakeup instruction
-  starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
-  run-authority table. Column and actor briefs name outcome tokens instead of status keys or raw
-  wakeup commands.
+  The Change workflow has no `blocked` step and the route table has no `blocked` outcome or
+  `unblocked` return.
+  The pure desired-wakeup table, relation waits and legacy watcher-row cleanup follow the shared
+  brief's `Persistent PR watchers and native relation wakeups` rule. Every generated wakeup
+  instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
+  shared brief's run-authority table. Column and actor briefs name outcome tokens instead of status
+  keys or raw wakeup commands.
 
 - `just route` fails closed on a missing or ambiguous fields block. It scopes return tokens to their
   return-capable column, validates return columns and reapplies substitution. It no-ops a stale

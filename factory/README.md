@@ -158,14 +158,10 @@ They never type status keys or raw wakeup commands.
 The shared brief's run-authority table says whether a generated wakeup replaces or re-runs the
 column brief.
 
-The route table has no `blocked` step or `unblocked` outcome.
-A linked child or blocker wait keeps the ticket in its current column and assignee with a
-`## Blocked` wait marker and no route.
-The platform's native sub-issue wakeup and blocker-cleared enqueue resume that column actor.
-The failure guard's canonical instruction uses `multica issue wakeup checkin` only when another run
-is already active, the guard has nothing to report and the run's `[WAKEUP]` block offers the exact
-command; otherwise it re-arms and posts one short comment, and other guard branches comment or
-escalate as before.
+The Change workflow has no `blocked` step and the route table has no `blocked` outcome or
+`unblocked` return.
+Child, blocker and relation waits follow the shared brief's child and dependency wakeup rule.
+The failure guard's check-in branch follows its canonical instruction and the guard paragraph above.
 
 ## Guardrails and check evidence
 
