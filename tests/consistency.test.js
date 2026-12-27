@@ -461,7 +461,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.equal((shared.match(/checks that every child and blocker is terminal before resuming/g) ?? []).length, 1,
     'the resume procedure has one home in the child and dependency wakeup rule');
   assert.match(shared,
-    /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: run multica issue wakeup checkin <ticket-id> <rule-id> --note "another run is active"[\s\S]*the just retry recipe posts this comment with its default marker[\s\S]*move it to human_triage naming the failing run and do not re-arm/);
+    /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: when this run's \[WAKEUP\] block offers the exact multica issue wakeup checkin <ticket-id> <rule-id> command, run it with --note "another run is active" instead of commenting; when it does not offer that command, post one short comment naming the active run\. Then re-arm this rule in place with multica issue wakeup update <ticket-id> <rule-id> and the same flags[\s\S]*the just retry recipe posts this comment with its default marker[\s\S]*move it to human_triage naming the failing run and do not re-arm/);
   assert.match(shared,
     /## Host boundary[\s\S]*Never read, mint, write or rotate secrets, credentials or account-level settings[\s\S]*The `host` and `rollout` seats never push or commit code and never widen scope[\s\S]*They never touch production without a plan entry and, for `risk: high`, recorded human approval/);
   assert.match(shared,
@@ -668,6 +668,12 @@ test('the integration-parent rule has one canonical home, the integration-parent
   assert.match(skill, /write no `## Blocked` wait marker for the child's\s+`--parent` relation[\s\S]*`just route <this-ticket-id> uncertain`/);
   assert.doesNotMatch(skill, /checks that every child is terminal|resumes the current column's work in place/,
     'the integration-parent skill points at the resume procedure instead of repeating it');
+  const changeSkill = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(changeSkill, /Follow the shared brief's child and dependency wakeup rule/,
+    'the change skill points at the shared child and dependency wakeup rule');
+  assert.doesNotMatch(changeSkill,
+    /checks that every child(?: and blocker)? is terminal|resumes the current column's work in place|native sub-issue wakeup starts the current column actor/,
+    'the change skill points at the resume procedure instead of repeating it');
   assert.match(skill, /`just route <this-ticket-id> uncertain`/);
   assert.match(skill, /semantically override another[\s\S]*`just route <this-ticket-id> escalate`/);
   assert.doesNotMatch(skill,
@@ -766,8 +772,8 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(shared, /Workflow-mandated mutations on an active ticket need no separate confirmation[\s\S]*Those mutations are arming the factory guard, recording a decision and retrying a failed column/);
   assert.match(shared, /Factory guard: every active ticket carries exactly one persistent continuous factory guard[\s\S]*(?:kept|stays) alive and re-armed after firing until the ticket reaches a terminal column[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
   assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment[\s\S]*`just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
-  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: run multica issue wakeup checkin <ticket-id> <rule-id> --note "another run is active"[\s\S]*the just retry recipe posts this comment with its default marker/);
-  assert.match(shared, /Only when another run is already active on the ticket and the guard has nothing to report[\s\S]*runs `multica issue wakeup checkin <ticket-id> <rule-id> --note <short note>` instead of commenting[\s\S]*No other guard branch uses check-in[\s\S]*Condition rules such as `pr-conflicts`, `pr-merged` and `pr-checks` never call check-in, and no branch a person must act on does/);
+  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: when this run's \[WAKEUP\] block offers the exact multica issue wakeup checkin <ticket-id> <rule-id> command, run it with --note "another run is active" instead of commenting; when it does not offer that command, post one short comment naming the active run\. Then re-arm this rule in place with multica issue wakeup update <ticket-id> <rule-id> and the same flags[\s\S]*the just retry recipe posts this comment with its default marker/);
+  assert.match(shared, /Only when another run is already active on the ticket, the guard has nothing to report and the run's `\[WAKEUP\]` block offers the exact check-in command, it runs `multica issue wakeup checkin <ticket-id> <rule-id> --note <short note>` instead of commenting[\s\S]*When that block does not offer the exact command, it re-arms in place and posts one short comment naming the active run, without calling check-in[\s\S]*No other guard branch uses check-in[\s\S]*Condition rules such as `pr-conflicts`, `pr-merged` and `pr-checks` never call check-in, and no branch a person must act on does/);
   assert.match(shared, /If the same failure recurs without progress, or the ticket is not in an agent-handled column, move it to human_triage[\s\S]*never retry an identical failure in a loop/);
   assert.doesNotMatch(shared, /If a retry comment already exists|a guard run retries the column once|retries once/);
 
@@ -787,6 +793,8 @@ test('the factory guard has one home and is armed at capture without a separate 
     assert.match(text, /just guard/, `${file} documents just guard`);
     assert.match(text, /just retry/, `${file} documents just retry`);
     assert.match(text, /multica issue wakeup checkin/, `${file} documents the guard check-in branch`);
+    assert.match(text, /the run's `\[WAKEUP\]` block offers the exact/, `${file} documents the check-in gate`);
+    assert.match(text, /re-arms (?:in place )?and posts one short comment/, `${file} documents the comment fallback without check-in`);
     assert.match(text, /\[factory-guard:<status key>\]/, `${file} documents the canonical retry marker`);
     assert.doesNotMatch(text, /\[factory-guard\] A run on this ticket failed or was cancelled/,
       `${file} does not restate the canonical guard instruction`);
@@ -1215,7 +1223,10 @@ test('the blocked round trip is removed and no brief or doc claims a factory rel
   assert.equal((guard.match(/multica issue wakeup checkin/g) ?? []).length, 1,
     'the canonical guard instruction uses check-in in one branch only');
   const active = guard.slice(guard.indexOf('If another run'), guard.indexOf('If the ticket sits'));
-  assert.match(active, /multica issue wakeup checkin/);
+  assert.match(active, /\[WAKEUP\] block offers the exact multica issue wakeup checkin/,
+    'the check-in call is gated on the run\'s [WAKEUP] block offering the exact command');
+  assert.match(active, /when it does not offer that command, post one short comment naming the active run/,
+    'without the offer the guard falls back to ordinary comment delivery');
   assert.match(active, /multica issue wakeup update/);
   const escalation = guard.slice(guard.indexOf('If the same failure'));
   assert.doesNotMatch(escalation, /checkin/);

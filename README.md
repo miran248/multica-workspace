@@ -195,8 +195,10 @@ It waits for their reports before deciding.
   - `ops.js` is the canonical retry comment operation behind `just retry`, mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory. `guard` is
     the alias for the guard row of `flow.js`.
-    The canonical guard instruction uses `multica issue wakeup checkin` only in its active-run
-    no-action branch; condition rules never call check-in.
+    The canonical guard instruction uses `multica issue wakeup checkin` only when the run's
+    `[WAKEUP]` block offers the exact command and another run is already active with nothing to
+    report; otherwise it re-arms in place and posts one short comment. Condition rules never call
+    check-in.
   - `README.md` is the factory's behaviour, usage and boundaries.
 - `skills/` holds the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE`
   record their provenance.

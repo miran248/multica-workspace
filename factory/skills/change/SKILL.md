@@ -52,8 +52,8 @@ Create a child only after the parent's integration branch has been cut and pushe
 If the parent has not reached `triage` yet, leave the parent to complete triage first.
 While the parent waits on the child, leave it in its current column and assignee.
 Name the child in its `## Blocked` wait marker with no `return:` line and no route.
-The platform's native sub-issue wakeup starts the current column actor when every child closes.
-The parent's assignee then checks that every child is terminal before resuming.
+Follow the shared brief's child and dependency wakeup rule for the native sub-issue wakeup,
+integration readback, wait-marker cleanup and in-place resume.
 `just wake <existing-ticket-id>` and `just route` delete any legacy `children-done` or `issue-done:*`
 watcher rows; no factory relation wakeup rule is created.
 

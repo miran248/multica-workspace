@@ -299,7 +299,10 @@ test('desiredWakeups keeps a persistent continuous guard on active tickets and n
     const activeBranch = rules[0].instruction.slice(
       rules[0].instruction.indexOf('If another run'),
       rules[0].instruction.indexOf('If the ticket sits'));
-    assert.match(activeBranch, /multica issue wakeup checkin/, 'the active-run branch checks in');
+    assert.match(activeBranch, /\[WAKEUP\] block offers the exact multica issue wakeup checkin/,
+      'the active-run branch gates check-in on the [WAKEUP] offer');
+    assert.match(activeBranch, /when it does not offer that command, post one short comment naming the active run/,
+      'without the offer the active-run branch comments instead of checking in');
     const retryBranch = rules[0].instruction.slice(
       rules[0].instruction.indexOf('If the ticket sits'),
       rules[0].instruction.indexOf('If the same failure'));

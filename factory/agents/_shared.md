@@ -634,8 +634,11 @@ message `Retry this column's step after the failed run.`.
 It mentions the ticket's current agent assignee.
 `--marker`, `--message` and `--parent <comment-id>` override the marker or message, or reply under
 that comment thread.
-Only when another run is already active on the ticket and the guard has nothing to report, it runs
+Only when another run is already active on the ticket, the guard has nothing to report and the
+run's `[WAKEUP]` block offers the exact check-in command, it runs
 `multica issue wakeup checkin <ticket-id> <rule-id> --note <short note>` instead of commenting.
+When that block does not offer the exact command, it re-arms in place and posts one short comment
+naming the active run, without calling check-in.
 No other guard branch uses check-in: a retry comment or an escalation stays a comment or a route as
 the instruction says.
 Condition rules such as `pr-conflicts`, `pr-merged` and `pr-checks` never call check-in, and no
@@ -648,10 +651,12 @@ Canonical `[factory-guard]` instruction (the `just guard` recipe writes this tex
 wakeup):
 `[factory-wakeup:guard authority=wakeup] [factory-guard] A run on this ticket failed or was cancelled. You are the guard run: do not act
 as the column. Read the latest run and the ticket. If another run is already active on the ticket,
-there is nothing to report: run multica issue wakeup checkin <ticket-id> <rule-id> --note "another run is active"
-and re-arm this rule in place with multica issue wakeup update <ticket-id> <rule-id> and the same
-flags. If the ticket sits in an agent-handled column and the failure is new or progressing rather
-than the same failure recurring without progress, post one short comment starting
+there is nothing to report: when this run's [WAKEUP] block offers the exact multica issue wakeup checkin <ticket-id> <rule-id>
+command, run it with --note "another run is active" instead of commenting; when it does not offer
+that command, post one short comment naming the active run. Then re-arm this rule in place with
+multica issue wakeup update <ticket-id> <rule-id> and the same flags. If the ticket sits in an
+agent-handled column and the failure is new or progressing rather than the same failure recurring
+without progress, post one short comment starting
 [factory-guard:<column>] naming the failed run and mentioning the current agent assignee with its
 explicit mention link to retry this column's step (the just retry recipe posts this comment with its
 default marker); then re-arm the rule in place with multica issue wakeup update <ticket-id>
@@ -821,7 +826,7 @@ Never coin a second word in a brief or comment.
 | integration parent | a normal change ticket that owns linked child tickets and remains their integration target, with no new column or actor. An epic is a planning unit in the destination hierarchy and not an integration parent. Its branch is the integration target. Children are cut from its frozen, pushed base, child PRs target the parent branch and child merge lands there. Its single PR to `main` is gated by `review`, `verify` and `merge` once after its children close. | parent flow |
 | integration branch | the integration parent's frozen, pushed ticket branch. `triage` cuts children from it, and child PRs merge into it. The parent stops moving it while children are active. | — |
 | child ticket | a change ticket linked with `--parent` to an integration parent. `triage` cuts its branch from the integration branch, its PR targets the parent branch, and its `merge` lands into the parent branch and closes the child there. | — |
-| factory guard | the `guard` row of the wakeup reconciler: a persistent continuous `[factory-guard]` wakeup on `task.failed` and `task.cancelled`, with a `[factory-wakeup:guard authority=wakeup]` header. It is armed at ticket capture and ensured by `triage`, and stays alive and re-armed after firing until the ticket reaches a terminal column. A guard run judges non-convergence: when another run is already active it uses `multica issue wakeup checkin` with nothing to report, it retries while the failure is new or progressing and escalates to `human_triage` when the same failure recurs without progress. | failure hook |
+| factory guard | the `guard` row of the wakeup reconciler: a persistent continuous `[factory-guard]` wakeup on `task.failed` and `task.cancelled`, with a `[factory-wakeup:guard authority=wakeup]` header. It is armed at ticket capture and ensured by `triage`, and stays alive and re-armed after firing until the ticket reaches a terminal column. A guard run judges non-convergence: when another run is already active and the run's `[WAKEUP]` block offers the exact command, it runs `multica issue wakeup checkin` with nothing to report; otherwise it re-arms in place and posts one short comment without calling check-in; it retries while the failure is new or progressing and escalates to `human_triage` when the same failure recurs without progress. | failure hook |
 | wakeup | a stored Multica rule (`event`, `condition` or `at`) that triggers a run later | wake-up |
 | factory sync | the daily `Factory sync` autopilot that updates the workspace from the newest release tag, never `main` | nightly sync, catalog sync |
 | workflow | the `Change` workflow object: its ordered columns and the handoffs attached to them | pipeline |

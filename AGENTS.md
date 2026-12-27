@@ -265,8 +265,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   `triage` actor. It creates one when absent, converges or re-enables an existing guard in place,
   deletes duplicates and reads back the result.
   The canonical guard instruction uses `multica issue wakeup checkin` only in the branch where
-  another run is already active and the guard has nothing to report; condition rules and branches a
-  person must act on never call it.
+  another run is already active, the guard has nothing to report and the run's `[WAKEUP]` block
+  offers the exact command; when it does not offer the command, the guard re-arms and posts one
+  short comment. Condition rules and branches a person must act on never call it.
 - `retry` posts the canonical retry comment with an explicit mention link to the ticket's current
   agent assignee and refuses a non-agent assignee. It defaults to marker
   `[factory-guard:<status key>]` from the ticket's status key and message

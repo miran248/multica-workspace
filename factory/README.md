@@ -116,7 +116,9 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   message or reply under that comment thread.
   It refuses a non-agent assignee, and `guard` delegates to the guard row of the wakeup reconciler.
   The canonical guard instruction uses `multica issue wakeup checkin` only in its active-run
-  no-action branch; condition rules and branches a person must act on never call check-in.
+  no-action branch when the run's `[WAKEUP]` block offers the exact command, and otherwise re-arms
+  and posts one short comment; condition rules and branches a person must act on never call
+  check-in.
   It stays inside Multica CLI 0.17.4's workdir-only file rule.
   `retry` writes its comment body to a unique temporary file under the current working directory and
   removes it afterward.
@@ -161,8 +163,9 @@ A linked child or blocker wait keeps the ticket in its current column and assign
 `## Blocked` wait marker and no route.
 The platform's native sub-issue wakeup and blocker-cleared enqueue resume that column actor.
 The failure guard's canonical instruction uses `multica issue wakeup checkin` only when another run
-is already active and the guard has nothing to report; other guard branches comment or escalate as
-before.
+is already active, the guard has nothing to report and the run's `[WAKEUP]` block offers the exact
+command; otherwise it re-arms and posts one short comment, and other guard branches comment or
+escalate as before.
 
 ## Guardrails and check evidence
 
