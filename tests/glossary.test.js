@@ -90,10 +90,10 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
     }
   };
   for (const file of files) {
-    const raw = stripRuntimeBlock(readFileSync(file, 'utf8'));
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    const raw = stripRuntimeBlock(readFileSync(file, 'utf8'), { root: ROOT, rel });
     // The vocabulary table itself lists the banned synonyms.
     const prose = file === SHARED ? raw.slice(0, raw.indexOf('\n## Vocabulary\n')) : raw;
-    const rel = relative(ROOT, file);
     scan(rel, stripCode(prose));
   }
   for (const { file, literal } of readScriptProse(ROOT)) {

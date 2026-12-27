@@ -35,17 +35,25 @@ Never commit, stash, reset, clean or discard work that is not the ticket's.
 If switching would overwrite or remove that work, leave it in place, post a comment naming the
 paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.
 Run `git fetch origin`.
+Before switching to an existing local branch named exactly the ticket key, verify that it carries no
+unrelated commits: when `origin/<ticket-key>` exists, its upstream must be `origin/<ticket-key>` and
+its tip must match it; otherwise its tip must match the expected integration base (`origin/main` for
+a root or integration parent ticket, the integration parent's pushed branch for a child).
+If the local branch diverges from that ref, lacks the required upstream or carries any other
+commit, leave it in place, post the branch name and `git log --oneline` evidence on the ticket and
+route with `just route <this-ticket-id> uncertain` to `human_triage`.
 Cut or switch the branch named exactly the ticket key in the shared in-place checkout:
 
-- When the branch already exists locally, run `git switch <ticket-key>`.
+- When the branch already exists locally and passes that check, run `git switch <ticket-key>`.
 - When only `origin/<ticket-key>` exists, run `git switch --track origin/<ticket-key>`.
 - Otherwise cut the branch from current `origin/main` for a root or integration parent ticket with
   `git switch --create <ticket-key> --track origin/main`.
 
 For a child ticket (`parent_issue_id` is set), cut from the integration parent's frozen, pushed
 branch named its ticket key instead of `main`, using
-`git switch --create <ticket-key> --track origin/<parent-key>` or switching to the existing child
-branch.
+`git switch --create <ticket-key> --track origin/<parent-key>`.
+Verify an existing local child branch by the same rule against `origin/<ticket-key>` or the
+integration parent's pushed branch before switching to it.
 That follows the shared brief's integration-parent rule and the `integration-parent` skill.
 If a child's integration parent branch is not pushed yet, never park the child in `blocked`.
 Never cut from `main` in that case.

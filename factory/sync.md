@@ -13,12 +13,16 @@ Never run `multica repo checkout`: it creates a nested checkout inside the share
 and the platform runtime brief's repository checkout instruction does not apply.
 Run the steps below in one shell session so `$sync_root` stays set.
 Run `git fetch --tags`.
-Select the highest `vMAJOR.MINOR.PATCH` tag and record its commit SHA.
+Select the highest `vMAJOR.MINOR.PATCH` tag into `tag` and record its commit SHA.
+Reject a tag that does not match `v[0-9]*.[0-9]*.[0-9]*`, and validate the selected tag with
+`git rev-parse --verify --quiet "refs/tags/$tag^{commit}"`; stop if validation fails.
 Export that exact tagged tree to a temporary directory inside the current directory:
 `sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
-`git archive <tag> | tar -x -C "$sync_root"`.
+`trap 'rm -rf -- "$sync_root"' EXIT`.
+Then run `git archive "$tag" | tar -x -C "$sync_root"`.
 Do not pull, check out or detach `main` or the shared in-place checkout.
-Remove the temporary directory when done and leave no file from it in Git.
+The EXIT trap removes the temporary directory when the shell session ends and leaves no file from it
+in Git.
 If no release tag exists, report that and stop.
 
 ## 2. Run the dry run

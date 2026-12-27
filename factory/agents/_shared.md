@@ -696,10 +696,14 @@ The platform runtime brief's repository checkout instruction does not apply to a
 the project checkout.
 
 A shared in-place checkout carries daemon sidecars that the daemon injects and later removes.
-They are `.multica/`, provider skill paths such as `.pi/skills/`, and the auto-managed
+They are `.multica/`, the provider skill paths `.pi/skills/`, `.claude/skills/`, `.codex/skills/`,
+`.cursor/skills/`, `.gemini/skills/` and `.opencode/skills/`, and the auto-managed
 `MULTICA-RUNTIME` block appended to `AGENTS.md`.
 Never add, commit, edit, delete or revert a daemon sidecar.
 Add only the ticket's paths to the Git index by naming them; never use `git add -A` or `git add .`.
+Never use `git commit -a`, `git commit -am` or `git commit --all`: they commit every tracked
+modification, including a modified `AGENTS.md` and its daemon sidecar, after the `git diff --cached`
+check.
 When a daemon sidecar modifies a tracked file such as `AGENTS.md`, add only the ticket's hunks to
 the index and check that `git diff --cached` contains no daemon sidecar.
 A daemon sidecar stays out of every commit and PR diff.
@@ -776,7 +780,7 @@ Never coin a second word in a brief or comment.
 | seat | the agent identity a run executes as: `general` in chat, `host` for the host column and `rollout` for deploy | — |
 | brief | all instructions a run follows: `agents/_shared.md`, the glossary and the actor or column instructions | — |
 | shared in-place checkout | the project repository checkout that a run starts in from a `local_directory` resource. The run works in the current directory and never runs `multica repo checkout` there. | shared tree, shared workdir |
-| daemon sidecar | a path or auto-managed block the daemon injects into a shared in-place checkout and later removes: `.multica/`, provider skill paths such as `.pi/skills/`, and the `MULTICA-RUNTIME` block appended to `AGENTS.md`. A run never adds, commits, edits, deletes or reverts it. | — |
+| daemon sidecar | a path or auto-managed block the daemon injects into a shared in-place checkout and later removes: `.multica/`, the provider skill paths `.pi/skills/`, `.claude/skills/`, `.codex/skills/`, `.cursor/skills/`, `.gemini/skills/` and `.opencode/skills/`, and the `MULTICA-RUNTIME` block appended to `AGENTS.md`. A run never adds, commits, edits, deletes or reverts it. | — |
 | human column | a member-handled column (`member: true`, no agent `actor`): the escalation column, a human gate or the waiting column. A ticket waits there for a human. | — |
 | active ticket | a ticket that exists and has not reached a terminal column; any activity on a ticket idling in any column activates it, and the actor woken records the decision in place, so its actors can change whatever the change needs without asking a human first | — |
 | idling status | any non-terminal column with no agent `actor`: the system positions and the member-handled human columns; it is derived from the workflow declaration, and any activity on the ticket activates it | — |

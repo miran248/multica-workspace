@@ -1,4 +1,5 @@
 __pycache__/
+.factory-sync.*
 .local/
 .venv/
 node_modules/

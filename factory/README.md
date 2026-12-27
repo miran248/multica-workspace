@@ -157,8 +157,8 @@ It puts deterministic mechanisms before prompting and requires exact-head check 
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
 `tests/prose.js` provides one recursive markdown walker over every markdown file except
-`CHANGELOG.md` and daemon sidecars, plus the `MULTICA-RUNTIME` block stripper;
-the plain-language, glossary, consistency and config checks use it.
+`CHANGELOG.md` and daemon sidecars, plus the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block
+stripper; the plain-language, glossary, consistency and config checks use it.
 
 ## Integration parents
 
@@ -336,7 +336,7 @@ can request.
 The shared brief's `## Shared in-place checkouts` rule is canonical.
 The `triage` column brief owns the branch procedure, and `factory/sync.md` owns the sync prompt.
 `factory/sync.md` works in the current directory and exports the release tag tree to a temporary
-directory inside the current directory instead of moving the shared in-place checkout.
+directory there instead of moving the shared in-place checkout.
 
 ## Usage
 

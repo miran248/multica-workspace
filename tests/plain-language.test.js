@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { markdownSurfaces, readScriptProse, stripRuntimeBlock } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = rel => stripRuntimeBlock(readFileSync(join(ROOT, rel), 'utf8'));
+const read = rel => stripRuntimeBlock(readFileSync(join(ROOT, rel), 'utf8'), { root: ROOT, rel });
 const norm = s => s.replace(/\s+/g, ' ').trim();
 
 function sectionOf(markdown, heading) {
@@ -76,9 +76,9 @@ test('markdown checks skip daemon sidecars and ignore the auto-managed runtime b
   const runtime = '<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->\n## Runtime\n\ninjected task prose\n<!-- END MULTICA-RUNTIME -->\n';
   writeFileSync(join(dir, 'AGENTS.md'), `# repo\n\nTracked content.\n\n${runtime}`);
 
-  assert.deepEqual(markdownSurfaces(dir).map(file => relative(dir, file)), ['AGENTS.md'],
+  assert.deepEqual(markdownSurfaces(dir).map(file => relative(dir, file).replaceAll('\\', '/')), ['AGENTS.md'],
     'the walker skips daemon sidecar directories');
-  assert.equal(stripRuntimeBlock(readFileSync(join(dir, 'AGENTS.md'), 'utf8')).trim(),
+  assert.equal(stripRuntimeBlock(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), { root: dir, rel: 'AGENTS.md' }).trim(),
     '# repo\n\nTracked content.', 'the runtime block is removed before content checks');
 });
 
@@ -150,7 +150,8 @@ test('the general brief points at the shared runtime output rule', () => {
 test('longer markdown surfaces carry semantic headings', () => {
   const missing = [];
   for (const file of markdownSurfaces(ROOT)) {
-    const text = stripRuntimeBlock(readFileSync(file, 'utf8'));
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    const text = stripRuntimeBlock(readFileSync(file, 'utf8'), { root: ROOT, rel });
     if (text.split('\n').length <= 25) continue;
     const withoutFences = text.replace(/```[\s\S]*?```/g, '');
     if (!/^#{1,6} /m.test(withoutFences)) missing.push(relative(ROOT, file));
@@ -162,7 +163,8 @@ test('the project language does not claim certification', () => {
   const claim = /(?<!not )(?<!never )certified (?:to|for|under|against) ISO|certification (?:to|for|under|against) ISO|ISO 24495-1[- ]certified|claims? certification|compliant with ISO 24495/i;
   const failures = [];
   for (const file of markdownSurfaces(ROOT)) {
-    const text = stripRuntimeBlock(readFileSync(file, 'utf8'));
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    const text = stripRuntimeBlock(readFileSync(file, 'utf8'), { root: ROOT, rel });
     const m = claim.exec(text);
     if (m) failures.push(`${relative(ROOT, file)}: ${m[0]}`);
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDaemonSidecarDir } from './prose.js';
+import { isDaemonSidecarPath } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
@@ -130,8 +130,9 @@ test('the repository keeps its zero-dependency posture and Node stdlib imports',
   const skip = new Set(['node_modules', '.git', '.codegraph', '.local', '.venv', '__pycache__']);
   const walk = dir => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (skip.has(entry.name) || isDaemonSidecarDir(entry.name)) continue;
       const full = join(dir, entry.name);
+      const rel = relative(ROOT, full).replaceAll('\\', '/');
+      if (skip.has(entry.name) || isDaemonSidecarPath(rel)) continue;
       if (entry.isDirectory()) walk(full);
       else if (/\.[cm]?js$/.test(entry.name)) sources.push(full);
     }

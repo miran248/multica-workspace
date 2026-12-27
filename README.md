@@ -217,9 +217,9 @@ It waits for their reports before deciding.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
   files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
   declaration file sets.
-  `tests/prose.js` provides the recursive markdown walker, the daemon-sidecar directory skip and
-  the `MULTICA-RUNTIME` block stripper used by the plain-language, glossary, consistency and config
-  checks.
+  `tests/prose.js` provides the recursive markdown walker, the documented daemon-sidecar path skip
+  and the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block stripper used by the plain-language,
+  glossary, consistency and config checks.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
   brief pointer bindings and shared-rule pointers with one-home checks. It also checks local links,
   documented commands, repository anonymity and the shared in-place checkout rule's single home and

@@ -114,8 +114,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
   `tests/prose.js` provides one recursive markdown walker over every markdown file except
-  `CHANGELOG.md` and daemon sidecars, plus the `MULTICA-RUNTIME` block stripper;
-  the plain-language, glossary, consistency and config checks all use it.
+  `CHANGELOG.md` and daemon sidecars, plus the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block
+  stripper; the plain-language, glossary, consistency and config checks all use it.
   `tests/config.test.js` checks the declaration invariants.
   It also checks the zero-dependency posture, catalogue manifest, release metadata and declaration file sets.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
