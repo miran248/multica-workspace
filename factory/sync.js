@@ -75,8 +75,10 @@ function actorInstructions(a) {
 }
 
 // ---------- live state ----------
+// `agent list` rows omit instructions, so read each agent's full details through `agent get`.
+const liveAgents = cli(['agent', 'list']).map(a => ({ ...a, ...cli(['agent', 'get', a.id]) }));
 const live = {
-  agents: cli(['agent', 'list']),
+  agents: liveAgents,
   runtimes: cli(['runtime', 'list']),
   statuses: cli(['issue-status', 'list']),
   workflows: cli(['workflow', 'list']),

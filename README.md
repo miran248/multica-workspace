@@ -338,7 +338,8 @@ writing anything.
 
    This creates or converges the workflow statuses and their colour and icon presentation.
    It converges the 16 actors: runtime, model, thinking level, concurrency cap and instructions
-   including the vocabulary.
+   including the vocabulary. Sync reads each actor's instructions through `multica agent get <id>`
+   because `multica agent list` rows omit them.
    It converges the declared workspace skills and skill assignments; undeclared skills are deleted.
    It converges the `Change` workflow handoffs and the workspace `Default` workflow.
    Change columns are removed from `Default` while it still accepts every status.

@@ -391,6 +391,8 @@ just retry <ticket-id>                          # post the canonical [factory-gu
 
 The script resolves live state first: workspace user, runtimes, agents, statuses, workflow, projects,
 autopilots, workspace MCP library and each actor's MCP assignments.
+It reads each actor's full details through `multica agent get <id>` because `multica agent list`
+rows omit `instructions`.
 It compares that state with the declarations, and a converged run writes nothing.
 
 It is autonomous.

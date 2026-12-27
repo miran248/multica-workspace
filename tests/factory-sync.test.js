@@ -47,7 +47,8 @@ else if (cmd === 'issue-status create') {
   s.statuses.push(st); out(st);
 } else if (cmd === 'issue-status update') {
   const st = s.statuses.find(x => x.key === pos[2]); Object.assign(st, { name: flag('name'), color: flag('color') ?? st.color, icon: flag('icon') ?? st.icon }); out(st);
-} else if (cmd === 'agent list') out(s.agents);
+} else if (cmd === 'agent list') out(s.agents.map(({ instructions, ...row }) => row));
+else if (cmd === 'agent get') out(s.agents.find(x => x.id === pos[2]));
 else if (cmd === 'agent create') {
   const a = { id: ids('ag-', s.agents.length + 1), name: flag('name'), description: flag('description'), instructions: flag('instructions'),
     runtime_id: flag('runtime-id'), model: flag('model'), thinking_level: flag('thinking-level'),
@@ -227,7 +228,11 @@ function fixture(t) {
     return JSON.parse(start === -1 ? text : text.slice(start + 1));
   };
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
-  return { run, mcpAssign, state, statePath };
+  const cli = (args) => JSON.parse(execFileSync(fake, args, {
+    env: { ...process.env, FAKE_MULTICA_STATE: statePath },
+    encoding: 'utf8',
+  }));
+  return { run, mcpAssign, state, statePath, cli };
 }
 
 test('factory sync plans, applies and converges to zero operations', t => {
@@ -298,6 +303,23 @@ test('factory sync plans, applies and converges to zero operations', t => {
   assert.equal(sync.triggers[0].cron_expression, '0 8 * * *');
   assert.match(sync.description, /release tag/);
   assert.ok(!sync.description.includes('{{'), 'no template token survives rendering');
+});
+
+test('factory sync reports configured when agent list omits instructions', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  f.mcpAssign();
+  const rows = f.cli(['agent', 'list', '--output', 'json']);
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every(row => !Object.hasOwn(row, 'instructions')),
+    'the fake agent list rows omit instructions like the real CLI');
+  const general = rows.find(row => row.name === 'general');
+  const detail = f.cli(['agent', 'get', general.id, '--output', 'json']);
+  assert.match(detail.instructions, /## Vocabulary/, 'agent get returns the stored instructions');
+
+  const plan = f.run([]);
+  assert.equal(plan.status, 'configured');
+  assert.deepEqual(plan.operations, []);
 });
 
 test('factory sync leaves autopilot enabled status owned by the workspace', t => {
