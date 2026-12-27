@@ -219,6 +219,8 @@ runtime-block stripping and the no-certification rule.
   in the same PR that names it.
 - `factory/sync.js` uses pure Node stdlib and the `multica` CLI. It plans by default, writes only
   with `--apply`, reads every write back and converges to zero operations on a second run.
+  It reads each actor's full details through `multica agent get <id>` because `multica agent list`
+  rows omit `instructions`.
   Project bindings come only from `--project`, and every named project is preflighted before any write.
   It never calls the human-only `agent mcp add` or `agent mcp enable`.
 
