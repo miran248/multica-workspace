@@ -724,8 +724,9 @@ the project checkout.
 
 When the run starts in a managed task workdir, the current directory is the daemon run directory
 with the runtime `AGENTS.md`, `.multica/` and provider skill sidecars and no repository.
-Run `multica repo checkout <project repository url>` for the project repository first, using the
-project repository URL from the project resource (`github_repo` in `.multica/project/resources.json`).
+Run `multica repo checkout <project repository url>` first.
+Use the `resources[].resource_ref.url` field where `resources[].resource_type` is `github_repo` for
+the project repository, found in `.multica/project/resources.json`.
 It creates a checkout in a repository-named subdirectory such as `multica-workspace/` on a branch
 such as `agent/<seat>/<taskhash>`.
 Work in the checked-out repository directory from then on.

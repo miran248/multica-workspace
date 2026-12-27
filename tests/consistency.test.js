@@ -635,7 +635,7 @@ test('the shared brief owns the checkout modes and daemon sidecar rules', () => 
   assert.match(shared,
     /one of two checkout modes[\s\S]*starts inside the project repository checkout[\s\S]*shared in-place checkout[\s\S]*Work in the current directory[\s\S]*never run `multica repo checkout`[\s\S]*nested checkout inside the shared in-place checkout/);
   assert.match(shared,
-    /starts in a managed task workdir[\s\S]*no repository[\s\S]*Run `multica repo checkout <project repository url>`[\s\S]*using the project repository URL from the project resource \(`github_repo` in `\.multica\/project\/resources\.json`\)[\s\S]*repository-named subdirectory[\s\S]*agent\/<seat>\/<taskhash>[\s\S]*Work in the checked-out repository directory/);
+    /starts in a managed task workdir[\s\S]*no repository[\s\S]*Run `multica repo checkout <project repository url>` first[\s\S]*Use the `resources\[\]\.resource_ref\.url` field where `resources\[\]\.resource_type` is `github_repo` for the project repository, found in `\.multica\/project\/resources\.json`[\s\S]*repository-named subdirectory[\s\S]*agent\/<seat>\/<taskhash>[\s\S]*Work in the checked-out repository directory/);
   assert.match(shared, /platform runtime brief's repository checkout instruction/);
   for (const path of DAEMON_SIDECAR_PATHS) {
     assert.ok(shared.includes(`\`${path}\``), `shared brief names daemon sidecar path ${path}`);
