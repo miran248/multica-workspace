@@ -52,11 +52,9 @@ flowchart TD
   host -->|"returns to return: column"| implement
   host --> human_triage
   human_triage -->|"human decision recorded"| implement
-  blocked -->|"blocker clears"| triage
 
   implement -.->|"out-of-sandbox act"| host
   implement -.->|"human-only step"| human_triage
-  implement -.->|"parked: ## Blocked"| blocked
   spec -.->|"out-of-sandbox act"| host
   plan -.->|"out-of-sandbox act"| host
   review -.->|"out-of-sandbox act"| host
@@ -64,10 +62,17 @@ flowchart TD
   merge -.->|"policy rejection"| human_triage
 ```
 
+A pending wait keeps the ticket in its current column and assignee with a `## Blocked` wait marker
+and no `return:` line or route.
+Linked child and blocker waits resume the current column actor through the platform's native
+sub-issue wakeup and blocker-cleared enqueue.
+Unlinked blockers and missing information stay in the current column until later human activity.
+
 The canonical rules live once in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
-the factory guard, persistent PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
+They also cover the rule precedence order,
 baseline, amendments, acceptance criteria, review state and the collector protocol.
 Column and actor briefs point at them.
 The shared brief's asking rule owns how an actor asks another agent or a human, with the `grilling`
@@ -105,8 +110,9 @@ docs in the same folder. The destination folder and doc are workspace-visible. T
 The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the
 destination-doc method.
 
-Persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure routes
-follow the shared brief's persistent PR and relation watcher rule in
+Persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict and
+closure routes follow the shared brief's
+`Persistent PR watchers and native relation wakeups` rule in
 [`factory/agents/_shared.md`](factory/agents/_shared.md).
 
 The human columns are the escalation `human_triage`, the gates `human_implement` and `human_merge`,
@@ -120,7 +126,8 @@ opt out with a stated reason.
 
 The human-decision flow is the shared brief's waiting rule: pause with a `## Waiting` block and
 route to `human_reply`.
-Platform agent question cards are scoped out of the factory briefs for now.
+Platform agent question cards are scoped out of the factory briefs for now, even though the pinned
+Multica CLI 0.17.4 ships `multica issue question ask`.
 The comparison and what a later switch would require live in [factory/README.md](factory/README.md).
 
 ## Specialists
@@ -183,14 +190,20 @@ It waits for their reports before deciding.
     baseline digest (default `both`) and refuses an unrecorded edit. `just baseline check <ticket>`
     verifies the normalized SHA-256 baseline chain, amendments and acceptance criteria; `review`,
     `verify` and `merge` preflight run it.
-    It refuses an integration parent advancing to review or merge while any child is open.
+    It refuses an integration parent advancing to review, verify, merge or closure while any child is open.
     A child merge closes the child at `done` instead of rollout.
     It also owns the status-agnostic stale-safe conflict and closure routes.
-    The desired-wakeup table covers the persistent continuous guard, PR and relation watchers,
-    including the parent's `children-done` watcher, defined by the shared brief's rule.
+    The desired-wakeup table covers the persistent continuous guard and PR watchers defined by the
+    shared brief's rule.
+    It derives no child or blocker relation wakeup rules, and the reconciler deletes legacy
+    `children-done` and `issue-done:*` rows on the next run.
   - `ops.js` is the canonical retry comment operation behind `just retry`, mentioning the current
     agent assignee and keeping its CLI file input inside the current working directory. `guard` is
     the alias for the guard row of `flow.js`.
+    The canonical guard instruction uses `multica issue wakeup checkin` only when the run's
+    `[WAKEUP]` block offers the exact command and another run is already active with nothing to
+    report; otherwise it re-arms in place and posts one short comment. Condition rules never call
+    check-in.
   - `README.md` is the factory's behaviour, usage and boundaries.
 - `skills/` holds the catalogue skills the factory binds; `skills/manifest.json` and `NOTICE`
   record their provenance.

@@ -166,3 +166,26 @@ test('the shared brief carries the vocabulary and sync provisions it into every 
   assert.doesNotMatch(readme, /\]\([^)]*GLOSSARY\.md\)/i, 'README must not link to a removed GLOSSARY.md');
   assert.match(readme, /## Vocabulary[\s\S]*factory\/agents\/_shared\.md/, 'README vocabulary points at the shared brief');
 });
+
+test('the vocabulary replaces the blocked block with a wait marker and names relation wakeups', () => {
+  const rows = parseGlossary();
+  const byTerm = new Map(rows.map(row => [row.term, row]));
+  assert.ok(!byTerm.has('blocked block'), 'blocked block is replaced as a canonical term');
+  const wait = byTerm.get('wait marker');
+  assert.ok(wait, 'the vocabulary defines the wait marker');
+  assert.match(wait.meaning, /`## Blocked`/);
+  assert.match(wait.meaning, /action, the blocker or relation and what stays settled/);
+  assert.match(wait.meaning, /no `return:` line and no route/);
+  assert.equal(wait.avoid, 'blocked block, blocker note');
+  const relation = byTerm.get('relation wakeup');
+  assert.ok(relation, 'the vocabulary defines the native relation wakeup');
+  assert.match(relation.meaning, /platform-native sub-issue wakeup and blocker-cleared enqueue/);
+  assert.match(relation.meaning, /no factory wakeup rule and writes no status route/);
+  assert.equal(relation.avoid, 'relation watcher, child watcher, blocker watcher');
+  const reconciler = byTerm.get('wakeup reconciler');
+  assert.match(reconciler.meaning, /legacy `children-done` and `issue-done:\*` rows/);
+  assert.match(reconciler.meaning, /when its PR is gone/);
+  assert.doesNotMatch(reconciler.meaning, /relation is gone/);
+  const guard = byTerm.get('factory guard');
+  assert.match(guard.meaning, /`multica issue wakeup checkin` with nothing to report/);
+});

@@ -42,7 +42,8 @@ baseline capture writes the digested baseline pair and refuses an unrecorded spe
 baseline check verifies the digest chain, amendments, acceptance ids and proving checks.
 wake converges factory-owned wakeups: the persistent guard on any active ticket, the persistent
 pr-conflicts and pr-merged watchers for every open or draft linked PR, pr-checks only in merge or
-verify, the children-done and issue-done relation watchers, and no stale or duplicate rules.
+verify, and no stale or duplicate rules; legacy children-done and issue-done relation rows are
+recognized as factory-owned and deleted.
 guard is the guard row of that table.`;
 
 const FIELD_VALUES = {
@@ -590,14 +591,10 @@ const OUTCOMES = {
     'reply-returned': RETURNED,
     defer: 'human_reply',
   },
-  blocked: {
-    unblocked: RETURNED,
-  },
 };
 
 const UNIVERSAL_OUTCOMES = {
   'already-merged': 'done',
-  blocked: 'blocked',
   conflict: 'implement',
   'head-mismatch': 'human_triage',
   'host-request': 'host',
@@ -609,13 +606,11 @@ const UNIVERSAL_OUTCOMES = {
 const RETURN_OUTCOME_SOURCE = {
   'host-returned': 'host',
   'reply-returned': 'human_reply',
-  unblocked: 'blocked',
   'human-request-returned': 'human_triage',
 };
 const RETURN_HEADINGS = {
   'host-returned': 'Host request',
   'reply-returned': 'Waiting',
-  unblocked: 'Blocked',
   'human-request-returned': 'Human request',
 };
 const RETURN_CAPABLE = new Set(Object.values(RETURN_OUTCOME_SOURCE));
@@ -673,7 +668,7 @@ export function outcomesFor(status) {
 }
 
 /** Pure route table with field-to-route substitution. `context.returnTo` is used only by the
- *  scoped return outcomes of host, human_reply, blocked and human_triage. */
+ *  scoped return outcomes of host, human_reply and human_triage. */
 export function computeDestination(status, outcome, fields, context = {}) {
   const f = normalizeFields(fields);
   if (!ACTIVE_STATUSES.has(status)) throw new Error(`unknown status "${status}"`);
@@ -686,7 +681,6 @@ export function computeDestination(status, outcome, fields, context = {}) {
   let dest;
   if (nominal === RETURNED) {
     let target = context.returnTo;
-    if (!target && status === 'blocked') target = 'triage';
     if (!target) throw new Error(`outcome "${outcome}" from ${status} needs a return: column key in the ticket body`);
     target = String(target).toLowerCase();
     if (!RETURNABLE_STATUSES.has(target)) {
@@ -792,29 +786,16 @@ function isTerminalRef(issue) {
   return ['done', 'cancelled'].includes(issue.status);
 }
 
-function blockerRefs(ticket) {
-  const raw = ticket.blocked_by ?? ticket.blockedBy ?? [];
-  const out = [];
-  for (const b of raw) {
-    if (b == null) continue;
-    if (typeof b === 'string') { out.push({ id: b, label: b }); continue; }
-    if (b.via === 'stage') continue;
-    if (isTerminalRef(b)) continue;
-    const id = b.issue_id ?? b.issueId ?? b.id ?? b.identifier;
-    if (id) out.push({ id, label: b.identifier ?? id });
-  }
-  return out;
-}
-
 function ticketRef(ticket) {
   return ticket.identifier ?? ticket.id ?? '<ticket>';
 }
 
-/** Pure desired wakeup table. The ticket state is the live issue plus agents, wakeups, linked
- *  pull requests and children. Rules are factory-owned, persistent/continuous, and every
- *  instruction starts with a `[factory-wakeup:<name> authority=...]` header. Active tickets keep
- *  their guard, watchers for every open or draft linked PR and open child/blocker relation after firing;
- *  the reconciler removes them only on a terminal ticket or when the PR/relation is gone. */
+/** Pure desired wakeup table. The ticket state is the live issue plus agents, wakeups and linked
+ *  pull requests. Rules are factory-owned, persistent/continuous, and every instruction starts with
+ *  a `[factory-wakeup:<name> authority=...]` header. Active tickets keep their guard and watchers
+ *  for every open or draft linked PR after firing; the reconciler removes them only on a terminal
+ *  ticket or when the PR is gone. Relation waits use the platform's native sub-issue wakeup and
+ *  blocker-cleared enqueue, so this table derives no relation wakeup rows. */
 export function desiredWakeups(ticketState) {
   const ticket = ticketState.ticket ?? {};
   const status = ticket.status;
@@ -872,43 +853,16 @@ export function desiredWakeups(ticketState) {
     });
   }
 
-  const assigneeId = ticket.assignee_type === 'agent' ? ticket.assignee_id : null;
-  const assignee = assigneeId && (ticketState.agents ?? []).find(a => a.id === assigneeId);
-  if (assignee) {
-    const openChildren = childrenList(ticketState.children).filter(c => !isTerminalRef(c));
-    if (openChildren.length > 0) {
-      rules.push({
-        name: 'children-done',
-        agentName: assignee.name,
-        agentId: assigneeId,
-        kind: 'event',
-        eventTypes: [],
-        mode: 'continuous',
-        condition: { type: 'children_done' },
-        instruction: `[factory-wakeup:children-done authority=wakeup] Children of ${ref} are done; if ${ref} sits in blocked, run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
-      });
-    }
-    for (const blocker of blockerRefs(ticket).sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
-      rules.push({
-        name: `issue-done:${blocker.id}`,
-        agentName: assignee.name,
-        agentId: assigneeId,
-        kind: 'event',
-        eventTypes: [],
-        mode: 'continuous',
-        condition: { type: 'issue', issue_id: blocker.id, state: 'done' },
-        instruction: `[factory-wakeup:issue-done:${blocker.id} authority=wakeup] Blocker ${blocker.label} finished; if ${ref} sits in blocked, run \`just route ${ref} unblocked\` to resume the column recorded in the \`## Blocked\` block.`,
-      });
-    }
-  }
   return rules;
 }
 
 // ---------- reconciliation ----------
 
-const KNOWN_RULE_NAMES = new Set(['guard', 'pr-conflicts', 'pr-checks', 'pr-merged', 'children-done']);
+const KNOWN_RULE_NAMES = new Set(['guard', 'pr-conflicts', 'pr-checks', 'pr-merged']);
+// Legacy relation rule names stay recognized as factory-owned so reconciliation deletes them.
+const LEGACY_RULE_NAMES = new Set(['children-done']);
 function knownRuleName(name) {
-  return KNOWN_RULE_NAMES.has(name) || /^issue-done:.+$/.test(name);
+  return KNOWN_RULE_NAMES.has(name) || LEGACY_RULE_NAMES.has(name) || /^issue-done:.+$/.test(name);
 }
 
 function ownedWakeupName(w) {
@@ -928,14 +882,6 @@ function conditionEqual(a, b) {
   if (!a || !b) return false;
   if ((a.type ?? '') !== (b.type ?? '')) return false;
   if (a.type === 'pull_request') return prEventName(a.event) === prEventName(b.event);
-  if (a.type === 'children_done') return true;
-  if (a.type === 'issue' || a.type === 'issue_state') {
-    const aid = a.issue_id ?? a.issueId ?? a.issue;
-    const bid = b.issue_id ?? b.issueId ?? b.issue;
-    const astate = a.state ?? a.until_issue_state ?? 'done';
-    const bstate = b.state ?? 'done';
-    return String(aid) === String(bid) && astate === bstate;
-  }
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -970,10 +916,6 @@ function ruleFlags(rule) {
   if (rule.condition) {
     if (rule.condition.type === 'pull_request') {
       flags.push('--until-pr', rule.condition.event);
-    } else if (rule.condition.type === 'children_done') {
-      flags.push('--until-children-done');
-    } else if (rule.condition.type === 'issue') {
-      flags.push('--until-issue', rule.condition.issue_id, '--until-issue-state', rule.condition.state ?? 'done');
     }
     flags.push('--mode', rule.mode ?? 'continuous');
   } else {
@@ -998,7 +940,6 @@ export function reconcileWakeups(ticketId, options = {}) {
   const ticketState = { ticket: issue, agents, wakeups: liveWakeups };
   if (!only && !TERMINAL_STATUSES.includes(issue.status)) {
     ticketState.pullRequests = cli(['issue', 'pull-requests', ticketId]);
-    ticketState.children = cli(['issue', 'children', ticketId]);
   }
   let desired = desiredWakeups(ticketState);
   if (only) desired = desired.filter(r => r.name === only);
@@ -1071,7 +1012,6 @@ function returnKeyFor(issue, outcome) {
   if (!heading) throw new Error(`outcome "${outcome}" is not a return outcome`);
   const lines = sectionLines(issue.description ?? '', heading);
   if (lines === null) {
-    if (outcome === 'unblocked') return 'triage';
     throw new Error(`ticket ${issue.identifier ?? issue.id} has no ## ${heading} block`);
   }
   const matches = lines
@@ -1081,7 +1021,6 @@ function returnKeyFor(issue, outcome) {
     throw new Error(`ambiguous return: key in the ## ${heading} block`);
   }
   if (matches.length === 1) return matches[0][1].toLowerCase();
-  if (outcome === 'unblocked') return 'triage';
   throw new Error(`ticket ${issue.identifier ?? issue.id} has no return: line in its ## ${heading} block`);
 }
 

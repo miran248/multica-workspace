@@ -75,7 +75,7 @@ function retry(ticketId, flags) {
   const assignee = agents.find(a => a.id === issue.assignee_id);
   const name = assignee?.name ?? issue.assignee_id;
   const content = `${marker} ${message} [@${name}](mention://agent/${issue.assignee_id})`;
-  // CLI 0.17.0 only accepts file inputs inside the current working directory; create a unique
+  // CLI 0.17.4 only accepts file inputs inside the current working directory; create a unique
   // temporary directory there and remove it after the comment is posted (or on failure).
   const dir = mkdtempSync(join(process.cwd(), '.factory-ops-'));
   let comment;

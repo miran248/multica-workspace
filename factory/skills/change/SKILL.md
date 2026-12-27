@@ -50,11 +50,12 @@ Link the child in the existing ticket.
 
 Create a child only after the parent's integration branch has been cut and pushed by `triage`.
 If the parent has not reached `triage` yet, leave the parent to complete triage first.
-While the parent waits on the child, move it with `just route <existing-ticket-id> blocked`.
-Name the child in its `## Blocked` block with `return: implement`.
-Then run `just wake <existing-ticket-id>` so the wakeup reconciler derives the persistent
-`children-done` watcher from the live `--parent` child link.
-The parent's assignee then reacts when the child finishes.
+While the parent waits on the child, leave it in its current column and assignee.
+Name the child in its `## Blocked` wait marker with no `return:` line and no route.
+Follow the shared brief's child and dependency wakeup rule for the native sub-issue wakeup,
+integration readback, wait-marker cleanup and in-place resume.
+`just wake <existing-ticket-id>` and `just route` delete any legacy `children-done` or `issue-done:*`
+watcher rows; no factory relation wakeup rule is created.
 
 If the request touches several repositories or is not clearly a single change, raise that choice
 as a `grilling` round under the shared brief's asking rule before creating anything.

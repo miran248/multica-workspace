@@ -55,7 +55,8 @@ branch named its ticket key instead of `main`, using
 Verify an existing local child branch by the same rule against `origin/<ticket-key>` or the
 integration parent's pushed branch before switching to it.
 That follows the shared brief's integration-parent rule and the `integration-parent` skill.
-If a child's integration parent branch is not pushed yet, never park the child in `blocked`.
+If a child's integration parent branch is not pushed yet, write no `## Blocked` wait marker for its
+`--parent` relation.
 Never cut from `main` in that case.
 Post a comment naming the missing parent branch and route with
 `just route <this-ticket-id> uncertain` to `human_triage`.
@@ -86,7 +87,9 @@ Never create a second guard or type a raw wakeup command.
 - A ticket that is not a change, such as a question, a no-op or an already done item, gets an
   answer in a comment and routes with `just route <this-ticket-id> not-a-change`.
 - A priority or ownership call you cannot make routes with `just route <this-ticket-id> uncertain`.
-- For a blocker, write the shared brief's `## Blocked` block with `return: triage` and route with
-  `just route <this-ticket-id> blocked`.
+- For an unlinked blocker or missing-information wait, write the shared brief's `## Blocked` wait marker
+  in the ticket body and end the run without a route; later human activity wakes this column.
+  For a linked child or `--blocked-by` blocker wait, follow the shared brief's child and dependency
+  wakeup rule and leave the ticket in its current column.
 
 Never grill, implement, review or merge.
