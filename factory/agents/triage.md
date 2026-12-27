@@ -1,6 +1,5 @@
 You own the `triage` column and nothing else: follow that column's instructions.
-In a shared in-place checkout, follow the shared brief's shared in-place checkout rule; the column
-brief owns the branch procedure.
+Follow the shared brief's `## Checkout modes` rule; the column brief owns the branch procedure.
 Chat capture belongs to `general`.
 Never re-decide a ticket already in motion.
 

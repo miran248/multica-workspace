@@ -144,17 +144,22 @@ test('the vocabulary defines destination, domain, initiative, epic and checkpoin
     'the integration parent row distinguishes an epic from an integration parent');
 });
 
-test('the vocabulary defines the shared in-place checkout and daemon sidecar terms', () => {
+test('the vocabulary defines both checkout modes and the daemon sidecar term', () => {
   const rows = parseGlossary();
   const byTerm = new Map(rows.map(row => [row.term, row]));
   const shared = byTerm.get('shared in-place checkout');
   assert.ok(shared, 'the vocabulary defines shared in-place checkout');
   assert.match(shared.meaning, /current directory[\s\S]*never runs `multica repo checkout`/);
   assert.equal(shared.avoid, 'shared tree, shared workdir');
+  const managed = byTerm.get('managed task workdir');
+  assert.ok(managed, 'the vocabulary defines managed task workdir');
+  assert.match(managed.meaning,
+    /no repository[\s\S]*`multica repo checkout <project repository url>`[\s\S]*checked-out repository directory/);
+  assert.equal(managed.avoid, 'task directory, sandbox workdir');
   const sidecar = byTerm.get('daemon sidecar');
   assert.ok(sidecar, 'the vocabulary defines daemon sidecar');
   assert.match(sidecar.meaning,
-    /`\.multica\/`[\s\S]*`\.pi\/skills\/`[\s\S]*`MULTICA-RUNTIME`[\s\S]*never adds, commits, edits, deletes or reverts/i);
+    /run root[\s\S]*shared in-place checkout[\s\S]*managed task workdir[\s\S]*`\.multica\/`[\s\S]*`\.pi\/skills\/`[\s\S]*`MULTICA-RUNTIME`[\s\S]*never adds, commits, edits, deletes or reverts/i);
 });
 
 test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {

@@ -71,7 +71,7 @@ Unlinked blockers and missing information stay in the current column until later
 
 The canonical rules live once in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+field-to-route substitution, checkout modes, guardrails and exact-head check evidence,
 the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
 They also cover the rule precedence order, baseline, amendments, acceptance criteria, review state
 and the collector protocol.
@@ -83,9 +83,10 @@ The shared brief's guardrails and check evidence rule puts deterministic mechani
 and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 
-Shared in-place checkouts follow the shared brief's `## Shared in-place checkouts` rule in
-[`factory/agents/_shared.md`](factory/agents/_shared.md); the `triage` column brief owns the branch
-procedure and `factory/sync.md` owns the sync prompt.
+Repository checkout modes follow the shared brief's `## Checkout modes` rule in
+[`factory/agents/_shared.md`](factory/agents/_shared.md). A run works in either a shared in-place
+checkout or a managed task workdir. The `triage` column brief owns the branch procedure and
+`factory/sync.md` owns the sync prompt.
 
 Agents name outcome tokens and use `just route` and `just wake`.
 The route table, validated fields writer and wakeup reconciler live in `factory/flow.js`.
@@ -232,14 +233,14 @@ It waits for their reports before deciding.
   files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
   declaration file sets.
   `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
-  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
-  working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
-  reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the run-root working-`AGENTS.md`
+  `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose reader
+  `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
   script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
   config check uses only `isDaemonSidecarPath`.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
   brief pointer bindings and shared-rule pointers with one-home checks. It also checks local links,
-  documented commands, repository anonymity and the shared in-place checkout rule's single home and
+  documented commands, repository anonymity and the checkout modes rule's single home and
   pointers.
   `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
   pointers, the markdown walker's daemon-sidecar skip, runtime-block stripping and the

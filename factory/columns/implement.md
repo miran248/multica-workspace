@@ -1,8 +1,10 @@
 ## Before you start
 
 Work only on the ticket's branch, named exactly the ticket key and cut at intake.
-Follow the shared brief's shared in-place checkout rule: work in the current directory, never run
-`multica repo checkout`, and never add or commit a daemon sidecar.
+Follow the shared brief's `## Checkout modes` rule for the project repository checkout.
+Switch to the ticket branch under the `triage` column's branch procedure when the checkout is not
+on it.
+Never add or commit a daemon sidecar.
 Add only the ticket's paths to the Git index by naming them; never use `git add -A` or `git add .`.
 Never use `git commit -a`, `git commit -am` or `git commit --all`.
 Before committing, check that `git diff --cached` contains only the ticket's paths and hunks and no

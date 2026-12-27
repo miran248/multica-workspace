@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DAEMON_SIDECAR_PATHS, isDaemonSidecarPath, isSharedCheckout, markdownSurfaces, stripRuntimeBlock } from './prose.js';
+import { DAEMON_SIDECAR_PATHS, isDaemonSidecarPath, isRunRoot, markdownSurfaces, stripRuntimeBlock } from './prose.js';
 import { outcomesFor } from '../factory/flow.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -629,15 +629,19 @@ test('column and actor briefs point at the shared rules and keep one home', () =
     'human_reply points at the shared waiting rule instead of restating it');
 });
 
-test('the shared brief owns the shared in-place checkout and daemon sidecar rules', () => {
+test('the shared brief owns the checkout modes and daemon sidecar rules', () => {
   const shared = norm(read('factory/agents/_shared.md'));
-  assert.match(shared, /## Shared in-place checkouts/);
+  assert.match(shared, /## Checkout modes/);
   assert.match(shared,
-    /A factory run works in the current directory[\s\S]*shared in-place checkout[\s\S]*Never run `multica repo checkout`[\s\S]*nested checkout inside the shared in-place checkout/);
-  assert.match(shared, /platform runtime brief's repository checkout instruction does not apply/);
+    /one of two checkout modes[\s\S]*starts inside the project repository checkout[\s\S]*shared in-place checkout[\s\S]*Work in the current directory[\s\S]*never run `multica repo checkout`[\s\S]*nested checkout inside the shared in-place checkout/);
+  assert.match(shared,
+    /starts in a managed task workdir[\s\S]*no repository[\s\S]*Run `multica repo checkout <project repository url>` first[\s\S]*Use the `resources\[\]\.resource_ref\.url` field where `resources\[\]\.resource_type` is `github_repo` for the project repository, found in `\.multica\/project\/resources\.json`[\s\S]*repository-named subdirectory[\s\S]*agent\/<seat>\/<taskhash>[\s\S]*Work in the checked-out repository directory/);
+  assert.match(shared, /platform runtime brief's repository checkout instruction/);
   for (const path of DAEMON_SIDECAR_PATHS) {
     assert.ok(shared.includes(`\`${path}\``), `shared brief names daemon sidecar path ${path}`);
   }
+  assert.match(shared,
+    /Daemon sidecars stay out of every commit and PR diff in both checkout modes[\s\S]*daemon injects them into the run root and later removes them/);
   assert.match(shared,
     /`\.multica\/`[\s\S]*provider skill paths `\.pi\/skills\/`[\s\S]*`\.claude\/skills\/`[\s\S]*auto-managed `MULTICA-RUNTIME` block appended to `AGENTS\.md`/);
   assert.match(shared,
@@ -646,35 +650,43 @@ test('the shared brief owns the shared in-place checkout and daemon sidecar rule
     /`git commit -a`, `git commit -am` or `git commit --all`[\s\S]*commit every tracked modification[\s\S]*modified `AGENTS\.md`[\s\S]*daemon sidecar[\s\S]*`git diff --cached` check/);
   assert.match(shared,
     /daemon sidecar modifies a tracked file such as `AGENTS\.md`[\s\S]*`git diff --cached` contains no daemon sidecar/);
-  assert.match(shared, /Never commit, stash, reset, clean, switch over or discard that work/);
-  assert.match(shared, /Take or switch the ticket branch under the `triage` column's branch procedure/);
+  assert.match(shared,
+    /A project repository checkout can hold work that is not the ticket's[\s\S]*Never commit, stash, reset, clean, switch over or discard that work[\s\S]*Take or switch the ticket branch under the `triage` column's branch procedure in the checked-out repository directory/);
   const rawShared = read('factory/agents/_shared.md');
   const vocab = rawShared.slice(rawShared.indexOf('## Vocabulary'));
   assert.match(vocab,
     /^\| shared in-place checkout \|[^\n]*current directory[^\n]*never runs `multica repo checkout`[^\n]*\| shared tree, shared workdir \|$/m);
   assert.match(vocab,
-    /^\| daemon sidecar \|[^\n]*`\.multica\/`[^\n]*`\.pi\/skills\/`[^\n]*`\.claude\/skills\/`[^\n]*`MULTICA-RUNTIME`[^\n]*never adds, commits, edits, deletes or reverts it/m);
+    /^\| managed task workdir \|[^\n]*no repository[^\n]*`multica repo checkout <project repository url>`[^\n]*checked-out repository directory[^\n]*\| task directory, sandbox workdir \|$/m);
+  assert.match(vocab,
+    /^\| daemon sidecar \|[^\n]*run root[^\n]*shared in-place checkout[^\n]*managed task workdir[^\n]*`\.multica\/`[^\n]*`\.pi\/skills\/`[^\n]*`\.claude\/skills\/`[^\n]*`MULTICA-RUNTIME`[^\n]*never adds, commits, edits, deletes or reverts it/m);
   const daemonRow = vocab.split('\n').find(line => line.startsWith('| daemon sidecar |')) ?? '';
   for (const path of DAEMON_SIDECAR_PATHS) {
     assert.ok(daemonRow.includes(`\`${path}\``), `daemon sidecar row names ${path}`);
   }
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     const text = norm(read(file));
+    assert.match(text, /checkout modes/i, `${file}: names both checkout modes`);
     assert.match(text, /shared in-place checkout/i, `${file}: names the shared in-place checkout`);
-    assert.match(text, /shared brief's `## Shared in-place checkouts` rule/,
-      `${file}: points at the shared brief's shared in-place checkout rule instead of restating it`);
+    assert.match(text, /managed task workdir/i, `${file}: names the managed task workdir`);
+    assert.match(text, /shared brief's `## Checkout modes` rule/,
+      `${file}: points at the shared brief's checkout modes rule instead of restating it`);
+    assert.match(text, /run-root working-`AGENTS\.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock`/,
+      `${file}: describes stripRuntimeBlock with run-root wording`);
     assert.doesNotMatch(text, /\.multica\/|\.pi\/skills\/|origin\/main/,
-      `${file}: does not copy the shared in-place checkout rule's details`);
+      `${file}: does not copy the checkout modes rule's details`);
+    assert.doesNotMatch(text, /multica repo checkout|shared-checkout|\bshared checkout\b/i,
+      `${file}: does not copy conditional checkout commands or use a non-canonical term`);
   }
   assert.match(norm(read('AGENTS.md')),
-    /canonical factory rules live once[\s\S]*shared in-place checkouts/,
-    'AGENTS.md lists shared in-place checkouts in the universal-rule inventory');
+    /canonical factory rules live once[\s\S]*checkout modes/,
+    'AGENTS.md lists checkout modes in the universal-rule inventory');
   assert.match(norm(read('README.md')),
-    /canonical rules live once[\s\S]*shared in-place checkouts/,
-    'README.md lists shared in-place checkouts in the universal-rule inventory');
+    /canonical rules live once[\s\S]*checkout modes/,
+    'README.md lists checkout modes in the universal-rule inventory');
   assert.match(norm(read('factory/README.md')),
-    /## Where a rule lives[\s\S]*shared in-place checkouts/,
-    'factory/README.md lists shared in-place checkouts in the universal-rule inventory');
+    /## Where a rule lives[\s\S]*checkout modes/,
+    'factory/README.md lists checkout modes in the universal-rule inventory');
 });
 
 test('daemon sidecar paths are one documented root-level set and undocumented or tracked sidecar content is caught', t => {
@@ -721,22 +733,22 @@ test('daemon sidecar paths are one documented root-level set and undocumented or
   }
 });
 
-test('the runtime block stripper applies only to the working AGENTS.md of a shared in-place checkout', t => {
+test('the runtime block stripper applies only to the working AGENTS.md at a daemon run root', t => {
   const dir = mkdtempSync(join(tmpdir(), 'factory-runtime-block-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const runtime = '<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->\n## Runtime\n\nprivate task prose\n<!-- END MULTICA-RUNTIME -->\n';
   const content = `# repo\n\nTracked content.\n\n${runtime}`;
-  assert.equal(isSharedCheckout(dir), false);
+  assert.equal(isRunRoot(dir), false);
   assert.equal(stripRuntimeBlock(content, { root: dir, rel: 'AGENTS.md' }), content,
-    'a clean clone keeps the runtime block so a committed block fails checks');
+    'a checkout without the daemon run-root sidecar keeps the runtime block so a committed block fails checks');
   mkdirSync(join(dir, '.multica'));
-  assert.equal(isSharedCheckout(dir), true);
+  assert.equal(isRunRoot(dir), true);
   assert.equal(stripRuntimeBlock(content, { root: dir, rel: 'AGENTS.md' }).trim(),
-    '# repo\n\nTracked content.', 'the shared checkout AGENTS.md working copy drops the injected block');
+    '# repo\n\nTracked content.', 'the run-root AGENTS.md working copy drops the injected block');
   assert.equal(stripRuntimeBlock(content, { root: dir, rel: 'README.md' }), content,
     'the strip does not apply to other files');
   assert.equal(stripRuntimeBlock(content), content,
-    'the strip requires an explicit shared in-place checkout root and AGENTS.md path');
+    'the strip requires an explicit daemon run root and AGENTS.md path');
 });
 
 test('repository docs describe test helpers and plain-language coverage accurately', () => {
@@ -749,16 +761,18 @@ test('repository docs describe test helpers and plain-language coverage accurate
       `${file}: names the sidecar path matcher consumed by the config check`);
     assert.match(text, /config check uses only `isDaemonSidecarPath`/,
       `${file}: says the config check uses only the sidecar path matcher`);
-    assert.doesNotMatch(text, /shared-checkout/,
+    assert.doesNotMatch(text, /shared-checkout|\bshared checkout\b/i,
       `${file}: uses the canonical shared in-place checkout term`);
   }
 });
 
-test('triage fetches origin and cuts or switches the ticket branch in the shared in-place checkout without touching unrelated work', () => {
+test('triage fetches origin and cuts or switches the ticket branch in the checked-out repository without touching unrelated work', () => {
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage,
-    /shared brief's shared in-place checkout rule[\s\S]*work in the current directory[\s\S]*never run `multica repo checkout`/);
-  assert.match(triage, /Run `git fetch --prune origin`/);
+    /Follow the shared brief's `## Checkout modes` rule[\s\S]*checked-out repository directory/);
+  assert.doesNotMatch(triage, /multica repo checkout|managed task workdir|shared in-place checkout/,
+    'triage points at the shared checkout modes rule instead of restating the conditional');
+  assert.match(triage, /Run `git fetch --prune origin` in the checked-out repository directory/);
   assert.doesNotMatch(triage, /Run `git fetch origin`/, 'triage prunes stale remote-tracking refs');
   assert.match(triage,
     /Set the expected base ref to `origin\/main` for a root or integration parent ticket[\s\S]*`origin\/<parent-key>` for a child ticket/,
@@ -786,10 +800,10 @@ test('triage fetches origin and cuts or switches the ticket branch in the shared
     'triage verifies an existing local branch before switching and pushes only after it');
   assert.match(triage,
     /switching would overwrite or remove that work, leave it in place[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/);
-  assert.match(norm(read('factory/agents/triage.md')), /shared brief's shared in-place checkout rule/);
+  assert.match(norm(read('factory/agents/triage.md')), /shared brief's `## Checkout modes` rule/);
 });
 
-test('implement adds only ticket paths and never daemon sidecars to the Git index', () => {
+test('implement points at the checkout modes rule and adds only ticket paths and never daemon sidecars to the Git index', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   const column = norm(read('factory/columns/implement.md'));
   const actor = norm(read('factory/agents/implement.md'));
@@ -802,8 +816,11 @@ test('implement adds only ticket paths and never daemon sidecars to the Git inde
       `${file}: bans git commit -a, -am and --all`);
   }
   for (const [file, text] of [['factory/columns/implement.md', column], ['factory/agents/implement.md', actor]]) {
-    assert.match(text, /shared brief's shared in-place checkout rule[\s\S]*never run\s+`multica repo checkout`/i,
-      `${file}: avoids repo checkout`);
+    assert.match(text, /shared brief's `## Checkout modes` rule/i, `${file}: points at the checkout modes rule`);
+    assert.match(text, /ticket branch[\s\S]*`triage` column's branch procedure/i,
+      `${file}: switches to the ticket branch under the triage procedure`);
+    assert.doesNotMatch(text, /multica repo checkout|managed task workdir|shared in-place checkout/i,
+      `${file}: points at the shared checkout modes rule instead of restating the conditional`);
     assert.match(text, /never add or commit (?:a )?daemon sidecars?/i, `${file}: bans daemon sidecars in commits`);
     assert.match(text, /Add only the ticket's paths to the Git index/i, `${file}: adds explicit ticket paths`);
   }
@@ -813,11 +830,14 @@ test('implement adds only ticket paths and never daemon sidecars to the Git inde
   assert.match(column, /Do not commit, stash, reset, clean or discard work that is not the ticket's/);
 });
 
-test('the factory sync prompt works in the current directory without running repo checkout', () => {
+test('the factory sync prompt points at the checkout modes rule and handles both tag bootstraps without moving a shared in-place checkout', () => {
   const sync = norm(read('factory/sync.md'));
-  assert.doesNotMatch(sync, /Run `multica repo checkout|multica repo checkout https?:/);
-  assert.match(sync, /Work in the current directory[\s\S]*Never run `multica repo checkout`/);
-  assert.match(sync, /Run `git fetch --tags`/);
+  assert.match(sync, /shared brief's `## Checkout modes` rule/);
+  assert.match(sync,
+    /shared brief's `## Checkout modes` rule for the project repository `https:\/\/github\.com\/[^`]+\/multica-workspace`/);
+  assert.doesNotMatch(sync, /multica repo checkout|starts inside the project repository checkout|starts in a managed task workdir/,
+    'sync points at the shared checkout modes rule instead of restating the conditional');
+  assert.match(sync, /Run `git fetch --tags` in the checked-out repository directory/);
   assert.match(sync, /Select the highest `vMAJOR\.MINOR\.PATCH` tag into `tag`/);
   assert.match(sync, /Reject a tag that does not match `\^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$`/);
   assert.match(sync, /\[\[ "\$tag" =~ \^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$ \]\]/);
@@ -825,7 +845,8 @@ test('the factory sync prompt works in the current directory without running rep
     'the sync prompt rejects the previous weak unanchored tag pattern');
   assert.match(sync, /git show-ref --verify --quiet "refs\/tags\/\$tag"/);
   assert.match(sync, /Resolve the commit SHA into `sha`[\s\S]*git rev-parse --verify --quiet "refs\/tags\/\$tag\^\{commit\}"/);
-  assert.match(sync, /sync_root=\$\(mktemp -d "\$PWD\/\.factory-sync\.XXXXXX"\)[\s\S]*trap 'rm -rf -- "\$sync_root"' EXIT/,
+  assert.match(sync,
+    /In a shared in-place checkout[\s\S]*sync_root=\$\(mktemp -d "\$PWD\/\.factory-sync\.XXXXXX"\)[\s\S]*trap 'rm -rf -- "\$sync_root"' EXIT/,
     'the sync prompt guards temporary-directory cleanup with an EXIT trap in the same shell');
   assert.match(sync, /git archive "\$sha" \| tar -x -C "\$sync_root"/);
   assert.doesNotMatch(sync, /git archive "\$tag"/, 'the sync prompt archives the recorded commit SHA');
@@ -833,6 +854,9 @@ test('the factory sync prompt works in the current directory without running rep
   assert.match(sync, /The `\.gitignore` entry `\.factory-sync\.\*` keeps an interrupted run's temporary directory out of Git/);
   assert.doesNotMatch(sync, /leaves no file from it in Git/, 'the trap and ignore entry are separate facts');
   assert.match(sync, /Do not pull, check out or detach `main` or the shared in-place checkout/);
+  assert.match(sync,
+    /In a managed task workdir,[\s\S]*check out that exact tag detached[\s\S]*git checkout --detach "\$sha"[\s\S]*sync_root=\$PWD/,
+    'the managed task workdir restores the pre-#293 checkout-and-tag bootstrap');
   assert.match(sync, /node "\$sync_root\/factory\/sync\.js"/);
   assert.match(sync, /one shell session so `\$sync_root` stays set/,
     'the sync prompt keeps the temp path valid across its steps');
@@ -841,8 +865,8 @@ test('the factory sync prompt works in the current directory without running rep
   assert.match(read('.gitignore'), /^\.factory-sync\.\*$/m,
     'an interrupted sync temp directory is ignored by Git');
   assert.match(norm(read('factory/README.md')),
-    /`factory\/sync\.md` works in the current directory and exports the release tag tree to a temporary directory there instead of moving the shared in-place checkout/,
-    'factory/README.md states the sync temp directory location');
+    /`factory\/sync\.md` owns the sync prompt for both modes[\s\S]*exports the release tag tree to a temporary directory in a shared in-place checkout[\s\S]*checks out the release tag detached in a managed task workdir/,
+    'factory/README.md states the sync flow for both checkout modes');
 });
 
 test('the integration-parent rule has one canonical home, the integration-parent skill is the method and docs point at them', () => {
@@ -1026,7 +1050,7 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(agentsDoc, /tests\/config\.test\.js/);
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.match(norm(read(file)),
-      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence, the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting/,
+      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, checkout modes, guardrails and exact-head check evidence, the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting/,
       `${file}: carries the canonical-rules list with guardrails and exact-head check evidence`);
   }
 

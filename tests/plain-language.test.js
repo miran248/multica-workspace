@@ -63,7 +63,7 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     'AGENTS.md states no word cap or word-count method outside the rulebook');
 });
 
-test('markdown checks skip daemon sidecars and ignore the auto-managed runtime block', t => {
+test('markdown checks skip daemon sidecars and strip the runtime block at a daemon run root in both checkout modes', t => {
   const dir = mkdtempSync(join(tmpdir(), 'factory-sidecar-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, '.multica', 'project'), { recursive: true });
@@ -77,9 +77,30 @@ test('markdown checks skip daemon sidecars and ignore the auto-managed runtime b
   writeFileSync(join(dir, 'AGENTS.md'), `# repo\n\nTracked content.\n\n${runtime}`);
 
   assert.deepEqual(markdownSurfaces(dir).map(file => relative(dir, file).replaceAll('\\', '/')), ['AGENTS.md'],
-    'the walker skips daemon sidecar directories');
+    'a shared in-place checkout skips daemon sidecar directories');
   assert.equal(stripRuntimeBlock(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), { root: dir, rel: 'AGENTS.md' }).trim(),
-    '# repo\n\nTracked content.', 'the runtime block is removed before content checks');
+    '# repo\n\nTracked content.', 'the shared in-place checkout runtime block is removed before content checks');
+
+  const managed = mkdtempSync(join(tmpdir(), 'factory-managed-workdir-'));
+  t.after(() => rmSync(managed, { recursive: true, force: true }));
+  mkdirSync(join(managed, '.multica', 'project'), { recursive: true });
+  writeFileSync(join(managed, '.multica', 'project', 'resources.json'), '{}');
+  mkdirSync(join(managed, '.pi', 'skills', 'demo'), { recursive: true });
+  writeFileSync(join(managed, '.pi', 'skills', 'demo', 'SKILL.md'), '# injected skill\n');
+  writeFileSync(join(managed, 'AGENTS.md'), `# task workdir\n\n${runtime}`);
+  const repo = join(managed, 'multica-workspace');
+  mkdirSync(repo);
+  writeFileSync(join(repo, 'AGENTS.md'), '# repo\n\nTracked content.\n');
+  writeFileSync(join(repo, 'README.md'), '# repo readme\n');
+  assert.deepEqual(markdownSurfaces(managed).map(file => relative(managed, file).replaceAll('\\', '/')),
+    ['AGENTS.md', 'multica-workspace/AGENTS.md', 'multica-workspace/README.md'],
+    'a managed task workdir skips root daemon sidecars and scans the run-root and checked-out repository markdown');
+  assert.equal(stripRuntimeBlock(readFileSync(join(managed, 'AGENTS.md'), 'utf8'), { root: managed, rel: 'AGENTS.md' }).trim(),
+    '# task workdir', 'the managed task workdir run-root AGENTS.md drops the injected runtime block');
+  assert.deepEqual(markdownSurfaces(repo).map(file => relative(repo, file).replaceAll('\\', '/')),
+    ['AGENTS.md', 'README.md'], 'the checked-out repository directory scans repository markdown');
+  assert.equal(stripRuntimeBlock(readFileSync(join(repo, 'AGENTS.md'), 'utf8'), { root: repo, rel: 'AGENTS.md' }),
+    '# repo\n\nTracked content.\n', 'the checked-out repository directory keeps ordinary repository AGENTS.md content');
 });
 
 test('markdown surfaces use one recursive walker over every markdown file except CHANGELOG.md', () => {
