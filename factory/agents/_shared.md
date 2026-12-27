@@ -676,7 +676,9 @@ Merging the base into the ticket's own branch to pick up drift or resolve a conf
 It never rewrites history.
 
 Name a ticket with a real link, never a bare key or inline code, because code spans are inert.
-In ticket comments and ticket bodies use the Multica mention `[MIR-123](mention://issue/<issue-id>)`.
+In ticket comments, ticket bodies and direct chat replies use the Multica mention
+`[MIR-123](mention://issue/<issue-id>)`.
+A direct chat reply never uses a bare key, inline code or workspace URL for a ticket.
 Take the id from `multica issue get <key> --compact --fields id,identifier --output json`.
 It renders a chip and starts nothing.
 In pull request bodies and any text read on GitHub use the workspace URL
@@ -877,7 +879,7 @@ Never coin a second word in a brief or comment.
 | runtime / provider | the Multica runtime and its provider: `pi` for sandboxed actors, `dsh` host runtime with computer-use for `general`, `host` and `rollout` | executor |
 | model / thinking level / concurrency cap | the actor's settings: model id, `thinking_level` (`low`, `high`, `max`) and `max_concurrent_tasks` (1–50) | effort |
 | catalogue skill / factory-local skill | either a skill shipped in `skills/` with provenance in `skills/manifest.json` and `NOTICE`, or one in `factory/skills/` | plugin |
-| mention link / real link | in Multica `[MIR-1](mention://issue/<id>)`; on GitHub `<app-url>/<slug>/issues/MIR-1`. A commit subject, PR title and branch carry the bare key, and the commit subject and PR title follow the commit and PR title convention. | — |
+| mention link / real link | in Multica ticket comments, ticket bodies and direct chat replies `[MIR-1](mention://issue/<id>)`; in pull request bodies and text read on GitHub `<app-url>/<slug>/issues/MIR-1`. A commit subject, PR title and branch carry the bare key, and the commit subject and PR title follow the commit and PR title convention. | — |
 | baseline | the frozen pair of normalized digests in `## Baseline` over the agreed `## Request` and `## Decisions`, and later `## Plan` and `## Acceptance`; `just baseline check <ticket>` verifies the chain | spec freeze |
 | amendment | one `A-n` row in `## Amendments` recording a post-go spec change, its reason, pair, material flag, human approval or none, and new digest; material rows pause through the waiting rule to `human_reply` | spec tweak |
 | acceptance criterion | one immutable `AC-n` row in `## Acceptance` naming the criterion and its exact proving check or `inspect: <what and where>` clause | acceptance item |

@@ -338,6 +338,23 @@ test('the shared brief looks up mention IDs with a compact field projection', ()
   }
 });
 
+test('the shared brief uses the Multica mention for tickets in direct chat replies', () => {
+  const runConduct = norm(sectionOf(read('factory/agents/_shared.md'), 'Run conduct'));
+  assert.match(runConduct,
+    /Name a ticket with a real link, never a bare key or inline code/);
+  assert.match(runConduct,
+    /In ticket comments, ticket bodies and direct chat replies use the Multica mention `\[MIR-123\]\(mention:\/\/issue\/<issue-id>\)`/);
+  assert.match(runConduct,
+    /A direct chat reply never uses a bare key, inline code or workspace URL for a ticket/);
+  assert.match(runConduct,
+    /In pull request bodies and any text read on GitHub use the workspace URL `\[MIR-123\]\(<app-url>\/<workspace-slug>\/issues\/MIR-123\)`/);
+  assert.match(runConduct,
+    /A commit subject, PR title or branch carries the bare key/);
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared,
+    /\| mention link \/ real link \| in Multica ticket comments, ticket bodies and direct chat replies `\[MIR-1\]\(mention:\/\/issue\/<id>\)`; in pull request bodies and text read on GitHub `<app-url>\/<slug>\/issues\/MIR-1`\. A commit subject, PR title and branch carry the bare key/);
+});
+
 test('the shared brief carries the CodeGraph, hygiene and current-state rules', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared, /`codegraph` MCP server when it is bound[\s\S]*`codegraph` CLI only where MCP is unavailable/);
