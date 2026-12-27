@@ -63,7 +63,7 @@ test('the plain-language rulebook has one home and the docs point at it', () => 
     'AGENTS.md states no word cap or word-count method outside the rulebook');
 });
 
-test('markdown checks skip daemon sidecars and ignore the auto-managed runtime block in both checkout modes', t => {
+test('markdown checks skip daemon sidecars and strip the runtime block at a daemon run root in both checkout modes', t => {
   const dir = mkdtempSync(join(tmpdir(), 'factory-sidecar-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, '.multica', 'project'), { recursive: true });
@@ -92,10 +92,15 @@ test('markdown checks skip daemon sidecars and ignore the auto-managed runtime b
   mkdirSync(repo);
   writeFileSync(join(repo, 'AGENTS.md'), '# repo\n\nTracked content.\n');
   writeFileSync(join(repo, 'README.md'), '# repo readme\n');
+  assert.deepEqual(markdownSurfaces(managed).map(file => relative(managed, file).replaceAll('\\', '/')),
+    ['AGENTS.md', 'multica-workspace/AGENTS.md', 'multica-workspace/README.md'],
+    'a managed task workdir skips root daemon sidecars and scans the run-root and checked-out repository markdown');
+  assert.equal(stripRuntimeBlock(readFileSync(join(managed, 'AGENTS.md'), 'utf8'), { root: managed, rel: 'AGENTS.md' }).trim(),
+    '# task workdir', 'the managed task workdir run-root AGENTS.md drops the injected runtime block');
   assert.deepEqual(markdownSurfaces(repo).map(file => relative(repo, file).replaceAll('\\', '/')),
-    ['AGENTS.md', 'README.md'], 'a managed task workdir scans only the checked-out repository directory');
+    ['AGENTS.md', 'README.md'], 'the checked-out repository directory scans repository markdown');
   assert.equal(stripRuntimeBlock(readFileSync(join(repo, 'AGENTS.md'), 'utf8'), { root: repo, rel: 'AGENTS.md' }),
-    '# repo\n\nTracked content.\n', 'a managed task workdir repository keeps ordinary AGENTS.md content');
+    '# repo\n\nTracked content.\n', 'the checked-out repository directory keeps ordinary repository AGENTS.md content');
 });
 
 test('markdown surfaces use one recursive walker over every markdown file except CHANGELOG.md', () => {

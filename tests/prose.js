@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-/** Documented daemon sidecar paths relative to a shared in-place checkout root. */
+/** Documented daemon sidecar paths relative to a daemon run root. */
 export const DAEMON_SIDECAR_PATHS = Object.freeze([
   '.multica/',
   '.pi/skills/',
@@ -18,19 +18,19 @@ export function isDaemonSidecarPath(relPath) {
   return DAEMON_SIDECAR_PATHS.some(prefix => posix === prefix.slice(0, -1) || posix.startsWith(prefix));
 }
 
-/** A shared in-place checkout carries the daemon's `.multica/` sidecar at its root. */
-export function isSharedCheckout(root) {
+/** A daemon run root in either checkout mode carries the daemon's `.multica/` sidecar at its root. */
+export function isRunRoot(root) {
   return existsSync(join(root, '.multica'));
 }
 
 /**
- * Remove the auto-managed MULTICA-RUNTIME block only from the working AGENTS.md of a shared
- * in-place checkout. Anywhere else the block is ordinary content, and tests/consistency.test.js
- * rejects a committed or staged block marker in AGENTS.md.
+ * Remove the auto-managed MULTICA-RUNTIME block only from the working AGENTS.md of a daemon run
+ * root in either checkout mode. Anywhere else the block is ordinary content, and
+ * tests/consistency.test.js rejects a committed or staged block marker in AGENTS.md.
  */
 export function stripRuntimeBlock(text, { root, rel } = {}) {
   const posix = String(rel ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
-  if (!root || posix !== 'AGENTS.md' || !isSharedCheckout(root)) return text;
+  if (!root || posix !== 'AGENTS.md' || !isRunRoot(root)) return text;
   return text.replace(/\r?\n?<!-- BEGIN MULTICA-RUNTIME[\s\S]*?<!-- END MULTICA-RUNTIME -->\r?\n?/g, '');
 }
 

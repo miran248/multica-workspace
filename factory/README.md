@@ -172,9 +172,9 @@ It puts deterministic mechanisms before prompting and requires exact-head check 
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
 `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
-root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
-working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
-reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the run-root working-`AGENTS.md`
+`MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose reader
+`readScriptProse`. The plain-language and glossary checks use the walker, stripper and
 script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
 config check uses only `isDaemonSidecarPath`.
 
@@ -353,11 +353,11 @@ can request.
 ## Checkout modes
 
 The shared brief's `## Checkout modes` rule is canonical.
-The `triage` column brief owns the branch procedure, and `factory/sync.md` owns the sync prompt.
-`factory/sync.md` works in the current directory in a shared in-place checkout and exports the
-release tag tree to a temporary directory there instead of moving the shared checkout.
-In a managed task workdir it runs `multica repo checkout` and checks out the release tag detached
-in the checked-out repository directory.
+A run works in either a shared in-place checkout or a managed task workdir.
+The `triage` column brief owns the branch procedure.
+`factory/sync.md` owns the sync prompt for both modes: it exports the release tag tree to a
+temporary directory in a shared in-place checkout and checks out the release tag detached in a
+managed task workdir.
 
 ## Usage
 

@@ -724,13 +724,14 @@ the project checkout.
 
 When the run starts in a managed task workdir, the current directory is the daemon run directory
 with the runtime `AGENTS.md`, `.multica/` and provider skill sidecars and no repository.
-Run `multica repo checkout <project repository url>` for the project repository first.
+Run `multica repo checkout <project repository url>` for the project repository first, using the
+project repository URL from the project resource (`github_repo` in `.multica/project/resources.json`).
 It creates a checkout in a repository-named subdirectory such as `multica-workspace/` on a branch
 such as `agent/<seat>/<taskhash>`.
 Work in the checked-out repository directory from then on.
 The platform runtime brief's repository checkout instruction applies to that mode.
 
-In both checkout modes, a daemon sidecar stays out of every commit and PR diff.
+Daemon sidecars stay out of every commit and PR diff in both checkout modes.
 The daemon injects them into the run root and later removes them.
 They are `.multica/`, the provider skill paths `.pi/skills/`, `.claude/skills/`, `.codex/skills/`,
 `.cursor/skills/`, `.gemini/skills/` and `.opencode/skills/`, and the auto-managed

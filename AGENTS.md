@@ -116,9 +116,8 @@ runtime-block stripping and the no-certification rule.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
   `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
-  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
-  working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
-  reader `readScriptProse`.
+  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the run-root working-`AGENTS.md`
+  `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose reader `readScriptProse`.
   The plain-language and glossary checks use the walker, stripper and script-prose reader.
   The consistency check uses the walker, stripper and sidecar matcher.
   The config check uses only `isDaemonSidecarPath`.
@@ -199,9 +198,8 @@ runtime-block stripping and the no-certification rule.
   An epic is a planning unit in the destination hierarchy; an integration parent is the change
   ticket that integrates its child tickets.
 - Repository checkout modes follow the shared brief's `## Checkout modes` rule in
-  [factory/agents/_shared.md](factory/agents/_shared.md): a shared in-place checkout works in place
-  without `multica repo checkout` and a managed task workdir runs `multica repo checkout` and works
-  in the checked-out repository directory. The `triage` column brief owns the branch procedure and
+  [factory/agents/_shared.md](factory/agents/_shared.md). A run works in either a shared in-place
+  checkout or a managed task workdir. The `triage` column brief owns the branch procedure and
   `factory/sync.md` owns the sync prompt.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question

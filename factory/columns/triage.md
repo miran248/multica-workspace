@@ -29,12 +29,8 @@ The shared brief's field-revision rule governs later revisions and human overrid
 
 ## 3. Cut and push the branch
 
-Follow the shared brief's checkout modes rule.
-When the run starts inside the project repository checkout, that directory is a shared in-place
-checkout: work in the current directory and never run `multica repo checkout`.
-Otherwise the run starts in a managed task workdir: run
-`multica repo checkout <project repository url>` for the project repository and work in the
-checked-out repository directory it names.
+Follow the shared brief's `## Checkout modes` rule, then run the branch procedure below in the
+checked-out repository directory.
 Never commit, stash, reset, clean or discard work that is not the ticket's.
 If switching would overwrite or remove that work, leave it in place, post a comment naming the
 paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.

@@ -84,9 +84,8 @@ and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 
 Repository checkout modes follow the shared brief's `## Checkout modes` rule in
-[`factory/agents/_shared.md`](factory/agents/_shared.md): a shared in-place checkout works in place
-without `multica repo checkout`, and a managed task workdir runs `multica repo checkout` and works
-in the checked-out repository directory. The `triage` column brief owns the branch procedure and
+[`factory/agents/_shared.md`](factory/agents/_shared.md). A run works in either a shared in-place
+checkout or a managed task workdir. The `triage` column brief owns the branch procedure and
 `factory/sync.md` owns the sync prompt.
 
 Agents name outcome tokens and use `just route` and `just wake`.
@@ -234,9 +233,9 @@ It waits for their reports before deciding.
   files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
   declaration file sets.
   `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
-  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
-  working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
-  reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the run-root working-`AGENTS.md`
+  `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose reader
+  `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
   script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
   config check uses only `isDaemonSidecarPath`.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,

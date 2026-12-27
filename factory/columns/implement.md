@@ -1,9 +1,7 @@
 ## Before you start
 
 Work only on the ticket's branch, named exactly the ticket key and cut at intake.
-Follow the shared brief's checkout modes rule: in a shared in-place checkout work in the current
-directory and never run `multica repo checkout`; in a managed task workdir run
-`multica repo checkout <project repository url>` and work in the checked-out repository directory.
+Follow the shared brief's `## Checkout modes` rule for the project repository checkout.
 Switch to the ticket branch under the `triage` column's branch procedure when the checkout is not
 on it.
 Never add or commit a daemon sidecar.
