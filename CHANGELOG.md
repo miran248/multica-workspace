@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.8.1](https://github.com/miran248/multica-workspace/compare/v2.8.0...v2.8.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **factory:** read agent instructions for sync convergence, MIR-978 ([#296](https://github.com/miran248/multica-workspace/issues/296)) ([35a0e8e](https://github.com/miran248/multica-workspace/commit/35a0e8ed47152da066219bbed4eed995f538e31c))
+
+
+### Documentation
+
+* **factory:** state ticket mention form for direct chat replies, MIR-979 ([#297](https://github.com/miran248/multica-workspace/issues/297)) ([69b19e1](https://github.com/miran248/multica-workspace/commit/69b19e163b0bee8cbee4395dc3ee9a8abd6938cc))
+
 ## [2.8.0](https://github.com/miran248/multica-workspace/compare/v2.7.0...v2.8.0) (2026-12-27)
 
 
