@@ -189,7 +189,7 @@ function fixture(t) {
       { id: 'ag-old-planner', name: 'planner', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
       { id: 'ag-old-impl', name: 'implementer', instructions: 'old', description: 'old', runtime_id: 'rt-pi', model: '', thinking_level: '', permission_mode: 'private', invocation_targets: [], skills: [], archived_at: null },
     ],
-    statuses: [],
+    statuses: [{ id: 'st-blocked', key: 'blocked', name: 'Blocked', category: 'backlog', color: '#64748b', icon: 'circle' }],
     mcp_servers: [{ id: 'mcp-codegraph', name: 'codegraph', transport: 'stdio' }],
     agent_mcp: {},
     skills: LEGACY_SKILLS.map((name, i) => ({ id: `sk-old-${i + 1}`, name, description: 'legacy', content: 'legacy', revision: 1 })),
@@ -491,9 +491,16 @@ test('factory sync removes Change statuses from the Default workflow and keeps i
   });
   writeFileSync(f.statePath, JSON.stringify(seeded, null, 2));
 
+  const before = f.state();
   const plan = f.run([]);
   assert.ok(plan.operations.some(op => op.startsWith('workflow update Default: steps ')));
+  assert.ok(plan.operations.some(op => op.startsWith('workflow create Change')));
+  assert.ok(!plan.operations.some(op => /status (?:create|update) blocked/.test(op)),
+    'the built-in blocked status is not touched');
+  assert.ok(!plan.operations.some(op => /blocked/.test(op) && !op.startsWith('workflow update Default')),
+    'no declaration change targets the removed blocked workflow step');
   assert.ok(f.state().workflows.find(w => w.name === 'Default').steps.some(st => st.status_key === 'triage'));
+  assert.deepEqual(f.state().statuses, before.statuses, 'dry run writes nothing');
 
   f.run(['--apply']);
   f.mcpAssign();
@@ -504,7 +511,45 @@ test('factory sync removes Change statuses from the Default workflow and keeps i
   for (const key of CHANGE_KEYS) assert.ok(!keys.includes(key), `Default still carries ${key}`);
   assert.deepEqual(keys, ['backlog', 'todo', 'in_progress', 'in_review', 'awaiting_merge', 'blocked', 'done', 'cancelled']);
   assert.deepEqual(def.steps.find(st => st.status_key === 'in_progress'), defaultStep);
+  assert.deepEqual(s.statuses.find(st => st.key === 'blocked'), before.statuses.find(st => st.key === 'blocked'),
+    'the built-in blocked status stays untouched in the workspace catalog');
   const change = s.workflows.find(w => w.name === 'Change');
   assert.deepEqual(change.steps.map(st => st.status_key), ALL_COLUMN_KEYS);
+  assert.ok(!change.steps.some(st => st.status_key === 'blocked'),
+    'the Change workflow carries no blocked step');
   assert.deepEqual(f.run([]).operations, []);
+});
+
+test('factory sync dry run removes only the blocked Change workflow step and converges on repeat', t => {
+  const f = fixture(t);
+  f.run(['--apply']);
+  f.mcpAssign();
+  const seeded = f.state();
+  const change = seeded.workflows.find(w => w.name === 'Change');
+  const blockedIndex = change.steps.findIndex(st => st.status_key === 'human_reply') + 1;
+  change.steps.splice(blockedIndex, 0, {
+    status_key: 'blocked', handler: { type: 'none' }, instructions: '',
+    route_by_instructions: false, next_status_key: null,
+  });
+  const blockedStatus = seeded.statuses.find(st => st.key === 'blocked');
+  const defaultKeys = seeded.workflows.find(w => w.name === 'Default').steps.map(st => st.status_key);
+  writeFileSync(f.statePath, JSON.stringify(seeded, null, 2));
+
+  const plan = f.run([]);
+  assert.deepEqual(plan.operations,
+    ['workflow update Change: steps ' + change.steps.map(st => st.status_key).join(',') +
+      ' -> ' + ALL_COLUMN_KEYS.join(',')],
+    'the dry run reports only the intended Change workflow step removal');
+  assert.deepEqual(f.state().statuses.find(st => st.key === 'blocked'), blockedStatus,
+    'the dry run leaves the built-in blocked status untouched');
+  assert.deepEqual(f.state().workflows.find(w => w.name === 'Default').steps.map(st => st.status_key), defaultKeys,
+    'the dry run leaves the Default workflow untouched');
+
+  f.run(['--apply']);
+  const applied = f.state().workflows.find(w => w.name === 'Change');
+  assert.deepEqual(applied.steps.map(st => st.status_key), ALL_COLUMN_KEYS);
+  assert.ok(!applied.steps.some(st => st.status_key === 'blocked'));
+  assert.deepEqual(f.state().statuses.find(st => st.key === 'blocked'), blockedStatus,
+    'apply leaves the built-in blocked status untouched');
+  assert.deepEqual(f.run([]).operations, [], 'a repeated dry run is a no-op');
 });

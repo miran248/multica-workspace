@@ -83,27 +83,31 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   The check verifies the normalized SHA-256 digest chain, amendment rows and acceptance criteria,
   and fails closed with the offending section or row.
 
-  It reads live child links and refuses an integration parent advancing to review or merge while any
-  child is open.
+  It reads live child links and refuses an integration parent advancing to review, verify, merge or
+  closure while any child is open.
   A child ticket's merge closes the child at `done` there rather than substituting rollout.
   The route refuses a missing, incomplete or ambiguous `## Fields` block and any missing required
   field; an absent `merge` defaults to `agent`.
   It reads return blocks fence-aware with a status-scoped return token: `host-returned`,
-  `reply-returned`, `unblocked` and `human-request-returned`.
+  `reply-returned` and `human-request-returned`.
+  A `## Blocked` wait marker carries no `return:` line and no route.
   It validates the return column and reapplies field substitution.
   The validated `just field <ticket> set <key> <value> --reason <text>` writer updates the live
   fields block with an escaped one-line reason.
 
   The pure `desiredWakeups` table behind the wakeup reconciler `just wake <ticket>` creates missing
   factory-owned rules and updates drifted ones.
+  It derives the guard and PR watcher rules only, not child or blocker relation wakeup rules.
+  The reconciler recognizes legacy `children-done` and `issue-done:*` rows as factory-owned and
+  deletes them on the next `just wake` or `just route`.
 
   It removes expiry drift, respects circuit-breaker pauses and re-arms drifted watcher pauses.
   It deletes duplicates and stale rules, reads back, and is a no-op on a second run.
   Only the reconciler's known rule names are factory-owned.
   The failure guard is the `guard` row, and `just guard <ticket-id>` stays its alias.
   Every generated instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header.
-  The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure
-  routes are canonical in [`agents/_shared.md`](agents/_shared.md).
+  The persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict
+  and closure routes are canonical in [`agents/_shared.md`](agents/_shared.md).
 - `ops.js` is the canonical retry comment operation behind `just retry`.
   It mentions the current agent assignee.
   Its default marker is `[factory-guard:<status key>]` and its default message is
@@ -111,7 +115,11 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   It accepts optional `--marker`, `--message` and `--parent <comment-id>` to override the marker or
   message or reply under that comment thread.
   It refuses a non-agent assignee, and `guard` delegates to the guard row of the wakeup reconciler.
-  It stays inside Multica CLI 0.17.0's workdir-only file rule.
+  The canonical guard instruction uses `multica issue wakeup checkin` only in its active-run
+  no-action branch when the run's `[WAKEUP]` block offers the exact command, and otherwise re-arms
+  and posts one short comment; condition rules and branches a person must act on never call
+  check-in.
+  It stays inside Multica CLI 0.17.4's workdir-only file rule.
   `retry` writes its comment body to a unique temporary file under the current working directory and
   removes it afterward.
 
@@ -140,14 +148,20 @@ Run `npm test` and `just baseline check <ticket>` at the exact head.
 The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-PR and relation watchers and stopping and waiting.
-Column and actor briefs point at the shared brief's persistent PR and relation watcher rule.
+PR watchers and native relation wakeups, and stopping and waiting.
+Column and actor briefs point at the shared brief's
+`Persistent PR watchers and native relation wakeups` rule.
 
 Briefs name outcome tokens and use `just route`, `just field` and `just wake`.
 They never type status keys or raw wakeup commands.
 `flow.js` owns the route table and wakeup reconciler.
 The shared brief's run-authority table says whether a generated wakeup replaces or re-runs the
 column brief.
+
+The Change workflow has no `blocked` step and the route table has no `blocked` outcome or
+`unblocked` return.
+Child, blocker and relation waits follow the shared brief's child and dependency wakeup rule.
+The failure guard's check-in branch follows its canonical instruction and the guard paragraph above.
 
 ## Guardrails and check evidence
 
@@ -222,8 +236,10 @@ A step that pauses for a human answer writes the `## Waiting` block with the pen
 `return: <column key>` in the ticket body.
 
 It then routes the ticket to `human_reply`, a member-handled idling column.
-Platform agent question cards posted with `multica issue question ask` (the platform daemon's
-`### Asking for a decision` guidance in Multica 0.17.0) are scoped out of the factory briefs for now.
+Platform agent question cards posted with `multica issue question ask` are scoped out of the factory
+briefs for now by human decision.
+The pinned Multica CLI is 0.17.4 and already ships `multica issue question ask`, and the daemon
+injects `### Asking for a decision` guidance.
 The shared brief's waiting rule is the one rule that says so, and the column and actor briefs point
 at it.
 Switching the factory to platform-native question cards is a human decision for later.
@@ -233,16 +249,15 @@ Switching the factory to platform-native question cards is a human decision for 
 | Waiting state and status handling | The ticket is routed to `human_reply`; the status change reassigns it to that column's member handler and leaves it waiting on the board as a member-handled idling column, with the pending item recorded in the ticket body's `## Waiting` block. The agent ends its turn after routing. | The question card is the run's reply in the issue thread; the ticket's status, column and assignee stay unchanged, so nothing on the board marks it as waiting beyond the open question card. The agent ends its turn after posting the question card. |
 | Notification | Entering `human_reply` produces the normal status-change and reassignment inbox notifications; the pending item is readable in the ticket body. | The question card is the run's thread reply under the same parent the reply would use and is the open waiting marker; there is no status or assignment change to notify. |
 | Answer delivery and wakeup | The human replies by comment or moves the ticket directly; that activity activates the idling ticket, and the woken actor records the decision in the ticket body and routes it back to `return:`. The reply is free-form prose the actor must interpret. | The person answers the question card by picking options or writing an answer and submits once (first answer wins); the answer arrives as a reply under the question and starts the next run automatically, naming each question title and chosen option id/label or `Other`. A plain reply under the question is discussion only; only someone who may start the agent can answer, and a deleted answer reopens the question. Questions and answers cannot be edited. |
-| Routing | `return: <column key>` in the `## Waiting` block tells the woken actor where to route the ticket after recording the decision; routing to `human_reply` is the agent's move and the human may move it back directly. | No status change or route is written while waiting; the next run starts from the answer in the ticket's current column, so no `return:` key is needed. The platform guidance lets a question card replace a `blocked` route when the missing piece is the decision. |
-| Sandbox CLI prerequisite | Uses status, comment and body-edit commands already in the pinned Multica CLI 0.16.0. | Needs `multica issue question ask`, which the pinned sandbox image's Multica CLI 0.16.0 does not have (`multica issue` has no `question` subcommand), while the 0.17.0 daemon already injects `### Asking for a decision` guidance. |
+| Routing | `return: <column key>` in the `## Waiting` block tells the woken actor where to route the ticket after recording the decision; routing to `human_reply` is the agent's move and the human may move it back directly. | No status change or route is written while waiting; the next run starts from the answer in the ticket's current column, so no `return:` key is needed. The platform guidance lets a question card replace a pending human decision without a route. |
+| Sandbox CLI prerequisite | Uses status, comment and body-edit commands in the pinned Multica CLI 0.17.4. | `multica issue question ask` ships in the pinned Multica CLI 0.17.4, and the daemon injects `### Asking for a decision` guidance. The switch stays deferred by human decision, not by the CLI pin. |
 
 What a later switch to platform-native question cards would require:
 
 - A human decision to switch; this repository keeps the `human_reply` flow until then.
-- Bumping the sandbox image's Multica CLI pin from 0.16.0 to a release that ships
-  `multica issue question ask`.
-  That is 0.17.0 or newer, and the command must be verified in every runtime factory actors use.
-  Then the installed CLI matches the daemon-injected `### Asking for a decision` guidance.
+- Confirming `multica issue question ask` in every runtime factory actors use.
+  The pinned Multica CLI 0.17.4 already ships it, and the daemon injects the
+  `### Asking for a decision` guidance.
 - Replacing the shared brief's waiting rule and its column and actor pointers with the platform
   question card procedure.
   The procedure posts `multica issue question ask` under the same parent reply, with one question

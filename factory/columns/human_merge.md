@@ -15,7 +15,7 @@ A woken actor on activity here records the decision and routes with
 `just route <this-ticket-id> <outcome>`.
 Use `approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the
 human, `cancel` when the human cancels, or `head-mismatch` on an already-merged head mismatch.
-The shared brief's persistent PR and relation watcher rule applies while the ticket waits here.
+The shared brief's persistent PR watcher rule and native relation wakeups apply while the ticket waits here.
 `pr-conflicts` can route the ticket back to implement with the conflict route.
 `pr-merged` continues the ticket on a direct PR merge even while it waits here.
 

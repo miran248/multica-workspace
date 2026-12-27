@@ -34,8 +34,8 @@ That split follows the shared brief's integration-parent rule and the `integrati
 If you pause for that answer, use the shared brief's waiting rule and route with
 `just route <this-ticket-id> wait`.
 Use the shared brief's child and dependency wakeup rule to create the linked split.
-Then park this ticket with the shared brief's `## Blocked` block with `return: implement` and
-`just route <this-ticket-id> blocked`.
+Then record a `## Blocked` wait marker naming the child in this ticket's body and leave the ticket
+in its current column for its assignee.
 
 Do not code.
 When the plan is complete, route with `just route <this-ticket-id> complete`.

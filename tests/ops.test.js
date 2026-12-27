@@ -244,7 +244,7 @@ test('retry defaults to the canonical guard marker from the status key and refus
   assert.equal(member.state().comments.length, 0, 'no comment is posted for a non-agent assignee');
 });
 
-test('guard and retry stay inside the current workdir and clean up temporary files under CLI 0.17.0', t => {
+test('guard and retry stay inside the current workdir and clean up temporary files under CLI 0.17.4', t => {
   const f = fixture(t);
   f.run(['guard', 't-1']);
   let s = f.state();
