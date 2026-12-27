@@ -635,15 +635,24 @@ test('the shared brief owns the shared in-place checkout and daemon sidecar rule
   assert.match(vocab,
     /^\| shared in-place checkout \|[^\n]*current directory[^\n]*never runs `multica repo checkout`[^\n]*\| shared tree, shared workdir \|$/m);
   assert.match(vocab,
-    /^\| daemon sidecar \|[^\n]*`\.multica\/`[^\n]*`\.pi\/skills\/`[^\n]*`MULTICA-RUNTIME`[^\n]*never adds, commits, edits or deletes/m);
+    /^\| daemon sidecar \|[^\n]*`\.multica\/`[^\n]*`\.pi\/skills\/`[^\n]*`MULTICA-RUNTIME`[^\n]*never adds, commits, edits, deletes or reverts it/m);
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     const text = norm(read(file));
     assert.match(text, /shared in-place checkout/i, `${file}: names the shared in-place checkout`);
-    assert.match(text, /shared brief's shared in-place checkout rule|`## Shared in-place checkouts` section/,
-      `${file}: points at the shared brief's shared in-place checkout rule`);
-    assert.match(text, /daemon sidecar/i, `${file}: names daemon sidecars`);
-    assert.match(text, /MULTICA-RUNTIME/, `${file}: names the auto-managed runtime block`);
+    assert.match(text, /shared brief's `## Shared in-place checkouts` rule/,
+      `${file}: points at the shared brief's shared in-place checkout rule instead of restating it`);
+    assert.doesNotMatch(text, /\.multica\/|\.pi\/skills\/|origin\/main/,
+      `${file}: does not copy the shared in-place checkout rule's details`);
   }
+  assert.match(norm(read('AGENTS.md')),
+    /canonical factory rules live once[\s\S]*shared in-place checkouts/,
+    'AGENTS.md lists shared in-place checkouts in the universal-rule inventory');
+  assert.match(norm(read('README.md')),
+    /canonical rules live once[\s\S]*shared in-place checkouts/,
+    'README.md lists shared in-place checkouts in the universal-rule inventory');
+  assert.match(norm(read('factory/README.md')),
+    /## Where a rule lives[\s\S]*shared in-place checkouts/,
+    'factory/README.md lists shared in-place checkouts in the universal-rule inventory');
 });
 
 test('triage fetches origin and cuts or switches the ticket branch in the shared in-place checkout without touching unrelated work', () => {
@@ -658,6 +667,9 @@ test('triage fetches origin and cuts or switches the ticket branch in the shared
   assert.match(triage, /integration parent's frozen, pushed\s+branch named its ticket key instead of `main`/);
   assert.match(triage, /git push --set-upstream origin <ticket-key>/);
   assert.match(triage, /Never commit, stash, reset, clean or discard work that is not the ticket's/);
+  assert.match(triage,
+    /Never commit, stash, reset, clean or discard work that is not the ticket's[\s\S]*switching would overwrite or remove that work[\s\S]*Run `git fetch origin`[\s\S]*git switch <ticket-key>/,
+    'triage states the unrelated-work constraints before the branch steps');
   assert.match(triage,
     /switching would overwrite or remove that work, leave it in place[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/);
   assert.match(norm(read('factory/agents/triage.md')), /shared brief's shared in-place checkout rule/);
@@ -686,6 +698,13 @@ test('the factory sync prompt works in the current directory without running rep
   assert.match(sync, /git archive <tag> \| tar -x -C "\$sync_root"/);
   assert.match(sync, /Do not pull, check out or detach `main` or the shared in-place checkout/);
   assert.match(sync, /node "\$sync_root\/factory\/sync\.js"/);
+  assert.match(sync, /one shell session so `\$sync_root` stays set/,
+    'the sync prompt keeps the temp path valid across its steps');
+  assert.doesNotMatch(sync, /from (?:that|the same) tagged tree/,
+    'the sync prompt does not say to run an absolute path from its own tree');
+  assert.match(norm(read('factory/README.md')),
+    /`factory\/sync\.md` works in the current directory and exports the release tag tree to a temporary directory inside the current directory/,
+    'factory/README.md states the sync temp directory location');
 });
 
 test('the integration-parent rule has one canonical home, the integration-parent skill is the method and docs point at them', () => {
@@ -854,7 +873,7 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(agentsDoc, /tests\/config\.test\.js/);
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.match(norm(read(file)),
-      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent PR and relation watchers and stopping and waiting/,
+      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence, the factory guard, persistent PR and relation watchers and stopping and waiting/,
       `${file}: carries the canonical-rules list with guardrails and exact-head check evidence`);
   }
 

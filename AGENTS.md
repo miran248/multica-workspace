@@ -113,15 +113,16 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `baseline`, `wake`, `guard`) and its pure tables.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
-  `tests/prose.js` uses one recursive markdown walker over every markdown file except `CHANGELOG.md`;
-  the plain-language, glossary and consistency checks all use it.
+  `tests/prose.js` provides one recursive markdown walker over every markdown file except
+  `CHANGELOG.md` and daemon sidecars, plus the `MULTICA-RUNTIME` block stripper;
+  the plain-language, glossary, consistency and config checks all use it.
   `tests/config.test.js` checks the declaration invariants.
   It also checks the zero-dependency posture, catalogue manifest, release metadata and declaration file sets.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
-  It also checks local links, documented commands, repository anonymity, the shared in-place
-  checkout rule and its tests' sidecar handling.
+  It also checks local links, documented commands, repository anonymity and the shared in-place
+  checkout rule's single home and pointers.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
   It also rejects prose that tells a specialist to mention its invoker and asserts the specialist
@@ -130,8 +131,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   in longer files, the rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-  field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-  PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+  field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+  the factory guard, persistent PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
   baseline, amendments, acceptance criteria, review state and the collector protocol.
   Column and actor briefs point at them.
 - The live `merge` field defaults to `agent`. Only `merge: human`, set with
@@ -186,14 +187,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` `merge` and `rollout`.
   An epic is a planning unit in the destination hierarchy; an integration parent is the change
   ticket that integrates its child tickets.
-- A factory run in a project's shared in-place checkout works in the current directory under the
-  shared brief's shared in-place checkout rule. It never runs `multica repo checkout` there, never
-  adds daemon sidecars (`.multica/`, provider skill paths such as `.pi/skills/`, and the
-  `MULTICA-RUNTIME` block appended to `AGENTS.md`) to the Git index or a commit, and preserves work
-  that is not the ticket's. `triage` fetches `origin` and cuts or switches the ticket branch from
-  `origin/main` in the shared in-place checkout. The repository tests ignore daemon sidecar paths
-  and strip the `MULTICA-RUNTIME` block before checking tracked files.
-  The canonical rule lives in [factory/agents/_shared.md](factory/agents/_shared.md).
+- Shared in-place checkouts follow the shared brief's `## Shared in-place checkouts` rule in
+  [factory/agents/_shared.md](factory/agents/_shared.md); the `triage` column brief owns the branch
+  procedure and `factory/sync.md` owns the sync prompt.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
   ask`) are scoped out of the factory briefs for now. The comparison of the two flows and what a

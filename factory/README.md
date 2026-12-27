@@ -139,8 +139,8 @@ Run `npm test` and `just baseline check <ticket>` at the exact head.
 
 The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-PR and relation watchers and stopping and waiting.
+field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+the factory guard, persistent PR and relation watchers and stopping and waiting.
 Column and actor briefs point at the shared brief's persistent PR and relation watcher rule.
 
 Briefs name outcome tokens and use `just route`, `just field` and `just wake`.
@@ -157,7 +157,8 @@ It puts deterministic mechanisms before prompting and requires exact-head check 
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
 `tests/prose.js` provides one recursive markdown walker over every markdown file except
-`CHANGELOG.md`; the plain-language, glossary and consistency checks use it.
+`CHANGELOG.md` and daemon sidecars, plus the `MULTICA-RUNTIME` block stripper;
+the plain-language, glossary, consistency and config checks use it.
 
 ## Integration parents
 
@@ -261,7 +262,7 @@ What a later switch to platform-native question cards would require:
 
 - `agents/_shared.md` holds the universal run contract and the `## Vocabulary` table.
   The contract covers the asking rule for questions to another agent or a human, active-ticket
-  adaptation, idling status by declaration, live field revision,
+  adaptation, idling status by declaration, live field revision, shared in-place checkouts,
   overridable gates and field-to-route substitution, rule precedence, baseline, amendments,
   acceptance criteria, review state and the collector protocol.
   It also covers the commit and PR title convention, ticket closure and PR automation, stopping and
@@ -332,19 +333,10 @@ can request.
 
 ## Shared in-place checkouts
 
-The canonical rule is the shared brief's `## Shared in-place checkouts` section.
-It covers working in the current directory, never running `multica repo checkout` in a project
-checkout, keeping daemon sidecars out of commits and PR diffs, and preserving work that is not the
-ticket's.
-Daemon sidecars are `.multica/`, provider skill paths such as `.pi/skills/`, and the auto-managed
-`MULTICA-RUNTIME` block appended to `AGENTS.md`.
-`triage` owns the branch procedure: it fetches `origin`, cuts or switches the ticket branch from
-`origin/main` (or the integration parent's branch for a child) in the shared in-place checkout, and
-pushes without committing, stashing or discarding work that is not the ticket's.
+The shared brief's `## Shared in-place checkouts` rule is canonical.
+The `triage` column brief owns the branch procedure, and `factory/sync.md` owns the sync prompt.
 `factory/sync.md` works in the current directory and exports the release tag tree to a temporary
-directory instead of checking out or detaching the shared in-place checkout.
-The offline tests ignore daemon sidecar paths and strip the `MULTICA-RUNTIME` block before checking
-tracked files.
+directory inside the current directory instead of moving the shared in-place checkout.
 
 ## Usage
 

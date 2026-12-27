@@ -31,6 +31,9 @@ The shared brief's field-revision rule governs later revisions and human overrid
 
 Follow the shared brief's shared in-place checkout rule: work in the current directory and never
 run `multica repo checkout`.
+Never commit, stash, reset, clean or discard work that is not the ticket's.
+If switching would overwrite or remove that work, leave it in place, post a comment naming the
+paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.
 Run `git fetch origin`.
 Cut or switch the branch named exactly the ticket key in the shared in-place checkout:
 
@@ -50,9 +53,6 @@ Post a comment naming the missing parent branch and route with
 `just route <this-ticket-id> uncertain` to `human_triage`.
 
 Push the branch with no commits: `git push --set-upstream origin <ticket-key>`.
-Never commit, stash, reset, clean or discard work that is not the ticket's.
-If switching would overwrite or remove that work, leave it in place, post a comment naming the
-paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.
 
 ## 4. Ensure PR automation is off
 

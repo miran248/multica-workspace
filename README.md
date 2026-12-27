@@ -66,8 +66,8 @@ flowchart TD
 
 The canonical rules live once in [`factory/agents/_shared.md`](factory/agents/_shared.md).
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+the factory guard, persistent PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
 baseline, amendments, acceptance criteria, review state and the collector protocol.
 Column and actor briefs point at them.
 The shared brief's asking rule owns how an actor asks another agent or a human, with the `grilling`
@@ -77,15 +77,9 @@ The shared brief's guardrails and check evidence rule puts deterministic mechani
 and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 
-A run in a project's shared in-place checkout works in the current directory under the shared
-brief's shared in-place checkout rule and never runs `multica repo checkout` there.
-It never adds daemon sidecars (`.multica/`, provider skill paths such as `.pi/skills/`, and the
-`MULTICA-RUNTIME` block appended to `AGENTS.md`) to the Git index or a commit, and it preserves
-work that is not the ticket's.
-`triage` fetches `origin` and cuts or switches the ticket branch from `origin/main` in the shared
-in-place checkout without committing, stashing or discarding work that is not the ticket's.
-The repository tests ignore daemon sidecar paths and strip the `MULTICA-RUNTIME` block before
-checking tracked files.
+Shared in-place checkouts follow the shared brief's `## Shared in-place checkouts` rule in
+[`factory/agents/_shared.md`](factory/agents/_shared.md); the `triage` column brief owns the branch
+procedure and `factory/sync.md` owns the sync prompt.
 
 Agents name outcome tokens and use `just route` and `just wake`.
 The route table, validated fields writer and wakeup reconciler live in `factory/flow.js`.
@@ -223,11 +217,16 @@ It waits for their reports before deciding.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
   files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
   declaration file sets.
+  `tests/prose.js` provides the recursive markdown walker, the daemon-sidecar directory skip and
+  the `MULTICA-RUNTIME` block stripper used by the plain-language, glossary, consistency and config
+  checks.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
   brief pointer bindings and shared-rule pointers with one-home checks. It also checks local links,
-  documented commands and repository anonymity.
+  documented commands, repository anonymity and the shared in-place checkout rule's single home and
+  pointers.
   `tests/plain-language.test.js` covers the plain-language templates, semantic headings, rulebook
-  pointers, the recursive markdown walker, its daemon-sidecar skip and the no-certification rule.
+  pointers, the markdown walker's daemon-sidecar skip, runtime-block stripping and the
+  no-certification rule.
 - `.codegraph/.gitignore` holds the generated CodeGraph ignore rule; the local index and database
   stay machine-local.
 - `CHANGELOG.md` holds release notes.

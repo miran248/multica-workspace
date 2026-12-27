@@ -154,7 +154,7 @@ test('the vocabulary defines the shared in-place checkout and daemon sidecar ter
   const sidecar = byTerm.get('daemon sidecar');
   assert.ok(sidecar, 'the vocabulary defines daemon sidecar');
   assert.match(sidecar.meaning,
-    /`\.multica\/`[\s\S]*`\.pi\/skills\/`[\s\S]*`MULTICA-RUNTIME`[\s\S]*never adds, commits, edits or deletes/i);
+    /`\.multica\/`[\s\S]*`\.pi\/skills\/`[\s\S]*`MULTICA-RUNTIME`[\s\S]*never adds, commits, edits, deletes or reverts/i);
 });
 
 test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {
