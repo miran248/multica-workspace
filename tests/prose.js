@@ -1,12 +1,26 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-/** Every markdown file in the repository tree except released history in CHANGELOG.md. */
+/** Directories the daemon injects into a shared in-place checkout and later removes. */
+export const DAEMON_SIDECAR_DIRS = new Set([
+  '.multica', '.pi', '.claude', '.codex', '.cursor', '.gemini', '.opencode', '.agents',
+]);
+
+export function isDaemonSidecarDir(name) {
+  return DAEMON_SIDECAR_DIRS.has(name);
+}
+
+/** Remove the auto-managed MULTICA-RUNTIME block appended to AGENTS.md in a shared checkout. */
+export function stripRuntimeBlock(text) {
+  return text.replace(/\r?\n?<!-- BEGIN MULTICA-RUNTIME[\s\S]*?<!-- END MULTICA-RUNTIME -->\r?\n?/g, '');
+}
+
+/** Every markdown file in the repository tree except released history in CHANGELOG.md and daemon sidecars. */
 export function markdownSurfaces(root) {
   const out = [];
   const walk = dir => {
     for (const entry of readdirSync(dir)) {
-      if (entry === 'node_modules' || entry === '.git' || entry === '.local') continue;
+      if (entry === 'node_modules' || entry === '.git' || entry === '.local' || isDaemonSidecarDir(entry)) continue;
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) walk(full);
       else if (entry.endsWith('.md') && entry !== 'CHANGELOG.md') out.push(full);

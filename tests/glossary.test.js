@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markdownSurfaces, readScriptProse } from './prose.js';
+import { markdownSurfaces, readScriptProse, stripRuntimeBlock } from './prose.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED = join(ROOT, 'factory/agents/_shared.md');
@@ -90,7 +90,7 @@ test('banned synonyms do not appear in docs, briefs, catalogue skills or script 
     }
   };
   for (const file of files) {
-    const raw = readFileSync(file, 'utf8');
+    const raw = stripRuntimeBlock(readFileSync(file, 'utf8'));
     // The vocabulary table itself lists the banned synonyms.
     const prose = file === SHARED ? raw.slice(0, raw.indexOf('\n## Vocabulary\n')) : raw;
     const rel = relative(ROOT, file);
@@ -142,6 +142,19 @@ test('the vocabulary defines destination, domain, initiative, epic and checkpoin
   assert.match(parent.meaning,
     /epic[\s\S]*integration parent|integration parent[\s\S]*epic/i,
     'the integration parent row distinguishes an epic from an integration parent');
+});
+
+test('the vocabulary defines the shared in-place checkout and daemon sidecar terms', () => {
+  const rows = parseGlossary();
+  const byTerm = new Map(rows.map(row => [row.term, row]));
+  const shared = byTerm.get('shared in-place checkout');
+  assert.ok(shared, 'the vocabulary defines shared in-place checkout');
+  assert.match(shared.meaning, /current directory[\s\S]*never runs `multica repo checkout`/);
+  assert.equal(shared.avoid, 'shared tree, shared workdir');
+  const sidecar = byTerm.get('daemon sidecar');
+  assert.ok(sidecar, 'the vocabulary defines daemon sidecar');
+  assert.match(sidecar.meaning,
+    /`\.multica\/`[\s\S]*`\.pi\/skills\/`[\s\S]*`MULTICA-RUNTIME`[\s\S]*never adds, commits, edits or deletes/i);
 });
 
 test('the shared brief carries the vocabulary and sync provisions it into every actor', () => {

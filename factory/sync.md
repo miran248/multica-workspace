@@ -8,18 +8,24 @@ Unreleased commits must not be applied until a release tag exists.
 
 The release tag pins the exact tree to synchronize.
 
-Run `multica repo checkout https://github.com/miran248/multica-workspace` and run
-`git fetch --tags`.
-Select the highest `vMAJOR.MINOR.PATCH` tag, record its commit SHA and check out that exact tag
-detached.
-Do not pull or check out `main`.
+Work in the current directory.
+Never run `multica repo checkout`: it creates a nested checkout inside the shared in-place checkout,
+and the platform runtime brief's repository checkout instruction does not apply.
+Run `git fetch --tags`.
+Select the highest `vMAJOR.MINOR.PATCH` tag and record its commit SHA.
+Export that exact tagged tree to a temporary directory inside the current directory, for example
+`sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
+`git archive <tag> | tar -x -C "$sync_root"`.
+Run every sync command from that tagged tree.
+Do not pull, check out or detach `main` or the shared in-place checkout.
+Remove the temporary directory when done and leave no file from it in Git.
 If no release tag exists, report that and stop.
 
 ## 2. Run the dry run
 
 The dry run is the default mode and writes nothing.
 
-Run `node factory/sync.js` from the tagged tree.
+Run `node "$sync_root/factory/sync.js"` from the tagged tree.
 Pass `--project <name>` for every project named in the run's instruction.
 Never add project names to the repository, and bind no project implicitly.
 The script reads live state first and is idempotent.
@@ -38,7 +44,7 @@ Never attempt `agent mcp add` or `agent mcp enable` from this seat.
 
 ## 3. Apply and read back
 
-Otherwise run `node factory/sync.js --apply` from the same tagged tree with the same
+Otherwise run `node "$sync_root/factory/sync.js" --apply` from the same tagged tree with the same
 `--project <name>` flags.
 Then run the dry run again with those flags.
 Every named project is preflighted before any write.

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markdownSurfaces } from './prose.js';
+import { isDaemonSidecarDir, markdownSurfaces, stripRuntimeBlock } from './prose.js';
 import { outcomesFor } from '../factory/flow.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(ROOT, 'factory/config.json'), 'utf8'));
-const read = rel => readFileSync(join(ROOT, rel), 'utf8');
+const read = rel => stripRuntimeBlock(readFileSync(join(ROOT, rel), 'utf8'));
 const norm = s => s.replace(/\s+/g, ' ').trim();
 function sectionOf(markdown, heading) {
   const lines = markdown.split('\n');
@@ -614,6 +614,78 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(humanReply, /factory's human-decision flow under the shared brief's idling-status rule and waiting rule/);
   assert.doesNotMatch(humanReply, /woken actor records|routes the ticket back|human may also move|An agent never picks the direction/,
     'human_reply points at the shared waiting rule instead of restating it');
+});
+
+test('the shared brief owns the shared in-place checkout and daemon sidecar rules', () => {
+  const shared = norm(read('factory/agents/_shared.md'));
+  assert.match(shared, /## Shared in-place checkouts/);
+  assert.match(shared,
+    /A factory run works in the current directory[\s\S]*shared in-place checkout[\s\S]*Never run `multica repo checkout`[\s\S]*nested checkout inside the shared in-place checkout/);
+  assert.match(shared, /platform runtime brief's repository checkout instruction does not apply/);
+  assert.match(shared,
+    /`\.multica\/`[\s\S]*provider skill paths such as `\.pi\/skills\/`[\s\S]*auto-managed `MULTICA-RUNTIME` block appended to `AGENTS\.md`/);
+  assert.match(shared,
+    /Never add, commit, edit, delete or revert a daemon sidecar[\s\S]*Add only the ticket's paths to the Git index by naming them; never use `git add -A` or `git add \.`/);
+  assert.match(shared,
+    /daemon sidecar modifies a tracked file such as `AGENTS\.md`[\s\S]*`git diff --cached` contains no daemon sidecar/);
+  assert.match(shared, /Never commit, stash, reset, clean, switch over or discard that work/);
+  assert.match(shared, /Take or switch the ticket branch under the `triage` column's branch procedure/);
+  const rawShared = read('factory/agents/_shared.md');
+  const vocab = rawShared.slice(rawShared.indexOf('## Vocabulary'));
+  assert.match(vocab,
+    /^\| shared in-place checkout \|[^\n]*current directory[^\n]*never runs `multica repo checkout`[^\n]*\| shared tree, shared workdir \|$/m);
+  assert.match(vocab,
+    /^\| daemon sidecar \|[^\n]*`\.multica\/`[^\n]*`\.pi\/skills\/`[^\n]*`MULTICA-RUNTIME`[^\n]*never adds, commits, edits or deletes/m);
+  for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text, /shared in-place checkout/i, `${file}: names the shared in-place checkout`);
+    assert.match(text, /shared brief's shared in-place checkout rule|`## Shared in-place checkouts` section/,
+      `${file}: points at the shared brief's shared in-place checkout rule`);
+    assert.match(text, /daemon sidecar/i, `${file}: names daemon sidecars`);
+    assert.match(text, /MULTICA-RUNTIME/, `${file}: names the auto-managed runtime block`);
+  }
+});
+
+test('triage fetches origin and cuts or switches the ticket branch in the shared in-place checkout without touching unrelated work', () => {
+  const triage = norm(read('factory/columns/triage.md'));
+  assert.match(triage,
+    /shared brief's shared in-place checkout rule[\s\S]*work in the current directory[\s\S]*never run `multica repo checkout`/);
+  assert.match(triage, /Run `git fetch origin`/);
+  assert.match(triage, /git switch <ticket-key>/);
+  assert.match(triage, /git switch --track origin\/<ticket-key>/);
+  assert.match(triage, /git switch --create <ticket-key> --track origin\/main/);
+  assert.match(triage, /git switch --create <ticket-key> --track origin\/<parent-key>/);
+  assert.match(triage, /integration parent's frozen, pushed\s+branch named its ticket key instead of `main`/);
+  assert.match(triage, /git push --set-upstream origin <ticket-key>/);
+  assert.match(triage, /Never commit, stash, reset, clean or discard work that is not the ticket's/);
+  assert.match(triage,
+    /switching would overwrite or remove that work, leave it in place[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/);
+  assert.match(norm(read('factory/agents/triage.md')), /shared brief's shared in-place checkout rule/);
+});
+
+test('implement adds only ticket paths and never daemon sidecars to the Git index', () => {
+  const column = norm(read('factory/columns/implement.md'));
+  const actor = norm(read('factory/agents/implement.md'));
+  for (const [file, text] of [['factory/columns/implement.md', column], ['factory/agents/implement.md', actor]]) {
+    assert.match(text, /shared brief's shared in-place checkout rule[\s\S]*never run\s+`multica repo checkout`/i,
+      `${file}: avoids repo checkout`);
+    assert.match(text, /never add or commit (?:a )?daemon sidecars?/i, `${file}: bans daemon sidecars in commits`);
+    assert.match(text, /Add only the ticket's paths to the Git index/i, `${file}: adds explicit ticket paths`);
+  }
+  assert.match(column, /never use `git add -A` or `git add \.`/);
+  assert.match(column,
+    /`git diff --cached` contains only the ticket's paths and hunks and no\s+daemon sidecar/);
+  assert.match(column, /Do not commit, stash, reset, clean or discard work that is not the ticket's/);
+});
+
+test('the factory sync prompt works in the current directory without running repo checkout', () => {
+  const sync = norm(read('factory/sync.md'));
+  assert.doesNotMatch(sync, /Run `multica repo checkout|multica repo checkout https?:/);
+  assert.match(sync, /Work in the current directory[\s\S]*Never run `multica repo checkout`/);
+  assert.match(sync, /Run `git fetch --tags`/);
+  assert.match(sync, /git archive <tag> \| tar -x -C "\$sync_root"/);
+  assert.match(sync, /Do not pull, check out or detach `main` or the shared in-place checkout/);
+  assert.match(sync, /node "\$sync_root\/factory\/sync\.js"/);
 });
 
 test('the integration-parent rule has one canonical home, the integration-parent skill is the method and docs point at them', () => {
@@ -1729,7 +1801,7 @@ test('specialist reports point only at the collector protocol and reject prose t
     /The specialist'?s reply wakes you with an explicit mention/i,
   ];
   for (const file of markdownSurfaces(ROOT)) {
-    const text = norm(readFileSync(file, 'utf8'));
+    const text = norm(stripRuntimeBlock(readFileSync(file, 'utf8')));
     for (const pattern of legacyMentionPerReport) {
       assert.doesNotMatch(text, pattern, `${relative(ROOT, file)}: ${proseOffense}`);
     }
@@ -2098,7 +2170,7 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
   const skip = new Set(['.git', '.codegraph', '.local', '.venv', 'node_modules', '__pycache__']);
   const walk = dir => {
     for (const entry of readdirSync(dir)) {
-      if (skip.has(entry) || entry.startsWith('.skill-import-') || entry.startsWith('.skill-update-')) continue;
+      if (skip.has(entry) || isDaemonSidecarDir(entry) || entry.startsWith('.skill-import-') || entry.startsWith('.skill-update-')) continue;
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) walk(full);
       else files.push(full);
@@ -2120,7 +2192,7 @@ test('repository working-tree files stay anonymous and carry no secrets', () => 
     ['private key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
   ];
   for (const file of files) {
-    const raw = readFileSync(file, 'utf8');
+    const raw = stripRuntimeBlock(readFileSync(file, 'utf8'));
     const text = raw.replaceAll(slug, '');
     for (const [label, re] of checks) {
       if (re.test(text)) {
@@ -2148,7 +2220,7 @@ test('local markdown links stay inside the repository and resolve to existing fi
     assert.ok(existsSync(target), `${file.slice(ROOT.length + 1)}: broken local link ${href}`);
   };
   for (const file of markdownSurfaces(ROOT)) {
-    const raw = readFileSync(file, 'utf8')
+    const raw = stripRuntimeBlock(readFileSync(file, 'utf8'))
       .replace(/```[\s\S]*?```/g, '')
       .replace(/`[^`\n]*`/g, '');
     for (const m of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) check(file, m[1]);

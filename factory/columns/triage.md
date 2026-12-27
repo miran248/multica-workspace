@@ -29,15 +29,30 @@ The shared brief's field-revision rule governs later revisions and human overrid
 
 ## 3. Cut and push the branch
 
-Cut and push the branch named exactly the ticket key, with no commits.
-For a root or integration parent ticket, cut and push from current `main`.
-For a child ticket (`parent_issue_id` is set), cut and push from the integration parent's frozen,
-pushed branch named its ticket key instead of `main`.
+Follow the shared brief's shared in-place checkout rule: work in the current directory and never
+run `multica repo checkout`.
+Run `git fetch origin`.
+Cut or switch the branch named exactly the ticket key in the shared in-place checkout:
+
+- When the branch already exists locally, run `git switch <ticket-key>`.
+- When only `origin/<ticket-key>` exists, run `git switch --track origin/<ticket-key>`.
+- Otherwise cut the branch from current `origin/main` for a root or integration parent ticket with
+  `git switch --create <ticket-key> --track origin/main`.
+
+For a child ticket (`parent_issue_id` is set), cut from the integration parent's frozen, pushed
+branch named its ticket key instead of `main`, using
+`git switch --create <ticket-key> --track origin/<parent-key>` or switching to the existing child
+branch.
 That follows the shared brief's integration-parent rule and the `integration-parent` skill.
 If a child's integration parent branch is not pushed yet, never park the child in `blocked`.
 Never cut from `main` in that case.
 Post a comment naming the missing parent branch and route with
 `just route <this-ticket-id> uncertain` to `human_triage`.
+
+Push the branch with no commits: `git push --set-upstream origin <ticket-key>`.
+Never commit, stash, reset, clean or discard work that is not the ticket's.
+If switching would overwrite or remove that work, leave it in place, post a comment naming the
+paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.
 
 ## 4. Ensure PR automation is off
 

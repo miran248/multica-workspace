@@ -330,6 +330,22 @@ That can happen in chat, on the ticket or by a direct body edit, with no separat
 Respecting the repository's own documentation contract remains the explicit escape hatch a ticket
 can request.
 
+## Shared in-place checkouts
+
+The canonical rule is the shared brief's `## Shared in-place checkouts` section.
+It covers working in the current directory, never running `multica repo checkout` in a project
+checkout, keeping daemon sidecars out of commits and PR diffs, and preserving work that is not the
+ticket's.
+Daemon sidecars are `.multica/`, provider skill paths such as `.pi/skills/`, and the auto-managed
+`MULTICA-RUNTIME` block appended to `AGENTS.md`.
+`triage` owns the branch procedure: it fetches `origin`, cuts or switches the ticket branch from
+`origin/main` (or the integration parent's branch for a child) in the shared in-place checkout, and
+pushes without committing, stashing or discarding work that is not the ticket's.
+`factory/sync.md` works in the current directory and exports the release tag tree to a temporary
+directory instead of checking out or detaching the shared in-place checkout.
+The offline tests ignore daemon sidecar paths and strip the `MULTICA-RUNTIME` block before checking
+tracked files.
+
 ## Usage
 
 ```sh

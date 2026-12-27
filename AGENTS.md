@@ -120,7 +120,8 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
-  It also checks local links, documented commands and repository anonymity.
+  It also checks local links, documented commands, repository anonymity, the shared in-place
+  checkout rule and its tests' sidecar handling.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
   It also rejects prose that tells a specialist to mention its invoker and asserts the specialist
@@ -185,6 +186,14 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` `merge` and `rollout`.
   An epic is a planning unit in the destination hierarchy; an integration parent is the change
   ticket that integrates its child tickets.
+- A factory run in a project's shared in-place checkout works in the current directory under the
+  shared brief's shared in-place checkout rule. It never runs `multica repo checkout` there, never
+  adds daemon sidecars (`.multica/`, provider skill paths such as `.pi/skills/`, and the
+  `MULTICA-RUNTIME` block appended to `AGENTS.md`) to the Git index or a commit, and preserves work
+  that is not the ticket's. `triage` fetches `origin` and cuts or switches the ticket branch from
+  `origin/main` in the shared in-place checkout. The repository tests ignore daemon sidecar paths
+  and strip the `MULTICA-RUNTIME` block before checking tracked files.
+  The canonical rule lives in [factory/agents/_shared.md](factory/agents/_shared.md).
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
   ask`) are scoped out of the factory briefs for now. The comparison of the two flows and what a
