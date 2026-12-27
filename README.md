@@ -159,6 +159,8 @@ It waits for their reports before deciding.
   - `skills/change/` captures a change ticket.
     `skills/idea/` formalizes a change across turns through a per-turn formal reply with an
     attached `grilling` round when a decision remains, in `factory/skills/idea/SKILL.md`.
+    Each settled decision states the decision or question and quotes the answer, and capture
+    normalizes the reply into the shared brief's ticket-body templates.
     The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
     and `rollout`.
     `skills/review/` performs the exact-head two-axis review with the check-evidence and

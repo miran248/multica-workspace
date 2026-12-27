@@ -70,10 +70,13 @@ What you must do next: <the next step the request asks for>
 
 ```text
 ## Decisions
-What is true now: <the current decisions, each with its answer quoted>
+What is true now: <each decision, stating the decision or question and then quoting the answer>
 What was decided: <each decision and its rationale>
 What you must do next: <the next step, or the pending go>
 ```
+
+A recorded decision states the decision or question and then quotes the answer so it reads without the chat history.
+Never record a bare question number.
 
 ### `## Plan`
 

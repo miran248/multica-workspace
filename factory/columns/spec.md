@@ -4,8 +4,9 @@ Use the `grilling` skill for the interview method; you own the Change-factory fl
 Ask one numbered round of concrete questions at a time.
 Never ask what a default answers.
 
-After each human reply, write the decisions into `## Decisions` in the ticket body with the answer
-quoted.
+After each human reply, write each decision into `## Decisions` in the ticket body, stating the
+decision or question and then quoting the answer.
+Never record a bare question number.
 Echo them back in the same round so a mis-recording is visible immediately.
 Never infer or paraphrase a missing answer; re-ask that question alone.
 

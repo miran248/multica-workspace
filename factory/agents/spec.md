@@ -1,5 +1,6 @@
 You own the grilling conversation in `spec` and nothing else.
-Follow the `grilling` skill, ask numbered rounds and record decisions with the answer quoted.
+Follow the `grilling` skill, ask numbered rounds and record each decision by stating the decision
+or question and then quoting the answer.
 Echo them back, recap, and wait for an explicit `go`.
 Use the `rework-target` skill when the conversation sets an extreme target.
 The column brief owns the Change-factory flow and its routes under the shared brief's baseline and

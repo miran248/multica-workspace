@@ -153,14 +153,74 @@ test('the idea skill formalizes a change across turns in a per-turn formal reply
     const doc = norm(read(file));
     assert.ok(doc.includes('factory/skills/idea/SKILL.md'), `${file}: points at the idea skill`);
     assert.doesNotMatch(doc,
-      /Acceptance criteria and checks|Open decisions and ambiguities|Settled decisions/,
+      /Acceptance criteria and checks|Open decisions and ambiguities/,
       `${file}: points at the idea skill instead of restating its output sections`);
     assert.doesNotMatch(doc, /prompt-only|formalize it into a prompt|precise prompt|when a prompt is wanted/i,
       `${file}: uses the current idea wording`);
+    if (file === 'factory/skills/change/SKILL.md') {
+      assert.match(doc, /never a raw `## Settled decisions` list/,
+        'change forbids copying a raw Settled decisions list into the ticket body');
+    } else {
+      assert.doesNotMatch(doc, /Settled decisions/,
+        `${file}: points at the idea skill instead of restating its output sections`);
+    }
   }
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /load `idea` first[\s\S]*load `change` only once the person asks to capture it/,
     'general brief states idea-before-change precedence');
+});
+
+test('recorded decisions state the decision or question and quote the answer, never a bare question number', () => {
+  const bareQnAnswer = /(?:^|\n)\s*(?:[-*]\s+)?["'`“]?q\d+\b["'`”]?\s*(?:[:=—-]\s*)?["'`“]?[^\s]/i;
+  assert.match('\n- "q1 yes"\n', bareQnAnswer,
+    'the guard catches a bare qN answer in a captured ticket body');
+  assert.match('\nq12: no\n', bareQnAnswer,
+    'the guard catches a bare numbered answer in a brief template');
+  assert.doesNotMatch('\n- Decision: keep the branch. Answer: "yes"\n', bareQnAnswer,
+    'the guard accepts a self-contained decision with its quoted answer');
+
+  const sharedRaw = read('factory/agents/_shared.md');
+  const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
+  const decisionsTemplate = sharedRaw.match(/### `## Decisions`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(decisionsTemplate,
+    /stating the decision or question and then quoting the answer/,
+    'the ## Decisions template requires the decision or question and its quoted answer');
+  assert.doesNotMatch(decisionsTemplate, /each with its answer quoted/,
+    'the ## Decisions template no longer accepts a bare quoted answer');
+  assert.doesNotMatch(templatesRaw, bareQnAnswer,
+    'no ticket-body brief template carries a bare qN answer');
+  for (const file of markdownSurfaces(ROOT)) {
+    assert.doesNotMatch(readAbs(file), bareQnAnswer,
+      `${relOf(file)}: carries a bare qN answer in a captured ticket body or brief template`);
+  }
+  assert.match(norm(sharedRaw),
+    /A recorded decision states the decision or question and then quotes the answer so it reads without the chat history[\s\S]*Never record a bare question number/,
+    'the shared brief requires self-contained recorded decisions and forbids bare question numbers');
+
+  const decisionShape = /stat(?:es|ing) the decision or question and then quot(?:es|ing) the answer/;
+  const briefs = [
+    'factory/skills/idea/SKILL.md',
+    'factory/agents/spec.md',
+    'factory/columns/spec.md',
+    'factory/skills/change/SKILL.md',
+  ];
+  for (const file of briefs) {
+    const raw = read(file);
+    assert.match(norm(raw), decisionShape,
+      `${file}: requires a recorded decision to state the decision or question and quote the answer`);
+    assert.doesNotMatch(raw, bareQnAnswer,
+      `${file}: carries no bare qN answer`);
+  }
+
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change,
+    /Normalize the idea reply or chat context into the shared brief's ticket-body templates instead of copying its raw sections: `## Request` is one clear paragraph, and each settled decision becomes a `## Decisions` entry that states the decision or question and then quotes the answer, never a raw `## Settled decisions` list/,
+    'capture normalizes the idea reply into ## Request and ## Decisions and never copies a raw Settled decisions list');
+
+  const capturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
+    '- "q1 yes"'].join('\n');
+  assert.match(capturedBody, bareQnAnswer,
+    'the guard fails on a bare qN answer in a captured ticket body');
 });
 
 test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
