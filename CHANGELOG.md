@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.8.0](https://github.com/miran248/multica-workspace/compare/v2.7.0...v2.8.0) (2026-12-27)
+
+
+### Features
+
+* **factory:** handle shared in-place checkouts, MIR-976 ([#293](https://github.com/miran248/multica-workspace/issues/293)) ([e63c333](https://github.com/miran248/multica-workspace/commit/e63c333d18ca745f981697e1bf0fb046c7f0d85d))
+* **factory:** make factory briefs checkout-mode agnostic, MIR-977 ([#295](https://github.com/miran248/multica-workspace/issues/295)) ([f726b81](https://github.com/miran248/multica-workspace/commit/f726b81fad47c337bdf5d56d42fd9ee992ab4dfc))
+* **factory:** remove blocked round trip for native relation wakeups, MIR-974 ([2b859e3](https://github.com/miran248/multica-workspace/commit/2b859e3cd24e7555947ca9f7fa3ace0e55b0bb46))
+
 ## [2.7.0](https://github.com/miran248/multica-workspace/compare/v2.6.0...v2.7.0) (2026-12-26)
 
 
