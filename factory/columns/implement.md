@@ -37,7 +37,7 @@ Follow the shared brief's integration-parent rule and the `integration-parent` s
 integration parent after its children close, or a child ticket.
 That rule also covers the frozen base, `## Blocked` wait markers and child conflict handling.
 When a child-ticket or blocker wait is pending, follow the shared brief's child and dependency
-wakeup rule and leave the ticket in `implement` with a `## Blocked` wait marker.
+wakeup rule and leave the ticket in its current column with a `## Blocked` wait marker.
 The PR title follows the shared brief's commit and PR title convention.
 Run the checks and make them green.
 

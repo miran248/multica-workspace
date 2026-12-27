@@ -34,7 +34,8 @@ For a root or integration parent ticket, cut and push from current `main`.
 For a child ticket (`parent_issue_id` is set), cut and push from the integration parent's frozen,
 pushed branch named its ticket key instead of `main`.
 That follows the shared brief's integration-parent rule and the `integration-parent` skill.
-If a child's integration parent branch is not pushed yet, leave no wait marker on the child and do not wait on the child relation.
+If a child's integration parent branch is not pushed yet, write no `## Blocked` wait marker for its
+`--parent` relation.
 Never cut from `main` in that case.
 Post a comment naming the missing parent branch and route with
 `just route <this-ticket-id> uncertain` to `human_triage`.

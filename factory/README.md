@@ -83,8 +83,8 @@ semantic headings in longer files, the rulebook's single home and the no-certifi
   The check verifies the normalized SHA-256 digest chain, amendment rows and acceptance criteria,
   and fails closed with the offending section or row.
 
-  It reads live child links and refuses an integration parent advancing to review or merge while any
-  child is open.
+  It reads live child links and refuses an integration parent advancing to review, verify, merge or
+  closure while any child is open.
   A child ticket's merge closes the child at `done` there rather than substituting rollout.
   The route refuses a missing, incomplete or ambiguous `## Fields` block and any missing required
   field; an absent `merge` defaults to `agent`.
@@ -147,7 +147,8 @@ The canonical rules live once in [`factory/agents/_shared.md`](agents/_shared.md
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
 PR watchers and native relation wakeups, and stopping and waiting.
-Column and actor briefs point at the shared brief's persistent PR and relation wakeup rule.
+Column and actor briefs point at the shared brief's
+`Persistent PR watchers and native relation wakeups` rule.
 
 Briefs name outcome tokens and use `just route`, `just field` and `just wake`.
 They never type status keys or raw wakeup commands.

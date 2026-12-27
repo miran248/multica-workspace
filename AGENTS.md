@@ -170,10 +170,11 @@ in longer files, this rulebook's single home and the no-certification rule.
   The pure desired-wakeup table derives the guard and PR watcher rules only, never child or blocker
   relation wakeups, and the reconciler deletes legacy `children-done` and `issue-done:*` rows.
   The persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict
-  and closure routes follow the shared brief's persistent PR and relation wakeup rule. Every generated wakeup
-  instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
-  shared brief's run-authority table. Column and actor briefs name outcome tokens instead of status
-  keys or raw wakeup commands.
+  and closure routes follow the shared brief's
+  `Persistent PR watchers and native relation wakeups` rule. Every generated wakeup instruction
+  starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the shared brief's
+  run-authority table. Column and actor briefs name outcome tokens instead of status keys or raw
+  wakeup commands.
 
 - `just route` fails closed on a missing or ambiguous fields block. It scopes return tokens to their
   return-capable column, validates return columns and reapplies substitution. It no-ops a stale

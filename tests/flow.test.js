@@ -176,7 +176,7 @@ test('computeDestination handles scoped return outcomes, field validation and in
   assert.throws(() => computeDestination('review', 'satisfied', { ...fields, merge_mode: undefined }), /missing plan field "merge_mode"/);
 });
 
-test('computeDestination refuses an integration parent advancing to review or merge while any child is open', () => {
+test('computeDestination refuses an integration parent advancing to review, verify, merge or closure while any child is open', () => {
   const fields = { lane: 'fast', risk: 'low', deploy: 'no', verify: 'no', implement: 'agent', merge_mode: 'squash' };
   for (const [status, outcome] of [
     ['implement', 'green'],

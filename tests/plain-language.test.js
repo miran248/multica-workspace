@@ -89,6 +89,8 @@ test('the shared brief carries the ticket-body template section', () => {
   assert.match(text, /three action blocks that move the ticket on return/);
   assert.match(text, /`## Blocked` is a wait marker/);
   assert.match(text, /Only blocks that move the ticket on return carry `return:`/);
+  assert.match(text, /The headings, field keys and machine markers do not change/);
+  assert.doesNotMatch(text, /`return:` keys, field keys and machine markers do not change/);
   for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence', 'Baseline', 'Amendments', 'Acceptance', 'Review state']) {
     assert.ok(section.includes(`## ${heading}`), `template section names ## ${heading}`);
   }

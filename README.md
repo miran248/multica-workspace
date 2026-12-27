@@ -106,7 +106,8 @@ The factory-local `project` skill is bound to `general` `spec` `plan` and `revie
 destination-doc method.
 
 Persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict and
-closure routes follow the shared brief's persistent PR and relation wakeup rule in
+closure routes follow the shared brief's
+`Persistent PR watchers and native relation wakeups` rule in
 [`factory/agents/_shared.md`](factory/agents/_shared.md).
 
 The human columns are the escalation `human_triage`, the gates `human_implement` and `human_merge`,
@@ -184,7 +185,7 @@ It waits for their reports before deciding.
     baseline digest (default `both`) and refuses an unrecorded edit. `just baseline check <ticket>`
     verifies the normalized SHA-256 baseline chain, amendments and acceptance criteria; `review`,
     `verify` and `merge` preflight run it.
-    It refuses an integration parent advancing to review or merge while any child is open.
+    It refuses an integration parent advancing to review, verify, merge or closure while any child is open.
     A child merge closes the child at `done` instead of rollout.
     It also owns the status-agnostic stale-safe conflict and closure routes.
     The desired-wakeup table covers the persistent continuous guard and PR watchers defined by the

@@ -32,10 +32,10 @@ Do not add `--blocked-by` for the integration parent.
   ticket; never assume `main` for a child.
 - For a parent with children, leave it in its current column and assignee with a `## Blocked` wait
   marker naming the children; do not route.
-  When the platform's native sub-issue wakeup starts the current column actor after the last child
-  closes, check that every child is terminal, record the integration readback, clear the wait marker
-  and resume the current column's work in place, with no status route.
-- If a child's parent branch is missing, leave no wait marker on the child and do not wait on the relation.
+  Follow the shared brief's child and dependency wakeup rule for the native sub-issue wakeup,
+  integration readback, wait-marker cleanup and in-place resume.
+- If a child's parent branch is missing, write no `## Blocked` wait marker for the child's
+  `--parent` relation.
   Report the missing branch in a comment and route with `just route <this-ticket-id> uncertain`.
 - On a conflict, merge the current base into the branch and never rewrite or force-push.
   Keep the base and the ticket's change working.

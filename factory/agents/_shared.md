@@ -54,7 +54,7 @@ the three answers.
 `## Blocked` is a wait marker: it names the action, blocker or relation and what stays settled,
 and it carries no `return:` line or route.
 Only blocks that move the ticket on return carry `return:`.
-The headings, `return:` keys, field keys and machine markers do not change.
+The headings, field keys and machine markers do not change.
 Use these shapes:
 
 ### `## Request`
@@ -522,13 +522,12 @@ block in the ticket body and route to its column.
   Then it runs `just route <ticket> human-request-returned` to resume the block's `return:` column.
   A human who edits the body and moves the ticket directly is equivalent.
 - A blocker or pending relation: write a `## Blocked` wait marker in the ticket body.
-  It names the action, the blocker or relation, and what stays settled, with no `return:` line and no route.
-  For a child-ticket wait or a `--blocked-by` blocker wait, leave the ticket in its current column and assignee.
-  The platform's native sub-issue wakeup or blocker-cleared enqueue starts the current column actor when the relation clears.
-  The woken actor checks that every child and blocker is terminal before resuming.
-  If a relation is still open, it ends the run without doing work.
-  When the relation is clear, it records the readback, clears the wait marker and resumes the column's work in place, with no status route.
-  For an unlinked blocker or missing-information wait, stay in the current column with the same `## Blocked` marker and end the run; later human activity wakes the column actor.
+  It names the action, the blocker or relation, and what stays settled, with no `return:` line
+  and no route.
+  For a linked child-ticket wait or a `--blocked-by` blocker wait, follow the child and dependency
+  wakeup rule below.
+  For an unlinked blocker or missing-information wait, stay in the current column with the same
+  `## Blocked` marker and end the run; later human activity wakes the column actor.
 
 Waiting rule: a step that pauses for a human answer writes a `## Waiting` block in the ticket body.
 It names the pending item and `return: <waiting column key>`.
@@ -563,29 +562,29 @@ Child and dependency wakeup rule: when you create another ticket, link it to the
 from.
 That covers a split, a follow-up or a dependency found while working.
 The relationship is then real, and the parent's assignee is woken when it finishes.
-Create it with `--parent <current-ticket-id>`.
+Create a child with `--parent <current-ticket-id>`.
 Add `--blocked-by <current-ticket-id>` when the new ticket must wait for this one.
 Link the child in the body with the ticket mention form.
 A bare key, URL or mention in the body records no relation and wakes nobody.
 
-For a child-ticket wait, leave the parent in its current column and assignee.
-Name the child in its `## Blocked` wait marker with no `return:` line and no route.
-The platform's native sub-issue wakeup starts the current column actor when every child closes.
-The woken actor checks that every child is terminal before resuming.
-If a child is still open, it ends the run without doing work.
-When every child is clear, it records the readback, clears the wait marker and resumes the column's work in place, with no status route.
-
-When this ticket waits on a ticket that is not its child, link it as a blocker.
-That includes another change, a release or an upstream fix.
+A linked child-ticket wait or a `--blocked-by` blocker wait leaves the ticket in its current column
+and assignee.
+Name the child or blocker in its `## Blocked` wait marker with no `return:` line and no route.
+For a child-ticket wait, the platform's native sub-issue wakeup starts the current column actor
+when every child closes.
+For a ticket that waits on a ticket that is not its child, link it as a blocker.
+That covers another change, a release or an upstream fix.
 Run `multica issue update <current-ticket-id> --blocked-by <blocking-ticket-id>`.
-Leave the ticket in its current column and assignee and name the blocker in its `## Blocked` wait marker with no `return:` line and no route.
-The platform's native blocker-cleared enqueue starts the current column actor when every blocker is terminal.
+The platform's native blocker-cleared enqueue starts the current column actor when every blocker is
+terminal.
 The woken actor checks that every child and blocker is terminal before resuming.
-If a blocker is still open, it ends the run without doing work.
-When every blocker is clear, it records the readback, clears the wait marker and resumes the column's work in place, with no status route.
+If a relation is still open, it ends the run without doing work.
+When the relation is clear, it records the readback, clears the wait marker and resumes the
+column's work in place, with no status route.
 
 Never create a child or blocker wakeup rule in `factory/flow.js`.
-`just wake <current-ticket-id>` and `just route` delete legacy `children-done` and `issue-done:*` watcher rows from earlier factory versions.
+`just wake <current-ticket-id>` and `just route` delete legacy `children-done` and `issue-done:*`
+watcher rows from earlier factory versions.
 
 Integration-parent rule: any active change ticket may spawn linked child change tickets when
 necessary.
@@ -606,15 +605,14 @@ once after its children close.
 While children are active, the parent stays in its current column and assignee with a
 `## Blocked` wait marker naming the children and no `return:` line or route.
 `flow.js` refuses the parent advancing to review, verify, merge or closure while any child is open.
-A child whose parent branch is not pushed carries no wait marker.
+A child whose parent branch is not pushed writes no `## Blocked` wait marker for its `--parent`
+relation.
 Its `triage` routes it with the `uncertain` outcome to `human_triage`.
 
 Conflicts inside a child branch are resolved by that child's `implement` against the integration
 target, with semantic incompatibility escalating.
-The platform's native sub-issue wakeup starts the parent's current column actor after its last child closes.
-The woken actor checks that every child is terminal before resuming.
-If a child is still open, it ends the run without doing work.
-When every child is clear, it records the integration readback, clears the wait marker and resumes the current column's work in place, with no status route.
+After the last child closes, the child and dependency wakeup rule owns the native sub-issue wakeup,
+the integration readback and the in-place resume with no status route.
 
 Factory guard: every active ticket carries exactly one persistent continuous factory guard.
 It is the `guard` row of the wakeup reconciler, a `task.failed` and `task.cancelled` event wakeup.
@@ -767,7 +765,7 @@ Never coin a second word in a brief or comment.
 | Term | Meaning | Avoid |
 | --- | --- | --- |
 | ticket | the one change issue a project carries; "change ticket" means the same thing | task, work item, card, change request, backlog item |
-| ticket body | the ticket's current state: request, decisions, plan, evidence and any wait marker | ticket description |
+| ticket body | the ticket's current state: request, decisions, plan, evidence, any wait marker and any waiting block | ticket description |
 | column | a workflow position with a brief. A system position sets `system: true`. The workflow declaration marks each column as idling or terminal. | stage, pipeline stage, workflow step |
 | status key | a column's machine key, such as `human_triage` | status id |
 | handoff | the handler and instructions that a workflow attaches to one column | transition |
