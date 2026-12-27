@@ -169,7 +169,7 @@ test('the shared brief states one asking rule and every actor that can ask is bo
     /`grilling` method has one home in `skills\/grilling\/SKILL\.md`[\s\S]*Callers attach a `grilling` round[\s\S]*instead of restating the format/,
     'grilling keeps one home and callers attach a round from it');
   assert.match(shared,
-    /ticket ask blocks \(`## Host request`, `## Human request`, `## Blocked`\)[\s\S]*waiting rule[\s\S]*specialist mention invocation remain separate sanctioned ask paths/,
+    /ticket ask blocks \(`## Host request`, `## Human request`\)[\s\S]*`## Blocked` wait marker[\s\S]*waiting rule[\s\S]*specialist mention invocation remain separate sanctioned ask paths/,
     'the rule names the sanctioned ask paths it does not replace');
   assert.doesNotMatch(shared, /Numbered, addressable questions/,
     'the rule points at the grilling format instead of restating its numbering');
@@ -447,7 +447,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /A human comment that carries the result of a `## Human request` block is the decision[\s\S]*`## Human evidence` in the ticket body[\s\S]*runs `just route <ticket> human-request-returned` to resume the block's `return:` column/);
   assert.match(shared,
-    /A blocker: write a `## Blocked` block in the ticket body[\s\S]*names the reason, the owner or blocker, and `return: <your column key>`[\s\S]*route with `just route <ticket> blocked`[\s\S]*clears the blocker activates the idling ticket[\s\S]*runs `just route <ticket> unblocked`[\s\S]*falls back to `triage` when no `return:` is recorded/i);
+    /A blocker or pending relation: write a `## Blocked` wait marker in the ticket body[\s\S]*names the action, the blocker or relation, and what stays settled, with no `return:` line and no route[\s\S]*child-ticket wait or a `--blocked-by` blocker wait, leave the ticket in its current column and assignee[\s\S]*native sub-issue wakeup or blocker-cleared enqueue starts the current column actor when the relation clears[\s\S]*checks that every child and blocker is terminal before resuming[\s\S]*relation is still open, it ends the run without doing work[\s\S]*records the readback, clears the wait marker and resumes the column's work in place, with no status route[\s\S]*unlinked blocker or missing-information wait, stay in the current column with the same `## Blocked` marker and end the run; later human activity wakes the column actor/);
   assert.match(shared,
     /Waiting rule:[\s\S]*`## Waiting` block[\s\S]*`return: <waiting column key>`[\s\S]*routes with `just route <ticket> wait` to `human_reply`[\s\S]*human's reply is activity that activates the idling ticket[\s\S]*records the decision in place in the ticket body and runs `just route <ticket> reply-returned`/i);
   assert.match(shared,
@@ -455,9 +455,9 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
   assert.match(shared,
     /One wait-and-retry rule: a step that cannot proceed now runs `just wake <ticket>` or writes `## Blocked` and ends the run[\s\S]*escalates to `human_triage` with the exact error[\s\S]*Never retry an identical failure in a loop[\s\S]*Non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress[\s\S]*There are no numeric step budgets[\s\S]*The `\[factory-guard\]`, `merge` and `review` all judge non-convergence under this rule/);
   assert.match(shared,
-    /Child and dependency wakeup rule:[\s\S]*--parent <current-ticket-id>[\s\S]*--blocked-by <current-ticket-id>[\s\S]*move it with `just route <current-ticket-id> blocked`[\s\S]*name the child in its `## Blocked` block[\s\S]*`just wake <current-ticket-id>` derives the persistent continuous `children-done` watcher[\s\S]*stays alive until the ticket reaches a terminal column or the relation is gone[\s\S]*--blocked-by <blocking-ticket-id>[\s\S]*write its `## Blocked` block with `return:`[\s\S]*derive(?:s)? the persistent continuous `issue-done` watcher[\s\S]*stays alive until the ticket reaches a terminal column or the relation is gone/i);
+    /Child and dependency wakeup rule:[\s\S]*--parent <current-ticket-id>[\s\S]*--blocked-by <current-ticket-id>[\s\S]*child-ticket wait, leave the parent in its current column and assignee[\s\S]*Name the child in its `## Blocked` wait marker with no `return:` line and no route[\s\S]*native sub-issue wakeup starts the current column actor when every child closes[\s\S]*checks that every child is terminal before resuming[\s\S]*child is still open, it ends the run without doing work[\s\S]*records the readback, clears the wait marker and resumes the column's work in place, with no status route[\s\S]*--blocked-by <blocking-ticket-id>[\s\S]*Leave the ticket in its current column and assignee and name the blocker in its `## Blocked` wait marker with no `return:` line and no route[\s\S]*native blocker-cleared enqueue starts the current column actor when every blocker is terminal[\s\S]*checks that every child and blocker is terminal before resuming[\s\S]*blocker is still open, it ends the run without doing work[\s\S]*records the readback, clears the wait marker and resumes the column's work in place, with no status route[\s\S]*Never create a child or blocker wakeup rule in `factory\/flow\.js`[\s\S]*deletes? legacy `children-done` and `issue-done:\*` watcher rows/i);
   assert.match(shared,
-    /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
+    /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: run multica issue wakeup checkin <ticket-id> <rule-id> --note "another run is active"[\s\S]*the just retry recipe posts this comment with its default marker[\s\S]*move it to human_triage naming the failing run and do not re-arm/);
   assert.match(shared,
     /## Host boundary[\s\S]*Never read, mint, write or rotate secrets, credentials or account-level settings[\s\S]*The `host` and `rollout` seats never push or commit code and never widen scope[\s\S]*They never touch production without a plan entry and, for `risk: high`, recorded human approval/);
   assert.match(shared,
@@ -487,7 +487,8 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(triage, /starting defaults[\s\S]*shared brief's field-revision rule governs later revisions and human overrides/);
   assert.match(triage, /`verify: yes` for any ticket with executable behaviour[\s\S]*`verify: no` only for docs\/config-only tickets[\s\S]*state the reason in the ticket body[\s\S]*`risk: high` still deepens verification/);
   assert.match(triage, /`implement: agent` unless the human said they will implement it[\s\S]*`merge: agent` unless the human said they will merge it themselves/);
-  assert.match(triage, /shared brief's `## Blocked` block with `return: triage` and route with[\s\S]*`just route <this-ticket-id> blocked`/);
+  assert.match(triage, /unlinked blocker or missing-information wait, write the shared brief's `## Blocked` wait marker[\s\S]*end the run without a route; later human activity wakes this column/);
+  assert.match(triage, /linked child or `--blocked-by` blocker wait, follow the shared brief's child and dependency[\s\S]*wakeup rule and leave the ticket in its current column/);
   assert.match(triage, /Before you route to an agent column, ensure the ticket's persistent continuous failure guard exists[\s\S]*`just guard <this-ticket-id>`/);
   assert.match(triage, /reuses the guard armed at capture[\s\S]*converges it in place to the shared brief's canonical `\[factory-guard\]` instruction[\s\S]*keeps exactly one guard on the ticket so it stays effective for later columns/i);
   assert.match(triage, /never create a second guard/i);
@@ -495,7 +496,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(triage, /--instruction-file|multica issue wakeup create/);
   assert.match(triage, /child ticket[\s\S]*integration parent's frozen, pushed branch[\s\S]*instead of `main`/);
   assert.match(triage, /integration-parent rule and the `integration-parent` skill/);
-  assert.match(triage, /never park the child in `blocked`[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/i);
+  assert.match(triage, /leave no wait marker on the child and do not wait on the child relation[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/i);
   assert.doesNotMatch(triage, /\{\{status:human_implement\}\}/);
 
   const spec = norm(read('factory/columns/spec.md'));
@@ -508,6 +509,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.match(plan, /`lane`, `risk`, `deploy`, `verify`, `implement`, `merge`[\s\S]*`merge_mode`/);
   assert.match(plan, /for `risk: high`, add at least one check aimed at the risky surface or failure mode beyond the standard suite/i);
   assert.match(plan, /shared brief's waiting rule[\s\S]*child and dependency wakeup rule/);
+  assert.match(plan, /`## Blocked` wait marker naming the child[\s\S]*leave it in\s+`plan`[\s\S]*resumes this column\s+in place when the child clears/);
   assert.match(plan, /When the plan is complete, route with `just route <this-ticket-id> complete`/);
   assert.doesNotMatch(plan, /--until-children-done|--until-issue/);
   assert.doesNotMatch(plan, /## Host request/);
@@ -515,6 +517,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
 
   const implement = norm(read('factory/columns/implement.md'));
   assert.match(implement, /shared brief's active-ticket and field-revision rules/);
+  assert.match(implement, /child-ticket or blocker wait is pending[\s\S]*child and dependency[\s\S]*wakeup rule and leave the ticket in `implement` with a `## Blocked` wait marker/);
   assert.match(implement, /merge `origin\/main`[\s\S]*route with `just route <this-ticket-id> green`/);
   assert.doesNotMatch(implement, /which re-routes to verify when required/);
   assert.doesNotMatch(implement, /## Host request|## Human request/);
@@ -597,7 +600,7 @@ test('column and actor briefs point at the shared rules and keep one home', () =
   assert.doesNotMatch(humanMerge, /lowers the risk|still move it to `merge`; approval is the decision/);
   assert.match(humanMerge, /shared brief's idling-status rule/);
   assert.match(humanMerge, /`approved` to approve, `send-back` to return it, `defer` to leave the pending decision with the human, `cancel` when the human cancels/);
-  assert.match(humanMerge, /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
+  assert.match(humanMerge, /shared brief's persistent PR watcher rule and native relation wakeups apply while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
   assert.doesNotMatch(humanMerge, /any comment, chat decision, PR discussion/);
   assert.doesNotMatch(humanMerge, /not to move/i);
 
@@ -631,9 +634,9 @@ test('the integration-parent rule has one canonical home, the integration-parent
   assert.match(shared,
     /parent stops moving the integration branch while children are active/);
   assert.match(shared,
-    /parent parks with `## Blocked` \(`return: implement`\) and the persistent `children-done` watcher while children are active[\s\S]*`flow\.js` refuses the parent advancing to review\/merge while any child is open/);
+    /While children are active, the parent stays in its current column and assignee with a\s+`## Blocked` wait marker naming the children and no `return:` line or route[\s\S]*`flow\.js` refuses the parent advancing to review, verify, merge or closure while any child is open/);
   assert.match(shared,
-    /A child whose parent branch is not pushed is never parked in `blocked`[\s\S]*`triage` routes it with the `uncertain` outcome to `human_triage`/);
+    /A child whose parent branch is not pushed carries no wait marker[\s\S]*`triage` routes it with the `uncertain` outcome to `human_triage`/);
   assert.match(shared,
     /Conflicts inside a child branch are resolved by that child's `implement` against the integration target, with semantic incompatibility escalating/);
   assert.match(shared,
@@ -651,9 +654,9 @@ test('the integration-parent rule has one canonical home, the integration-parent
   assert.match(skill, /shared brief's integration-parent rule/);
   assert.match(skill, /contract lives only in `factory\/agents\/_shared\.md`/);
   assert.match(skill, /Confirm the shared rule's pushed-parent-branch precondition before creating any child/);
-  assert.match(skill, /mention form for visibility only[\s\S]*`--parent` relation drives the `children-done` watcher/);
+  assert.match(skill, /mention form for visibility only[\s\S]*`--parent` relation drives the platform's native sub-issue wakeup/);
   assert.match(skill, /never assume `main` for a child/);
-  assert.match(skill, /`return: implement`/);
+  assert.match(skill, /leave it in its current column and assignee with a `## Blocked` wait[\s\S]*marker naming the children; do not route[\s\S]*native sub-issue wakeup starts the current column actor after the last child[\s\S]*clear(?:s)? the wait marker[\s\S]*resume the current column's work in place, with no status route/);
   assert.match(skill, /`just route <this-ticket-id> uncertain`/);
   assert.match(skill, /semantically override another[\s\S]*`just route <this-ticket-id> escalate`/);
   assert.doesNotMatch(skill,
@@ -752,7 +755,8 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(shared, /Workflow-mandated mutations on an active ticket need no separate confirmation[\s\S]*Those mutations are arming the factory guard, recording a decision and retrying a failed column/);
   assert.match(shared, /Factory guard: every active ticket carries exactly one persistent continuous factory guard[\s\S]*(?:kept|stays) alive and re-armed after firing until the ticket reaches a terminal column[\s\S]*Arm it at ticket capture before the first `triage` run[\s\S]*`general` does so through the `change` skill, and a human arms a ticket they cut with `just guard <ticket-id>`[\s\S]*`triage` ensures and reuses the existing guard with the same recipe[\s\S]*stays effective for later columns/);
   assert.match(shared, /The guard run's retry comment is the canonical `\[factory-guard:<column>\]` comment[\s\S]*`just retry <ticket-id>` posts it by default with marker `\[factory-guard:<ticket status key>\]` and message `Retry this column's step after the failed run\.`[\s\S]*`--marker`, `--message` and `--parent <comment-id>`/);
-  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*the just retry recipe posts this comment with its default marker/);
+  assert.match(shared, /Canonical `\[factory-guard\]` instruction[\s\S]*`\[factory-wakeup:guard authority=wakeup\] \[factory-guard\] A run on this ticket failed or was cancelled[\s\S]*If another run is already active on the ticket, there is nothing to report: run multica issue wakeup checkin <ticket-id> <rule-id> --note "another run is active"[\s\S]*the just retry recipe posts this comment with its default marker/);
+  assert.match(shared, /Only when another run is already active on the ticket and the guard has nothing to report[\s\S]*runs `multica issue wakeup checkin <ticket-id> <rule-id> --note <short note>` instead of commenting[\s\S]*No other guard branch uses check-in[\s\S]*Condition rules such as `pr-conflicts`, `pr-merged` and `pr-checks` never call check-in, and no branch a person must act on does/);
   assert.match(shared, /If the same failure recurs without progress, or the ticket is not in an agent-handled column, move it to human_triage[\s\S]*never retry an identical failure in a loop/);
   assert.doesNotMatch(shared, /If a retry comment already exists|a guard run retries the column once|retries once/);
 
@@ -771,6 +775,7 @@ test('the factory guard has one home and is armed at capture without a separate 
     const text = norm(read(file));
     assert.match(text, /just guard/, `${file} documents just guard`);
     assert.match(text, /just retry/, `${file} documents just retry`);
+    assert.match(text, /multica issue wakeup checkin/, `${file} documents the guard check-in branch`);
     assert.match(text, /\[factory-guard:<status key>\]/, `${file} documents the canonical retry marker`);
     assert.doesNotMatch(text, /\[factory-guard\] A run on this ticket failed or was cancelled/,
       `${file} does not restate the canonical guard instruction`);
@@ -782,7 +787,7 @@ test('the factory guard has one home and is armed at capture without a separate 
   assert.match(agentsDoc, /tests\/config\.test\.js/);
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     assert.match(norm(read(file)),
-      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent PR and relation watchers and stopping and waiting/,
+      /active tickets, idling statuses derived by declaration, live plan fields, human gates, field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting/,
       `${file}: carries the canonical-rules list with guardrails and exact-head check evidence`);
   }
 
@@ -800,7 +805,10 @@ test('the vocabulary table carries the derived-status, human-column and waiting 
   assert.match(section, /^\| terminal column \|[^\n]*`terminal: true`[^\n]*not activated as idling/m);
   assert.match(section, /^\| human column \|[^\n]*member-handled column[^\n]*escalation column, a human gate or the waiting column/m);
   assert.match(section, /^\| waiting block \|[^\n]*`## Waiting`[^\n]*`return:` waiting column key[^\n]*`human_reply`/m);
-  assert.match(section, /^\| question card \|[^\n]*`multica issue question ask`[^\n]*scoped out[^\n]*`human_reply`/m);
+  assert.match(section, /^\| question card \|[^\n]*`multica issue question ask`[^\n]*scoped out[^\n]*`human_reply`[^\n]*0\.17\.4/m);
+  assert.match(section, /^\| wait marker \|[^\n]*`## Blocked`[^\n]*no `return:` line and no route/m);
+  assert.match(section, /^\| relation wakeup \|[^\n]*platform-native sub-issue wakeup and blocker-cleared enqueue[^\n]*no factory wakeup rule[^\n]*no status route/m);
+  assert.match(section, /^\| wakeup reconciler \|[^\n]*legacy `children-done` and `issue-done:\*`/m);
   assert.match(section, /^\| field-to-route substitution \|[^\n]*`factory\/flow\.js`[^\n]*`human_implement` for `implement: human`[^\n]*`human_merge` for `merge: human` \(never from `risk: high`\)[^\n]*`verify` when it runs/m);
   assert.match(section, /^\| outcome token \|[^\n]*`satisfied`, `findings`, `pass`, `fail`, `merged`, `already-merged`, `triaged-fast`[^\n]*`just route <ticket> <outcome>`/m);
   assert.match(section, /^\| run authority \|[^\n]*`authority=wakeup`[^\n]*`authority=column`/m);
@@ -863,15 +871,19 @@ test('docs record the current human_reply flow and compare platform question car
   assert.match(factoryReadme,
     /`return: <column key>` in the `## Waiting` block[\s\S]*No status change or route is written while waiting/);
   assert.match(factoryReadme,
-    /Multica CLI 0\.16\.0[\s\S]*`multica issue` has no `question` subcommand[\s\S]*0\.17\.0 daemon already injects `### Asking for a decision` guidance/);
+    /Multica CLI 0\.17\.4[\s\S]*`multica issue question ask` ships in the pinned Multica CLI 0\.17\.4[\s\S]*daemon injects `### Asking for a decision` guidance/);
   assert.match(factoryReadme,
-    /What a later switch to platform-native question cards would require:[\s\S]*A human decision to switch[\s\S]*Bumping the sandbox image's Multica CLI pin from 0\.16\.0[\s\S]*Replacing the shared brief's waiting rule[\s\S]*Deciding the fate of the `human_reply` column/);
+    /What a later switch to platform-native question cards would require:[\s\S]*A human decision to switch[\s\S]*Confirming `multica issue question ask` in every runtime factory actors use[\s\S]*pinned Multica CLI 0\.17\.4 already ships it[\s\S]*Replacing the shared brief's waiting rule[\s\S]*Deciding the fate of the `human_reply` column/);
+  assert.doesNotMatch(factoryReadme, /0\.16\.0|`multica issue` has no `question` subcommand/,
+    'the question-card comparison carries the current 0.17.4 CLI pin, not the stale 0.16.0 claim');
   for (const [file, text] of [['AGENTS.md', agents], ['README.md', readme]]) {
     assert.match(text, /human-decision flow is the shared brief's waiting rule[\s\S]*## Waiting[\s\S]*human_reply/,
       `${file}: states the current human-decision flow`);
     assert.match(text, /platform agent question cards[\s\S]*scoped out of the factory briefs for now/i,
       `${file}: scopes platform question cards out`);
     assert.match(text, /comparison[\s\S]*factory\/README\.md/, `${file}: points at the flow comparison`);
+    assert.match(text, /0\.17\.4/, `${file}: states the current 0.17.4 CLI pin`);
+    assert.doesNotMatch(text, /0\.16\.0/, `${file}: drops the stale 0.16.0 CLI pin`);
   }
 });
 
@@ -979,7 +991,7 @@ test('the persistent pr-merged watcher and the status-agnostic closure route are
 
   const humanMerge = norm(read('factory/columns/human_merge.md'));
   assert.match(humanMerge,
-    /shared brief's persistent PR and relation watcher rule applies while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
+    /shared brief's persistent PR watcher rule and native relation wakeups apply while the ticket waits here[\s\S]*`pr-conflicts` can route the ticket back to implement with the conflict route[\s\S]*`pr-merged` continues the ticket on a direct PR merge/);
 
   const factoryReadme = norm(read('factory/README.md'));
   assert.match(factoryReadme,
@@ -1147,14 +1159,60 @@ test('capture and triage keep PR auto-complete off and rollout verifies the rele
   assert.match(rollout, /shared brief's ticket-closure rule/);
 });
 
-test('persistent PR and relation watcher rules have one home and docs point at them', () => {
+test('the blocked round trip is removed and no brief or doc claims a factory relation watcher', () => {
+  const files = [
+    'README.md', 'AGENTS.md', 'factory/README.md', 'factory/sync.md',
+    ...cfg.agents.map(a => `factory/${a.instructions}`),
+    ...cfg.columns.filter(c => c.instructions).map(c => `factory/${c.instructions}`),
+    'factory/skills/change/SKILL.md', 'factory/skills/integration-parent/SKILL.md',
+  ];
+  for (const file of [...new Set(files)]) {
+    const raw = read(file);
+    const text = norm(raw);
+    assert.doesNotMatch(raw, /just route\s+\S+\s+(?:blocked|unblocked)\b/,
+      `${file}: instructs no blocked or unblocked route`);
+    assert.doesNotMatch(text, /\[factory-wakeup:(?:children-done|issue-done)/,
+      `${file}: carries no generated relation watcher instruction`);
+    assert.doesNotMatch(text,
+      /(?:derives?|creates?|keeps?)\s+(?:the\s+)?(?:persistent\s+)?(?:continuous\s+)?`(?:children-done|issue-done)`|`(?:children-done|issue-done)`\s+watcher\b/,
+      `${file}: claims the factory creates a children-done or issue-done watcher`);
+  }
+  const flow = read('factory/flow.js');
+  assert.doesNotMatch(flow, /\bunblocked\b/, 'flow.js has no unblocked outcome or fallback');
+  assert.doesNotMatch(flow, /--until-children-done|--until-issue/, 'flow.js generates no relation rule flags');
+  assert.match(flow, /LEGACY_RULE_NAMES = new Set\(\['children-done'\]\)/,
+    'flow.js still recognizes legacy children-done rows');
+  assert.ok(flow.includes('/^issue-done:.+$/.test(name)'),
+    'flow.js still recognizes legacy issue-done rows');
+  const readmeRaw = read('README.md');
+  assert.doesNotMatch(readmeRaw, /^\s*blocked\b/m, 'README diagram has no blocked column node');
+  assert.doesNotMatch(readmeRaw, /parked: ## Blocked"\| blocked/,
+    'README diagram has no blocked parking edge');
+  assert.match(norm(readmeRaw), /A pending wait keeps the ticket in its current column and assignee with a `## Blocked` wait marker/);
+  const sharedRaw = read('factory/agents/_shared.md');
+  const shared = norm(sharedRaw);
+  assert.match(shared, /The reconciler keeps no child or blocker wakeup rows/);
+  assert.match(shared, /Legacy `children-done` and `issue-done:\*` watcher rows are recognized as factory-owned and deleted on the next `just wake` or `just route`/);
+  assert.match(shared, /No other guard branch uses check-in:[\s\S]*Condition rules such as `pr-conflicts`, `pr-merged` and `pr-checks` never call check-in, and no branch a person must act on does/);
+  const guard = norm(sharedRaw.match(/Canonical `\[factory-guard\]` instruction[\s\S]*?:\n`([^`]+)`/)?.[1] ?? '');
+  assert.equal((guard.match(/multica issue wakeup checkin/g) ?? []).length, 1,
+    'the canonical guard instruction uses check-in in one branch only');
+  const active = guard.slice(guard.indexOf('If another run'), guard.indexOf('If the ticket sits'));
+  assert.match(active, /multica issue wakeup checkin/);
+  assert.match(active, /multica issue wakeup update/);
+  const escalation = guard.slice(guard.indexOf('If the same failure'));
+  assert.doesNotMatch(escalation, /checkin/);
+  assert.match(escalation, /move it to human_triage/);
+});
+
+test('persistent PR watchers and native relation wakeups have one home and docs point at them', () => {
   const shared = norm(read('factory/agents/_shared.md'));
   assert.match(shared,
-    /Every factory-owned rule is persistent and continuous[\s\S]*`just wake` keeps it alive and re-armed after firing until the ticket reaches a terminal column[\s\S]*It removes the rule only then, or for a PR or relation watcher when its PR or relation is gone[\s\S]*Platform circuit-breaker pauses are respected[\s\S]*A `loop` or `rate` pause and a guard paused at `max_fires` are left paused rather than re-armed[\s\S]*Other paused watcher drift is re-armed/);
+    /Every factory-owned rule is persistent and continuous[\s\S]*`just wake` keeps it alive and re-armed after firing until the ticket reaches a terminal column[\s\S]*It removes the rule only then, or for a PR watcher when its PR is gone[\s\S]*Platform circuit-breaker pauses are respected[\s\S]*A `loop` or `rate` pause and a guard paused at `max_fires` are left paused rather than re-armed[\s\S]*Other paused watcher drift is re-armed/);
   assert.match(shared,
     /`pr-conflicts` and `pr-merged` watch every open or draft linked PR for the whole active life of its ticket[\s\S]*`pr-checks` is derived only in `merge` or `verify`/);
   assert.match(shared,
-    /Persistent PR and relation watchers: every open or draft linked pull request is watched for the whole active life of its ticket, not only in `merge` or `human_merge`/);
+    /Persistent PR watchers and native relation wakeups: every open or draft linked pull request is watched for the whole active life of its ticket, not only in `merge` or `human_merge`/);
   assert.match(shared,
     /`pr-conflicts` \(`--until-pr conflicts`, continuous; conflict detection is GitHub-only\) wakes `implement`[\s\S]*still in the column the watcher was derived for[\s\S]*conflicts on its current head, run `just route <ticket> conflict`[\s\S]*status-agnostic conflict route is valid from any active column[\s\S]*resolved conflict or a stale wakeup on a terminal or advanced ticket no-ops/);
   assert.match(shared,
@@ -1162,7 +1220,11 @@ test('persistent PR and relation watcher rules have one home and docs point at t
   assert.match(shared,
     /`pr-checks` \(`--until-pr checks`, continuous, `authority=column`\) is derived only while the ticket sits in `merge` or `verify` with an open or draft PR[\s\S]*It targets that column's actor to resume the merge preflight or verify verification/);
   assert.match(shared,
-    /`children-done` and `issue-done` stay continuous while an open child or non-terminal blocker exists/);
+    /A relation wait uses the platform's native sub-issue wakeup or blocker-cleared enqueue, never a factory watcher row/);
+  assert.match(shared,
+    /Relation waits are platform-native: the sub-issue wakeup and blocker-cleared enqueue start the current column actor with no factory wakeup rule/);
+  assert.match(shared,
+    /The reconciler keeps no child or blocker wakeup rows[\s\S]*Legacy `children-done` and `issue-done:\*` watcher rows are recognized as factory-owned and deleted on the next `just wake` or `just route`/);
   assert.doesNotMatch(shared, /one-shot[^ ]* factory guard|one-shot `pr-merged`|one-shot `pr-checks`/,
     'factory-owned wakeups are no longer one-shot');
   assert.doesNotMatch(shared, /integration handoff/,
@@ -1170,8 +1232,8 @@ test('persistent PR and relation watcher rules have one home and docs point at t
 
   for (const file of ['README.md', 'AGENTS.md', 'factory/README.md']) {
     const text = norm(read(file));
-    assert.match(text, /shared brief's persistent PR and relation watcher rule/,
-      `${file} points at the shared watcher rule`);
+    assert.match(text, /shared brief's persistent PR and relation wakeup rule/,
+      `${file} points at the shared PR watcher and relation wakeup rule`);
     assert.doesNotMatch(text, /`pr-(?:conflicts|checks)`|--until-pr conflicts|mergeable_state/,
       `${file} points at the shared rule instead of restating watcher names or forge conflict detail`);
   }

@@ -36,8 +36,10 @@ test('the declaration derives the terminal and idling column sets', () => {
     assert.equal(col.system, true, `${key}: terminal column keeps the system declaration`);
   }
   const idling = cfg.columns.filter(c => !c.terminal && !c.actor).map(c => c.key).sort();
-  assert.deepEqual(idling, ['backlog', 'blocked', 'human_implement', 'human_merge',
+  assert.deepEqual(idling, ['backlog', 'human_implement', 'human_merge',
     'human_reply', 'human_triage', 'todo'], 'idling is derived as non-terminal columns without an actor');
+  assert.ok(!cfg.columns.some(c => c.key === 'blocked'),
+    'the Change workflow drops the built-in blocked column');
   const reply = cfg.columns.find(c => c.key === 'human_reply');
   assert.equal(reply.member, true, 'human_reply is member-handled');
   assert.equal(reply.actor, undefined, 'human_reply has no agent actor');

@@ -86,16 +86,22 @@ test('the shared brief carries the ticket-body template section', () => {
   assert.match(text, /what you must do next/i);
   assert.match(text, /`## Runtime output` rule/);
   assert.match(text, /`AGENTS\.md` `## Plain language` rulebook/);
-  assert.match(text, /four action blocks/);
+  assert.match(text, /three action blocks that move the ticket on return/);
+  assert.match(text, /`## Blocked` is a wait marker/);
+  assert.match(text, /Only blocks that move the ticket on return carry `return:`/);
   for (const heading of ['Request', 'Decisions', 'Plan', 'Fields', 'Waiting', 'Blocked', 'Host request', 'Host evidence', 'Human request', 'Human evidence', 'Baseline', 'Amendments', 'Acceptance', 'Review state']) {
     assert.ok(section.includes(`## ${heading}`), `template section names ## ${heading}`);
   }
-  for (const block of ['Waiting', 'Blocked', 'Host request', 'Human request']) {
+  for (const block of ['Waiting', 'Host request', 'Human request']) {
     const re = new RegExp('^## ' + block + '$\\n([\\s\\S]*?)(?=\\n\\n)', 'm');
     const body = section.match(re)?.[1] ?? '';
     assert.match(body, /return:/, `${block} template carries the return: line`);
     assert.match(body, /^Action:/, `${block} template leads with the exact action`);
   }
+  const blockedBody = section.match(/^## Blocked$\n([\s\S]*?)(?=\n\n)/m)?.[1] ?? '';
+  assert.match(blockedBody, /^Action:/, 'Blocked template leads with the exact action');
+  assert.doesNotMatch(blockedBody, /return:/, 'Blocked wait marker carries no return: line');
+  assert.match(text, /wait marker for a pending relation, blocker or missing information/);
   const fields = section.match(/### `## Fields`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
   assert.deepEqual(
     fields.split('\n').map(line => line.trim()).filter(Boolean),

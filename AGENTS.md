@@ -52,8 +52,9 @@ When two rules conflict, follow the shared brief's `## Rule precedence` order in
 Every prose block starts with what is true now, what was decided and what you must do next.
 Bullet-list blocks such as `## Fields`, `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state` keep their list shape.
 Put any required action or human gate first.
-For the four action blocks (`## Waiting`, `## Blocked`, `## Host request` and `## Human request`),
-lead with the exact action and the `return:` line.
+For the three action blocks that move the ticket on return (`## Waiting`, `## Host request` and
+`## Human request`), lead with the exact action and the `return:` line.
+`## Blocked` is a wait marker with no `return:` line and no route.
 Keep the ticket body as current truth, and supersede old text in place.
 History stays in git and the issue thread, while recorded evidence keeps its point-in-time fact.
 
@@ -130,7 +131,7 @@ in longer files, this rulebook's single home and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
   field-to-route substitution, guardrails and exact-head check evidence, the factory guard, persistent
-  PR and relation watchers and stopping and waiting. They also cover the rule precedence order,
+  PR watchers and native relation wakeups, and stopping and waiting. They also cover the rule precedence order,
   baseline, amendments, acceptance criteria, review state and the collector protocol.
   Column and actor briefs point at them.
 - The live `merge` field defaults to `agent`. Only `merge: human`, set with
@@ -162,8 +163,14 @@ in longer files, this rulebook's single home and the no-certification rule.
   `verify` and `merge` preflight run `just baseline check`.
   The `merge` route adds `base-merged-clean` for an equal stable patch-id with green checks.
 
-  The persistent PR and relation watchers and the status-agnostic stale-safe conflict and closure
-  routes follow the shared brief's persistent PR and relation watcher rule. Every generated wakeup
+  The route table has no `blocked` step or `unblocked` outcome.
+  A linked child or blocker wait keeps the ticket in its current column and assignee with a
+  `## Blocked` wait marker and no route; the platform's native sub-issue wakeup and blocker-cleared
+  enqueue resume the current column actor.
+  The pure desired-wakeup table derives the guard and PR watcher rules only, never child or blocker
+  relation wakeups, and the reconciler deletes legacy `children-done` and `issue-done:*` rows.
+  The persistent PR watchers, native relation wakeups and the status-agnostic stale-safe conflict
+  and closure routes follow the shared brief's persistent PR and relation wakeup rule. Every generated wakeup
   instruction starts with a `[factory-wakeup:<name> authority=wakeup|column]` header under the
   shared brief's run-authority table. Column and actor briefs name outcome tokens instead of status
   keys or raw wakeup commands.
@@ -173,8 +180,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   conflict or closure wakeup on a terminal or advanced ticket. `just wake` respects circuit-breaker
   pauses, re-arms drifted watcher pauses, removes expiry drift and ignores unknown rule names.
   `tests/flow.test.js` covers the route table, desired-wakeup table and fake-`multica` convergence.
-  It covers a second-run no-op, persistent PR and relation watchers, duplicate and stale cleanup,
-  stale wakeup refusal, one guard, the integration-parent guard and child closure.
+  It covers a second-run no-op, persistent PR watchers, legacy relation row cleanup, duplicate and
+  stale cleanup, stale wakeup refusal, one guard, the check-in branch, the integration-parent guard
+  and child closure.
 - Deterministic guardrails and exact-head check evidence follow the shared brief's guardrails and
   check evidence rule, which defines `guardrail`. The step briefs and the `review` skill point at
   that one rule, and `tests/consistency.test.js` keeps its definition single-homed.
@@ -187,8 +195,9 @@ in longer files, this rulebook's single home and the no-certification rule.
   ticket that integrates its child tickets.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
-  ask`) are scoped out of the factory briefs for now. The comparison of the two flows and what a
-  later switch would require live in [factory/README.md](factory/README.md).
+  ask`) are scoped out of the factory briefs for now, even though the pinned Multica CLI 0.17.4 ships
+  the command. The comparison of the two flows and what a later switch would require live in
+  [factory/README.md](factory/README.md).
 - Project destinations live in the `Project destinations` workspace doc folder. A project has at
   most one `Project destination: <project title>` doc, with `Initiative: <title>` docs and split
   `Epic: <title>` docs in the same folder. The factory-local `project` skill creates or updates the
@@ -254,13 +263,16 @@ in longer files, this rulebook's single home and the no-certification rule.
   one enabled persistent continuous `task.failed,task.cancelled` event wakeup targeting the live
   `triage` actor. It creates one when absent, converges or re-enables an existing guard in place,
   deletes duplicates and reads back the result.
+  The canonical guard instruction uses `multica issue wakeup checkin` only in the branch where
+  another run is already active and the guard has nothing to report; condition rules and branches a
+  person must act on never call it.
 - `retry` posts the canonical retry comment with an explicit mention link to the ticket's current
   agent assignee and refuses a non-agent assignee. It defaults to marker
   `[factory-guard:<status key>]` from the ticket's status key and message
   `Retry this column's step after the failed run.`. Optional `--marker`, `--message` and `--parent
   <comment-id>` override the marker or message or reply under that comment thread. That default
   marker is what the canonical guard instruction recognises as the column's retry.
-- Both obey Multica CLI 0.17.0's workdir-only file rule. `guard` passes the canonical instruction with
+- Both obey Multica CLI 0.17.4's workdir-only file rule. `guard` passes the canonical instruction with
   the native `--instruction` flag instead of writing an external temp file. `retry` writes its
   comment body to a unique temporary file inside the current working directory and removes it after
   the CLI call, also on failure.

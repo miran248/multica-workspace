@@ -59,6 +59,8 @@ It refuses before any write naming the human lane when the workspace MCP library
 server or an existing actor's declared assignment is missing or disabled.
 It never calls `agent mcp add` or `agent mcp enable`, and keeps Change columns out of the
 workspace `Default` workflow.
+The `Change` workflow drops the built-in `blocked` status; sync leaves the built-in `blocked`
+status in the workspace catalog and the `Default` workflow untouched.
 
 Report in your final message: the tag, commit SHA, every operation applied, the readback state and
 any blocker.

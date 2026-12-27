@@ -35,7 +35,9 @@ Commit under the run's preconfigured Git identity; never set, change or invent o
 Open exactly one PR to its base.
 Follow the shared brief's integration-parent rule and the `integration-parent` skill for a root ticket, an
 integration parent after its children close, or a child ticket.
-That rule also covers the frozen base, `## Blocked` parking and child conflict handling.
+That rule also covers the frozen base, `## Blocked` wait markers and child conflict handling.
+When a child-ticket or blocker wait is pending, follow the shared brief's child and dependency
+wakeup rule and leave the ticket in `implement` with a `## Blocked` wait marker.
 The PR title follows the shared brief's commit and PR title convention.
 Run the checks and make them green.
 
