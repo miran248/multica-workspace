@@ -14,7 +14,8 @@ The `## Ticket-body templates` section of `agents/_shared.md` defines the ticket
 including `## Baseline`, `## Amendments`, `## Acceptance` and `## Review state`.
 The shared brief's `## Rule precedence` order settles conflicting rules.
 `tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
-semantic headings in longer files, the rulebook's single home and the no-certification rule.
+semantic headings in longer files, the rulebook's single home, the markdown walker's daemon-sidecar
+skip, runtime-block stripping and the no-certification rule.
 
 ## Layout
 
@@ -170,9 +171,12 @@ The shared brief's guardrails and check evidence rule lives once in
 It puts deterministic mechanisms before prompting and requires exact-head check evidence before merge.
 The step briefs and the `review` skill point at that one rule.
 `tests/consistency.test.js` enforces that the canonical definition stays single-homed.
-`tests/prose.js` provides one recursive markdown walker over every markdown file except
-`CHANGELOG.md` and daemon sidecars, plus the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block
-stripper; the plain-language, glossary, consistency and config checks use it.
+`tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
+root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
+working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
+reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
+config check uses only `isDaemonSidecarPath`.
 
 ## Integration parents
 

@@ -705,15 +705,23 @@ test('daemon sidecar paths are one documented root-level set and undocumented or
     'nested/.multica/README.md',
   ], 'the walker skips only documented root sidecar paths');
 
-  if (existsSync(join(ROOT, '.git'))) {
-    const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8' })
-      .split('\0').filter(Boolean);
-    const offenders = tracked.filter(isDaemonSidecarPath);
-    assert.deepEqual(offenders, [], 'no tracked file may live under a daemon sidecar path');
+  assert.ok(existsSync(join(ROOT, '.git')),
+    'the tracked sidecar and runtime-block check requires a Git checkout');
+  const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0').filter(Boolean);
+  const offenders = tracked.filter(isDaemonSidecarPath);
+  assert.deepEqual(offenders, [], 'no tracked file may live under a daemon sidecar path');
+  for (const [label, args] of [
+    ['HEAD', ['show', 'HEAD:AGENTS.md']],
+    ['staged index', ['show', ':AGENTS.md']],
+  ]) {
+    const committed = execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' });
+    assert.doesNotMatch(committed, /<!-- BEGIN MULTICA-RUNTIME/,
+      `committed AGENTS.md (${label}) carries no MULTICA-RUNTIME block marker`);
   }
 });
 
-test('the runtime block stripper applies only to the working AGENTS.md of a shared checkout', t => {
+test('the runtime block stripper applies only to the working AGENTS.md of a shared in-place checkout', t => {
   const dir = mkdtempSync(join(tmpdir(), 'factory-runtime-block-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const runtime = '<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->\n## Runtime\n\nprivate task prose\n<!-- END MULTICA-RUNTIME -->\n';
@@ -728,17 +736,36 @@ test('the runtime block stripper applies only to the working AGENTS.md of a shar
   assert.equal(stripRuntimeBlock(content, { root: dir, rel: 'README.md' }), content,
     'the strip does not apply to other files');
   assert.equal(stripRuntimeBlock(content), content,
-    'the strip requires an explicit shared-checkout root and AGENTS.md path');
+    'the strip requires an explicit shared in-place checkout root and AGENTS.md path');
+});
+
+test('repository docs describe test helpers and plain-language coverage accurately', () => {
+  for (const file of ['AGENTS.md', 'README.md', 'factory/README.md']) {
+    const text = norm(read(file));
+    assert.match(text,
+      /plain-language\.test\.js[\s\S]*daemon-sidecar skip[\s\S]*runtime-block stripping/,
+      `${file}: plain-language summary names the sidecar skip and runtime-block stripping`);
+    assert.match(text, /isDaemonSidecarPath/,
+      `${file}: names the sidecar path matcher consumed by the config check`);
+    assert.match(text, /config check uses only `isDaemonSidecarPath`/,
+      `${file}: says the config check uses only the sidecar path matcher`);
+    assert.doesNotMatch(text, /shared-checkout/,
+      `${file}: uses the canonical shared in-place checkout term`);
+  }
 });
 
 test('triage fetches origin and cuts or switches the ticket branch in the shared in-place checkout without touching unrelated work', () => {
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage,
     /shared brief's shared in-place checkout rule[\s\S]*work in the current directory[\s\S]*never run `multica repo checkout`/);
-  assert.match(triage, /Run `git fetch origin`/);
+  assert.match(triage, /Run `git fetch --prune origin`/);
+  assert.doesNotMatch(triage, /Run `git fetch origin`/, 'triage prunes stale remote-tracking refs');
   assert.match(triage,
-    /Before switching to an existing local branch named exactly the ticket key[\s\S]*verify that it carries no unrelated commits[\s\S]*when `origin\/<ticket-key>` exists, its upstream must be `origin\/<ticket-key>`[\s\S]*otherwise its tip must match the expected integration base/,
-    'triage verifies an existing local branch against its remote or expected base before switching');
+    /Set the expected base ref to `origin\/main` for a root or integration parent ticket[\s\S]*`origin\/<parent-key>` for a child ticket/,
+    'triage names the expected base ref for root and child tickets');
+  assert.match(triage,
+    /Before switching to an existing local branch named exactly the ticket key[\s\S]*verify that it carries no unrelated commits[\s\S]*git rev-parse --abbrev-ref <ticket-key>@\{upstream\}[\s\S]*When `origin\/<ticket-key>` exists, the upstream must be `origin\/<ticket-key>`[\s\S]*git rev-parse <ticket-key>[\s\S]*git rev-parse <expected-ref>/,
+    'triage names the commands that verify an existing local branch against its remote or expected base');
   assert.match(triage,
     /local branch diverges from that ref, lacks the required upstream or carries any other commit[\s\S]*leave it in place[\s\S]*branch name and `git log --oneline` evidence[\s\S]*`just route <this-ticket-id> uncertain` to `human_triage`/,
     'triage leaves a diverged or upstream-less local branch in place and routes uncertain');
@@ -747,11 +774,12 @@ test('triage fetches origin and cuts or switches the ticket branch in the shared
   assert.match(triage, /git switch --create <ticket-key> --track origin\/main/);
   assert.match(triage, /git switch --create <ticket-key> --track origin\/<parent-key>/);
   assert.match(triage, /integration parent's frozen, pushed\s+branch named its ticket key instead of `main`/);
-  assert.match(triage, /Verify an existing local child branch by the same rule/);
+  assert.doesNotMatch(triage, /Verify an existing local child branch by the same rule/,
+    'triage folds the child existing-branch check into the single verification block');
   assert.match(triage, /git push --set-upstream origin <ticket-key>/);
   assert.match(triage, /Never commit, stash, reset, clean or discard work that is not the ticket's/);
   assert.match(triage,
-    /Never commit, stash, reset, clean or discard work that is not the ticket's[\s\S]*switching would overwrite or remove that work[\s\S]*Run `git fetch origin`[\s\S]*Before switching to an existing local branch/,
+    /Never commit, stash, reset, clean or discard work that is not the ticket's[\s\S]*switching would overwrite or remove that work[\s\S]*Run `git fetch --prune origin`[\s\S]*Before switching to an existing local branch/,
     'triage states the unrelated-work constraints before the branch steps');
   assert.match(triage,
     /Before switching to an existing local branch[\s\S]*git switch <ticket-key>[\s\S]*git push --set-upstream origin <ticket-key>/,
@@ -791,12 +819,19 @@ test('the factory sync prompt works in the current directory without running rep
   assert.match(sync, /Work in the current directory[\s\S]*Never run `multica repo checkout`/);
   assert.match(sync, /Run `git fetch --tags`/);
   assert.match(sync, /Select the highest `vMAJOR\.MINOR\.PATCH` tag into `tag`/);
-  assert.match(sync, /Reject a tag that does not match `v\[0-9\]\*\.\[0-9\]\*\.\[0-9\]\*`/);
-  assert.match(sync, /git rev-parse --verify --quiet "refs\/tags\/\$tag\^\{commit\}"/);
+  assert.match(sync, /Reject a tag that does not match `\^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$`/);
+  assert.match(sync, /\[\[ "\$tag" =~ \^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$ \]\]/);
+  assert.doesNotMatch(sync, /v\[0-9\]\*\.\[0-9\]\*\.\[0-9\]\*/,
+    'the sync prompt rejects the previous weak unanchored tag pattern');
+  assert.match(sync, /git show-ref --verify --quiet "refs\/tags\/\$tag"/);
+  assert.match(sync, /Resolve the commit SHA into `sha`[\s\S]*git rev-parse --verify --quiet "refs\/tags\/\$tag\^\{commit\}"/);
   assert.match(sync, /sync_root=\$\(mktemp -d "\$PWD\/\.factory-sync\.XXXXXX"\)[\s\S]*trap 'rm -rf -- "\$sync_root"' EXIT/,
     'the sync prompt guards temporary-directory cleanup with an EXIT trap in the same shell');
-  assert.match(sync, /git archive "\$tag" \| tar -x -C "\$sync_root"/);
-  assert.match(sync, /EXIT trap removes the temporary directory[\s\S]*leaves no file from it in Git/);
+  assert.match(sync, /git archive "\$sha" \| tar -x -C "\$sync_root"/);
+  assert.doesNotMatch(sync, /git archive "\$tag"/, 'the sync prompt archives the recorded commit SHA');
+  assert.match(sync, /EXIT trap removes the temporary directory when the shell session ends/);
+  assert.match(sync, /The `\.gitignore` entry `\.factory-sync\.\*` keeps an interrupted run's temporary directory out of Git/);
+  assert.doesNotMatch(sync, /leaves no file from it in Git/, 'the trap and ignore entry are separate facts');
   assert.match(sync, /Do not pull, check out or detach `main` or the shared in-place checkout/);
   assert.match(sync, /node "\$sync_root\/factory\/sync\.js"/);
   assert.match(sync, /one shell session so `\$sync_root` stays set/,

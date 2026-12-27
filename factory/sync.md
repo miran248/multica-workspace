@@ -13,16 +13,19 @@ Never run `multica repo checkout`: it creates a nested checkout inside the share
 and the platform runtime brief's repository checkout instruction does not apply.
 Run the steps below in one shell session so `$sync_root` stays set.
 Run `git fetch --tags`.
-Select the highest `vMAJOR.MINOR.PATCH` tag into `tag` and record its commit SHA.
-Reject a tag that does not match `v[0-9]*.[0-9]*.[0-9]*`, and validate the selected tag with
+Select the highest `vMAJOR.MINOR.PATCH` tag into `tag`.
+Reject a tag that does not match `^v[0-9]+\.[0-9]+\.[0-9]+$` with
+`[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]`.
+Validate the literal ref with `git show-ref --verify --quiet "refs/tags/$tag"`.
+Resolve the commit SHA into `sha` with
 `git rev-parse --verify --quiet "refs/tags/$tag^{commit}"`; stop if validation fails.
 Export that exact tagged tree to a temporary directory inside the current directory:
 `sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
 `trap 'rm -rf -- "$sync_root"' EXIT`.
-Then run `git archive "$tag" | tar -x -C "$sync_root"`.
+Then run `git archive "$sha" | tar -x -C "$sync_root"`.
 Do not pull, check out or detach `main` or the shared in-place checkout.
-The EXIT trap removes the temporary directory when the shell session ends and leaves no file from it
-in Git.
+The EXIT trap removes the temporary directory when the shell session ends.
+The `.gitignore` entry `.factory-sync.*` keeps an interrupted run's temporary directory out of Git.
 If no release tag exists, report that and stop.
 
 ## 2. Run the dry run

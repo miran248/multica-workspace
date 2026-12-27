@@ -11,7 +11,8 @@ any Multica account.
 All repository prose follows the plain-language rulebook in `AGENTS.md` `## Plain language`.
 That rulebook is derived from ISO 24495-1:2023.
 `tests/plain-language.test.js` enforces the structural checks: the ticket-body template shape,
-semantic headings in longer files, the rulebook's single home and the no-certification rule.
+semantic headings in longer files, the rulebook's single home, the markdown walker's daemon-sidecar
+skip, runtime-block stripping and the no-certification rule.
 
 ## The Change workflow
 
@@ -72,8 +73,8 @@ The canonical rules live once in [`factory/agents/_shared.md`](factory/agents/_s
 They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
 field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
 the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
-They also cover the rule precedence order,
-baseline, amendments, acceptance criteria, review state and the collector protocol.
+They also cover the rule precedence order, baseline, amendments, acceptance criteria, review state
+and the collector protocol.
 Column and actor briefs point at them.
 The shared brief's asking rule owns how an actor asks another agent or a human, with the `grilling`
 method in `skills/grilling/SKILL.md`.
@@ -230,9 +231,12 @@ It waits for their reports before deciding.
   `tests/config.test.js` covers declaration invariants: one actor per agent column and referenced
   files. It also covers the zero-dependency posture, catalogue manifest, release metadata and
   declaration file sets.
-  `tests/prose.js` provides the recursive markdown walker, the documented daemon-sidecar path skip
-  and the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block stripper used by the plain-language,
-  glossary, consistency and config checks.
+  `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
+  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
+  working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
+  reader `readScriptProse`. The plain-language and glossary checks use the walker, stripper and
+  script-prose reader; the consistency check uses the walker, stripper and sidecar matcher; the
+  config check uses only `isDaemonSidecarPath`.
   `tests/consistency.test.js` covers brief and description ownership, documented skill bindings,
   brief pointer bindings and shared-rule pointers with one-home checks. It also checks local links,
   documented commands, repository anonymity and the shared in-place checkout rule's single home and

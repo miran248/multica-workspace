@@ -64,7 +64,8 @@ These rules are original wording, not copied standard text.
 The repository is not certified under ISO 24495-1, and no claim of certification is made.
 Say "derived from ISO 24495-1", never "certified compliant".
 `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
-in longer files, this rulebook's single home and the no-certification rule.
+in longer files, this rulebook's single home, the markdown walker's daemon-sidecar skip,
+runtime-block stripping and the no-certification rule.
 `README.md` and `factory/README.md` point here.
 
 ## Conventions
@@ -114,9 +115,13 @@ in longer files, this rulebook's single home and the no-certification rule.
   `tests/flow.test.js` drives `factory/flow.js` (`route`, `field`, `baseline`, `wake`, `guard`) and its pure tables.
   `tests/ops.test.js` drives `factory/ops.js` (`guard` and `retry`) against a fake `multica`.
   `tests/glossary.test.js` rejects banned synonyms from the vocabulary table.
-  `tests/prose.js` provides one recursive markdown walker over every markdown file except
-  `CHANGELOG.md` and daemon sidecars, plus the shared-checkout `AGENTS.md` `MULTICA-RUNTIME` block
-  stripper; the plain-language, glossary, consistency and config checks all use it.
+  `tests/prose.js` provides the recursive markdown walker `markdownSurfaces`, the documented
+  root-level daemon-sidecar path matcher `isDaemonSidecarPath`, the shared in-place checkout
+  working-`AGENTS.md` `MULTICA-RUNTIME` block stripper `stripRuntimeBlock` and the script-prose
+  reader `readScriptProse`.
+  The plain-language and glossary checks use the walker, stripper and script-prose reader.
+  The consistency check uses the walker, stripper and sidecar matcher.
+  The config check uses only `isDaemonSidecarPath`.
   `tests/config.test.js` checks the declaration invariants.
   It also checks the zero-dependency posture, catalogue manifest, release metadata and declaration file sets.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
@@ -129,13 +134,14 @@ in longer files, this rulebook's single home and the no-certification rule.
   It also rejects prose that tells a specialist to mention its invoker and asserts the specialist
   briefs, the `review` skill and the `review` column point only at the collector protocol.
   `tests/plain-language.test.js` enforces the ticket-body template shape, semantic headings
-  in longer files, the rulebook's single home and the no-certification rule.
+  in longer files, the rulebook's single home, the markdown walker's daemon-sidecar skip,
+  runtime-block stripping and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
   field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
   the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
-  They also cover the rule precedence order,
-  baseline, amendments, acceptance criteria, review state and the collector protocol.
+  They also cover the rule precedence order, baseline, amendments, acceptance criteria, review
+  state and the collector protocol.
   Column and actor briefs point at them.
 - The live `merge` field defaults to `agent`. Only `merge: human`, set with
   `just field <ticket> set merge human --reason <text>`, routes a merge outcome to `human_merge`.

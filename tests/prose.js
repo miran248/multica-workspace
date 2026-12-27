@@ -25,7 +25,8 @@ export function isSharedCheckout(root) {
 
 /**
  * Remove the auto-managed MULTICA-RUNTIME block only from the working AGENTS.md of a shared
- * in-place checkout. Anywhere else the block is ordinary content, so a committed block fails checks.
+ * in-place checkout. Anywhere else the block is ordinary content, and tests/consistency.test.js
+ * rejects a committed or staged block marker in AGENTS.md.
  */
 export function stripRuntimeBlock(text, { root, rel } = {}) {
   const posix = String(rel ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
