@@ -127,8 +127,8 @@ runtime-block stripping and the no-certification rule.
   `tests/consistency.test.js` rejects actor-description, skill-binding, brief pointer-binding
   and shared-brief drift.
   It also enforces the shared-rule pointers and one-home checks.
-  It also checks local links, documented commands, repository anonymity and the shared in-place
-  checkout rule's single home and pointers.
+  It also checks local links, documented commands, repository anonymity and the checkout modes
+  rule's single home and pointers.
   It covers the precedence order, baseline, amendments, acceptance criteria, review state,
   collector protocol and `just baseline check <ticket>`.
   It also rejects prose that tells a specialist to mention its invoker and asserts the specialist
@@ -138,7 +138,7 @@ runtime-block stripping and the no-certification rule.
   runtime-block stripping and the no-certification rule.
 - The canonical factory rules live once in [factory/agents/_shared.md](factory/agents/_shared.md).
   They cover active tickets, idling statuses derived by declaration, live plan fields, human gates,
-  field-to-route substitution, shared in-place checkouts, guardrails and exact-head check evidence,
+  field-to-route substitution, checkout modes, guardrails and exact-head check evidence,
   the factory guard, persistent PR watchers and native relation wakeups, and stopping and waiting.
   They also cover the rule precedence order, baseline, amendments, acceptance criteria, review
   state and the collector protocol.
@@ -198,9 +198,11 @@ runtime-block stripping and the no-certification rule.
   `verify` `merge` and `rollout`.
   An epic is a planning unit in the destination hierarchy; an integration parent is the change
   ticket that integrates its child tickets.
-- Shared in-place checkouts follow the shared brief's `## Shared in-place checkouts` rule in
-  [factory/agents/_shared.md](factory/agents/_shared.md); the `triage` column brief owns the branch
-  procedure and `factory/sync.md` owns the sync prompt.
+- Repository checkout modes follow the shared brief's `## Checkout modes` rule in
+  [factory/agents/_shared.md](factory/agents/_shared.md): a shared in-place checkout works in place
+  without `multica repo checkout` and a managed task workdir runs `multica repo checkout` and works
+  in the checked-out repository directory. The `triage` column brief owns the branch procedure and
+  `factory/sync.md` owns the sync prompt.
 - The factory's human-decision flow is the shared brief's waiting rule: pause with a `## Waiting`
   block and route the ticket to `human_reply`. Platform agent question cards (`multica issue question
   ask`) are scoped out of the factory briefs for now, even though the pinned Multica CLI 0.17.4 ships

@@ -29,12 +29,16 @@ The shared brief's field-revision rule governs later revisions and human overrid
 
 ## 3. Cut and push the branch
 
-Follow the shared brief's shared in-place checkout rule: work in the current directory and never
-run `multica repo checkout`.
+Follow the shared brief's checkout modes rule.
+When the run starts inside the project repository checkout, that directory is a shared in-place
+checkout: work in the current directory and never run `multica repo checkout`.
+Otherwise the run starts in a managed task workdir: run
+`multica repo checkout <project repository url>` for the project repository and work in the
+checked-out repository directory it names.
 Never commit, stash, reset, clean or discard work that is not the ticket's.
 If switching would overwrite or remove that work, leave it in place, post a comment naming the
 paths and route with `just route <this-ticket-id> uncertain` to `human_triage`.
-Run `git fetch --prune origin`.
+Run `git fetch --prune origin` in the checked-out repository directory.
 Set the expected base ref to `origin/main` for a root or integration parent ticket, or to
 `origin/<parent-key>` for a child ticket (`parent_issue_id` is set).
 Before switching to an existing local branch named exactly the ticket key, verify that it carries no
@@ -50,7 +54,7 @@ unrelated commits:
 If the local branch diverges from that ref, lacks the required upstream or carries any other
 commit, leave it in place, post the branch name and `git log --oneline` evidence on the ticket and
 route with `just route <this-ticket-id> uncertain` to `human_triage`.
-Cut or switch the branch named exactly the ticket key in the shared in-place checkout:
+Cut or switch the branch named exactly the ticket key in the checked-out repository directory:
 
 - When the branch already exists locally and passes that check, run `git switch <ticket-key>`.
 - When only `origin/<ticket-key>` exists, run `git switch --track origin/<ticket-key>`.

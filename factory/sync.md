@@ -8,25 +8,34 @@ Unreleased commits must not be applied until a release tag exists.
 
 The release tag pins the exact tree to synchronize.
 
-Work in the current directory.
-Never run `multica repo checkout`: it creates a nested checkout inside the shared in-place checkout,
-and the platform runtime brief's repository checkout instruction does not apply.
-Run the steps below in one shell session so `$sync_root` stays set.
-Run `git fetch --tags`.
+Follow the shared brief's checkout modes rule.
+When the run starts inside the project repository checkout, that directory is a shared in-place
+checkout: work in the current directory and never run `multica repo checkout`.
+When the run starts in a managed task workdir, run
+`multica repo checkout https://github.com/miran248/multica-workspace` and work in the checked-out
+repository directory it names.
+Run `git fetch --tags` in the checked-out repository directory.
 Select the highest `vMAJOR.MINOR.PATCH` tag into `tag`.
 Reject a tag that does not match `^v[0-9]+\.[0-9]+\.[0-9]+$` with
 `[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]`.
 Validate the literal ref with `git show-ref --verify --quiet "refs/tags/$tag"`.
 Resolve the commit SHA into `sha` with
 `git rev-parse --verify --quiet "refs/tags/$tag^{commit}"`; stop if validation fails.
-Export that exact tagged tree to a temporary directory inside the current directory:
-`sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
-`trap 'rm -rf -- "$sync_root"' EXIT`.
-Then run `git archive "$sha" | tar -x -C "$sync_root"`.
-Do not pull, check out or detach `main` or the shared in-place checkout.
-The EXIT trap removes the temporary directory when the shell session ends.
-The `.gitignore` entry `.factory-sync.*` keeps an interrupted run's temporary directory out of Git.
 If no release tag exists, report that and stop.
+
+Complete the tag bootstrap for the checkout mode in one shell session so `$sync_root` stays set:
+
+- In a shared in-place checkout, keep the working tree in place.
+  Do not pull, check out or detach `main` or the shared in-place checkout.
+  Export that exact tagged tree to a temporary directory inside the shared in-place checkout:
+  `sync_root=$(mktemp -d "$PWD/.factory-sync.XXXXXX")` and
+  `trap 'rm -rf -- "$sync_root"' EXIT`.
+  Then run `git archive "$sha" | tar -x -C "$sync_root"`.
+  The EXIT trap removes the temporary directory when the shell session ends.
+  The `.gitignore` entry `.factory-sync.*` keeps an interrupted run's temporary directory out of Git.
+- In a managed task workdir checkout, record the commit SHA and check out that exact tag detached
+  with `git checkout --detach "$sha"`, and set `sync_root=$PWD`.
+  Do not pull or check out `main`.
 
 ## 2. Run the dry run
 
