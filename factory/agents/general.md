@@ -34,7 +34,7 @@ its method lives in `factory/skills/project/SKILL.md`.
 
 Before capturing a change, use the matching skills in chat to build its context with the person and
 settle open decisions.
-Carry that context into `## Request`.
+Carry that context into the ticket body using the shared brief's ticket-body templates.
 
 ## Capture a change
 

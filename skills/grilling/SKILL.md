@@ -11,19 +11,22 @@ Map this as a **design tree**: every decision branches into the decisions that h
 Work the tree in **rounds**.
 The **frontier** is every decision whose prerequisites are already settled.
 These are the questions you can ask now without guessing at answers you have not heard yet.
-Ask the whole frontier in one round: number each question and give your recommended answer.
+Ask the whole frontier in one round: label each question with its round number (`rN`) and question
+number (`QN`), such as `r1 Q1`, and give your recommended answer.
+Question numbers restart at `Q1` in each round, so the round number keeps every label unique
+across rounds: the first question of round 2 is `r2 Q1`.
 Then wait for the user's answers before the next round.
 
 Format a round like so:
 
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **r1 Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
 ➡️ <your recommended answer>
 
 ---
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **r1 Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
 ➡️ <your recommended answer>
 ```
@@ -49,7 +52,21 @@ The decisions are the user's: put each to them and wait.
 
 ## Decision ledger
 
-Keep a **decision ledger** across rounds.
+Keep one **decision ledger** across rounds.
+In a ticket, that ledger is the ticket body's `## Decisions` block.
+Every actor bound to the `grilling` skill adds each settled decision to that same ledger in the
+cleaned decision-entry form below, expanding it rather than rebuilding it, and never keeps a
+separate record or uses another format.
+In chat before capture, the formal reply's settled decisions use the same form.
+
+Record each settled decision as one self-contained entry that:
+
+- names the decision or restates the question, then gives the cleaned-up answer as a complete
+  sentence that reads without the chat history;
+- keeps an exact answer quote only when the wording itself is the decision, such as a name, a
+  condition or a correction;
+- never records a bare question-number answer such as `"q1 yes"`.
+
 For each question, record its prerequisites, the accepted answer or the evidence that settled it,
 and the remaining consequential uncertainty.
 Never reopen a settled decision without cited new evidence, a changed constraint or an explicit
@@ -64,8 +81,8 @@ left silently assumed.
 Do not act on it until the user confirms you have reached a shared understanding.
 
 Grilling runs **synchronously with the person**, in chat or through the ticket's comment thread.
-When the `spec` column runs it, the actor posts one numbered round, records each answer in
-`## Decisions`, and asks the next round.
+When the `spec` column runs it, the actor posts one numbered round, adds each new answer to the
+ticket body's `## Decisions` ledger without rebuilding captured decisions, and asks the next round.
 
 The interview ends on the ledger and creates nothing.
 No ticket, spec or label is a side effect of the conversation; knowing the tracker is part of the

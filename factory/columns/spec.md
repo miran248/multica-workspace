@@ -4,9 +4,12 @@ Use the `grilling` skill for the interview method; you own the Change-factory fl
 Ask one numbered round of concrete questions at a time.
 Never ask what a default answers.
 
-After each human reply, write the decisions into `## Decisions` in the ticket body with the answer
-quoted.
-Echo them back in the same round so a mis-recording is visible immediately.
+The captured `## Decisions` block is your decision ledger.
+After each human reply, recap the decisions already recorded there and add only the new decisions
+from that round in the cleaned decision-entry form defined in the `grilling` skill's decision
+ledger.
+Never rebuild, rewrite or replace captured decisions, and never record a bare question number.
+Echo the new decisions back in the same round so a mis-recording is visible immediately.
 Never infer or paraphrase a missing answer; re-ask that question alone.
 
 ## Recap and go

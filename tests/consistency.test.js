@@ -153,14 +153,194 @@ test('the idea skill formalizes a change across turns in a per-turn formal reply
     const doc = norm(read(file));
     assert.ok(doc.includes('factory/skills/idea/SKILL.md'), `${file}: points at the idea skill`);
     assert.doesNotMatch(doc,
-      /Acceptance criteria and checks|Open decisions and ambiguities|Settled decisions/,
+      /Acceptance criteria and checks|Open decisions and ambiguities/,
       `${file}: points at the idea skill instead of restating its output sections`);
     assert.doesNotMatch(doc, /prompt-only|formalize it into a prompt|precise prompt|when a prompt is wanted/i,
       `${file}: uses the current idea wording`);
+    if (file === 'factory/skills/change/SKILL.md') {
+      assert.match(doc, /never a raw `## Settled decisions` list/,
+        'change forbids copying a raw Settled decisions list into the ticket body');
+    } else {
+      assert.doesNotMatch(doc, /Settled decisions/,
+        `${file}: points at the idea skill instead of restating its output sections`);
+    }
   }
   const general = norm(read('factory/agents/general.md'));
   assert.match(general, /load `idea` first[\s\S]*load `change` only once the person asks to capture it/,
     'general brief states idea-before-change precedence');
+});
+
+test('the cleaned decision-entry form is defined once in the grilling decision ledger and pointed at by the shared template and briefs', () => {
+  const grillingRaw = read('skills/grilling/SKILL.md');
+  const ledger = norm(sectionOf(grillingRaw, 'Decision ledger'));
+  assert.match(ledger,
+    /In a ticket, that ledger is the ticket body's `## Decisions` block/,
+    'the ticket-body ## Decisions block is the decision ledger');
+  assert.match(ledger,
+    /Every actor bound to the `grilling` skill adds each settled decision to that same ledger in the cleaned decision-entry form below[\s\S]*expanding it rather than rebuilding it[\s\S]*never keeps a separate record or uses another format/,
+    'every actor bound to grilling adds decisions to the same ticket-body ## Decisions ledger in the cleaned form');
+  assert.match(ledger,
+    /names the decision or restates the question, then gives the cleaned-up answer as a complete sentence that reads without the chat history/,
+    'the cleaned entry names the decision or restates the question and gives a complete-sentence answer');
+  assert.match(ledger,
+    /keeps an exact answer quote only when the wording itself is the decision, such as a name, a condition or a correction/,
+    'an exact quote stays only when the wording itself is the decision');
+  assert.match(ledger,
+    /never records a bare question-number answer such as `"q1 yes"`/,
+    'the cleaned entry rejects a bare question-number answer');
+
+  const sharedRaw = read('factory/agents/_shared.md');
+  const decisionsTemplate = sharedRaw.match(/### `## Decisions`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(norm(decisionsTemplate),
+    /each settled decision in the cleaned decision-entry form from the `grilling` skill's decision ledger/,
+    'the ## Decisions template points at the cleaned decision-entry form');
+  assert.doesNotMatch(decisionsTemplate, /answer quoted|quoting the answer/,
+    'the ## Decisions template no longer asks for a quoted answer');
+  assert.match(norm(sharedRaw),
+    /Record each settled decision in the cleaned decision-entry form defined once in the `grilling` skill's decision ledger \(`skills\/grilling\/SKILL\.md`\)/,
+    'the shared brief points at the one cleaned decision-entry rule');
+  assert.match(norm(sharedRaw),
+    /Every actor bound to `grilling` records its settled decisions in the ticket body's `## Decisions` ledger in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, adding to that same ledger and never keeping a separate record or format/,
+    'the asking rule binds every grilling actor to the same ticket-body ## Decisions ledger in the cleaned form');
+  const vocab = sectionOf(sharedRaw, 'Vocabulary');
+  assert.match(vocab, /^\| cleaned decision-entry form \|[^\n]*self-contained entry[^\n]*cleaned-up answer[^\n]*$/m,
+    'the vocabulary defines the cleaned decision-entry form');
+  assert.match(vocab, /^\| decision ledger \|[^\n]*ticket body's `## Decisions` block[^\n]*same ledger in the cleaned decision-entry form[^\n]*$/m,
+    'the vocabulary defines the decision ledger');
+
+  const pointers = [
+    'factory/skills/idea/SKILL.md',
+    'factory/skills/change/SKILL.md',
+    'factory/columns/spec.md',
+    'factory/agents/spec.md',
+  ];
+  for (const file of pointers) {
+    const text = norm(read(file));
+    assert.match(text, /cleaned decision-entry form defined[\s\S]*`grilling` skill's decision ledger/,
+      `${file}: points at the cleaned decision-entry form in the grilling decision ledger`);
+  }
+});
+
+test('the idea skill records settled decisions in the cleaned decision-entry form and rejects bare question-number answers', () => {
+  const ideaRaw = read('factory/skills/idea/SKILL.md');
+  const idea = norm(ideaRaw);
+  assert.match(idea,
+    /record each answer as a settled decision in the cleaned decision-entry form defined in the `grilling` skill's decision ledger \(`skills\/grilling\/SKILL\.md`\)/,
+    'idea records settled decisions in the cleaned decision-entry form');
+  assert.match(idea,
+    /\*\*Settled decisions\*\*: each decision settled so far in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, or `None yet`/,
+    'the formal reply settled-decisions section uses the cleaned form');
+  assert.match(idea, /Never record a bare question-number answer such as `"q1 yes"`/,
+    'idea rejects a bare question-number answer');
+  assert.doesNotMatch(idea, /quoting the answer|answer quoted/i,
+    'idea drops the quoted-answer wording');
+});
+
+test('capture writes cleaned decisions straight into ## Decisions and triage leaves captured decisions unchanged', () => {
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change,
+    /write the settled decisions in the cleaned decision-entry form defined in the `grilling` skill's decision ledger straight into the ticket body's `## Decisions` block without rewriting them/,
+    'capture writes the cleaned entries straight into the ticket body ## Decisions block without rewriting them');
+  assert.match(change, /never a raw `## Settled decisions` list/,
+    'capture never copies a raw Settled decisions list into the ticket body');
+  assert.equal((change.match(/straight into the ticket body's `## Decisions` block without rewriting them/gi) ?? []).length, 1,
+    'the capture rule states once and Build the context in chat points at Capture the ticket');
+
+  const triage = norm(read('factory/columns/triage.md'));
+  assert.match(triage,
+    /Write `## Request` as one clear paragraph, leave the captured `## Decisions` block unchanged, and add a fields block with deterministic defaults/,
+    'triage writes ## Request and fields while leaving ## Decisions unchanged');
+});
+
+test('spec treats captured ## Decisions as its decision ledger and never rebuilds it', () => {
+  const specColumn = norm(read('factory/columns/spec.md'));
+  assert.match(specColumn, /The captured `## Decisions` block is your decision ledger/,
+    'spec treats the captured ## Decisions block as its decision ledger');
+  assert.match(specColumn,
+    /After each human reply, recap the decisions already recorded there and add only the new decisions from that round in the cleaned decision-entry form defined in the `grilling` skill's decision ledger/,
+    'spec adds only new decisions from later rounds in the cleaned form');
+  assert.match(specColumn, /Never rebuild, rewrite or replace captured decisions/,
+    'spec never rebuilds captured decisions');
+  assert.doesNotMatch(specColumn, /quoting the answer|answer quoted/i,
+    'spec drops the quoted-answer wording');
+
+  const specActor = norm(read('factory/agents/spec.md'));
+  assert.match(specActor,
+    /treat the captured `## Decisions` block as your decision ledger: recap the recorded decisions and add only new decisions from later rounds in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, never rebuilding captured decisions/,
+    'the spec actor brief treats captured decisions as the ledger and never rebuilds them');
+  assert.doesNotMatch(specActor, /quoting the answer|answer quoted/i,
+    'the spec actor brief drops the quoted-answer wording');
+});
+
+test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
+  const bareQnAnswer = /(?:^|[-*]\s+|:\s+|\bwas\s+)["'`“”‘’*_]*(?:r\d+\s+)?q\d+["'`“”‘’*_]*\s*(?:[:=—–.)(-]\s*)?["'`“”‘’*_]*\s*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?:\s+["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*)?(?=[ \t.,;:!?)"']*(?:\r?\n|$))/im;
+  const bareQnFixtures = [
+    ['\n- "q1 yes"\n', 'a bare qN answer in a captured decision entry'],
+    ['\n- q2: no\n', 'a bare numbered answer in a brief template'],
+    ['- Branch rule: q1 yes', 'a bare qN answer embedded after a label'],
+    ['Answer: "q1 yes"', 'a quoted bare qN answer after Answer:'],
+    ['- The decision was q1 yes', 'a bare qN answer embedded in a decision sentence'],
+    ['- q1 amend', 'a bare qN answer with a short word value'],
+    ['- q1: design', 'a bare qN answer with a colon and a short word value'],
+    ['Answer: q1 3', 'a bare qN answer with a numeric value'],
+    ['- q1 fast', 'a bare qN answer with a short choice value'],
+    ['- **Q1**: yes', 'a bold question label with a bare answer'],
+    ['- **Q1:** yes', 'a bold question label with the colon inside the emphasis'],
+    ['- r1 Q1: yes', 'a round-labelled question with a bare answer'],
+    ['r1 Q1: yes', 'a line-leading round-labelled question with a bare answer'],
+    ['- q1: **yes**', 'a bold bare answer'],
+    ['- q1: `amend`', 'a backticked bare answer'],
+    ['- *q1*: yes', 'an italic question label with a bare answer'],
+    ['- _q1_: no.', 'an underscored question label with a bare answer'],
+    ['- q1. yes', 'a period separator before a bare answer'],
+    ['- q1) no', 'a closing-parenthesis separator before a bare answer'],
+    ['- q1 (yes)', 'a parenthesized bare answer'],
+    ['- q1 fast lane', 'a two-word bare answer'],
+    ['- q1 branch naming', 'a two-word bare answer without a separator'],
+  ];
+  for (const [text, description] of bareQnFixtures) {
+    assert.match(text, bareQnAnswer, `the guard catches ${description}`);
+  }
+  const nonBareProse = [
+    ['\n- The branch stays named by the ticket key. Answer: "yes"\n', 'a self-contained decision entry'],
+    ['Q1 was the question about branch names', 'prose that references a question number'],
+    ['- Q1: branch naming stays by the ticket key', 'a question heading that states its decision'],
+    ['- The branch is q1 in the list.', 'prose with q1 embedded mid-sentence'],
+    ['- See Q1 above.', 'prose that ends after a question-number reference'],
+    ['- Refer to Q1 below', 'prose that ends on a question-number reference'],
+    ['- The rationale is in Q1 notes.', 'prose with a question-number reference before a noun'],
+    ['- Discussed in Q1 section', 'prose with a question-number reference mid-line'],
+  ];
+  for (const [text, description] of nonBareProse) {
+    assert.doesNotMatch(text, bareQnAnswer, `the guard accepts ${description}`);
+  }
+
+  const sharedRaw = read('factory/agents/_shared.md');
+  const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
+  assert.doesNotMatch(templatesRaw, bareQnAnswer,
+    'no ticket-body brief template carries a bare qN answer');
+
+  const bareCapturedBody = ['## Decisions', '',
+    '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"',
+    '- **Q1**: amend', '- **Q1:** yes', '- r1 Q1: yes', 'r1 Q1: yes',
+    '- q1: **design**', '- q1) fast', '- q1: `amend`',
+    '- q1 (yes)', '- q1 fast lane', '- q1 branch naming'].join('\n');
+  assert.match(bareCapturedBody, bareQnAnswer,
+    'the guard fails on a bare qN answer in a captured decision entry');
+});
+
+test('grilling labels each question with its round number so labels stay unique across rounds', () => {
+  const grillingRaw = read('skills/grilling/SKILL.md');
+  const rounds = norm(sectionOf(grillingRaw, 'Design tree and rounds'));
+  assert.match(rounds,
+    /label each question with its round number \(`rN`\) and question number \(`QN`\)[\s\S]*`r1 Q1`[\s\S]*unique across rounds/,
+    'grilling tracks the round number alongside the question number');
+  assert.match(rounds, /`r2 Q1`/,
+    'grilling restarts question numbers each round while the round number keeps labels unique');
+  assert.match(grillingRaw, /❓ \*\*r1 Q1\*\* - \*\*<question title>\*\*/,
+    'the round format labels the first question with r1 Q1');
+  assert.match(grillingRaw, /❓ \*\*r1 Q2\*\* - \*\*<question title>\*\*/,
+    'the round format labels the second question with r1 Q2');
 });
 
 test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
@@ -456,7 +636,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
     /fields block is live state, not a lock[\s\S]*`just field <ticket> set <key> <value> --reason <text>`[\s\S]*records the one-line reason in the ticket body/);
   assert.match(shared, /Column ownership governs routing and moving only/);
   assert.match(shared,
-    /A human decision can enter the ticket from capture onward[\s\S]*carried into `## Request` at creation[\s\S]*Any later activity while the ticket is active alters it/);
+    /A human decision can enter the ticket from capture onward[\s\S]*At creation it is carried into `## Request`, and settled decisions go straight into `## Decisions` in the cleaned decision-entry form[\s\S]*Any later activity while the ticket is active alters it/);
   assert.match(shared,
     /In chat, `general` may edit or comment on any active ticket directly[\s\S]*without going through the ticket's column actor[\s\S]*records a human's chat decision on any active ticket directly[\s\S]*routes an idling ticket to the next step the decision implies, while leaving a human gate's approval move to the human[\s\S]*It never implements in chat[\s\S]*Capturing a new ticket still leaves its fields to triage/);
 

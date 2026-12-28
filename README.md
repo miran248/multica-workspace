@@ -159,8 +159,13 @@ It waits for their reports before deciding.
   - `skills/change/` captures a change ticket.
     `skills/idea/` formalizes a change across turns through a per-turn formal reply with an
     attached `grilling` round when a decision remains, in `factory/skills/idea/SKILL.md`.
+    Each settled decision uses the cleaned decision-entry form from the `grilling` skill's
+    decision ledger, and capture writes those entries straight into the ticket body's
+    `## Decisions` block.
     The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
     and `rollout`.
+    It labels each question with its round number (`rN`) and question number (`QN`), such as
+    `r1 Q1`, so a label stays unique across rounds.
     `skills/review/` performs the exact-head two-axis review with the check-evidence and
     guardrail-finding method.
     The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the

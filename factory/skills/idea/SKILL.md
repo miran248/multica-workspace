@@ -15,7 +15,9 @@ When a decision or answer remains pending, follow the shared brief's asking rule
 `grilling` skill.
 Use the round from the `grilling` skill in `skills/grilling/SKILL.md`; the emit section below
 attaches it to the reply.
-Record each answer as a settled decision on the next turn.
+On the next turn, record each answer as a settled decision in the cleaned decision-entry form
+defined in the `grilling` skill's decision ledger (`skills/grilling/SKILL.md`).
+Never record a bare question-number answer such as `"q1 yes"`.
 
 ## Read the current truth first
 
@@ -75,8 +77,9 @@ Emit one Markdown formal reply for the current turn with these sections, in this
 3. **Non-goals**: what the change explicitly does not do, so scope does not creep.
 4. **Acceptance criteria and checks**: observable outcomes and the exact commands or tests that
    prove them, for example `npm test` or the repository's documented check.
-5. **Settled decisions**: each decision settled so far with its answer quoted, or `None yet` when
-   none is settled.
+5. **Settled decisions**: each decision settled so far in the cleaned decision-entry form defined
+   in the `grilling` skill's decision ledger, or `None yet` when none is settled.
+   Never give only a question number or a bare question-number answer.
 
 Then attach one `grilling` round at the end of the reply when a decision remains pending.
 Keep the reply self-contained so a downstream actor can act on it without the chat history.

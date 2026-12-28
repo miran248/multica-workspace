@@ -16,7 +16,8 @@ A still-informal request uses the `idea` skill for its per-turn formal reply, wi
 settles terms, invariants or boundaries.
 `codebase-design` or `prototype` covers a design question, and `research` finds facts the chat
 cannot answer.
-Carry the settled context into `## Request`.
+Carry the settled context into the ticket body under the shared brief's ticket-body templates;
+`## Capture the ticket` below says how settled decisions are written.
 When the project `description` carries a `Destination doc: <doc-id>` line, read that destination doc
 and raise which destination condition, initiative or epic the request serves as a `grilling` round
 under the shared brief's asking rule.
@@ -26,7 +27,11 @@ The `project` skill owns the destination and planning docs.
 
 Create one ticket on the project whose repository is the target.
 Use `multica issue create ... --pr-auto-complete off` so a merged linked PR never moves the ticket.
-Title it from the intent, and start the body with `## Request` as one clear paragraph.
+Title it from the intent. Normalize the idea reply or chat context into the shared brief's
+ticket-body templates instead of copying its raw sections: `## Request` is one clear paragraph, and
+write the settled decisions in the cleaned decision-entry form defined in the `grilling` skill's
+decision ledger straight into the ticket body's `## Decisions` block without rewriting them, never
+a raw `## Settled decisions` list.
 Do not set a fields block, cut a branch or implement.
 
 Before moving it to `triage`, arm the ticket's persistent continuous failure guard with
