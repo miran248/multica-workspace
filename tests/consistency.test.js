@@ -273,7 +273,7 @@ test('spec treats captured ## Decisions as its decision ledger and never rebuild
 });
 
 test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
-  const bareQnAnswer = /(?:^|[-*]\s+|:\s+|\bwas\s+)["'`“”‘’*_]*q\d+["'`“”‘’*_]*\s*(?:[:=—–.)(-]\s*)?["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?:\s+["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*)?(?=[ \t.,;:!?)"']*(?:\r?\n|$))/im;
+  const bareQnAnswer = /(?:^|[-*]\s+|:\s+|\bwas\s+)["'`“”‘’*_]*(?:r\d+\s+)?q\d+["'`“”‘’*_]*\s*(?:[:=—–.)(-]\s*)?["'`“”‘’*_]*\s*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?:\s+["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*)?(?=[ \t.,;:!?)"']*(?:\r?\n|$))/im;
   const bareQnFixtures = [
     ['\n- "q1 yes"\n', 'a bare qN answer in a captured decision entry'],
     ['\n- q2: no\n', 'a bare numbered answer in a brief template'],
@@ -285,6 +285,9 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
     ['Answer: q1 3', 'a bare qN answer with a numeric value'],
     ['- q1 fast', 'a bare qN answer with a short choice value'],
     ['- **Q1**: yes', 'a bold question label with a bare answer'],
+    ['- **Q1:** yes', 'a bold question label with the colon inside the emphasis'],
+    ['- r1 Q1: yes', 'a round-labelled question with a bare answer'],
+    ['r1 Q1: yes', 'a line-leading round-labelled question with a bare answer'],
     ['- q1: **yes**', 'a bold bare answer'],
     ['- q1: `amend`', 'a backticked bare answer'],
     ['- *q1*: yes', 'an italic question label with a bare answer'],
@@ -319,7 +322,8 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
 
   const bareCapturedBody = ['## Decisions', '',
     '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"',
-    '- **Q1**: amend', '- q1: **design**', '- q1) fast', '- q1: `amend`',
+    '- **Q1**: amend', '- **Q1:** yes', '- r1 Q1: yes', 'r1 Q1: yes',
+    '- q1: **design**', '- q1) fast', '- q1: `amend`',
     '- q1 (yes)', '- q1 fast lane', '- q1 branch naming'].join('\n');
   assert.match(bareCapturedBody, bareQnAnswer,
     'the guard fails on a bare qN answer in a captured decision entry');
