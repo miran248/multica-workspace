@@ -363,7 +363,8 @@ An answer that leaves the pending decision with the human is recorded in the bod
 It routes back to that human column with its `defer` outcome token rather than parking silently.
 
 A human decision can enter the ticket from capture onward.
-It is carried into `## Request` at creation.
+At creation it is carried into `## Request`, and settled decisions go straight into `## Decisions`
+in the cleaned decision-entry form.
 Any later activity while the ticket is active alters it.
 
 The fields block is live state, not a lock.
@@ -850,6 +851,8 @@ Never coin a second word in a brief or comment.
 | closure route | the status-agnostic, stale-safe `already-merged` outcome token, valid from any active column. It reaches `done` (or `rollout` for `deploy: yes`) only from `merge` or `human_merge`; a child ticket closes at `done` there even when `deploy: yes`, because the integration parent carries deploy and rollout. It reaches `human_triage` from any other active column, as does `head-mismatch`. A stale wakeup on a terminal or advanced ticket no-ops. | — |
 | asking rule | whenever an actor needs a conversational decision or answer from another agent or a human, it invokes the `grilling` skill and never inlines its method or writes a second question format. The ticket ask blocks, waiting rule and specialist mention invocation stay separate. | — |
 | grilling round | one round of grilling questions attached from the `grilling` skill in `skills/grilling/SKILL.md` at the end of a reply | question batch |
+| cleaned decision-entry form | one settled-decision entry in the form defined in the `grilling` skill's decision ledger: a self-contained entry that names the decision or restates the question with the cleaned-up answer, keeping an exact quote only when the wording itself is the decision | — |
+| decision ledger | the ticket body's `## Decisions` block; every `grilling` actor adds settled decisions to that same ledger in the cleaned decision-entry form, and `spec` adds only new decisions without rebuilding captured ones | decision log |
 | wait-and-retry rule | a step that cannot proceed now runs `just wake` or writes `## Blocked` and ends the run; anything unfixable escalates to `human_triage` with the exact error; never retry an identical failure in a loop; non-convergence is actor-judged: escalate to `human_triage` when the same failure or finding recurs without progress; there are no numeric step budgets | — |
 | route | moving a ticket to a column its brief names, or to the next step named by the brief on an activated idling ticket | — |
 | preflight | the checks the `merge` column runs before it touches a PR: exact head, current base, checks green, mergeable, and the commit and PR title convention | pre-check |

@@ -202,6 +202,11 @@ test('the cleaned decision-entry form is defined once in the grilling decision l
   assert.match(norm(sharedRaw),
     /Every actor bound to `grilling` records its settled decisions in the ticket body's `## Decisions` ledger in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, adding to that same ledger and never keeping a separate record or format/,
     'the asking rule binds every grilling actor to the same ticket-body ## Decisions ledger in the cleaned form');
+  const vocab = sectionOf(sharedRaw, 'Vocabulary');
+  assert.match(vocab, /^\| cleaned decision-entry form \|[^\n]*self-contained entry[^\n]*cleaned-up answer[^\n]*$/m,
+    'the vocabulary defines the cleaned decision-entry form');
+  assert.match(vocab, /^\| decision ledger \|[^\n]*ticket body's `## Decisions` block[^\n]*same ledger in the cleaned decision-entry form[^\n]*$/m,
+    'the vocabulary defines the decision ledger');
 
   const pointers = [
     'factory/skills/idea/SKILL.md',
@@ -238,6 +243,8 @@ test('capture writes cleaned decisions straight into ## Decisions and triage lea
     'capture writes the cleaned entries straight into the ticket body ## Decisions block without rewriting them');
   assert.match(change, /never a raw `## Settled decisions` list/,
     'capture never copies a raw Settled decisions list into the ticket body');
+  assert.equal((change.match(/straight into the ticket body's `## Decisions` block without rewriting them/gi) ?? []).length, 1,
+    'the capture rule states once and Build the context in chat points at Capture the ticket');
 
   const triage = norm(read('factory/columns/triage.md'));
   assert.match(triage,
@@ -266,11 +273,15 @@ test('spec treats captured ## Decisions as its decision ledger and never rebuild
 });
 
 test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
-  const bareQnAnswer = /(?:^|\n)\s*(?:[-*]\s+)?["'`“]?q\d+\b["'`”]?\s*(?:[:=—-]\s*)?["'`“]?[^\s]/i;
+  const bareQnAnswer = /(?:^|\n|[:=—-]\s*)[ \t]*(?:[-*+]\s+)?(?:[*_]{0,2})["'`“]?q\d+\b["'`”]?(?:[*_]{0,2})\s*(?:[:=—-]\s*)?["'`“]?(?:yes|no|\S)/i;
   assert.match('\n- "q1 yes"\n', bareQnAnswer,
     'the guard catches a bare qN answer in a captured decision entry');
   assert.match('\n- q2: no\n', bareQnAnswer,
     'the guard catches a bare numbered answer in a brief template');
+  assert.match('- Branch rule: q1 yes', bareQnAnswer,
+    'the guard catches a bare qN answer embedded after a label');
+  assert.match('Answer: "q1 yes"', bareQnAnswer,
+    'the guard catches a quoted bare qN answer after Answer:');
   assert.doesNotMatch('\n- The branch stays named by the ticket key. Answer: "yes"\n', bareQnAnswer,
     'the guard accepts a self-contained decision entry');
 
@@ -283,9 +294,9 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
       `${relOf(file)}: carries a bare qN answer in a captured ticket body or brief template`);
   }
 
-  const capturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
-    '- "q1 yes"'].join('\n');
-  assert.match(capturedBody, bareQnAnswer,
+  const bareCapturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
+    '- Branch rule: q1 yes', 'Answer: "q1 yes"'].join('\n');
+  assert.match(bareCapturedBody, bareQnAnswer,
     'the guard fails on a bare qN answer in a captured decision entry');
 });
 
@@ -582,7 +593,7 @@ test('the shared brief holds the active-ticket, derived idling, field-to-route, 
     /fields block is live state, not a lock[\s\S]*`just field <ticket> set <key> <value> --reason <text>`[\s\S]*records the one-line reason in the ticket body/);
   assert.match(shared, /Column ownership governs routing and moving only/);
   assert.match(shared,
-    /A human decision can enter the ticket from capture onward[\s\S]*carried into `## Request` at creation[\s\S]*Any later activity while the ticket is active alters it/);
+    /A human decision can enter the ticket from capture onward[\s\S]*At creation it is carried into `## Request`, and settled decisions go straight into `## Decisions` in the cleaned decision-entry form[\s\S]*Any later activity while the ticket is active alters it/);
   assert.match(shared,
     /In chat, `general` may edit or comment on any active ticket directly[\s\S]*without going through the ticket's column actor[\s\S]*records a human's chat decision on any active ticket directly[\s\S]*routes an idling ticket to the next step the decision implies, while leaving a human gate's approval move to the human[\s\S]*It never implements in chat[\s\S]*Capturing a new ticket still leaves its fields to triage/);
 
