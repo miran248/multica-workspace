@@ -70,13 +70,13 @@ What you must do next: <the next step the request asks for>
 
 ```text
 ## Decisions
-What is true now: <each decision, stating the decision or question and then quoting the answer>
+What is true now: <each settled decision in the cleaned decision-entry form from the `grilling` skill's decision ledger>
 What was decided: <each decision and its rationale>
 What you must do next: <the next step, or the pending go>
 ```
 
-A recorded decision states the decision or question and then quotes the answer so it reads without the chat history.
-Never record a bare question number.
+Record each settled decision in the cleaned decision-entry form defined once in the `grilling`
+skill's decision ledger (`skills/grilling/SKILL.md`).
 
 ### `## Plan`
 
@@ -498,6 +498,9 @@ Never inline that method or write a second question format.
 The `grilling` method has one home in `skills/grilling/SKILL.md`.
 Callers attach a `grilling` round from that skill at the end of their reply instead of restating
 the format.
+Every actor bound to `grilling` records its settled decisions in the ticket body's `## Decisions`
+ledger in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, adding
+to that same ledger and never keeping a separate record or format.
 The ticket ask blocks (`## Host request`, `## Human request`), the `## Blocked` wait marker, the
 waiting rule and specialist mention invocation remain separate sanctioned ask paths.
 

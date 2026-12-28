@@ -10,7 +10,8 @@ An uncertain case routes with `just route <this-ticket-id> uncertain`.
 
 ## 2. Normalize
 
-Write `## Request` as one clear paragraph, and add a fields block with deterministic defaults.
+Write `## Request` as one clear paragraph, leave the captured `## Decisions` block unchanged, and
+add a fields block with deterministic defaults.
 
 - `lane: design` when the intent is contested or scope is unclear, else `fast`.
 - `risk: high` for production, infra, secrets, auth, destructive or broad-blast-radius work.

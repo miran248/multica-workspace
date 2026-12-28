@@ -49,7 +49,21 @@ The decisions are the user's: put each to them and wait.
 
 ## Decision ledger
 
-Keep a **decision ledger** across rounds.
+Keep one **decision ledger** across rounds.
+In a ticket, that ledger is the ticket body's `## Decisions` block.
+Every actor bound to the `grilling` skill adds each settled decision to that same ledger in the
+cleaned decision-entry form below, expanding it rather than rebuilding it, and never keeps a
+separate record or uses another format.
+In chat before capture, the formal reply's settled decisions use the same form.
+
+Record each settled decision as one self-contained entry that:
+
+- names the decision or restates the question, then gives the cleaned-up answer as a complete
+  sentence that reads without the chat history;
+- keeps an exact answer quote only when the wording itself is the decision, such as a name, a
+  condition or a correction;
+- never records a bare question-number answer such as `"q1 yes"`.
+
 For each question, record its prerequisites, the accepted answer or the evidence that settled it,
 and the remaining consequential uncertainty.
 Never reopen a settled decision without cited new evidence, a changed constraint or an explicit
@@ -64,8 +78,8 @@ left silently assumed.
 Do not act on it until the user confirms you have reached a shared understanding.
 
 Grilling runs **synchronously with the person**, in chat or through the ticket's comment thread.
-When the `spec` column runs it, the actor posts one numbered round, records each answer in
-`## Decisions`, and asks the next round.
+When the `spec` column runs it, the actor posts one numbered round, adds each new answer to the
+ticket body's `## Decisions` ledger without rebuilding captured decisions, and asks the next round.
 
 The interview ends on the ledger and creates nothing.
 No ticket, spec or label is a side effect of the conversation; knowing the tracker is part of the

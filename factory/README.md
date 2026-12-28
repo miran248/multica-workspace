@@ -34,8 +34,9 @@ skip, runtime-block stripping and the no-certification rule.
   `factory/skills/idea/SKILL.md`.
   It formalizes a change across turns through a per-turn formal reply with an attached `grilling`
   round when a decision remains.
-  Each settled decision states the decision or question and quotes the answer, and capture
-  normalizes the reply into the shared brief's ticket-body templates.
+  Each settled decision uses the cleaned decision-entry form from the `grilling` skill's
+  decision ledger, and capture writes those entries straight into the ticket body's
+  `## Decisions` block.
   The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
   and `rollout`.
 - `skills/review/SKILL.md`: the factory-local `review` skill is bound to `general` and `review`, with

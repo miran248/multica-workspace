@@ -170,57 +170,123 @@ test('the idea skill formalizes a change across turns in a per-turn formal reply
     'general brief states idea-before-change precedence');
 });
 
-test('recorded decisions state the decision or question and quote the answer, never a bare question number', () => {
+test('the cleaned decision-entry form is defined once in the grilling decision ledger and pointed at by the shared template and briefs', () => {
+  const grillingRaw = read('skills/grilling/SKILL.md');
+  const ledger = norm(sectionOf(grillingRaw, 'Decision ledger'));
+  assert.match(ledger,
+    /In a ticket, that ledger is the ticket body's `## Decisions` block/,
+    'the ticket-body ## Decisions block is the decision ledger');
+  assert.match(ledger,
+    /Every actor bound to the `grilling` skill adds each settled decision to that same ledger in the cleaned decision-entry form below[\s\S]*expanding it rather than rebuilding it[\s\S]*never keeps a separate record or uses another format/,
+    'every actor bound to grilling adds decisions to the same ticket-body ## Decisions ledger in the cleaned form');
+  assert.match(ledger,
+    /names the decision or restates the question, then gives the cleaned-up answer as a complete sentence that reads without the chat history/,
+    'the cleaned entry names the decision or restates the question and gives a complete-sentence answer');
+  assert.match(ledger,
+    /keeps an exact answer quote only when the wording itself is the decision, such as a name, a condition or a correction/,
+    'an exact quote stays only when the wording itself is the decision');
+  assert.match(ledger,
+    /never records a bare question-number answer such as `"q1 yes"`/,
+    'the cleaned entry rejects a bare question-number answer');
+
+  const sharedRaw = read('factory/agents/_shared.md');
+  const decisionsTemplate = sharedRaw.match(/### `## Decisions`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(norm(decisionsTemplate),
+    /each settled decision in the cleaned decision-entry form from the `grilling` skill's decision ledger/,
+    'the ## Decisions template points at the cleaned decision-entry form');
+  assert.doesNotMatch(decisionsTemplate, /answer quoted|quoting the answer/,
+    'the ## Decisions template no longer asks for a quoted answer');
+  assert.match(norm(sharedRaw),
+    /Record each settled decision in the cleaned decision-entry form defined once in the `grilling` skill's decision ledger \(`skills\/grilling\/SKILL\.md`\)/,
+    'the shared brief points at the one cleaned decision-entry rule');
+  assert.match(norm(sharedRaw),
+    /Every actor bound to `grilling` records its settled decisions in the ticket body's `## Decisions` ledger in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, adding to that same ledger and never keeping a separate record or format/,
+    'the asking rule binds every grilling actor to the same ticket-body ## Decisions ledger in the cleaned form');
+
+  const pointers = [
+    'factory/skills/idea/SKILL.md',
+    'factory/skills/change/SKILL.md',
+    'factory/columns/spec.md',
+    'factory/agents/spec.md',
+  ];
+  for (const file of pointers) {
+    const text = norm(read(file));
+    assert.match(text, /cleaned decision-entry form defined[\s\S]*`grilling` skill's decision ledger/,
+      `${file}: points at the cleaned decision-entry form in the grilling decision ledger`);
+  }
+});
+
+test('the idea skill records settled decisions in the cleaned decision-entry form and rejects bare question-number answers', () => {
+  const ideaRaw = read('factory/skills/idea/SKILL.md');
+  const idea = norm(ideaRaw);
+  assert.match(idea,
+    /record each answer as a settled decision in the cleaned decision-entry form defined in the `grilling` skill's decision ledger \(`skills\/grilling\/SKILL\.md`\)/,
+    'idea records settled decisions in the cleaned decision-entry form');
+  assert.match(idea,
+    /\*\*Settled decisions\*\*: each decision settled so far in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, or `None yet`/,
+    'the formal reply settled-decisions section uses the cleaned form');
+  assert.match(idea, /Never record a bare question-number answer such as `"q1 yes"`/,
+    'idea rejects a bare question-number answer');
+  assert.doesNotMatch(idea, /quoting the answer|answer quoted/i,
+    'idea drops the quoted-answer wording');
+});
+
+test('capture writes cleaned decisions straight into ## Decisions and triage leaves captured decisions unchanged', () => {
+  const change = norm(read('factory/skills/change/SKILL.md'));
+  assert.match(change,
+    /write the settled decisions in the cleaned decision-entry form defined in the `grilling` skill's decision ledger straight into the ticket body's `## Decisions` block without rewriting them/,
+    'capture writes the cleaned entries straight into the ticket body ## Decisions block without rewriting them');
+  assert.match(change, /never a raw `## Settled decisions` list/,
+    'capture never copies a raw Settled decisions list into the ticket body');
+
+  const triage = norm(read('factory/columns/triage.md'));
+  assert.match(triage,
+    /Write `## Request` as one clear paragraph, leave the captured `## Decisions` block unchanged, and add a fields block with deterministic defaults/,
+    'triage writes ## Request and fields while leaving ## Decisions unchanged');
+});
+
+test('spec treats captured ## Decisions as its decision ledger and never rebuilds it', () => {
+  const specColumn = norm(read('factory/columns/spec.md'));
+  assert.match(specColumn, /The captured `## Decisions` block is your decision ledger/,
+    'spec treats the captured ## Decisions block as its decision ledger');
+  assert.match(specColumn,
+    /After each human reply, recap the decisions already recorded there and add only the new decisions from that round in the cleaned decision-entry form defined in the `grilling` skill's decision ledger/,
+    'spec adds only new decisions from later rounds in the cleaned form');
+  assert.match(specColumn, /Never rebuild, rewrite or replace captured decisions/,
+    'spec never rebuilds captured decisions');
+  assert.doesNotMatch(specColumn, /quoting the answer|answer quoted/i,
+    'spec drops the quoted-answer wording');
+
+  const specActor = norm(read('factory/agents/spec.md'));
+  assert.match(specActor,
+    /treat the captured `## Decisions` block as your decision ledger: recap the recorded decisions and add only new decisions from later rounds in the cleaned decision-entry form defined in the `grilling` skill's decision ledger, never rebuilding captured decisions/,
+    'the spec actor brief treats captured decisions as the ledger and never rebuilds them');
+  assert.doesNotMatch(specActor, /quoting the answer|answer quoted/i,
+    'the spec actor brief drops the quoted-answer wording');
+});
+
+test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
   const bareQnAnswer = /(?:^|\n)\s*(?:[-*]\s+)?["'`“]?q\d+\b["'`”]?\s*(?:[:=—-]\s*)?["'`“]?[^\s]/i;
   assert.match('\n- "q1 yes"\n', bareQnAnswer,
-    'the guard catches a bare qN answer in a captured ticket body');
-  assert.match('\nq12: no\n', bareQnAnswer,
+    'the guard catches a bare qN answer in a captured decision entry');
+  assert.match('\n- q2: no\n', bareQnAnswer,
     'the guard catches a bare numbered answer in a brief template');
-  assert.doesNotMatch('\n- Decision: keep the branch. Answer: "yes"\n', bareQnAnswer,
-    'the guard accepts a self-contained decision with its quoted answer');
+  assert.doesNotMatch('\n- The branch stays named by the ticket key. Answer: "yes"\n', bareQnAnswer,
+    'the guard accepts a self-contained decision entry');
 
   const sharedRaw = read('factory/agents/_shared.md');
   const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
-  const decisionsTemplate = sharedRaw.match(/### `## Decisions`[\s\S]*?```text\n([\s\S]*?)```/)?.[1] ?? '';
-  assert.match(decisionsTemplate,
-    /stating the decision or question and then quoting the answer/,
-    'the ## Decisions template requires the decision or question and its quoted answer');
-  assert.doesNotMatch(decisionsTemplate, /each with its answer quoted/,
-    'the ## Decisions template no longer accepts a bare quoted answer');
   assert.doesNotMatch(templatesRaw, bareQnAnswer,
     'no ticket-body brief template carries a bare qN answer');
   for (const file of markdownSurfaces(ROOT)) {
     assert.doesNotMatch(readAbs(file), bareQnAnswer,
       `${relOf(file)}: carries a bare qN answer in a captured ticket body or brief template`);
   }
-  assert.match(norm(sharedRaw),
-    /A recorded decision states the decision or question and then quotes the answer so it reads without the chat history[\s\S]*Never record a bare question number/,
-    'the shared brief requires self-contained recorded decisions and forbids bare question numbers');
-
-  const decisionShape = /stat(?:es|ing) the decision or question and then quot(?:es|ing) the answer/;
-  const briefs = [
-    'factory/skills/idea/SKILL.md',
-    'factory/agents/spec.md',
-    'factory/columns/spec.md',
-    'factory/skills/change/SKILL.md',
-  ];
-  for (const file of briefs) {
-    const raw = read(file);
-    assert.match(norm(raw), decisionShape,
-      `${file}: requires a recorded decision to state the decision or question and quote the answer`);
-    assert.doesNotMatch(raw, bareQnAnswer,
-      `${file}: carries no bare qN answer`);
-  }
-
-  const change = norm(read('factory/skills/change/SKILL.md'));
-  assert.match(change,
-    /Normalize the idea reply or chat context into the shared brief's ticket-body templates instead of copying its raw sections: `## Request` is one clear paragraph, and each settled decision becomes a `## Decisions` entry that states the decision or question and then quotes the answer, never a raw `## Settled decisions` list/,
-    'capture normalizes the idea reply into ## Request and ## Decisions and never copies a raw Settled decisions list');
 
   const capturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
     '- "q1 yes"'].join('\n');
   assert.match(capturedBody, bareQnAnswer,
-    'the guard fails on a bare qN answer in a captured ticket body');
+    'the guard fails on a bare qN answer in a captured decision entry');
 });
 
 test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
