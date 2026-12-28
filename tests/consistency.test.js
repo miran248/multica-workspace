@@ -273,26 +273,38 @@ test('spec treats captured ## Decisions as its decision ledger and never rebuild
 });
 
 test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
-  const bareQnAnswer = /["'`“]?\bq\d+\b["'`”]?\s*(?:[:=—-]\s*)?["'`“]?(?:yes|no|y|n)\b/i;
+  const bareQnAnswer = /(?<![a-z0-9])["'`“”‘’*_]*q\d+(?![a-z0-9])["'`“”‘’*_]*\s*(?:[:=—–.)-]\s*)?["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?=[ \t]*(?:\r?\n|$)|[.,;:!?)\]])/i;
   const stripInlineCode = text => text.replace(/`[^`\n]*`/g, '');
-  assert.match('\n- "q1 yes"\n', bareQnAnswer,
-    'the guard catches a bare qN answer in a captured decision entry');
-  assert.match('\n- q2: no\n', bareQnAnswer,
-    'the guard catches a bare numbered answer in a brief template');
-  assert.match('- Branch rule: q1 yes', bareQnAnswer,
-    'the guard catches a bare qN answer embedded after a label');
-  assert.match('Answer: "q1 yes"', bareQnAnswer,
-    'the guard catches a quoted bare qN answer after Answer:');
-  assert.match('- The decision was q1 yes', bareQnAnswer,
-    'the guard catches a bare qN answer embedded in a decision sentence');
+  const bareQnFixtures = [
+    ['\n- "q1 yes"\n', 'a bare qN answer in a captured decision entry'],
+    ['\n- q2: no\n', 'a bare numbered answer in a brief template'],
+    ['- Branch rule: q1 yes', 'a bare qN answer embedded after a label'],
+    ['Answer: "q1 yes"', 'a quoted bare qN answer after Answer:'],
+    ['- The decision was q1 yes', 'a bare qN answer embedded in a decision sentence'],
+    ['- q1 amend', 'a bare qN answer with a short word value'],
+    ['- q1: design', 'a bare qN answer with a colon and a short word value'],
+    ['Answer: q1 3', 'a bare qN answer with a numeric value'],
+    ['- q1 fast', 'a bare qN answer with a short choice value'],
+    ['- **Q1**: yes', 'a bold question label with a bare answer'],
+    ['- q1: **yes**', 'a bold bare answer'],
+    ['- *q1*: yes', 'an italic question label with a bare answer'],
+    ['- _q1_: no.', 'an underscored question label with a bare answer'],
+    ['- q1. yes', 'a period separator before a bare answer'],
+    ['- q1) no', 'a closing-parenthesis separator before a bare answer'],
+  ];
+  for (const [text, description] of bareQnFixtures) {
+    assert.match(text, bareQnAnswer, `the guard catches ${description}`);
+  }
   assert.doesNotMatch('\n- The branch stays named by the ticket key. Answer: "yes"\n', bareQnAnswer,
     'the guard accepts a self-contained decision entry');
   assert.doesNotMatch('Q1 was the question about branch names', bareQnAnswer,
     'the guard accepts prose that references a question number');
   assert.doesNotMatch('- Q1: branch naming stays by the ticket key', bareQnAnswer,
     'the guard accepts a question heading that states its decision');
-  assert.doesNotMatch(stripInlineCode('Never record a bare question-number answer such as `"q1 yes"`.'),
-    bareQnAnswer, 'the guard ignores a forbidden example in inline code');
+  assert.doesNotMatch('- The branch is q1 in the list.', bareQnAnswer,
+    'the guard accepts prose with q1 embedded mid-sentence');
+  assert.doesNotMatch(stripInlineCode('Never record a bare question-number answer such as `"q1 yes"`.'), bareQnAnswer,
+    'the guard ignores a forbidden example in inline code');
 
   const sharedRaw = read('factory/agents/_shared.md');
   const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
@@ -304,7 +316,8 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
   }
 
   const bareCapturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
-    '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"'].join('\n');
+    '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"',
+    '- **Q1**: amend', '- q1: **design**', '- q1) fast'].join('\n');
   assert.match(bareCapturedBody, bareQnAnswer,
     'the guard fails on a bare qN answer in a captured decision entry');
 });
