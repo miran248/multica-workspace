@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.2](https://github.com/miran248/multica-workspace/compare/v2.8.1...v2.8.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **factory:** standardize cleaned decision entries and capture them, MIR-981 ([#299](https://github.com/miran248/multica-workspace/issues/299)) ([c8e72fe](https://github.com/miran248/multica-workspace/commit/c8e72fe9047b7b5c70c290a4824ab7c212b6df0a))
+
 ## [2.8.1](https://github.com/miran248/multica-workspace/compare/v2.8.0...v2.8.1) (2026-12-27)
 
 
