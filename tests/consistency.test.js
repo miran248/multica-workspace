@@ -273,7 +273,8 @@ test('spec treats captured ## Decisions as its decision ledger and never rebuild
 });
 
 test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
-  const bareQnAnswer = /(?:^|\n|[:=—-]\s*)[ \t]*(?:[-*+]\s+)?(?:[*_]{0,2})["'`“]?q\d+\b["'`”]?(?:[*_]{0,2})\s*(?:[:=—-]\s*)?["'`“]?(?:yes|no|\S)/i;
+  const bareQnAnswer = /["'`“]?\bq\d+\b["'`”]?\s*(?:[:=—-]\s*)?["'`“]?(?:yes|no|y|n)\b/i;
+  const stripInlineCode = text => text.replace(/`[^`\n]*`/g, '');
   assert.match('\n- "q1 yes"\n', bareQnAnswer,
     'the guard catches a bare qN answer in a captured decision entry');
   assert.match('\n- q2: no\n', bareQnAnswer,
@@ -282,20 +283,28 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
     'the guard catches a bare qN answer embedded after a label');
   assert.match('Answer: "q1 yes"', bareQnAnswer,
     'the guard catches a quoted bare qN answer after Answer:');
+  assert.match('- The decision was q1 yes', bareQnAnswer,
+    'the guard catches a bare qN answer embedded in a decision sentence');
   assert.doesNotMatch('\n- The branch stays named by the ticket key. Answer: "yes"\n', bareQnAnswer,
     'the guard accepts a self-contained decision entry');
+  assert.doesNotMatch('Q1 was the question about branch names', bareQnAnswer,
+    'the guard accepts prose that references a question number');
+  assert.doesNotMatch('- Q1: branch naming stays by the ticket key', bareQnAnswer,
+    'the guard accepts a question heading that states its decision');
+  assert.doesNotMatch(stripInlineCode('Never record a bare question-number answer such as `"q1 yes"`.'),
+    bareQnAnswer, 'the guard ignores a forbidden example in inline code');
 
   const sharedRaw = read('factory/agents/_shared.md');
   const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
   assert.doesNotMatch(templatesRaw, bareQnAnswer,
     'no ticket-body brief template carries a bare qN answer');
   for (const file of markdownSurfaces(ROOT)) {
-    assert.doesNotMatch(readAbs(file), bareQnAnswer,
+    assert.doesNotMatch(stripInlineCode(readAbs(file)), bareQnAnswer,
       `${relOf(file)}: carries a bare qN answer in a captured ticket body or brief template`);
   }
 
   const bareCapturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
-    '- Branch rule: q1 yes', 'Answer: "q1 yes"'].join('\n');
+    '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"'].join('\n');
   assert.match(bareCapturedBody, bareQnAnswer,
     'the guard fails on a bare qN answer in a captured decision entry');
 });
