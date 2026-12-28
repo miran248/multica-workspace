@@ -242,6 +242,8 @@ runtime-block stripping and the no-certification rule.
   `## Decisions` block.
   The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
   and `rollout`.
+  It labels each question with its round number (`rN`) and question number (`QN`), such as
+  `r1 Q1`, so a label stays unique across rounds.
   The shared brief's asking rule owns how an actor asks another agent or a human, with the
   `grilling` method in `skills/grilling/SKILL.md`.
   The factory-local `review` skill is bound to `general` and `review`.

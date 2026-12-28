@@ -11,19 +11,22 @@ Map this as a **design tree**: every decision branches into the decisions that h
 Work the tree in **rounds**.
 The **frontier** is every decision whose prerequisites are already settled.
 These are the questions you can ask now without guessing at answers you have not heard yet.
-Ask the whole frontier in one round: number each question and give your recommended answer.
+Ask the whole frontier in one round: label each question with its round number (`rN`) and question
+number (`QN`), such as `r1 Q1`, and give your recommended answer.
+Question numbers restart at `Q1` in each round, so the round number keeps every label unique
+across rounds: the first question of round 2 is `r2 Q1`.
 Then wait for the user's answers before the next round.
 
 Format a round like so:
 
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **r1 Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
 ➡️ <your recommended answer>
 
 ---
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **r1 Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
 ➡️ <your recommended answer>
 ```

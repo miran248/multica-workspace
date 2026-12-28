@@ -164,6 +164,8 @@ It waits for their reports before deciding.
     `## Decisions` block.
     The `grilling` skill is bound to `general` `spec` `plan` `implement` `review` `verify` `merge`
     and `rollout`.
+    It labels each question with its round number (`rN`) and question number (`QN`), such as
+    `r1 Q1`, so a label stays unique across rounds.
     `skills/review/` performs the exact-head two-axis review with the check-evidence and
     guardrail-finding method.
     The factory-local `project` skill is bound to `general` `spec` `plan` and `review`, and owns the

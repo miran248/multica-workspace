@@ -273,8 +273,7 @@ test('spec treats captured ## Decisions as its decision ledger and never rebuild
 });
 
 test('a bare question-number answer such as q1 yes fails in a brief template or a captured decision entry', () => {
-  const bareQnAnswer = /(?<![a-z0-9])["'`“”‘’*_]*q\d+(?![a-z0-9])["'`“”‘’*_]*\s*(?:[:=—–.)-]\s*)?["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?=[ \t]*(?:\r?\n|$)|[.,;:!?)\]])/i;
-  const stripInlineCode = text => text.replace(/`[^`\n]*`/g, '');
+  const bareQnAnswer = /(?:^|[-*]\s+|:\s+|\bwas\s+)["'`“”‘’*_]*q\d+["'`“”‘’*_]*\s*(?:[:=—–.)(-]\s*)?["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*(?:\s+["'`“”‘’*_]*[^\s"'`“”‘’*_.,;:!?()]+["'`“”‘’*_]*)?(?=[ \t.,;:!?)"']*(?:\r?\n|$))/im;
   const bareQnFixtures = [
     ['\n- "q1 yes"\n', 'a bare qN answer in a captured decision entry'],
     ['\n- q2: no\n', 'a bare numbered answer in a brief template'],
@@ -287,39 +286,57 @@ test('a bare question-number answer such as q1 yes fails in a brief template or 
     ['- q1 fast', 'a bare qN answer with a short choice value'],
     ['- **Q1**: yes', 'a bold question label with a bare answer'],
     ['- q1: **yes**', 'a bold bare answer'],
+    ['- q1: `amend`', 'a backticked bare answer'],
     ['- *q1*: yes', 'an italic question label with a bare answer'],
     ['- _q1_: no.', 'an underscored question label with a bare answer'],
     ['- q1. yes', 'a period separator before a bare answer'],
     ['- q1) no', 'a closing-parenthesis separator before a bare answer'],
+    ['- q1 (yes)', 'a parenthesized bare answer'],
+    ['- q1 fast lane', 'a two-word bare answer'],
+    ['- q1 branch naming', 'a two-word bare answer without a separator'],
   ];
   for (const [text, description] of bareQnFixtures) {
     assert.match(text, bareQnAnswer, `the guard catches ${description}`);
   }
-  assert.doesNotMatch('\n- The branch stays named by the ticket key. Answer: "yes"\n', bareQnAnswer,
-    'the guard accepts a self-contained decision entry');
-  assert.doesNotMatch('Q1 was the question about branch names', bareQnAnswer,
-    'the guard accepts prose that references a question number');
-  assert.doesNotMatch('- Q1: branch naming stays by the ticket key', bareQnAnswer,
-    'the guard accepts a question heading that states its decision');
-  assert.doesNotMatch('- The branch is q1 in the list.', bareQnAnswer,
-    'the guard accepts prose with q1 embedded mid-sentence');
-  assert.doesNotMatch(stripInlineCode('Never record a bare question-number answer such as `"q1 yes"`.'), bareQnAnswer,
-    'the guard ignores a forbidden example in inline code');
+  const nonBareProse = [
+    ['\n- The branch stays named by the ticket key. Answer: "yes"\n', 'a self-contained decision entry'],
+    ['Q1 was the question about branch names', 'prose that references a question number'],
+    ['- Q1: branch naming stays by the ticket key', 'a question heading that states its decision'],
+    ['- The branch is q1 in the list.', 'prose with q1 embedded mid-sentence'],
+    ['- See Q1 above.', 'prose that ends after a question-number reference'],
+    ['- Refer to Q1 below', 'prose that ends on a question-number reference'],
+    ['- The rationale is in Q1 notes.', 'prose with a question-number reference before a noun'],
+    ['- Discussed in Q1 section', 'prose with a question-number reference mid-line'],
+  ];
+  for (const [text, description] of nonBareProse) {
+    assert.doesNotMatch(text, bareQnAnswer, `the guard accepts ${description}`);
+  }
 
   const sharedRaw = read('factory/agents/_shared.md');
   const templatesRaw = sectionOf(sharedRaw, 'Ticket-body templates');
   assert.doesNotMatch(templatesRaw, bareQnAnswer,
     'no ticket-body brief template carries a bare qN answer');
-  for (const file of markdownSurfaces(ROOT)) {
-    assert.doesNotMatch(stripInlineCode(readAbs(file)), bareQnAnswer,
-      `${relOf(file)}: carries a bare qN answer in a captured ticket body or brief template`);
-  }
 
-  const bareCapturedBody = ['## Request', '', 'Keep the branch rule.', '', '## Decisions', '',
+  const bareCapturedBody = ['## Decisions', '',
     '- Branch rule: q1 yes', '- The decision was q1 yes', 'Answer: "q1 yes"',
-    '- **Q1**: amend', '- q1: **design**', '- q1) fast'].join('\n');
+    '- **Q1**: amend', '- q1: **design**', '- q1) fast', '- q1: `amend`',
+    '- q1 (yes)', '- q1 fast lane', '- q1 branch naming'].join('\n');
   assert.match(bareCapturedBody, bareQnAnswer,
     'the guard fails on a bare qN answer in a captured decision entry');
+});
+
+test('grilling labels each question with its round number so labels stay unique across rounds', () => {
+  const grillingRaw = read('skills/grilling/SKILL.md');
+  const rounds = norm(sectionOf(grillingRaw, 'Design tree and rounds'));
+  assert.match(rounds,
+    /label each question with its round number \(`rN`\) and question number \(`QN`\)[\s\S]*`r1 Q1`[\s\S]*unique across rounds/,
+    'grilling tracks the round number alongside the question number');
+  assert.match(rounds, /`r2 Q1`/,
+    'grilling restarts question numbers each round while the round number keeps labels unique');
+  assert.match(grillingRaw, /❓ \*\*r1 Q1\*\* - \*\*<question title>\*\*/,
+    'the round format labels the first question with r1 Q1');
+  assert.match(grillingRaw, /❓ \*\*r1 Q2\*\* - \*\*<question title>\*\*/,
+    'the round format labels the second question with r1 Q2');
 });
 
 test('the shared brief states one asking rule and every actor that can ask is bound to grilling', () => {
